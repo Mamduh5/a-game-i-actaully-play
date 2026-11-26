@@ -1,0 +1,255 @@
+[gd_resource type="Resource" script_class="WorldObjectCatalog" load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://src/world/objects/world_object_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://src/world/objects/world_object_profile.gd" id="2_profile"]
+
+[sub_resource type="Resource" id="supply_container"]
+script = ExtResource("2_profile")
+id = &"supply_container"
+display_name = "Supply Container"
+kind = 0
+durability = 12
+contents = &"ordinary_currency"
+contents_amount = 3
+
+[sub_resource type="Resource" id="fragile_barricade"]
+script = ExtResource("2_profile")
+id = &"fragile_barricade"
+display_name = "Fragile Barricade"
+kind = 1
+radius = 15.0
+durability = 14
+
+[sub_resource type="Resource" id="brittle_pillar"]
+script = ExtResource("2_profile")
+id = &"brittle_pillar"
+display_name = "Brittle Pillar"
+kind = 2
+radius = 13.0
+durability = 18
+warning_ticks = 36
+effect_radius = 54.0
+effect_damage = 22
+effect_push = 65.0
+
+[sub_resource type="Resource" id="volatile_crystal"]
+script = ExtResource("2_profile")
+id = &"volatile_crystal"
+display_name = "Volatile Crystal"
+kind = 3
+radius = 8.0
+durability = 10
+effect_radius = 56.0
+effect_damage = 18
+effect_kind = 2
+
+[sub_resource type="Resource" id="unstable_machinery"]
+script = ExtResource("2_profile")
+id = &"unstable_machinery"
+display_name = "Unstable Machinery"
+kind = 4
+radius = 16.0
+durability = 24
+warning_ticks = 24
+effect_radius = 48.0
+effect_damage = 12
+effect_kind = 2
+effect_push = 95.0
+
+[sub_resource type="Resource" id="sealed_cache"]
+script = ExtResource("2_profile")
+id = &"sealed_cache"
+display_name = "Sealed Cache"
+kind = 5
+radius = 9.0
+durability = 9
+contents = &"ordinary_currency"
+contents_amount = 8
+
+[sub_resource type="Resource" id="loose_crate"]
+script = ExtResource("2_profile")
+id = &"loose_crate"
+display_name = "Loose Crate"
+kind = 6
+radius = 9.0
+durability = 10
+mass = 1.4
+resistance = 0.08
+
+[sub_resource type="Resource" id="stone_boulder"]
+script = ExtResource("2_profile")
+id = &"stone_boulder"
+display_name = "Stone Boulder"
+kind = 7
+radius = 16.0
+durability = 80
+damage_mask = 1
+mass = 7.0
+resistance = 0.38
+
+[sub_resource type="Resource" id="broken_construct"]
+script = ExtResource("2_profile")
+id = &"broken_construct"
+display_name = "Broken Construct"
+kind = 8
+radius = 13.0
+durability = 34
+mass = 4.5
+resistance = 0.27
+
+[sub_resource type="Resource" id="burial_sarcophagus"]
+script = ExtResource("2_profile")
+id = &"burial_sarcophagus"
+display_name = "Burial Sarcophagus"
+kind = 9
+radius = 15.0
+durability = 58
+mass = 8.5
+resistance = 0.62
+
+[sub_resource type="Resource" id="volatile_vessel"]
+script = ExtResource("2_profile")
+id = &"volatile_vessel"
+display_name = "Volatile Vessel"
+kind = 10
+radius = 8.0
+durability = 8
+mass = 1.8
+resistance = 0.05
+break_impact = 420.0
+effect_radius = 48.0
+effect_damage = 16
+effect_kind = 2
+
+[sub_resource type="Resource" id="fallen_pillar"]
+script = ExtResource("2_profile")
+id = &"fallen_pillar"
+display_name = "Fallen Pillar"
+kind = 11
+radius = 22.0
+durability = 72
+mass = 9.5
+resistance = 0.52
+
+[sub_resource type="Resource" id="wilds_tangled_roots"]
+script = ExtResource("2_profile")
+id = &"wilds_tangled_roots"
+display_name = "Tangled Roots"
+kind = 1
+region = &"primeval_wilds"
+radius = 17.0
+durability = 16
+damage_mask = 1
+
+[sub_resource type="Resource" id="wilds_moss_boulder"]
+script = ExtResource("2_profile")
+id = &"wilds_moss_boulder"
+display_name = "Mossbound Boulder"
+kind = 7
+region = &"primeval_wilds"
+radius = 17.0
+durability = 66
+damage_mask = 1
+mass = 6.0
+resistance = 0.2
+
+[sub_resource type="Resource" id="wilds_spore_pod"]
+script = ExtResource("2_profile")
+id = &"wilds_spore_pod"
+display_name = "Spore Pod"
+kind = 10
+region = &"primeval_wilds"
+radius = 8.0
+durability = 6
+mass = 1.0
+resistance = 0.1
+break_impact = 230.0
+warning_ticks = 18
+effect_radius = 56.0
+effect_damage = 12
+effect_kind = 2
+
+[sub_resource type="Resource" id="expanse_runic_crystal"]
+script = ExtResource("2_profile")
+id = &"expanse_runic_crystal"
+display_name = "Runic Crystal"
+kind = 3
+region = &"runic_expanse"
+radius = 10.0
+durability = 14
+damage_mask = 2
+effect_radius = 72.0
+effect_damage = 22
+effect_kind = 2
+
+[sub_resource type="Resource" id="expanse_archive_storage"]
+script = ExtResource("2_profile")
+id = &"expanse_archive_storage"
+display_name = "Archive Storage"
+kind = 0
+region = &"runic_expanse"
+radius = 12.0
+durability = 16
+contents = &"ordinary_currency"
+contents_amount = 5
+
+[sub_resource type="Resource" id="expanse_overloaded_conduit"]
+script = ExtResource("2_profile")
+id = &"expanse_overloaded_conduit"
+display_name = "Overloaded Conduit"
+kind = 4
+region = &"runic_expanse"
+radius = 11.0
+durability = 18
+warning_ticks = 42
+effect_radius = 64.0
+effect_damage = 9
+effect_kind = 2
+effect_push = 130.0
+
+[sub_resource type="Resource" id="lands_ash_urn"]
+script = ExtResource("2_profile")
+id = &"lands_ash_urn"
+display_name = "Ash Urn"
+kind = 0
+region = &"forgotten_lands"
+radius = 7.0
+durability = 6
+contents = &"ordinary_currency"
+contents_amount = 2
+
+[sub_resource type="Resource" id="lands_iron_sarcophagus"]
+script = ExtResource("2_profile")
+id = &"lands_iron_sarcophagus"
+display_name = "Iron Sarcophagus"
+kind = 9
+region = &"forgotten_lands"
+radius = 16.0
+durability = 74
+mass = 10.0
+resistance = 0.72
+
+[sub_resource type="Resource" id="lands_bone_barricade"]
+script = ExtResource("2_profile")
+id = &"lands_bone_barricade"
+display_name = "Bone Barricade"
+kind = 1
+region = &"forgotten_lands"
+radius = 13.0
+durability = 8
+
+[sub_resource type="Resource" id="lands_buried_reliquary"]
+script = ExtResource("2_profile")
+id = &"lands_buried_reliquary"
+display_name = "Buried Reliquary"
+kind = 5
+region = &"forgotten_lands"
+radius = 10.0
+durability = 13
+damage_mask = 2
+contents = &"ordinary_currency"
+contents_amount = 11
+
+[resource]
+script = ExtResource("1_catalog")
+profiles = Array[ExtResource("2_profile")]([SubResource("supply_container"), SubResource("fragile_barricade"), SubResource("brittle_pillar"), SubResource("volatile_crystal"), SubResource("unstable_machinery"), SubResource("sealed_cache"), SubResource("loose_crate"), SubResource("stone_boulder"), SubResource("broken_construct"), SubResource("burial_sarcophagus"), SubResource("volatile_vessel"), SubResource("fallen_pillar"), SubResource("wilds_tangled_roots"), SubResource("wilds_moss_boulder"), SubResource("wilds_spore_pod"), SubResource("expanse_runic_crystal"), SubResource("expanse_archive_storage"), SubResource("expanse_overloaded_conduit"), SubResource("lands_ash_urn"), SubResource("lands_iron_sarcophagus"), SubResource("lands_bone_barricade"), SubResource("lands_buried_reliquary")])

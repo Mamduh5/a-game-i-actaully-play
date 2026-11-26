@@ -1,0 +1,331 @@
+extends GutTest
+
+const RULES := preload("res://src/world/objects/world_objects.tres")
+const CREATURE := 2
+
+var _world: WorldExploration
+var _layout: WorldTopology
+var _field: WorldObjectField
+var _entry: RealmSweep.Point
+
+
+func before_each() -> void:
+	_layout = WorldTopology.generate_optional(7, &"silent_garden")
+	_world = WorldExploration.create(_layout, [&"host"])
+	_field = WorldObjectField.create(_world, RULES, CREATURE)
+	_entry = _layout.center(WorldTopology.ENTRY)
+
+
+func test_catalog_contains_twelve_base_profiles_and_functional_regional_variants() -> void:
+	assert_true(RULES.is_valid())
+	assert_eq(RULES.profiles.size(), 22)
+	assert_gt(RULES.lookup(&"stone_boulder").mass, RULES.lookup(&"loose_crate").mass)
+	assert_gt(RULES.lookup(&"burial_sarcophagus").resistance, RULES.lookup(&"broken_construct").resistance)
+	assert_gt(RULES.lookup(&"fallen_pillar").radius, RULES.lookup(&"stone_boulder").radius)
+	assert_gt(RULES.lookup(&"wilds_spore_pod").warning_ticks, RULES.lookup(&"volatile_vessel").warning_ticks)
+	assert_gt(RULES.lookup(&"expanse_runic_crystal").effect_radius, RULES.lookup(&"volatile_crystal").effect_radius)
+	assert_gt(RULES.lookup(&"lands_iron_sarcophagus").resistance, RULES.lookup(&"burial_sarcophagus").resistance)
+	assert_false(RULES.lookup(&"wilds_tangled_roots").accepts(CombatAction.Damage.MAGICAL))
+	assert_false(RULES.lookup(&"expanse_runic_crystal").accepts(CombatAction.Damage.PHYSICAL))
+
+
+func test_selection_prefers_hostiles_and_only_deliberately_targets_dangerous_objects() -> void:
+	assert_true(_field.place(&"barricade", &"fragile_barricade", _point(-52)))
+	assert_true(_field.place(&"hazard", &"volatile_crystal", _point(50)))
+	assert_true(_field.place(&"hidden", &"sealed_cache", _point(0, -48)))
+	var targeting := PlayerTargeting.new()
+	var candidates := _field.attack_candidates(CombatAction.Damage.PHYSICAL)
+	assert_eq(candidates.size(), 2)
+	assert_eq(targeting.attack_target(_entry, 80.0, candidates), &"barricade")
+	assert_eq(targeting.attack_target(_point(50), 12.0, candidates), &"")
+	assert_eq(targeting.select(_entry, _point(0, -48), 82.0, candidates), &"")
+	var hostile := PlayerTargeting.Candidate.new()
+	hostile.id = &"threat"
+	hostile.position = _point(68)
+	hostile.kind = PlayerTargeting.Kind.HOSTILE
+	hostile.compatible = true
+	hostile.known = true
+	candidates.append(hostile)
+	assert_eq(targeting.attack_target(_entry, 80.0, candidates), &"threat")
+	assert_eq(targeting.select(_entry, _point(50), 80.0, candidates), &"hazard")
+	assert_eq(targeting.attack_target(_entry, 80.0, candidates), &"hazard")
+	assert_true(_field.discover(&"hidden"))
+	assert_eq(_field.attack_candidates(CombatAction.Damage.PHYSICAL).size(), 3)
+
+
+func test_cache_contents_require_discovery_and_cannot_be_claimed_twice_on_revisit() -> void:
+	assert_true(_field.place(&"hidden", &"sealed_cache", _point(48)))
+	assert_true(_world.geometry().add_circle(&"host", 0, _point(-45), 4.0, CREATURE))
+	var player := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	var blind := _hit(&"hidden", 100, player)
+	var early := _settle(2, [blind])
+	assert_not_null(early)
+	if early == null:
+		return
+	assert_eq(early.damage.size(), 0)
+	assert_null(_field.take_contents(&"hidden", &"host", 0, 30.0))
+	assert_true(_field.discover(&"hidden"))
+	assert_false(_field.discover(&"hidden"))
+	var broke := _settle(3, [_hit(&"hidden", 100, player)])
+	assert_not_null(broke)
+	if broke == null or broke.damage.size() != 1:
+		fail_test("Expected one discovered cache destruction")
+		return
+	assert_true(broke.damage[0].destroyed)
+	assert_eq(broke.damage[0].paid.compare(Quantity.from_count(9)), 0)
+	assert_null(_field.take_contents(&"hidden", &"host", 0, 30.0))
+	assert_true(_world.geometry().commit_circle_pose(&"host", 0, _point(40)))
+	var contents := _field.take_contents(&"hidden", &"host", 0, 30.0)
+	assert_not_null(contents)
+	if contents != null:
+		assert_eq(contents.item, &"ordinary_currency")
+		assert_eq(contents.placement, &"hidden")
+		assert_eq(contents.amount.compare(Quantity.from_count(8)), 0)
+	assert_true(_world.geometry().commit_circle_pose(&"host", 0, _point(-45)))
+	assert_true(_world.geometry().commit_circle_pose(&"host", 0, _point(40)))
+	assert_null(_field.take_contents(&"hidden", &"host", 0, 30.0))
+	assert_false(_field.place(&"hidden", &"sealed_cache", _point(48)))
+	assert_null(_world.geometry().circle_center(&"hidden", 0))
+
+
+func test_a_real_compatible_contact_and_shared_realm_are_required_for_durability() -> void:
+	assert_true(_field.place(&"root", &"wilds_tangled_roots", _point(-52)))
+	assert_true(_world.place_route_solid(&"protected", _point(52), 8.0))
+	var source := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	var incompatible := _hit(&"root", 100, source, CombatAction.Damage.MAGICAL)
+	var protected := _hit(&"protected", 100, source)
+	var rejected := _settle(2, [incompatible, protected])
+	assert_not_null(rejected)
+	if rejected != null:
+		assert_eq(rejected.damage.size(), 0)
+	var valid := _hit(&"root", 100, source)
+	assert_null(_field.settle_contacts(&"other_realm", CombatInstant.at_tick(3), 3, [valid]))
+	var wrong_time := CombatInstant.at_tick(4)
+	assert_null(_field.settle_contacts(_layout.realm, wrong_time, 3, [valid]))
+	assert_null(_settle(3, [valid, valid]))
+	var actual := _settle(3, [valid])
+	assert_not_null(actual)
+	if actual != null:
+		assert_eq(actual.damage.size(), 1)
+		assert_eq(actual.unsettled.size(), 0)
+	assert_null(_world.geometry().circle_center(&"root", 0))
+	assert_not_null(_world.geometry().circle_center(&"protected", 0))
+	assert_null(_settle(3, [valid]))
+
+
+func test_finite_durability_is_ordered_by_stable_causal_priority() -> void:
+	assert_true(_field.place(&"first", &"fragile_barricade", _point(-52)))
+	assert_true(_field.place(&"second", &"fragile_barricade", _point(52)))
+	var player := _origin(&"host", CombatOrigin.Provenance.SEAT, 2)
+	var faction := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
+	faction.priority = 1
+	var forward: Array[WorldObjectField.ContactDamage] = [_hit(&"first", 5, faction), _hit(&"first", 30, player)]
+	var reverse: Array[WorldObjectField.ContactDamage] = [_hit(&"second", 30, player), _hit(&"second", 5, faction)]
+	for contacts: Array[WorldObjectField.ContactDamage] in [forward, reverse]:
+		var group := _settle(2 if contacts == forward else 3, contacts)
+		assert_not_null(group)
+		if group == null or group.damage.size() != 2:
+			fail_test("Expected two ordered durability debits")
+			continue
+		assert_eq(group.damage[0].origin.owner, &"ironhide")
+		assert_eq(group.damage[0].paid.compare(Quantity.from_count(5)), 0)
+		assert_false(group.damage[0].destroyed)
+		assert_eq(group.damage[1].origin.owner, &"host")
+		assert_eq(group.damage[1].paid.compare(Quantity.from_count(9)), 0)
+		assert_true(group.damage[1].destroyed)
+
+
+func test_a_late_retry_cannot_pay_the_same_delivery_part_again() -> void:
+	assert_true(_field.place(&"fence", &"fragile_barricade", _point(-45)))
+	var first := _hit(&"fence", 4, _origin(&"host", CombatOrigin.Provenance.SEAT, 1))
+	var paid := _settle(2, [first])
+	assert_not_null(paid)
+	var retried := _settle(3, [first])
+	assert_not_null(retried)
+	if retried != null:
+		assert_eq(retried.damage.size(), 0)
+	var second := _hit(&"fence", 4, _origin(&"host", CombatOrigin.Provenance.SEAT, 2))
+	var new_contact := _settle(4, [second])
+	assert_not_null(new_contact)
+	if new_contact != null and new_contact.damage.size() == 1:
+		assert_eq(new_contact.damage[0].remaining.compare(Quantity.from_count(6)), 0)
+	else:
+		fail_test("Expected the second source part to pay the next debit")
+
+
+func test_faction_crystal_chain_contacts_reached_targets_and_keeps_spawn_origin() -> void:
+	assert_true(_field.place(&"root", &"volatile_crystal", _point(-52)))
+	assert_true(_field.place(&"child", &"volatile_crystal", _point(-12)))
+	assert_true(_world.geometry().add_circle(&"local_creature", 0, _point(32), 5.0, CREATURE))
+	assert_true(_world.geometry().add_circle(&"far_creature", 0, _point(85), 5.0, CREATURE))
+	var faction := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
+	var broke := _settle(2, [_hit(&"root", 30, faction)])
+	assert_not_null(broke)
+	var instant := CombatInstant.at_tick(2)
+	assert_eq(_field.pending_count(), 1)
+	assert_eq(_field.warnings().size(), 0)
+	assert_null(_field.settle_reactions(CombatInstant.at_tick(3)))
+	var first := _field.settle_reactions(instant)
+	assert_not_null(first)
+	if first == null or first.damage.size() != 1:
+		fail_test("Expected the root crystal to break only its reached neighbor")
+		return
+	assert_true(first.damage[0].destroyed)
+	assert_eq(first.damage[0].origin.occurrence_key(), faction.occurrence_key())
+	assert_eq(first.creature_effects.size(), 0)
+	assert_eq(_field.pending_count(), 1)
+	var child := _field.settle_reactions(instant)
+	assert_not_null(child)
+	if child == null or child.creature_effects.size() != 1:
+		fail_test("Expected the second crystal to contact only the local creature")
+		return
+	var effect := child.creature_effects[0]
+	assert_eq(effect.contact.entity, &"local_creature")
+	assert_eq(effect.reaction.object, &"child")
+	assert_eq(effect.reaction.kind, CombatAction.Damage.MAGICAL)
+	assert_eq(effect.reaction.origin.provenance, CombatOrigin.Provenance.SPAWN)
+	assert_eq(effect.reaction.origin.occurrence_key(), faction.occurrence_key())
+	assert_eq(effect.reaction.neutral_cause, &"")
+	assert_eq(_field.pending_count(), 0)
+	assert_null(_field.settle_reactions(instant))
+
+
+func test_delayed_neutral_collapse_samples_due_positions_and_cover() -> void:
+	assert_true(_field.place(&"pillar", &"brittle_pillar", _point(-42)))
+	assert_true(_world.place_route_solid(&"cover", _point(-16), 5.0))
+	assert_true(_world.geometry().add_circle(&"escaping", 0, _point(-42, -27), 4.0, CREATURE))
+	assert_true(_world.geometry().add_circle(&"occluded", 0, _point(2), 4.0, CREATURE))
+	var hit := _hit(&"pillar", 30, null)
+	hit.neutral_cause = &"collapse_fault"
+	assert_not_null(_settle(2, [hit]))
+	var pending := _field.warnings()
+	assert_eq(pending.size(), 1)
+	if pending.size() != 1:
+		return
+	assert_eq(pending[0].due.tick, 38)
+	assert_eq(pending[0].kind, CombatAction.Damage.PHYSICAL)
+	pending[0].center.x = 999.0
+	assert_null(_field.settle_reactions(CombatInstant.at_tick(37)))
+	assert_true(_world.geometry().commit_circle_pose(&"escaping", 0, _point(-42, -78)))
+	assert_true(_world.geometry().add_circle(&"arriving", 0, _point(-41, 28), 4.0, CREATURE))
+	var release := _field.settle_reactions(CombatInstant.at_tick(38))
+	assert_not_null(release)
+	if release == null or release.creature_effects.size() != 1:
+		fail_test("Expected only the exposed arrival at the due instant")
+		return
+	var effect := release.creature_effects[0]
+	assert_eq(effect.contact.entity, &"arriving")
+	assert_null(effect.reaction.origin)
+	assert_eq(effect.reaction.neutral_cause, &"collapse_fault")
+	assert_gt(effect.impulse.y, 0.0)
+	assert_eq(_field.warnings().size(), 0)
+	assert_not_null(_world.geometry().circle_center(&"cover", 0))
+
+
+func test_boulder_impact_uses_dominant_remaining_force_and_does_not_repeat_at_rest() -> void:
+	assert_true(_field.place(&"boulder", &"stone_boulder", _point(-40, 38)))
+	assert_true(_world.geometry().add_circle(&"receiver", 0, _point(0, 38), 5.0, CREATURE))
+	var receiver := WorldMomentum.create(3.0, 0.0)
+	var bodies: Dictionary[StringName, WorldMomentum] = {&"receiver": receiver}
+	var stationary := _field.advance_movable(&"boulder", 1, bodies)
+	assert_not_null(stationary)
+	if stationary != null:
+		assert_eq(stationary.collisions.size(), 0)
+	var own := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
+	var opposing := _origin(&"host", CombatOrigin.Provenance.SEAT, 2)
+	var light := _origin(&"second_seat", CombatOrigin.Provenance.SEAT, 2)
+	var start := CombatInstant.at_tick(2)
+	assert_true(_field.apply_impulse(&"boulder", RealmSweep.Point.new(17000.0, 0.0), start, own))
+	assert_true(_field.apply_impulse(&"boulder", RealmSweep.Point.new(-2000.0, 0.0), start, opposing))
+	assert_true(_field.apply_impulse(&"boulder", RealmSweep.Point.new(50.0, 0.0), start, light))
+	var moved := _field.advance_movable(&"boulder", 2, bodies)
+	assert_not_null(moved)
+	if moved == null or moved.collisions.size() != 1:
+		fail_test("Expected a certified collision with the creature")
+		return
+	var contact := moved.collisions[0]
+	assert_eq(contact.contact.entity, &"receiver")
+	assert_eq(contact.impact.primary.owner, &"ironhide")
+	assert_eq(contact.impact.participants.size(), 2)
+	assert_true(contact.transferred)
+	assert_gt(receiver.velocity().x, 0.0)
+	assert_lt(moved.route.motion.finish.x, _point(0, 38).x)
+	var instant := CombatInstant.at_contact(2, contact.contact.proof)
+	var group := _field.settle_contacts(_layout.realm, instant, 2, [], moved.collisions)
+	assert_not_null(group)
+	if group != null:
+		assert_eq(group.creature_impacts.size(), 1)
+		assert_eq(group.damage.size(), 1)
+		assert_false(group.damage[0].destroyed)
+	var still_touching := _field.advance_movable(&"boulder", 3, bodies)
+	assert_not_null(still_touching)
+	if still_touching != null:
+		assert_eq(still_touching.collisions.size(), 0)
+	assert_null(_field.advance_movable(&"boulder", 3, bodies))
+
+
+func test_neutral_vessel_ruptures_after_real_wall_contact() -> void:
+	var toward_wall := -1.0 if _entry.y < WorldTopology.MODULE_SIZE else 1.0
+	var start := _point(0, toward_wall * 86.0)
+	assert_true(_field.place(&"vessel", &"volatile_vessel", start))
+	assert_true(_field.apply_impulse(&"vessel", RealmSweep.Point.new(0.0, toward_wall * 5000.0),
+		CombatInstant.at_tick(2), null, &"ground_shift"))
+	var motion := _field.advance_movable(&"vessel", 2)
+	assert_not_null(motion)
+	if motion == null or motion.collisions.size() != 1:
+		fail_test("Expected one genuine impact against fixed terrain")
+		return
+	var instant := CombatInstant.at_contact(2, motion.collisions[0].contact.proof)
+	var posted := _field.settle_contacts(_layout.realm, instant, 2, [], motion.collisions)
+	assert_not_null(posted)
+	if posted == null or posted.damage.size() != 1:
+		fail_test("Expected only the vessel to break")
+		return
+	assert_eq(posted.damage[0].solid, &"vessel")
+	assert_true(posted.damage[0].destroyed)
+	assert_null(posted.damage[0].origin)
+	assert_eq(posted.damage[0].neutral_cause, &"ground_shift")
+	assert_null(_world.geometry().circle_center(&"vessel", 0))
+	assert_eq(_field.pending_count(), 1)
+
+
+func test_placement_does_not_obstruct_a_reserved_rescue_approach() -> void:
+	assert_true(_world.reserve_route_approach(&"corpse", _entry))
+	assert_false(_field.place(&"blocking", &"fallen_pillar", _entry))
+	assert_null(_world.geometry().circle_center(&"blocking", 0))
+	assert_false(_world.physical_route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
+
+
+func _point(dx: float, dy: float = 0.0) -> RealmSweep.Point:
+	return RealmSweep.Point.new(_entry.x + dx, _entry.y + dy)
+
+
+func _origin(owner: StringName, provenance: CombatOrigin.Provenance, delivery: int) -> CombatOrigin:
+	var origin := CombatOrigin.new()
+	origin.owner = owner
+	origin.provenance = provenance
+	origin.activation = 1
+	origin.delivery_part = delivery
+	origin.committed_at = CombatInstant.at_tick(1)
+	return origin
+
+
+func _hit(target: StringName, count: int, origin: CombatOrigin,
+		kind: CombatAction.Damage = CombatAction.Damage.PHYSICAL) -> WorldObjectField.ContactDamage:
+	var geometry := _world.geometry()
+	var proof := geometry.certify_circle_snapshot(_layout.realm, geometry.circle_center(target, 0),
+		0.0, WorldExploration.BLOCKER)
+	var hit := WorldObjectField.ContactDamage.new()
+	hit.origin = origin
+	hit.kind = kind
+	hit.amount = Quantity.from_count(count)
+	if proof != null:
+		for contact: RealmGeometry.Contact in proof.contacts:
+			if contact.entity == target:
+				hit.contact = contact
+				break
+	return hit
+
+
+func _settle(tick: int, hits: Array[WorldObjectField.ContactDamage]) -> WorldObjectField.Resolution:
+	return _field.settle_contacts(_layout.realm, CombatInstant.at_tick(tick), tick, hits)
