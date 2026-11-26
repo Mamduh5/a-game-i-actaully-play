@@ -154,10 +154,10 @@ func test_a_late_retry_cannot_pay_the_same_delivery_part_again() -> void:
 
 
 func test_faction_crystal_chain_contacts_reached_targets_and_keeps_spawn_origin() -> void:
-	assert_true(_field.place(&"root", &"volatile_crystal", _point(-52)))
-	assert_true(_field.place(&"child", &"volatile_crystal", _point(-12)))
-	assert_true(_world.geometry().add_circle(&"local_creature", 0, _point(32), 5.0, CREATURE))
-	assert_true(_world.geometry().add_circle(&"far_creature", 0, _point(85), 5.0, CREATURE))
+	assert_true(_field.place(&"root", &"volatile_crystal", _point(-52, 56)))
+	assert_true(_field.place(&"child", &"volatile_crystal", _point(-12, 56)))
+	assert_true(_world.geometry().add_circle(&"local_creature", 0, _point(32, 56), 5.0, CREATURE))
+	assert_true(_world.geometry().add_circle(&"far_creature", 0, _point(85, 56), 5.0, CREATURE))
 	var faction := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
 	var broke := _settle(2, [_hit(&"root", 30, faction)])
 	assert_not_null(broke)
@@ -191,10 +191,10 @@ func test_faction_crystal_chain_contacts_reached_targets_and_keeps_spawn_origin(
 
 
 func test_delayed_neutral_collapse_samples_due_positions_and_cover() -> void:
-	assert_true(_field.place(&"pillar", &"brittle_pillar", _point(-42)))
-	assert_true(_world.place_route_solid(&"cover", _point(-16), 5.0))
-	assert_true(_world.geometry().add_circle(&"escaping", 0, _point(-42, -27), 4.0, CREATURE))
-	assert_true(_world.geometry().add_circle(&"occluded", 0, _point(2), 4.0, CREATURE))
+	assert_true(_field.place(&"pillar", &"brittle_pillar", _point(-42, 42)))
+	assert_true(_world.place_route_solid(&"cover", _point(-16, 42), 5.0))
+	assert_true(_world.geometry().add_circle(&"escaping", 0, _point(-42, 15), 4.0, CREATURE))
+	assert_true(_world.geometry().add_circle(&"occluded", 0, _point(2, 42), 4.0, CREATURE))
 	var hit := _hit(&"pillar", 30, null)
 	hit.neutral_cause = &"collapse_fault"
 	assert_not_null(_settle(2, [hit]))
@@ -206,8 +206,8 @@ func test_delayed_neutral_collapse_samples_due_positions_and_cover() -> void:
 	assert_eq(pending[0].kind, CombatAction.Damage.PHYSICAL)
 	pending[0].center.x = 999.0
 	assert_null(_field.settle_reactions(CombatInstant.at_tick(37)))
-	assert_true(_world.geometry().commit_circle_pose(&"escaping", 0, _point(-42, -78)))
-	assert_true(_world.geometry().add_circle(&"arriving", 0, _point(-41, 28), 4.0, CREATURE))
+	assert_true(_world.geometry().commit_circle_pose(&"escaping", 0, _point(-42, -36)))
+	assert_true(_world.geometry().add_circle(&"arriving", 0, _point(-41, 70), 4.0, CREATURE))
 	var release := _field.settle_reactions(CombatInstant.at_tick(38))
 	assert_not_null(release)
 	if release == null or release.creature_effects.size() != 1:
