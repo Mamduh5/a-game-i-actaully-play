@@ -206,9 +206,18 @@ func settle_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits
 		seen[key] = true
 		claims.append(claim)
 	var self_impacts: Dictionary[StringName, Collision] = {}
+	var creature_impacts: Dictionary[String, Collision] = {}
 	for collision: Collision in collisions:
-		if not _gather_collision(collision, at, start_tick, seen, claims, self_impacts, result):
+		if not _gather_collision(collision, at, start_tick, seen, claims, self_impacts, creature_impacts):
 			return null
+	var impact_ids := creature_impacts.keys()
+	impact_ids.sort()
+	for id: String in impact_ids:
+		var collision := creature_impacts[id]
+		var posted := CreatureImpact.new()
+		posted.collision = collision
+		posted.damage = Quantity.from_count(_impact_damage(collision.impact.strength))
+		result.creature_impacts.append(posted)
 	for collision: Collision in self_impacts.values():
 		var profile := _placed[collision.mover].profile
 		var amount := _impact_damage(collision.impact.strength)
@@ -270,7 +279,7 @@ func advance_movable(id: StringName, tick: int,
 
 func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 		seen: Dictionary[String, bool], claims: Array[DamageClaim],
-		self_impacts: Dictionary[StringName, Collision], result: Resolution) -> bool:
+		self_impacts: Dictionary[StringName, Collision], creature_impacts: Dictionary[String, Collision]) -> bool:
 	if (collision == null or collision.contact == null or collision.impact == null or collision.mover.is_empty()
 			or collision.contact.entity.is_empty() or collision.contact.entity == collision.mover
 			or collision.contact.shape < 0 or not is_finite(collision.impact.strength)
@@ -304,10 +313,13 @@ func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 	if target.shape == 0 and _live(target.entity) != null:
 		claims.append(_kinetic_debit(target.entity, collision, amount))
 	elif (target.category & _creature_mask) != 0:
-		var posted := CreatureImpact.new()
-		posted.collision = collision
-		posted.damage = Quantity.from_count(amount)
-		result.creature_impacts.append(posted)
+		# This group has already proved one common contact instant. Debit
+		# the body once at its strongest contact, using the slot for a tie.
+		var pair := "%d:%s/%s" % [collision.mover.length(), collision.mover, target.entity]
+		var strongest: Collision = creature_impacts.get(pair)
+		if (strongest == null or collision.impact.strength > strongest.impact.strength
+				or (collision.impact.strength == strongest.impact.strength and target.shape < strongest.contact.shape)):
+			creature_impacts[pair] = collision
 	return true
 
 

@@ -287,6 +287,29 @@ func test_boulder_impact_uses_dominant_remaining_force_and_does_not_repeat_at_re
 	assert_null(_field.advance_movable(&"boulder", 3, bodies))
 
 
+func test_one_kinetic_debit_when_a_boulder_hits_two_shapes_of_one_creature() -> void:
+	assert_true(_field.place(&"boulder", &"stone_boulder", _point(-40, 38)))
+	for slot: int in [1, 0]:
+		assert_true(_world.geometry().add_circle(&"receiver", slot, _point(0, 38), 5.0, CREATURE))
+	var source := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
+	var start := CombatInstant.at_tick(2)
+	assert_true(_field.apply_impulse(&"boulder", RealmSweep.Point.new(17000.0, 0.0), start, source))
+	var moved := _field.advance_movable(&"boulder", 2)
+	if moved == null or moved.collisions.size() != 2:
+		fail_test("Expected certified contacts on both shapes")
+		return
+	var reverse: Array[WorldObjectField.Collision] = moved.collisions.duplicate()
+	reverse.reverse()
+	var instant := CombatInstant.at_contact(2, reverse[0].contact.proof)
+	var group := _field.settle_contacts(_layout.realm, instant, 2, [], reverse)
+	assert_not_null(group)
+	if group == null:
+		return
+	assert_eq(group.creature_impacts.size(), 1)
+	assert_eq(group.creature_impacts[0].collision.contact.shape, 0)
+	assert_eq(group.creature_impacts[0].collision.impact.primary.owner, &"ironhide")
+
+
 func test_neutral_vessel_ruptures_after_real_wall_contact() -> void:
 	var toward_wall := -1.0 if _entry.y < WorldTopology.MODULE_SIZE else 1.0
 	var start := _point(0, toward_wall * 86.0)
