@@ -10,6 +10,19 @@ var _base: Quantity
 var _gain_per_tick: Quantity
 var _cap: Quantity
 var _end: End
+var _last_compressed: int = -1
+
+func armed_at(at: CombatInstant) -> bool:
+	return (_end == End.LIVE and at != null and _armed.order_against(at) in [
+		RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME])
+
+
+## Placement is tick-bound. Compression advances arming, preserving its
+## original expiry and the real elapsed waiting time after it actually arms.
+func compress_arming(tick: int) -> void:
+	if _end == End.LIVE and tick > _last_compressed and tick < _armed.tick and _armed.proof_snapshot().latest == 0.0:
+		_armed = CombatInstant.at_tick(_armed.tick - 1)
+		_last_compressed = tick
 
 var end_reason: End:
 	get: return _end
@@ -36,6 +49,13 @@ static func create(placed: CombatInstant, arm_delay: int, lifetime: int,
 ## The delivery owner submits the certified trigger instant. An armed mine
 ## has no extra minimum wait to reach a given charge.
 func detonate(at: CombatInstant) -> Quantity:
+	var charged := potency_at(at)
+	if charged != null:
+		_end = End.DETONATED
+	return charged
+
+
+func potency_at(at: CombatInstant) -> Quantity:
 	if (_end != End.LIVE or at == null
 			or _armed.order_against(at) not in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]
 			or at.order_against(_expiry) not in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]):
@@ -49,10 +69,7 @@ func detonate(at: CombatInstant) -> Quantity:
 	var room := _cap.subtract(_base)
 	if room == null:
 		return null
-	var charged := _cap if addition.compare(room) >= 0 else _base.add(addition)
-	if charged != null:
-		_end = End.DETONATED
-	return charged
+	return _cap if addition.compare(room) >= 0 else _base.add(addition)
 
 
 ## Run after delivery through the deadline, including a valid deadline trigger.

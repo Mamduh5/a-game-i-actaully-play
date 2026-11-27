@@ -24,18 +24,22 @@ class Frame:
 	var spawns: Array[Array] = []
 	var combat: Array[CombatKernel.WaveResult] = []
 	var terminal: CombatKernel.Terminal
+	var airborne: Dictionary[StringName, bool] = {}
+	var near_misses: Dictionary[StringName, bool] = {}
 
 var _kernel: CombatKernel
 var _random: RunRandom
 var _realms: Dictionary[StringName, WorldExploration] = {}
 var _enemies: Dictionary[StringName, WorldEnemy] = {}
-var _players: Dictionary[StringName, bool] = {}
+var _players: Dictionary[StringName, float] = {}
 var _sites: Dictionary[StringName, Schedule] = {}
 var _defeated_lives: Dictionary[StringName, int] = {}
+var _actor_mask := ACTORS
 var _frame: Frame
 var _decisions_opened := false
 var _tick: int
 var _fault: StringName
+var _storage_wait: bool
 var _terminal: CombatKernel.Terminal
 
 
@@ -55,16 +59,21 @@ func register_realm(exploration: WorldExploration) -> bool:
 	return true
 
 
-func track_player(id: StringName) -> bool:
-	if _kernel == null or _enemies.has(id) or _players.has(id) or _frame != null:
+func track_player(id: StringName, close_call_margin: float = 0.0) -> bool:
+	if (_kernel == null or _kernel.arena_started() or _enemies.has(id) or _players.has(id)
+			or _frame != null or not is_finite(close_call_margin) or close_call_margin < 0.0):
 		return false
 	var actor := _kernel.actor_snapshot(id)
 	if actor == null or actor.provenance != CombatOrigin.Provenance.SEAT or not actor.controller.is_empty():
 		return false
 	var realm: WorldExploration = _realms.get(actor.realm)
-	if realm == null or realm.geometry().circle_center(id, 0) == null:
+	if realm == null:
 		return false
-	_players[id] = true
+	var category := realm.geometry().circle_category(id, 0)
+	if category <= 0 or (category & WorldExploration.BLOCKER) != 0:
+		return false
+	_players[id] = close_call_margin
+	_actor_mask |= category
 	return true
 
 
@@ -75,7 +84,7 @@ func introduce_enemy(id: StringName, realm: StringName, rules: WorldEnemy.Rules,
 ## An authorized resurrection names the specific closed corpse. Retain
 ## faction, stable spawn identity and any old paid delivery.
 func reanimate(id: StringName, life: int, fraction: Quantity, recovery_ticks: int) -> bool:
-	if (_frame != null or not _fault.is_empty() or _tick == 0 or not _enemies.has(id)
+	if (_kernel == null or _kernel.arena_started() or _frame != null or not _fault.is_empty() or _tick == 0 or not _enemies.has(id)
 			or _defeated_lives.get(id, 0) != life or recovery_ticks <= 0
 			or recovery_ticks > RunAuthority.MAX_TICK - _tick):
 		return false
@@ -86,7 +95,8 @@ func reanimate(id: StringName, life: int, fraction: Quantity, recovery_ticks: in
 
 
 func schedule_spawn(site: SpawnSite) -> bool:
-	if (site == null or site.id.is_empty() or _sites.has(site.id) or not _realms.has(site.realm)
+	if (_kernel == null or _kernel.arena_started() or site == null or site.id.is_empty()
+			or _sites.has(site.id) or not _realms.has(site.realm)
 			or site.first_tick <= _tick or site.first_tick > RunAuthority.MAX_TICK or site.period <= 0
 			or site.limit <= 0 or site.rules == null or not site.rules.is_valid() or site.positions.is_empty()
 			or _frame != null or not _fault.is_empty()):
@@ -111,37 +121,48 @@ func schedule_spawn(site: SpawnSite) -> bool:
 
 ## A caller retains its open input cursor across a storage wait. Resume with
 ## the same tick to avoid redoing decisions, releases and spawn opportunities.
-func advance(tick: int, authority: RunAuthority = null) -> Frame:
-	if (_kernel == null or not _fault.is_empty() or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
-			or _terminal != CombatKernel.Terminal.ACTIVE
-			or (authority != null and not authority.can_open_earning_group())):
+func advance(tick: int, authority: RunAuthority = null, play: Callable = Callable(),
+		settled: Callable = Callable()) -> Frame:
+	_storage_wait = false
+	if (_kernel == null or _kernel.arena_started() or not _fault.is_empty() or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
+			or _terminal != CombatKernel.Terminal.ACTIVE):
+		return null
+	if authority != null and not authority.can_open_earning_group():
+		_storage_wait = true
 		return null
 	var now := CombatInstant.at_tick(tick)
 	if _frame == null:
 		_frame = Frame.new()
 		_frame.tick = tick
 	if not _decisions_opened:
-		if not _drain(now, authority, false):
+		if not _drain(now, authority, false, settled):
 			return null
 		if _frame.terminal != CombatKernel.Terminal.ACTIVE:
 			return _finish_frame(tick)
+		if play.is_valid() and not play.call():
+			_fault = &"player_turn"
+			return null
 		_spawn_due(tick)
 		var likeness := _subjects()
 		var ids := _sorted(_enemies.keys())
+		var due: Array[StringName] = []
 		for id: StringName in ids:
 			var place: WorldEnemy.Subject = likeness.get(id)
 			if place == null or not _enemies[id].decide(_kernel, _realms[place.realm], likeness, tick):
 				_fault = &"world_decision"
 				return null
-		likeness = _subjects()
-		for id: StringName in ids:
+			if _enemies[id].release_due(tick):
+				due.append(id)
+		if not due.is_empty():
+			likeness = _subjects()
+		for id: StringName in due:
 			var place: WorldEnemy.Subject = likeness.get(id)
-			if place == null or not _enemies[id].release(_realms[place.realm].geometry(),
-					likeness, tick, WorldExploration.BLOCKER, ACTORS):
+			if place == null or not _enemies[id].release(_kernel, _realms[place.realm].geometry(),
+					likeness, tick, WorldExploration.BLOCKER, _actor_mask, _frame.near_misses):
 				_fault = &"world_delivery"
 				return null
 		_decisions_opened = true
-	if not _drain(now, authority, true):
+	if not _drain(now, authority, true, settled):
 		return null
 	var expiry := _kernel.advance_survival(now)
 	if expiry.result == CombatKernel.Result.INTERRUPTED:
@@ -161,7 +182,7 @@ func _finish_frame(tick: int) -> Frame:
 	return result
 
 
-func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool) -> bool:
+func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settled: Callable) -> bool:
 	while true:
 		var due := _kernel.next_due()
 		if due == null:
@@ -183,14 +204,18 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool) -> boo
 				for hit: CombatKernel.Hit in closed.eliminations:
 					if _enemies.has(hit.target):
 						_defeated_lives[hit.target] = hit.target_life
-				if closed.terminal != CombatKernel.Terminal.ACTIVE:
-					_frame.terminal = closed.terminal
+				if settled.is_valid() and not settled.call(closed):
+					_fault = &"combat_observer"
+					return false
+				if _kernel.terminal != CombatKernel.Terminal.ACTIVE:
+					_frame.terminal = _kernel.terminal
 					return true
 			CombatKernel.Result.WAITING, CombatKernel.Result.IDLE:
 				return true
 			CombatKernel.Result.YIELDED:
 				continue
 			CombatKernel.Result.STORAGE_WAIT:
+				_storage_wait = true
 				return false
 			_:
 				_fault = closed.fault
@@ -202,9 +227,32 @@ func fault() -> StringName:
 	return _fault
 
 
+func waiting_for_storage() -> bool:
+	return _storage_wait
+
+
+## The player movement owner marks height during the open movement phase.
+func mark_airborne(id: StringName) -> bool:
+	if _frame == null or _decisions_opened or not _players.has(id):
+		return false
+	_frame.airborne[id] = true
+	return true
+
+
+func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
+	var result: Array[WorldEnemy.Threat] = []
+	for id: StringName in _sorted(_enemies.keys()):
+		var actor := _kernel.actor_vitals(id)
+		if actor != null and actor.realm == realm:
+			var threat := _enemies[id].threat()
+			if threat != null:
+				result.append(threat)
+	return result
+
+
 ## Host evidence image. A peer must receive a realm-filtered projection.
 func snapshot() -> Dictionary:
-	if _frame != null or not _fault.is_empty():
+	if _kernel == null or _kernel.arena_started() or _frame != null or not _fault.is_empty():
 		return {}
 	var actors: Dictionary[StringName, Array] = {}
 	for subject: WorldEnemy.Subject in _subjects().values():
@@ -245,11 +293,11 @@ func _spawn_due(tick: int) -> void:
 
 
 func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point) -> bool:
-	if (_kernel == null or id.is_empty() or _kernel.actor_snapshot(id) != null or rules == null
+	if (_kernel == null or _kernel.arena_started() or id.is_empty() or _kernel.actor_snapshot(id) != null or rules == null
 			or not rules.is_valid() or not _realms.has(realm) or _realms[realm].module_at(at).is_empty()):
 		return false
 	var geometry := _realms[realm].geometry()
-	var room := geometry.certify_circle_snapshot(realm, at, rules.radius, WorldExploration.BLOCKER | ACTORS)
+	var room := geometry.certify_circle_snapshot(realm, at, rules.radius, WorldExploration.BLOCKER | _actor_mask)
 	if room == null or not room.unresolved.is_empty():
 		return false
 	for contact: RealmGeometry.Contact in room.contacts:
@@ -267,6 +315,7 @@ func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: Real
 	actor.realm = realm
 	actor.life = 1
 	actor.max_hp = rules.hp
+	actor.displacement_resistance = rules.displacement_resistance
 	actor.hp = QuantityLayerLedger.Pool.new(rules.hp, QuantityErrorBounds.new())
 	if not _kernel.add_actor(actor):
 		geometry.remove_mutable(id, 0)
@@ -280,7 +329,7 @@ func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
 	var ids := _enemies.keys()
 	ids.append_array(_players.keys())
 	for id: StringName in _sorted(ids):
-		var actor := _kernel.actor_snapshot(id)
+		var actor := _kernel.actor_vitals(id)
 		if actor == null or not _realms.has(actor.realm):
 			continue
 		var at := _realms[actor.realm].geometry().circle_center(id, 0)
@@ -291,8 +340,10 @@ func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
 		subject.realm = actor.realm
 		subject.at = at
 		subject.life = actor.life
-		subject.hp = actor.hp.amount
-		subject.maximum = actor.max_hp
+		subject.hp = actor.hp
+		subject.maximum = actor.maximum
+		subject.airborne = _frame != null and _frame.airborne.has(id)
+		subject.close_call_margin = _players.get(id, 0.0)
 		subject.faction = _enemies[id].faction() if _enemies.has(id) else WorldEnemy.PARTY
 		result[id] = subject
 	return result

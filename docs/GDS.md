@@ -483,6 +483,10 @@ Life Harvest and Siphon Pulse may coexist and are absorbed under shortest-remain
 
 Primal Instinct and Close Call may both activate when their separate evasion conditions are satisfied. Knock-up, stun and airborne eligibility remain distinct. Using a Sword does not interrupt Vault-compatible movement; every ordinary weapon retains independent attack orientation.
 
+**C04 provisional Vault under OWNER-T04/O20.** Aim the pointer to set the Vault direction. The baseline commit moves up to 64 units with a 14-step travel window and a four-second base recovery. A sealed surface clips the path. Flights over explicitly low solids sample the same travel cadence as open ground and require a clear landing. If interrupted above a low solid, settle on the last clear point or the planned landing, provided the current sealed sweep still allows a clear pose. Tune the travel and recovery fields in StarterCombatRules after owner playtesting. [C04 evidence](records/C04.md#acrobat-vault-review-handoff)
+
+**C04 provisional Close Call under OWNER-T04/O20.** A genuine miss by an eligible circular strike on its intended Acrobat can refresh one three-second benefit when the body clears the strike by up to eight units. The rule requires the same life and realm visit and a clear eligible strike. The benefit raises movement and compatible weapon frequency by 20%. Tune the band and duration in StarterCombatRules after owner playtesting. [C04 evidence](records/C04.md#acrobat-close-call-review-handoff)
+
 ### H03. The Conductor - starter
 <a id="catalog-h03"></a>
 
@@ -491,6 +495,8 @@ Primal Instinct and Close Call may both activate when their separate evasion con
 **Manual: Harmonic Burst.** Converts available charges into additional linked attacks through authored eligibility. V39.20 preserves usability at zero charges; a zero-charge cast is not rejected solely for lacking optional charges. A valid cast that hits nothing still commits applicable cost/cooldown. PR09 supplies the provisional zero-charge effect. Remaining charge-generation, linked-delivery and consumption details retain their open or delegated status. [Provisional rules](#gds-rules)
 
 Resonance is hero-owned, separate from Architect Structural Resonance, Arcane Tether Resonant Current, and any similarly named effect. Legitimate rune, summon and Fusion interactions may participate when explicitly compatible, without creating artificial attack-source identities.
+
+**C02 provisional tuning under OWNER-T04/O20 and PR09.** A starter weapon hit on a life linked by the Conductor's most recent Burst earns one charge for that life. This requires a later resolved group and the Conductor's own weapon. A committed Burst spends the stored charges (maximum five), including on a miss. It links up to one plus the spent charges in distinct reachable hostiles, in nearest-first order. Each link uses 96 units of reach, 18 base magical damage and the cast's shared four-second cooldown. This gives a starter-accessible weapon and manual combination. Adjust the rule and coefficients in the starter combat delivery and rules resources after owner playtesting. [C02 evidence](records/C02.md)
 
 ### H04. The Chronomancer - unlockable
 <a id="catalog-h04"></a>
@@ -501,6 +507,12 @@ Resonance is hero-owned, separate from Architect Structural Resonance, Arcane Te
 
 **Discovery:** Temporal knowledge in the Inverted Archive, followed by permanent-currency unlock unless a specifically designated direct exception applies.
 
+**C03 provisional tuning under OWNER-T04/O13.** Time Fracture can be placed at a selected point within 180 units along an unobstructed path. The field has radius 48, lasts 90 ticks and has a 240-tick cooldown. Each tick of overlap advances an existing owned Arcane Sigil by one extra tick, up to its single activation. The reduced waiting time leaves the sigil fixed at its committed position. Adjust the Fracture fields in StarterCombatRules after owner playtesting. [C03 evidence](records/C03.md)
+
+**Temporal Echo under OWNER-T04/O14.** Each successful hostile primary weapon contact reserves one repetition centered on the struck shape before displacement, or on the bow projectile at contact. Use 25% of the committed base component with its original type, offense bonuses and penetration. Mitigate once against each enemy actually in the 12-unit footprint at delivery. Schedule 30 steps from the first whole tick at or after contact. Local Time Fracture advances the pending repetition by one additional step per tick of overlap. The timing and radius are adjustable in StarterCombatRules. Owner playtesting is pending. [C03 evidence](records/C03.md)
+
+**Owned Bleed under O13.** For each whole step the target's center stays in the field, advance both the caster's next pending Bleed tick and its expiry by one extra step if both deadlines are still in a later logical tick. Keep fractional phases, stack snapshots and the existing number of scheduled ticks. A legitimate new application can still refresh remaining lifetime under R01. [C03 evidence](records/C03.md)
+
 ### H05. The Gravity Weaver - unlockable
 <a id="catalog-h05"></a>
 
@@ -509,6 +521,8 @@ Resonance is hero-owned, separate from Architect Structural Resonance, Arcane Te
 **Manual: Singularity / Gravity Reversal.** Place a localized anomaly: attract compatible enemies and movable objects, then reverse into a magical burst and outward displacement wave. Actual movement can generate collisions and environmental reactions in both stages. Resistant targets can still take otherwise valid magical damage. Do not forcibly move teammates/protected NPCs or pull through solid/sealed boundaries.
 
 Force, Collision Burst, mines, Death Bloom grouping, piercing alignment and movable objects are intended synergies. No particular rune/weapon is mandatory. **Discovery:** a genuine displacement-and-collision mastery accomplishment; thresholds remain tunable.
+
+**C04 provisional Singularity tuning under OWNER-T04/O20.** Place the field up to 150 units away on a clear path. Within radius 64, attract each eligible creature by up to 16 base units. After 24 ticks, deal 22 base magical damage and push eligible creatures up to 14 base units outward. Gravitational Influence applies to both displacement distances. Each stage uses its own current contacts and resistance, and the recovery has a 420-tick base period. Tune these fields in StarterCombatRules after owner playtesting. The movable-object and discovery consumers remain in their respective integration scopes. [C04 evidence](records/C04.md#gravity-weaver-creature-review-handoff)
 
 ### H06. The Summoner - unlockable
 <a id="catalog-h06"></a>
@@ -527,6 +541,8 @@ Summon damage belongs to the player, and only explicitly compatible runes/powers
 **Manual: Crimson Offering / Crimson Empowerment.** Pay an explicit portion/amount of actual HP to gain temporary damage and compatible attack-frequency amplification. Empowerment strength uses actual HP paid at activation, subject to bounds. Later healing lowers Blood Pact's dynamic low-HP bonus but does not remove the committed empowerment. Barriers/mitigation cannot pay the sacrifice; it is not a hostile hit and does not activate Reprisal Pulse. Repeated use cannot create unlimited stacking. No automatic healing or lethal prevention.
 
 **Discovery:** accept and fulfill a qualifying HP-sacrifice covenant offered by the Nameless Stranger. Exact HP-cost formula, duration and cooldown are provisional, not the illustrative 80%-to-55% example.
+
+**C05 provisional Bloodbound tuning under OWNER-T04/O20.** Blood Pact rises linearly with missing actual HP, up to the 40% reference. Crimson Offering spends 25% of maximum HP. A surviving paid offer gives three seconds of weapon damage and automatic weapon frequency, with a 360-tick base recovery. The boost scales linearly from zero to 30% as actual payment rises from zero to 30 HP. Damage bonuses from Blood Pact and Empowerment add within one category. Read and round each bonus down to the nearest basis point at its applicable sampling boundary. Adjust the cost, coefficient, cap and timers in StarterCombatRules after owner playtesting. [C05 evidence](records/C05.md#bloodbound-starter-combat-review-handoff)
 
 ### H08. The Alchemist - unlockable
 <a id="catalog-h08"></a>
@@ -605,6 +621,8 @@ Neutral magical damage, no innate element/status, and zero base mana cost. Compa
 
 No innate force, status or penetration amplification. No artificial target-number limit within valid geometry. Movement stays unrestricted. **Discovery - Piercing Mastery:** hit multiple aligned enemies with one eligible piercing attack using previously available content such as Spectral Lance; then permanent-currency unlock.
 
+**C06 provisional thrust geometry under OWNER-T04/O26.** Use a forward capsule of full width 22 with its leading edge 125 units from the committed source. A solid or compatible shield contact at an equal position on the path wins the tie. All eligible targets before the obstruction share one delivery instant and one activation payment. An equipped Force Rune pushes along the committed thrust direction. The shape and timing live in the native weapon rules and await owner playtesting. [C06 evidence](records/C06.md#spear-review-handoff)
+
 ### W05. Warhammer - unlockable
 <a id="catalog-w05"></a>
 
@@ -618,6 +636,8 @@ Force can add compatible displacement; it does not erase stage identity. Ground 
 **Relentless Strikes / Continuous Alternating Strikes:** Each activation is one rapid physical strike, alternating left and right regardless of hits/misses. Each independently selects an eligible target and commits direction. A strike hits the first compatible enemy intersecting its narrow geometry.
 
 No simultaneous double-strike default, mandatory combo finisher, movement lock, innate Bleed, poison, knockback or random critical bonus. High-frequency legitimate hit synergies remain intended. Each attack is distinct for activation costs, but source identity remains the same weapon for Converging Strikes. **Discovery - Relentless Rhythm:** a required number of qualifying successful attacks within a defined window; exact threshold delegated.
+
+**C06 provisional dagger geometry under OWNER-T04 and O26.** Start with the left hand. Each paid activation uses a forward capsule of full width 12 whose axis is five units to the current hand's side of the committed heading. The leading edge is 50 units forward. The small lateral offset gives each hand a distinct path while allowing a centered target to receive either strike. The earliest eligible contact wins. Equal-time terrain or a compatible shield intercepts first, and exactly tied eligible targets use stable entity and shape order. A paid miss alternates hands. A missing target or unaffordable activation leaves the pending hand unchanged. The width and offset live in the native weapon rules and await owner playtesting. [C06 evidence](records/C06.md#twin-daggers-review-handoff)
 
 ### W07. Chakram - unlockable
 <a id="catalog-w07"></a>
@@ -640,6 +660,8 @@ Retraction respects mass/resistance/obstacles and does not permanently attach en
 
 Naturally penetrates compatible creatures, while solid obstacles/compatible shields obstruct. Per-target contact intervals govern repeated damage, not frames. Exiting/reentering cannot reset that interval. Beam activation rate, lifetime and tick interval are separate; generic attack speed does not inherently speed its ticks. No innate elemental status, force or defense penetration. **Discovery - Focused Energy:** restore the Silent Observatory's focusing mechanism.
 
+**C06 provisional beam timing and geometry under OWNER-T04 and O27.** Sample a settled 24-unit-wide forward capsule with its leading edge 300 units from the owner. A compatible obstruction wins a tie along the ray. Pay once on activation, then sample at activation and 15, 30 and 45 ticks later within the 60-tick lifetime. Each pulse uses the owner's current pose and the paid heading. Contact cadence and lifetime belong to each paid activation when faster recovery allows overlap. A committed ray continues from the owner's body in its realm while a teammate keeps the run active. Leaving the realm or losing that original life footprint ends the local ray. Adjust the authored beam timing after owner playtesting. [C06 record](records/C06.md#arcane-focus-review-handoff)
+
 ### 7.2 Weapon access, enhancement and transformation
 
 All six discoveries precede permanent-currency ownership unless an explicit direct-unlock exception is authored. They must be achievable without their own unlock and without mandatory challenge modifiers. Discoveries survive defeat; newly unlocked weapons become selectable next run.
@@ -657,6 +679,8 @@ Eligible successful hits apply capped stacks of physical damage over time. Repea
 
 Offense snapshots at application; live target defense/vulnerability affects ticks. Cadence continues through refresh. Default DoT ticks do not reapply Bleed or receive all direct-hit triggers. Exact per-stack potency, whether all stacks share one refreshed duration, snapshot replacement details and cap values are explicitly authored/tunable rather than inferred from "stacking."
 
+**Starter tuning under OWNER-T04 and PR10.** One owner can retain three stacks per target life. Each accepted stack snapshots three base physical damage and weapon offense bonuses. Hits refresh the shared 180-tick lifetime while preserving the 60-tick cadence and existing snapshots. Thunder Rupture spends all eligible stacks from the trigger owner for six base magical damage per stack on the struck target. These values make the immediate burst compete with future Bleed ticks. Adjust the starter combat rules after owner playtesting. [C02 evidence](records/C02.md)
+
 ### R02. Lightning - starter
 
 Eligible successful hits create chain lightning through a limited number of nearby valid enemies. The originally struck enemy receives the original attack's normal damage; separate electrical arcs deliver additional lightning damage to eligible nearby targets. Default reach and jump count are finite. A miss generates no hit-triggered chain, and a lone target does not guarantee a nearby chain victim.
@@ -666,6 +690,8 @@ Ownership follows the triggering player. Compatible powers may change jumps, tar
 ### R03. Force - starter
 
 Eligible hits add directional knockback according to actual attack geometry. Sword pushes by impact direction, Bow along projectile travel, Staff outward from its sigil center. Enemy-specific displacement resistance applies; bosses are not automatically immune. Preserve original attack damage. Compatible secondary attacks/physical objects may carry force when explicitly eligible. No movement means no displacement-dependent Blood Wake, Storm Relay or Collision Burst, even if the hit itself is valid.
+
+**C02 provisional starter tuning under OWNER-T04 (§8).** Sword and Staff push radially from the committed swing or sigil center. Bow uses its launch heading. Unresisted travel is 20 units. A target exactly at a radial center receives no directional motion. Each eligible primary weapon hit can send one 10-damage magical arc to a distinct nearby hostile, with 64 units of reach and a clear path. Storm Relay uses the same targeting rule from the actual displaced position. The two arcs may reach the same secondary. These settings keep ordinary weapon damage intact and make clipping and resistance observable. Adjust reach, distance and potency in the starter combat rules after owner playtesting. [C02 evidence](records/C02.md)
 
 ### R04. Flame - unlockable
 
@@ -704,6 +730,8 @@ A qualifying lightning hit against an already Bleeding target consumes its eligi
 #### RP02. Bleed + Force - Blood Wake
 
 Qualifying actual displacement of an already Bleeding enemy leaves a short-lived damaging trail along its real movement path. Existing Bleed remains intact. Enemies must intersect the trail to take damage; no displacement creates no trail. Originating Force application alone is insufficient against an immovable target. Trail width, duration, damage cadence and secondary eligibility are authored.
+
+**Starter tuning under OWNER-T04 (§8).** Blood Wake samples the capsule swept by the displaced center with a five-unit radius. The trail deals four base physical damage to each intersecting hostile once per pulse at 15, 30 and 45 ticks after displacement. The original enemy can take a pulse while it overlaps. This gives other enemies time to enter or leave. Adjust the four Wake fields in the starter combat rules after owner playtesting. [C02 evidence](records/C02.md)
 
 #### RP03. Lightning + Force - Storm Relay
 
@@ -786,6 +814,8 @@ Razor Momentum is source-specific; Battle Tempo is shared offensive momentum. Bo
 
 Prediction/guidance apply only through explicitly compatible additions. Multi-dart hits and multiple familiars remain one Sketch Familiar source for distinct-source checks.
 
+**C03 provisional tuning under OWNER-T04 (§9).** The base familiar follows a point 16 units to its owner's left at up to three units per tick, pausing when that step crosses a blocker. It has no separate HP pool. Once per 60 ticks it can fire at a known eligible enemy within 240 units. A dart travels 12 units per tick with a one-unit collision radius. Its base physical damage increases from eight to ten at rank 2 and twelve at rank 4. Twin Quill fires three degrees to either side of direct aim. Piercing Quill can reach two distinct enemy lives per dart. These settings expose spread, penetration and cover at starter encounter distances. Adjust in SketchFamiliar after owner playtesting. [C03 evidence](records/C03.md)
+
 <a id="evolution-e02a"></a>
 **E02A - Margin Hunter. Recipe: Sketch Familiar 5 + Sharpsight.** One tactical companion autonomously seeks advantageous off-axis/flanking positions and fires precision volleys using compatible predictive aiming. Physical, non-homing projectiles remain subject to cover and evasion. No automatic teleportation, wall penetration or guaranteed hits. Retain Twin Quill/Piercing Quill where compatible.
 
@@ -807,6 +837,8 @@ Prediction/guidance apply only through explicitly compatible additions. Multi-da
 
 Waiting for charge is not a new minimum activation delay. Each mine uses its own charge at detonation and is consumed once. Source ownership survives legitimate mine-generated reactions.
 
+**C03 provisional tuning under OWNER-T04 (§9, O13).** Place mines every 90 ticks, with up to four active. Each lasts 150 ticks and arms after 12. The trigger radius is 12 units and the blast radius is 36. Base magical damage increases from 16 to 20 at rank 2 and 24 at rank 4. Twin Runes first tries positions 16 units on either side of the owner and checks alternative clear positions if needed. Pressure Charge adds one damage per completed armed tick, capped at twice base. Time Fracture accelerates owned mine arming inside the field. Charge then accumulates with elapsed combat time. These values expose distinct placement and waiting outcomes in a short encounter. Adjust in RunicMines after owner playtesting. [C03 evidence](records/C03.md)
+
 <a id="evolution-e03a"></a>
 **E03A - Runic Web. Recipe: Runic Mine 5 + Death Bloom.** Nearby active mines form visible eligible connections. One triggered mine propagates ignition through connected armed mines, each exploding at its actual location and consuming itself. A network blast can hit nothing if enemies are absent. Death Bloom separately responds to valid kills. Each mine's Pressure Charge is preserved; no mine repeats its own explosion in the same lifecycle.
 
@@ -827,6 +859,8 @@ Waiting for charge is not a new minimum activation delay. Each mine uses its own
 | 5 - Ascending Pierce | Each successful penetration amplifies damage to subsequent enemies up to a cap; tracked per spear, starting anew on launch. |
 
 The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. It never retroactively amplifies targets already hit. Guiding effects can explicitly change an otherwise fixed trajectory, with geometry still real.
+
+**C03 provisional tuning under OWNER-T04 (§9).** The lance travels 15 units per tick for up to 270 units and can launch every 72 ticks. Its radius increases from two to six units at rank 3. Base magical damage is 12, increasing to 16 at rank 2 and 20 at rank 4. Ascending Pierce adds 25% of base per prior successful penetration on the current spear, up to twice base. These settings allow an off-axis enemy to distinguish Crescent Lance from the narrow projectile. Adjust range, sweep and rank values in SpectralLance and review the amplification calculation in CombatKernel after owner playtesting. [C03 evidence](records/C03.md)
 
 <a id="evolution-e04a"></a>
 **E04A - Sunderline. Recipe: Spectral Lance 5 + Fracture.** Leave a temporary magical damaging fissure along where the spear actually traveled, not an infinite line toward a target. Enemies intersecting it take scheduled eligible damage. Compatible fissure hits can apply Fracture. Preserve piercing, Crescent Lance and compatible Ascending Pierce behavior; exact path-segment snapshot/amplification transfer to the fissure remains source-defined.
@@ -1035,6 +1069,8 @@ An invalid endpoint may be replaced by a nearby eligible enemy or valid stationa
 | 3 - Elastic Conduit | Increase maximum link length and width within authored bounds. |
 | 4 | Further compatible scaling. |
 | 5 - Resonant Current | Consecutive successful contact intervals against the same enemy increase link damage to that enemy, capped; losing continuous contact resets its amplification. |
+
+**C03 provisional tuning under OWNER-T04 (§9).** A personal tether lasts 90 ticks, pulses every 15 and can start again after 120. Search within 240 units for the first endpoint. The second can be within 100 units of the first, increasing to 150 at rank 3. Full width increases from four to twelve. A lone enemy can link to a stationary anchor 32 units away. Allow one replacement during the original lifetime. Base magical damage is eight, rising to twelve at rank 2 and sixteen at rank 4. Resonant Current adds 25% per consecutive successful interval for that target life, up to twice base. A missed interval starts its next contact at base. Adjust the values in ArcaneTether and the per-target calculation in CombatKernel after owner playtesting. [C03 evidence](records/C03.md)
 
 <a id="evolution-e14a"></a>
 **E14A - Triune Circuit. Recipe: Arcane Tether 5 + Spatial Reach.** Three endpoints form pairwise links; stationary anchors fill missing enemies. The enclosed interior does not inherently damage. Links share applicable per-target intervals, avoiding damage multiplied merely by multiple overlapping links. All original reconnection/lifetime restrictions remain.
@@ -1951,6 +1987,8 @@ Reward genuine accomplishments, not survival time alone. Ordinary enemies offer 
 
 No repeated-Hunter XP/currency penalty, no elapsed-time reward multiplier, no automatic time-based currency generation. A highly accomplished failed endurance run may legitimately earn more retained currency than a brief victory. The successful equivalent additionally receives its victory reward. One-time discoveries/achievements cannot be farmed as repeatable payouts. Fresh spawned enemies differ from repeated resurrection of the same entitlement.
 
+**WP23 starter ordinary earnings under OWNER-T04 and PR05.** An ordinary starter enemy placement can author a whole-unit common-currency reward. For this encounter, use its occupied circle as the footprint and sample it after player movement and again when a qualifying elimination settles. A player-owned hostile elimination opens the local payout for eligible PR05 seats, including a nearby seat that dealt zero damage. An independent faction elimination leaves the original entitlement unclaimed. Reward amounts are set by the encounter composition and await owner playtesting. Scheduled populations and mixed-source reward policies retain their own authoring scope. [WP23 evidence](records/WP23.md#gameplay-earnings-review-handoff)
+
 ### 20.3 Discovery then ownership
 
 Heroes, weapons, expanded runes and the six expanded acquired powers follow approved discovery accomplishments followed by permanent-currency purchase, with explicitly designated direct-unlock exceptions. Discovery and partial persistent quest progress survive defeat where eligible. Ownership is permanent; actual run acquisition/ranks reset. No circular unlock dependency or mandatory challenge-exclusive gameplay item. Recipes, powers and currencies do not unlock merely because a teammate knows them.
@@ -1985,6 +2023,8 @@ The first twelve power designs are the initial catalog, but not all were explici
 Meaningful but bounded account advantages, with **15-25% per supported statistic** as an illustrative initial range, not a universal mandated cap of exactly 25%. Supported branches: maximum HP, base damage, physical defense, magical defense, movement, automatic attack frequency and manual cooldown recovery. They do not increase rune slots, acquired-power slots or maximum power rank, bypass recipe requirements or alter Hunter reward entitlement.
 
 Each branch has finite ranks, progressively higher fixed prices and consistent incremental benefit within that branch. Earlier ranks use common currency; selected later ranks may use rare currency. Specific rank counts/price tables are tuning. Previous ranks prerequisite later ones, but independent branches have no mandatory global order. No automatic respec/refund or wealth-based dynamic pricing. Upgrades persist, apply consistently across heroes and never cause enemies to scale against the account.
+
+Prepared base damage and automatic frequency apply to the committed impacts and activation periods of the base Sketch Familiar, Runic Mines, Spectral Lance and Arcane Tether. The mine's base increase enters its existing twice-base damage cap. Arming, elapsed pressure, projectile flight and link pulse and lifetime clocks keep their authored rates. Manual recovery remains a separate prepared statistic. [WP21 evidence](records/WP21.md#independent-power-stats-review-handoff)
 
 ### 20.5 Achievements and mastery
 

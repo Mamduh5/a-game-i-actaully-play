@@ -8,44 +8,54 @@ const Admission := RunAuthority.Admission
 class TravelAuthority extends RunAuthority:
 	var party: RunParty
 	var activity: WorldActivity
+	var world_frame: WorldActivity.Frame
 	var closed_party := false
+	var interactions: Array[RunIntent] = []
 
 	func _supports_action(action: StringName) -> bool:
 		return action in [PlayerCommand.INTERACT, PlayerCommand.MOVE_TO]
 
 	func _resolve_tick(tick: int, accepted: Array[RunIntent], _streams: RunRandom) -> Array[Dictionary]:
+		interactions.clear()
 		for intent: RunIntent in accepted:
 			if intent.action == PlayerCommand.MOVE_TO:
 				party.apply_input(intent.seat_id, intent.command)
+			elif intent.action == PlayerCommand.INTERACT:
+				interactions.append(intent)
 		for seat: StringName in party.initialized_seats():
 			party.step_movement(seat, 6000.0, 1.0 / 60.0)
-		closed_party = (activity == null or activity.advance(tick) != null) and party.close_tick(tick)
+		world_frame = activity.advance(tick) if activity != null else null
+		closed_party = (activity == null or world_frame != null) and party.close_tick(tick)
 		return []
 
 class Route:
 	const Seed := 2507
-	var outer := WorldExploration.create(WorldTopology.generate(Seed), [Host, Guest])
+	var outer: WorldExploration
 	var inner: WorldExploration
 	var kernel := CombatKernel.new()
 	var setup := RunSetup.new()
 	var party: RunParty
 	var authority := TravelAuthority.new()
 	var passages: RunRealmPassages
-	var handle := outer.module_center(WorldTopology.ANCHORS[0])
+	var handle: RealmSweep.Point
 	var sequence: int
+	var seed: int
 
-	func _init(realm: StringName) -> void:
-		inner = WorldExploration.create(WorldTopology.generate_optional(Seed, realm), [Host, Guest])
+	func _init(realm: StringName, world_seed: int = Seed) -> void:
+		seed = world_seed
+		outer = WorldExploration.create(WorldTopology.generate(seed), [Host, Guest])
+		inner = WorldExploration.create(WorldTopology.generate_optional(seed, realm), [Host, Guest])
+		handle = outer.module_center(WorldTopology.ANCHORS[0])
 
-	func begin() -> bool:
+	func begin(catalog: StringName = &"starter") -> bool:
 		setup.run_id = &"passage-test"
 		setup.authority_id = Host
 		setup.initial_realms = {Host: Source, Guest: Source}
 		setup.epoch = 1
-		setup.seed = Seed
+		setup.seed = seed
 		setup.role = RunSetup.Role.HOST
 		setup.rules_revision = &"V42.6/R1"
-		setup.catalog_revision = &"starter"
+		setup.catalog_revision = catalog
 		setup.challenge_id = &"normal"
 		var realms: Dictionary[StringName, RealmGeometry] = {
 			Source: outer.geometry(), inner.geometry().realm_id: inner.geometry(),
@@ -130,6 +140,104 @@ class Route:
 
 	static func offset(center: RealmSweep.Point, x: float, y: float) -> RealmSweep.Point:
 		return RealmSweep.Point.new(center.x + x, center.y + y)
+
+
+func test_native_click_closes_with_equal_sequence_movement_and_enters_only_its_seat() -> void:
+	var realm := WorldTopology.OPTIONAL_REALMS[0]
+	var route := Route.new(realm)
+	assert_true(route.begin())
+	var bridge := HostMovementBridge.new(route.authority)
+	assert_true(bridge.bind(1, 10, 1, route.setup.run_id, 1, Source, Guest, 1))
+	var click := _native_click(route.handle, 10, 1, 1)
+	var step := Route.offset(route.handle, 5, -8)
+	var move := _native_move(step, 10, 1, 1)
+	assert_eq(bridge.submit_interaction(click), Admission.QUEUED)
+	assert_eq(bridge.submit_interaction(click), Admission.DUPLICATE)
+	assert_eq(bridge.submit(route.authority, move), Admission.QUEUED)
+	assert_true(route.authority.close_tick())
+	assert_true(route.authority.closed_party)
+	var receipts: Array = route.authority.closed_result()["accepted"]
+	assert_eq(receipts.size(), 2)
+	assert_false(receipts[0].has("reliable"))
+	assert_true(receipts[1]["reliable"])
+	assert_eq(bridge.submit_interaction(click), Admission.STALE_SEQUENCE)
+	assert_eq(route.authority.checkpoint()["sequences"][Guest], 1)
+	assert_eq(route.party.view(Guest, CombatInstant.at_tick(1)).position.x, step.x)
+	assert_true(route.passages.interact(route.authority.interactions[0]))
+	assert_false(route.passages.interact(route.authority.interactions[0]))
+	assert_eq(route.party.view(Host, CombatInstant.at_tick(1)).realm, Source)
+	assert_eq(route.party.view(Guest, CombatInstant.at_tick(1)).realm, realm)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, 2)), Admission.WRONG_REALM)
+	assert_eq(bridge.submit(route.authority, _native_move(step, 10, 1, 2)), Admission.WRONG_REALM)
+	assert_true(bridge.bind(1, 10, 1, route.setup.run_id, 1, realm, Guest, 2))
+	assert_ne(bridge.submit_interaction(_native_click(route.handle, 10, 1, 2)), Admission.QUEUED)
+	assert_eq(bridge.submit(route.authority, _native_move(step, 10, 1, 2)), Admission.WRONG_REALM)
+
+
+func test_rebinding_or_detaching_retires_pending_reliable_clicks_and_preserves_movement_frontier() -> void:
+	var route := Route.new(WorldTopology.OPTIONAL_REALMS[0])
+	assert_true(route.begin())
+	var bridge := HostMovementBridge.new(route.authority)
+	assert_true(bridge.bind(1, 10, 1, route.setup.run_id, 1, Source, Guest, 1))
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, 70)), Admission.QUEUED)
+	assert_eq(bridge.submit(route.authority, _native_move(route.handle, 10, 1, 2)), Admission.QUEUED)
+	assert_true(route.authority.close_tick())
+	assert_eq(route.authority.interactions.size(), 1)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, 71)), Admission.QUEUED)
+	assert_true(bridge.bind(1, 11, 1, route.setup.run_id, 1, Source, Guest, 2))
+	bridge.unbind(1, 10, 1)
+	assert_ne(bridge.submit_interaction(_native_click(route.handle, 10, 1, 72)), Admission.QUEUED)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 11, 2, 1)), Admission.QUEUED)
+	assert_eq(bridge.submit(route.authority, _native_move(route.handle, 11, 2, 2)), Admission.STALE_SEQUENCE)
+	assert_true(route.authority.close_tick())
+	assert_eq(route.authority.interactions.size(), 1)
+	assert_eq(route.authority.interactions[0].sequence, 1)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 11, 2, 2)), Admission.QUEUED)
+	bridge.unbind(1, 11, 1)
+	assert_true(route.authority.close_tick())
+	assert_true(route.authority.interactions.is_empty())
+	assert_eq(route.authority.checkpoint()["sequences"][Guest], 2)
+
+
+func test_reliable_and_sequenced_inputs_share_the_open_seat_quota() -> void:
+	var route := Route.new(WorldTopology.OPTIONAL_REALMS[0])
+	assert_true(route.begin())
+	var bridge := HostMovementBridge.new(route.authority)
+	assert_true(bridge.bind(1, 10, 1, route.setup.run_id, 1, Source, Guest, 1))
+	assert_eq(bridge.submit(route.authority, _native_move(route.handle, 10, 1, 1)), Admission.QUEUED)
+	var limit := RunAuthority.MAX_OPEN_INTENTS_PER_SEAT
+	for sequence: int in range(1, limit):
+		assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, sequence)), Admission.QUEUED)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, limit)), Admission.QUEUE_FULL)
+	assert_true(route.authority.close_tick())
+	assert_eq(route.authority.closed_result()["overflowed"], [Guest])
+	assert_true(route.authority.closed_result()["accepted"].is_empty())
+	assert_eq(route.authority.checkpoint()["sequences"][Guest], 0)
+	assert_eq(bridge.submit(route.authority, _native_move(route.handle, 10, 1, 2)), Admission.QUEUED)
+	assert_eq(bridge.submit_interaction(_native_click(route.handle, 10, 1, limit + 1)), Admission.QUEUED)
+
+
+static func _native_click(at: RealmSweep.Point, connection: int, baseline: int, sequence: int) -> NativeSessionHost.Command:
+	var click := PlayerCommand.new(PlayerCommand.INTERACT, at.x, at.y)
+	return _native_packet(ReplicationMessage.Kind.INTERACTION, RealmInteractionFrame.pack(1, baseline, click),
+		connection, sequence)
+
+
+static func _native_move(at: RealmSweep.Point, connection: int, baseline: int, sequence: int) -> NativeSessionHost.Command:
+	var move := PlayerCommand.new(PlayerCommand.MOVE_TO, at.x, at.y)
+	return _native_packet(ReplicationMessage.Kind.MOVEMENT, MovementFrame.pack(1, baseline, sequence, move),
+		connection, sequence)
+
+
+static func _native_packet(kind: ReplicationMessage.Kind, payload: PackedByteArray, connection: int,
+		sequence: int) -> NativeSessionHost.Command:
+	var lane := ReplicationMessage.transport_kind(kind)
+	var result := NativeSessionHost.Command.new()
+	result.connection = connection
+	result.seat = 1
+	result.frame = NativeSessionFrame.read(NativeSessionFrame.pack(lane, 1, sequence,
+		ReplicationMessage.pack(kind, payload)), NativeSessionFrame.channel(lane))
+	return result
 
 
 func test_each_optional_realm_has_an_intentional_round_trip_and_keeps_party_clock() -> void:
@@ -317,10 +425,24 @@ func test_pr11_preserves_occupied_trials_and_allows_exit_after_the_collapse_boun
 	var host_enter := route.input(Host, PlayerCommand.INTERACT, route.handle)
 	assert_true(route.submit(host_enter))
 	assert_true(route.passages.interact(host_enter))
+	assert_false(resettable.start(Guest, before))
+	while route.authority.next_tick() <= before.tick:
+		if not route.authority.close_tick() or not route.authority.closed_party:
+			fail_test("Party and authority must reach the last pre-Collapse boundary together")
+			return
 	assert_true(resettable.start(Guest, before))
 	assert_true(completed.start(Host, before))
-	assert_true(completed.complete(collapse))
 	assert_true(persistent.start(Host, before))
+	assert_false(completed.complete(collapse))
+	assert_eq(dormant.observe(collapse), RunRealmTrial.Observation.INVALID)
+	assert_true(route.authority.close_tick())
+	assert_true(route.authority.closed_party)
+	assert_eq(route.party.closed_tick, collapse.tick)
+	assert_false(completed.complete(before))
+	assert_eq(dormant.observe(before), RunRealmTrial.Observation.INVALID)
+	assert_eq(dormant.observe(collapse), RunRealmTrial.Observation.RETAINED)
+	assert_true(completed.complete(collapse))
+	assert_false(dormant.start(Host, before))
 	assert_false(dormant.start(Host, collapse))
 	assert_eq(resettable.observe(collapse), RunRealmTrial.Observation.RETAINED)
 	var exit := route.inner.module_center(WorldTopology.RETURN_EXIT)
@@ -328,14 +450,14 @@ func test_pr11_preserves_occupied_trials_and_allows_exit_after_the_collapse_boun
 	var guest_exit := route.input(Guest, PlayerCommand.INTERACT, exit)
 	assert_true(route.submit(guest_exit))
 	assert_true(route.passages.interact(guest_exit))
-	var one_remains := collapse.after_ticks(1)
+	var one_remains := CombatInstant.at_tick(route.party.closed_tick)
 	assert_eq(resettable.observe(one_remains), RunRealmTrial.Observation.RETAINED)
 	assert_eq(resettable.phase, RunRealmTrial.Phase.ACTIVE)
 	assert_true(route.walk_to_exit(Host))
 	var host_exit := route.input(Host, PlayerCommand.INTERACT, exit)
 	assert_true(route.submit(host_exit))
 	assert_true(route.passages.interact(host_exit))
-	var empty := one_remains.after_ticks(1)
+	var empty := CombatInstant.at_tick(route.party.closed_tick)
 	assert_eq(resettable.observe(empty), RunRealmTrial.Observation.RESET)
 	assert_eq(resettable.phase, RunRealmTrial.Phase.DORMANT)
 	assert_eq(resettable.observe(empty), RunRealmTrial.Observation.RETAINED)
@@ -359,6 +481,7 @@ func test_first_entry_and_return_observe_the_same_already_active_optional_world(
 	resident.faction = &"archive"
 	resident.family = &"fixture"
 	resident.hp = Quantity.from_count(40)
+	resident.displacement_resistance = 0.75
 	resident.damage = Quantity.from_count(1)
 	resident.radius = 4.0
 	resident.sight = 20.0
@@ -375,9 +498,11 @@ func test_first_entry_and_return_observe_the_same_already_active_optional_world(
 	site.period = 3
 	site.limit = 1
 	assert_true(activity.schedule_spawn(site))
+	resident.displacement_resistance = 0.0
 	assert_true(route.authority.close_tick())
 	assert_true(route.authority.closed_party)
 	var id := &"spawn/7:archive/1"
+	assert_eq(route.kernel.actor_snapshot(id).displacement_resistance, 0.75)
 	var active: Array = activity.snapshot().actors[id]
 	assert_eq(route.inner.view(Guest).visible, [])
 	var enter := route.input(Guest, PlayerCommand.INTERACT, route.handle)
@@ -397,3 +522,108 @@ func test_first_entry_and_return_observe_the_same_already_active_optional_world(
 	assert_eq(resumed.actors[Guest][0], &"inverted_archive")
 	assert_eq(resumed.rng[&"world-spawn/archive"][1], 1)
 	assert_eq(resumed.tick, route.authority.next_tick() - 1)
+
+
+func test_committed_realm_effect_settles_after_the_last_viewer_departs() -> void:
+	var realm := &"silent_garden"
+	var target := &"resident"
+	var family := &"fixture/delayed-ground-hit"
+	var bleed_family := &"R01.bleed"
+	var reference: Array = []
+	for departs: bool in [false, true]:
+		var route := Route.new(realm)
+		assert_true(route.begin())
+		var activity := WorldActivity.new(route.kernel, Route.Seed)
+		assert_true(activity.register_realm(route.outer))
+		assert_true(activity.register_realm(route.inner))
+		assert_true(activity.track_player(Host))
+		assert_true(activity.track_player(Guest))
+		route.authority.activity = activity
+		var entry := route.input(Guest, PlayerCommand.INTERACT, route.handle)
+		assert_true(route.submit(entry))
+		assert_true(route.passages.interact(entry))
+		assert_true(route.walk_to_exit(Guest))
+		var exit := route.inner.module_center(WorldTopology.RETURN_EXIT)
+		var impact := Route.offset(exit, 16.0, 0.0)
+		var resident := WorldEnemy.Rules.new()
+		resident.faction = &"garden"
+		resident.family = &"fixture"
+		resident.hp = Quantity.from_count(20)
+		resident.damage = Quantity.from_count(1)
+		resident.radius = 4.0
+		resident.sight = 20.0
+		resident.attack_range = 4.0
+		resident.attack_radius = 4.0
+		resident.windup_ticks = 1
+		resident.recovery_ticks = 1
+		assert_true(activity.introduce_enemy(target, realm, resident, impact))
+		var committed := route.authority.next_tick()
+		var due := committed + 3
+		var bleed_due := committed + 4
+		var action := CombatAction.new()
+		action.source = Guest
+		action.source_life = 1
+		action.family = family
+		action.origin = CombatOrigin.new()
+		action.origin.owner = Guest
+		action.origin.activation = 1
+		action.origin.committed_at = CombatInstant.at_tick(committed)
+		var damage := CombatAction.Component.new()
+		damage.base = Quantity.from_count(4)
+		action.components = [damage]
+		var delivery := CombatDelivery.activate(route.kernel, action, realm)
+		assert_not_null(delivery)
+		var coverage := route.inner.geometry().certify_circle_snapshot(realm, impact, 0.0, WorldActivity.ACTORS)
+		assert_eq(coverage.contacts.size(), 1)
+		assert_eq(delivery.admit(due, coverage.contacts[0], 1, true), CombatDelivery.Result.ADMITTED)
+		assert_true(delivery.finish())
+
+		var immediate := action.copy()
+		immediate.family = &"fixture/bleed-application"
+		immediate.origin.activation = 2
+		immediate.components[0].base = Quantity.from_count(1)
+		var bleed := CombatBleedLedger.Application.new()
+		bleed.offense = CombatAction.Component.new()
+		bleed.offense.base = Quantity.from_count(2)
+		bleed.duration = 5
+		bleed.period = 4
+		bleed.capacity = 1
+		immediate.bleed = bleed
+		var application := CombatDelivery.activate(route.kernel, immediate, realm)
+		assert_not_null(application)
+		assert_eq(application.admit(committed, coverage.contacts[0], 1, true), CombatDelivery.Result.ADMITTED)
+		assert_true(application.finish())
+		assert_true(route.authority.close_tick())
+		assert_eq(route.kernel.actor_snapshot(target).hp.amount.native_at_scale(0), 19)
+
+		if departs:
+			var leave := route.input(Guest, PlayerCommand.INTERACT, exit)
+			assert_true(route.submit(leave))
+			assert_true(route.passages.interact(leave))
+		else:
+			assert_true(route.authority.close_tick())
+		assert_eq(route.inner.view(Guest).visible.is_empty(), departs)
+		assert_true(route.inner.view(Host).visible.is_empty())
+		var posted: Array = []
+		var expected_hp := {due: 15, bleed_due: 13}
+		for tick: int in range(committed + 2, bleed_due + 1):
+			assert_true(route.authority.close_tick())
+			assert_true(route.authority.closed_party)
+			var state := route.kernel.actor_snapshot(target)
+			assert_eq(state.hp.amount.native_at_scale(0), expected_hp.get(tick, 19))
+			for wave: CombatKernel.WaveResult in route.authority.world_frame.combat:
+				for hit: CombatKernel.Hit in wave.hits:
+					posted.append([tick, hit.family, hit.target, hit.origin.owner, hit.origin.provenance])
+		assert_eq(posted, [
+			[due, family, target, Guest, CombatOrigin.Provenance.SEAT],
+			[bleed_due, bleed_family, target, Guest, CombatOrigin.Provenance.SEAT],
+		])
+		var closed: Array = activity.snapshot().actors[target]
+		if departs:
+			var reenter := route.input(Guest, PlayerCommand.INTERACT, route.handle)
+			assert_true(route.submit(reenter))
+			assert_true(route.passages.interact(reenter))
+			assert_eq(activity.snapshot().actors[target], closed)
+			assert_eq(closed, reference)
+		else:
+			reference = closed

@@ -114,7 +114,7 @@ func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmS
 
 
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
-		phase: int = 0) -> Result:
+		phase: int = 0, position: RealmSweep.Point = null) -> Result:
 	if _commitment.is_empty():
 		return Result.CLOSED
 	if contact == null or contact.entity.is_empty() or target_life <= 0 or phase < 0 or _next_part == Quantity.INT_MAX:
@@ -137,7 +137,7 @@ func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, ho
 			match ready.order_against(due):
 				RealmCircleTime.Order.AFTER: return Result.CADENCE
 				RealmCircleTime.Order.UNRESOLVED: return Result.UNRESOLVED
-	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life, hostile):
+	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life, hostile, position):
 		CombatRootQueue.Result.ACCEPTED:
 			_next_part += 1
 			_last_contact[key] = due
@@ -152,6 +152,18 @@ func finish() -> bool:
 	if _commitment.is_empty() or not _kernel.finish_delivery(_commitment):
 		return false
 	_commitment = ""
+	return true
+
+
+func bind_mine(charge: CombatMineCharge, center: RealmSweep.Point, trigger_radius: float, blast_radius: float,
+		targets: int) -> bool:
+	return _kernel.bind_mine(_commitment, charge, center, trigger_radius, blast_radius, targets)
+
+
+func offer_mine_entry(tick: int, contact: RealmGeometry.Contact) -> bool:
+	if _next_part == Quantity.INT_MAX or not _kernel.offer_mine_entry(_commitment, _next_part, tick, contact):
+		return false
+	_next_part += 1
 	return true
 
 
@@ -177,3 +189,22 @@ static func _contact_order(left: RealmGeometry.Contact, right: RealmGeometry.Con
 	if left.shape != right.shape:
 		return RealmCircleTime.Order.BEFORE if left.shape < right.shape else RealmCircleTime.Order.AFTER
 	return RealmCircleTime.Order.SAME
+
+
+static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry, origin: RealmSweep.Point, reach: float,
+		candidates: Array[PlayerTargeting.Candidate]) -> RealmSweep.Point:
+	var visible: Array[PlayerTargeting.Candidate] = []
+	for entry: PlayerTargeting.Candidate in candidates:
+		if entry == null or entry.kind != PlayerTargeting.Kind.HOSTILE or not entry.known or not entry.compatible:
+			continue
+		var actor := kernel.actor_snapshot(entry.id)
+		if actor == null or actor.realm != geometry.realm_id or not actor.is_alive():
+			continue
+		var settled := PlayerTargeting.Candidate.new()
+		settled.id = entry.id
+		settled.position = geometry.circle_center(entry.id, 0)
+		settled.known = true
+		settled.compatible = true
+		visible.append(settled)
+	var id := PlayerTargeting.new().attack_target(origin, reach, visible)
+	return geometry.circle_center(id, 0) if not id.is_empty() else null

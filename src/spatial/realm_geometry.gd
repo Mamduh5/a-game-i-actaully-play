@@ -22,6 +22,7 @@ class SweepCandidates:
 	var revision: int
 	var contacts: Array[Contact] = []
 	var unresolved: Array[Contact] = []
+	var blocker: Contact
 
 class Displacement:
 	var start: RealmSweep.Point
@@ -36,6 +37,7 @@ var revision: int:
 
 var _index: RealmSpatialIndex
 var _shapes: Dictionary[StringName, Shape] = {}
+var _circle_slots: Dictionary[StringName, Array] = {}
 var _revision := 0
 var _category_revisions: Dictionary[int, int] = {}
 
@@ -50,6 +52,7 @@ func fork() -> RealmGeometry:
 	draft._index = _index.fork()
 	draft._revision = _revision
 	draft._category_revisions = _category_revisions.duplicate()
+	draft._circle_slots = _circle_slots.duplicate(true)
 	for key: StringName in _shapes:
 		var original := _shapes[key]
 		var shape := Shape.new()
@@ -67,6 +70,7 @@ func fork() -> RealmGeometry:
 func adopt(draft: RealmGeometry) -> void:
 	_index = draft._index
 	_shapes = draft._shapes
+	_circle_slots = draft._circle_slots
 	_revision = draft._revision
 	_category_revisions = draft._category_revisions
 
@@ -95,6 +99,8 @@ func add_circle(entity: StringName, slot: int, center: RealmSweep.Point, radius:
 	shape.center = RealmSweep.Point.new(center.x, center.y)
 	shape.radius = radius
 	shape.category = category
+	var slots: Array = _circle_slots.get_or_add(entity, [])
+	slots.append(slot)
 	_shapes[RealmSpatialIndex.shape_key(entity, slot)] = shape
 	_mark_changed(category)
 	return true
@@ -158,6 +164,10 @@ func remove_mutable(entity: StringName, slot: int) -> bool:
 	if shape == null or shape.fixed or not _index.remove(entity, slot):
 		return false
 	_shapes.erase(key)
+	if shape.center != null:
+		_circle_slots[entity].erase(slot)
+		if _circle_slots[entity].is_empty():
+			_circle_slots.erase(entity)
 	_mark_changed(shape.category)
 	return true
 
@@ -169,6 +179,13 @@ func circle_center(entity: StringName, slot: int) -> RealmSweep.Point:
 	return RealmSweep.Point.new(shape.center.x, shape.center.y)
 
 
+func circle_slots(entity: StringName) -> Array[int]:
+	var slots: Array[int] = []
+	slots.assign(_circle_slots.get(entity, []))
+	slots.sort()
+	return slots
+
+
 func circle_radius(entity: StringName, slot: int) -> float:
 	var shape: Shape = _shapes.get(RealmSpatialIndex.shape_key(entity, slot))
 	return shape.radius if shape != null and shape.center != null else -1.0
@@ -177,6 +194,19 @@ func circle_radius(entity: StringName, slot: int) -> float:
 func circle_category(entity: StringName, slot: int) -> int:
 	var shape: Shape = _shapes.get(RealmSpatialIndex.shape_key(entity, slot))
 	return shape.category if shape != null and shape.center != null else 0
+
+
+## Detached outlines for the renderer. The caller clips them to its own view.
+func segments(mask: int) -> Array[RealmOutline.Edge]:
+	var result: Array[RealmOutline.Edge] = []
+	for shape: Shape in _shapes.values():
+		if shape.edge == null or (shape.category & mask) == 0:
+			continue
+		var edge := RealmOutline.Edge.new()
+		edge.first = RealmSweep.Point.new(shape.edge.first.x, shape.edge.first.y)
+		edge.last = RealmSweep.Point.new(shape.edge.last.x, shape.edge.last.y)
+		result.append(edge)
+	return result
 
 
 func change_category(entity: StringName, slot: int, category: int) -> bool:
@@ -227,9 +257,98 @@ func certify_circle_snapshot(realm: StringName, center: RealmSweep.Point, radius
 	return certify_frozen_path(realm, center, center, radius, compatible, except_entity)
 
 
+## An instantaneous area at a certified time inside the staged movement
+## interval. The index includes every staged path's complete swept bounds.
+func certify_disk_at(realm: StringName, center: RealmSweep.Point, radius: float,
+		instant: RealmCircleTime.Contact, compatible: int, except_entity: StringName = &"") -> SweepCandidates:
+	if realm != realm_id or center == null or instant == null or instant.outcome != RealmCircleTime.Result.HIT or compatible <= 0:
+		return null
+	var broad := _index.query(RealmBounds.from_sweep(center.x, center.y, center.x, center.y, radius))
+	if broad == null:
+		return null
+	var result := SweepCandidates.new()
+	result.revision = revision
+	var certifier := RealmCircleTime.new()
+	for proxy: RealmSpatialIndex.Proxy in broad.proxies:
+		var shape := _shapes[RealmSpatialIndex.shape_key(proxy.entity, proxy.shape)]
+		if proxy.entity == except_entity or (shape.category & compatible) == 0:
+			continue
+		var outcome: RealmCircleTime.Result
+		if shape.edge != null:
+			outcome = certifier.measure_segment(center, center, radius, shape.edge.first, shape.edge.last).outcome
+		else:
+			var finish := shape.motion_end if shape.motion_end != null else shape.center
+			outcome = instant.disk_overlap(center, radius, shape.center, finish, shape.radius)
+		if outcome == RealmCircleTime.Result.MISS:
+			continue
+		var contact := Contact.new()
+		contact.entity = proxy.entity
+		contact.shape = proxy.shape
+		contact.category = shape.category
+		contact.proof = instant.copy()
+		contact.time = instant.earliest
+		if outcome == RealmCircleTime.Result.HIT:
+			result.contacts.append(contact)
+		else:
+			result.unresolved.append(contact)
+	result.contacts.sort_custom(_compare_shape_ids)
+	return result
+
+
+## Enumerate settled contacts in stable entity and shape order. Each proof
+## retains its path time for callers that compare moving impacts.
 func certify_frozen_path(realm: StringName, start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
 		compatible: int, except_entity: StringName = &"") -> SweepCandidates:
-	return _sweep(realm, start, finish, radius, compatible, except_entity, RealmCircleTime.new(), true)
+	var result := _sweep(realm, start, finish, radius, compatible, except_entity, RealmCircleTime.new(), true)
+	if result != null and result.contacts.size() > 1:
+		result.contacts.sort_custom(_compare_shape_ids)
+	return result
+
+
+## Order contacts along the geometry of one instantaneous strike. Blockers
+## win equal-position ties. Accepted hits all belong to the same instant.
+## An eligibility predicate selects just the first matching contact.
+func certify_capsule_snapshot(realm: StringName, start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
+		targets: int, blockers: int, except_entity: StringName, first_eligible: Callable = Callable()) -> SweepCandidates:
+	if targets <= 0 or blockers < 0 or (targets & blockers) != 0:
+		return null
+	var path := certify_frozen_path(realm, start, finish, radius, targets | blockers, except_entity)
+	if path == null or not path.unresolved.is_empty():
+		return null
+	var obstructions: Array[Contact] = []
+	for contact: Contact in path.contacts:
+		if (contact.category & blockers) != 0:
+			obstructions.append(contact)
+	if not obstructions.is_empty():
+		path.blocker = _first_contact(obstructions)
+		if path.blocker == null:
+			return null
+	var hits: Array[Contact] = []
+	var single := first_eligible.is_valid()
+	for contact: Contact in path.contacts:
+		if (contact.category & blockers) != 0 or (single and not first_eligible.call(contact.entity)):
+			continue
+		if path.blocker != null:
+			match contact.proof.order_against(path.blocker.proof):
+				RealmCircleTime.Order.AFTER, RealmCircleTime.Order.SAME: continue
+				RealmCircleTime.Order.UNRESOLVED: return null
+		hits.append(contact)
+	if single and hits.size() > 1:
+		var nearest := _first_contact(hits)
+		if nearest == null:
+			return null
+		# The original shape order breaks ties between eligible contacts.
+		for contact: Contact in hits:
+			if contact == nearest or contact.proof.order_against(nearest.proof) == RealmCircleTime.Order.SAME:
+				nearest = contact
+				break
+		hits = [nearest]
+	var instant := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT)
+	for contact: Contact in hits:
+		contact.proof = instant
+		contact.time = 0.0
+	path.contacts = hits
+	return path
 
 
 ## Use the same blocker motion as the certified delivery, restricted to the
@@ -255,7 +374,7 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 	result.start = RealmSweep.Point.new(start.x, start.y)
 	result.finish = RealmSweep.Point.new(requested.x, requested.y)
 	if not path.contacts.is_empty():
-		var first := _first_blocker(path.contacts)
+		var first := _first_contact(path.contacts)
 		if first == null:
 			return null
 		for contact: Contact in path.contacts:
@@ -273,13 +392,77 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 	return result
 
 
+## Force translates a body's circles together. The earliest obstacle for any
+## member limits the entire move, including when it misses the contacted slot.
+func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int) -> Displacement:
+	var slots: Array = _circle_slots.get(entity, [])
+	if slots.size() <= 1:
+		return displace_circle(entity, slot, requested, blockers)
+	var start := circle_center(entity, slot)
+	if start == null or requested == null:
+		return null
+	var dx := requested.x - start.x
+	var dy := requested.y - start.y
+	var contacts: Array[Contact] = []
+	var certifier := RealmCircleTime.new()
+	for member: int in slots:
+		var center := circle_center(entity, member)
+		var finish := RealmSweep.Point.new(center.x + dx, center.y + dy)
+		var path := _sweep(realm_id, center, finish, circle_radius(entity, member), blockers, entity, certifier, true, true)
+		if path == null or not path.unresolved.is_empty():
+			return null
+		contacts.append_array(path.contacts)
+	var result := Displacement.new()
+	result.start = start
+	result.finish = start
+	var limit := 1.0
+	var retreat := 0.0
+	if not contacts.is_empty():
+		var first := _first_contact(contacts)
+		if first == null:
+			return null
+		var recorded: Dictionary[StringName, bool] = {}
+		for contact: Contact in contacts:
+			var key := RealmSpatialIndex.shape_key(contact.entity, contact.shape)
+			if not recorded.has(key) and (first == contact or first.proof.order_against(contact.proof) == RealmCircleTime.Order.SAME):
+				recorded[key] = true
+				result.stopped_by.append(contact)
+		result.stopped_by.sort_custom(_compare_shape_ids)
+		limit = first.proof.earliest
+		var scratch := PackedByteArray()
+		scratch.resize(8)
+		retreat = limit - RealmBounds.adjacent(limit, false, scratch)
+	for attempt: int in 55:
+		var fraction := maxf(0.0, limit - retreat)
+		var draft := fork()
+		var clear := true
+		for member: int in slots:
+			var center := circle_center(entity, member)
+			var finish := RealmSweep.Point.new(center.x + dx * fraction, center.y + dy * fraction)
+			if finish.x == center.x and finish.y == center.y:
+				continue
+			var prefix := _sweep(realm_id, center, finish, circle_radius(entity, member), blockers, entity, certifier, true, true)
+			if prefix == null or not prefix.unresolved.is_empty() or not prefix.contacts.is_empty():
+				clear = false
+				break
+			if not draft.commit_circle_pose(entity, member, finish):
+				return null
+		if clear:
+			adopt(draft)
+			result.finish = circle_center(entity, slot)
+			result.revision = revision
+			return result
+		retreat *= 2.0
+	return null
+
+
 static func _compare_shape_ids(left: Contact, right: Contact) -> bool:
 	if left.entity == right.entity:
 		return left.shape < right.shape
 	return String(left.entity) < String(right.entity)
 
 
-static func _first_blocker(contacts: Array[Contact]) -> Contact:
+static func _first_contact(contacts: Array[Contact]) -> Contact:
 	var first := contacts[0]
 	for contact: Contact in contacts:
 		if contact.proof.earliest < first.proof.earliest:

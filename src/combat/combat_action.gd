@@ -113,6 +113,25 @@ var add_status: StringName
 var status_units: int
 var consume_status: StringName
 var displacement: RealmSweep.Point
+var push_center: RealmSweep.Point
+var radial_distance: float
+var radial_pull := false
+var lightning_reach: float
+var lightning_targets: int
+var lightning_damage: Quantity
+var storm_relay: bool
+var rupture_per_stack: int
+var echo_delay: int
+var ascending_pierce: bool
+var resonant_interval: int
+var echo_radius: float
+var echo_targets: int
+var wake_targets: int
+var wake_radius: float
+var wake_period: int
+var wake_duration: int
+var wake_damage: int
+var bleed: CombatBleedLedger.Application
 var restore_source: Quantity
 var damage_recovery: Array[DamageRecovery] = []
 var barrier_for_source: BarrierGrant
@@ -127,6 +146,22 @@ func is_valid() -> bool:
 			or (add_status.is_empty() and status_units != 0) or (not add_status.is_empty() and status_units <= 0)
 			or (hp_cost != null and hp_cost.sign_value <= 0) or (automatic_hp_cost and hp_cost == null)
 			or (displacement != null and (not is_finite(displacement.x) or not is_finite(displacement.y)))
+			or not is_finite(radial_distance) or radial_distance < 0.0
+			or (push_center == null) != (radial_distance == 0.0)
+			or (radial_pull and push_center == null)
+			or (push_center != null and (displacement != null or not is_finite(push_center.x) or not is_finite(push_center.y)))
+			or not is_finite(lightning_reach) or lightning_reach < 0.0 or lightning_targets < 0
+			or (lightning_damage == null) != (lightning_reach == 0.0)
+			or (lightning_damage == null) != (lightning_targets == 0)
+			or (lightning_damage != null and lightning_damage.sign_value <= 0)
+			or (storm_relay and lightning_damage == null)
+			or rupture_per_stack < 0
+			or resonant_interval < 0
+			or echo_delay < 0 or echo_targets < 0 or not is_finite(echo_radius) or echo_radius < 0.0
+			or (echo_delay > 0) != (echo_targets > 0) or (echo_delay > 0) != (echo_radius > 0.0)
+			or wake_targets < 0 or (wake_targets > 0 and (not is_finite(wake_radius) or wake_radius <= 0.0
+				or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0))
+			or (bleed != null and not bleed.is_valid())
 			or (restore_source != null and restore_source.sign_value <= 0)
 			or (barrier_for_source != null and not barrier_for_source.is_valid())
 			or (converted_barrier != null and not converted_barrier.is_valid())):
@@ -167,6 +202,22 @@ func copy() -> CombatAction:
 	result.add_status = add_status
 	result.status_units = status_units
 	result.consume_status = consume_status
+	result.lightning_reach = lightning_reach
+	result.lightning_targets = lightning_targets
+	result.lightning_damage = lightning_damage
+	result.storm_relay = storm_relay
+	result.rupture_per_stack = rupture_per_stack
+	result.echo_delay = echo_delay
+	result.ascending_pierce = ascending_pierce
+	result.resonant_interval = resonant_interval
+	result.echo_radius = echo_radius
+	result.echo_targets = echo_targets
+	result.wake_targets = wake_targets
+	result.wake_radius = wake_radius
+	result.wake_period = wake_period
+	result.wake_duration = wake_duration
+	result.wake_damage = wake_damage
+	result.bleed = bleed.copy() if bleed != null else null
 	result.restore_source = restore_source
 	for rule: DamageRecovery in damage_recovery:
 		result.damage_recovery.append(rule.copy())
@@ -176,6 +227,10 @@ func copy() -> CombatAction:
 		result.converted_barrier = converted_barrier.copy()
 	if displacement != null:
 		result.displacement = RealmSweep.Point.new(displacement.x, displacement.y)
+	if push_center != null:
+		result.push_center = RealmSweep.Point.new(push_center.x, push_center.y)
+		result.radial_distance = radial_distance
+	result.radial_pull = radial_pull
 	for component: Component in components:
 		result.components.append(component.copy())
 	return result

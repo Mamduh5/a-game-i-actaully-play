@@ -12,7 +12,21 @@ class Binding:
 	var seat: StringName
 	var baseline: int
 
+class BoundInteraction:
+	var run: StringName
+	var epoch: int
+	var realm: StringName
+	var seat: StringName
+	var baseline: int
+	var sequence: int
+	var command: PlayerCommand
+
 var _seats: Dictionary[int, Binding] = {}
+var _interaction_authority: RunAuthority
+
+
+func _init(interaction_authority: RunAuthority = null) -> void:
+	_interaction_authority = interaction_authority
 
 
 ## Install from the host owner after acknowledged admission or a new baseline.
@@ -36,6 +50,8 @@ func bind(native_seat: int, connection: int, generation: int, run: StringName, e
 	scope.realm = realm
 	scope.seat = seat
 	scope.baseline = baseline
+	if old != null and old.active:
+		_retire_interactions(old)
 	_seats[native_seat] = scope
 	return true
 
@@ -44,16 +60,16 @@ func bind(native_seat: int, connection: int, generation: int, run: StringName, e
 ## may reuse its connection ordinal, so loss also identifies the generation.
 func unbind(native_seat: int, connection: int, generation: int) -> void:
 	var scope: Binding = _seats.get(native_seat)
-	if scope != null and scope.connection == connection and scope.generation == generation:
+	if scope != null and scope.active and scope.connection == connection and scope.generation == generation:
 		scope.active = false
+		_retire_interactions(scope)
 
 
 func submit(authority: RunAuthority, received: NativeSessionHost.Command) -> RunAuthority.Admission:
 	if authority == null or received == null or received.frame == null:
 		return RunAuthority.Admission.INACTIVE
-	var scope: Binding = _seats.get(received.seat)
-	if (scope == null or not scope.active or scope.connection != received.connection
-			or scope.generation != received.frame.generation):
+	var scope := _bound_scope(received)
+	if scope == null:
 		return RunAuthority.Admission.WRONG_SEAT
 	var wire := ReplicationMessage.read(received.frame)
 	if wire == null or wire.kind != ReplicationMessage.Kind.MOVEMENT:
@@ -68,3 +84,53 @@ func submit(authority: RunAuthority, received: NativeSessionHost.Command) -> Run
 	var intent := RunIntent.new(scope.run, scope.epoch, scope.realm, scope.seat, authority.next_tick(),
 		message.sequence, message.command.action, message.command)
 	return authority.submit(scope.seat, intent)
+
+
+func submit_interaction(received: NativeSessionHost.Command) -> RunAuthority.Admission:
+	if _interaction_authority == null:
+		return RunAuthority.Admission.INACTIVE
+	var clicked := read_interaction(received)
+	if clicked == null:
+		return RunAuthority.Admission.UNSUPPORTED_ACTION
+	var intent := RunIntent.new(clicked.run, clicked.epoch, clicked.realm, clicked.seat,
+		_interaction_authority.next_tick(), clicked.sequence, clicked.command.action, clicked.command)
+	intent.reliable = true
+	return _interaction_authority.submit(clicked.seat, intent)
+
+
+## Pass only a scoped world command to the authoritative owner. Its native
+## sequence belongs to the reliable stream.
+func read_interaction(received: NativeSessionHost.Command) -> BoundInteraction:
+	var scope := _bound_scope(received)
+	if scope == null:
+		return null
+	var wire := ReplicationMessage.read(received.frame)
+	if wire == null or wire.kind != ReplicationMessage.Kind.INTERACTION:
+		return null
+	var message := RealmInteractionFrame.read(wire.body)
+	if message == null or message.epoch != scope.epoch or message.baseline != scope.baseline:
+		return null
+	var clicked := BoundInteraction.new()
+	clicked.run = scope.run
+	clicked.epoch = scope.epoch
+	clicked.realm = scope.realm
+	clicked.seat = scope.seat
+	clicked.baseline = scope.baseline
+	clicked.sequence = received.frame.sequence
+	clicked.command = message.command
+	return clicked
+
+
+func _retire_interactions(scope: Binding) -> void:
+	if _interaction_authority != null:
+		_interaction_authority.retire_reliable_interactions(scope.run, scope.epoch, scope.seat, scope.realm)
+
+
+func _bound_scope(received: NativeSessionHost.Command) -> Binding:
+	if received == null or received.frame == null:
+		return null
+	var scope: Binding = _seats.get(received.seat)
+	if (scope == null or not scope.active or scope.connection != received.connection
+			or scope.generation != received.frame.generation):
+		return null
+	return scope

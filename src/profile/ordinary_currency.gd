@@ -35,6 +35,7 @@ var _now := -1
 var _oldest := -1
 var _fault_since := -1
 var _elapsed_fault := 0
+var _ending := false
 var _pending: Dictionary[String, Earning] = {}
 var _in_flight: Dictionary[String, Batch] = {}
 
@@ -54,35 +55,73 @@ static func begin(store: ProfileStore, binding: ProfileGrant.Binding, issuer: Cr
 		var saved := store.grant_binding(paired.run, paired.recipient)
 		if saved == null or saved.fields() != paired.fields():
 			return null
+	var tracker := _initialize(store, account, paired.fields(), clock)
+	tracker._binding = paired
+	tracker._signer = issuer
+	return tracker
+
+
+## A solo issuer applies only to its own opened profile. The persistent
+## profile identity supplies its source scope, with no transferable grant.
+static func begin_local(store: ProfileStore, setup: RunSetup, account: String,
+		clock: Callable = Callable()) -> OrdinaryCurrency:
+	if (store == null or store.identity().is_empty() or setup == null or setup.role != RunSetup.Role.SOLO
+			or not setup.is_valid_for(setup.authority_id) or not ProfileGrant.valid_field(String(setup.run_id))
+			or not ProfileGrant.valid_field(String(setup.rules_revision)) or not ProfileGrant.valid_field(String(setup.catalog_revision))
+			or not ProfileGrant.valid_field(account) or not account.begins_with("currency/")):
+		return null
+	var profile_id := store.identity()
+	var public_identity := "local/" + JSON.stringify(["profile", profile_id]).sha256_text()
+	var facts: Array[String] = [String(setup.run_id), String(setup.rules_revision), String(setup.catalog_revision),
+		profile_id, public_identity, public_identity]
+	return _initialize(store, account, facts, clock)
+
+
+static func _initialize(store: ProfileStore, account: String, facts: Array[String], clock: Callable) -> OrdinaryCurrency:
 	var tracker := OrdinaryCurrency.new()
 	tracker._store = store
-	tracker._binding = paired
 	tracker._issuer_profile = store.identity()
-	tracker._signer = issuer
 	tracker._account = account
-	tracker._facts_scope = paired.fields()
-	tracker._scope = [paired.run, paired.recipient, tracker._facts_scope[4], account]
+	tracker._facts_scope = facts
+	tracker._scope = [facts[0], facts[3], facts[4], account]
 	tracker._clock = clock
 	return tracker
 
 
-func belongs_to(run: StringName, rules: StringName, catalog: StringName) -> bool:
-	return (_binding != null and _binding.run == String(run)
-		and _binding.rules == String(rules) and _binding.catalog == String(catalog))
+func belongs_to(run: StringName, rules: StringName, catalog: StringName, role: RunSetup.Role) -> bool:
+	return (_facts_scope.size() == 6 and (_binding != null or role == RunSetup.Role.SOLO)
+		and _facts_scope[0] == String(run) and _facts_scope[1] == String(rules) and _facts_scope[2] == String(catalog))
 
 
 func recipient() -> String:
-	return _binding.recipient
+	return _facts_scope[3] if _facts_scope.size() == 6 else ""
 
 
 func account() -> String:
 	return _account
 
 
+func issued_by(store: ProfileStore) -> bool:
+	return store != null and store == _store and store.identity() == _issuer_profile
+
+
+func is_local_recipient() -> bool:
+	return not _issuer_profile.is_empty() and recipient() == _issuer_profile
+
+
+func shares_issuer_with(other: OrdinaryCurrency) -> bool:
+	return (other != null and _facts_scope.size() == 6 and other._facts_scope.size() == 6
+		and _store == other._store and _facts_scope[4] == other._facts_scope[4])
+
+
 ## The authoritative driver calls before opening another earning group.
 ## Service continues while this fence is raised.
 func can_earn() -> bool:
-	return _poll() and _fault_since < 0
+	return not _ending and _poll() and _fault_since < 0
+
+
+func end_earning() -> void:
+	_ending = true
 
 
 func accrue(occurrence: String, amount: Quantity) -> Eligibility:
@@ -93,6 +132,34 @@ func accrue(occurrence: String, amount: Quantity) -> Eligibility:
 	var prior: Earning = _pending.get(occurrence)
 	if prior != null:
 		return Eligibility.DUPLICATE if prior.amount.compare(amount) == 0 else Eligibility.CONFLICT
+	_enqueue(occurrence, amount)
+	return Eligibility.QUEUED
+
+
+## The authority has just checked its clock at combat publication. Validate
+## the complete allocation before inserting any recipient's earning.
+static func _accrue_closed_group(allocations: Dictionary[OrdinaryCurrency, Dictionary]) -> bool:
+	for tracker: OrdinaryCurrency in allocations:
+		if (tracker == null or tracker._ending or tracker._fault_since >= 0 or tracker._now < 0
+				or tracker._store.identity() != tracker._issuer_profile):
+			return false
+		var sources: Dictionary[String, Quantity] = allocations[tracker]
+		for occurrence: String in sources:
+			var amount := sources[occurrence]
+			if not ProfileGrant.valid_field(occurrence) or amount == null or amount.sign_value <= 0:
+				return false
+			var prior: Earning = tracker._pending.get(occurrence)
+			if prior != null and prior.amount.compare(amount) != 0:
+				return false
+	for tracker: OrdinaryCurrency in allocations:
+		var sources: Dictionary[String, Quantity] = allocations[tracker]
+		for occurrence: String in sources:
+			if not tracker._pending.has(occurrence):
+				tracker._enqueue(occurrence, sources[occurrence])
+	return true
+
+
+func _enqueue(occurrence: String, amount: Quantity) -> void:
 	var earned := Earning.new()
 	earned.occurrence = occurrence
 	earned.amount = amount
@@ -103,7 +170,6 @@ func accrue(occurrence: String, amount: Quantity) -> Eligibility:
 	_pending[occurrence] = earned
 	if _oldest < 0:
 		_oldest = _now
-	return Eligibility.QUEUED
 
 
 func oldest_eligible_usec() -> int:
@@ -111,6 +177,7 @@ func oldest_eligible_usec() -> int:
 
 
 func fault_elapsed_usec() -> int:
+	_poll()
 	return _elapsed_fault if _fault_since < 0 else _elapsed_fault + (_now - _fault_since)
 
 
@@ -247,9 +314,9 @@ func _draft(entries: Array[Earning], total: Quantity) -> Batch:
 		batch.occurrences.append(earned.occurrence)
 	ids.sort()
 	var occurrence := "ordinary/" + JSON.stringify(ids).sha256_text()
-	mutation.rules = _binding.rules
-	mutation.catalog = _binding.catalog
-	if _binding.recipient == _store.identity():
+	mutation.rules = _facts_scope[1]
+	mutation.catalog = _facts_scope[2]
+	if is_local_recipient():
 		mutation.id = occurrence
 		mutation.deltas[_account] = total
 	else:

@@ -19,6 +19,17 @@ class LostResultStore extends ProfileStore:
 			super._commit_io()
 		return false
 
+class DeferredOpeningStore extends LostResultStore:
+	var visible := false
+
+	func lookup(operation: String) -> ProfileStore.Receipt:
+		if not visible and operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX) and operation.ends_with("/open"):
+			var pending := ProfileStore.Receipt.new()
+			pending.status = Commit.UNKNOWN
+			pending.id = operation
+			return pending
+		return super.lookup(operation)
+
 var _issuer: CryptoKey
 var _guest: CryptoKey
 
@@ -27,6 +38,31 @@ func before_all() -> void:
 	var crypto := Crypto.new()
 	_issuer = crypto.generate_rsa(2048)
 	_guest = crypto.generate_rsa(2048)
+
+
+func test_fault_duration_samples_live_elapsed_time_without_a_service_step() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-fault-clock")
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var clock := FixtureClock.new()
+	var earnings := OrdinaryCurrency.begin(store, _binding("alice", _issuer), _issuer, Currency, clock.sample)
+	assert_eq(earnings.accrue("enemy-fault-clock", Quantity.from_count(7)), Add.QUEUED)
+	clock.elapsed = 5 * Second - 1
+	assert_eq(earnings.fault_elapsed_usec(), 0)
+	clock.elapsed = 5 * Second + 123
+	assert_eq(earnings.fault_elapsed_usec(), 123)
+	clock.elapsed += 77
+	assert_eq(earnings.fault_elapsed_usec(), 200)
+	clock.elapsed -= 1
+	assert_eq(earnings.fault_elapsed_usec(), 200)
+	clock.elapsed = 7 * Second
+	assert_true(earnings.flush())
+	assert_eq(earnings.fault_elapsed_usec(), 2 * Second)
+	clock.elapsed = 10 * Second
+	assert_eq(earnings.fault_elapsed_usec(), 2 * Second)
+	assert_true(store.close())
 
 
 func test_newer_completion_preserves_original_in_flight_deadline_and_blocks_authority() -> void:
@@ -86,6 +122,186 @@ func test_newer_completion_preserves_original_in_flight_deadline_and_blocks_auth
 	assert_false(reopened.can_earn())
 	assert_eq(store.balance(Currency).native_at_scale(0), 12)
 	assert_true(store.close())
+
+
+func test_orderly_quit_retries_the_same_receipt_and_seals_all_earning_before_exit() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-orderly-quit")
+	var store := LostResultStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var authority := _authority()
+	var binding := _binding("alice", _issuer)
+	var earnings := OrdinaryCurrency.begin(store, binding, _issuer, Currency)
+	assert_true(authority.attach_ordinary_currency(earnings))
+	assert_eq(earnings.accrue("last-encounter", Quantity.from_count(9)), Add.QUEUED)
+	var operation := earnings.dispatch(true)
+	assert_false(authority.settle_orderly_quit())
+	assert_true(authority.checkpoint().is_empty())
+	assert_false(authority.close_tick())
+	assert_eq(authority.next_tick(), 1)
+	assert_eq(earnings.accrue("after-quit", Quantity.from_count(2)), Add.FENCED)
+	assert_false(authority.attach_ordinary_currency(OrdinaryCurrency.begin(store, binding, _issuer, "currency/other")))
+	assert_eq(store.lookup(operation).status, Commit.MISSING)
+	store.keep = true
+	assert_true(authority.settle_orderly_quit())
+	assert_true(authority.settle_orderly_quit())
+	assert_false(authority.can_open_earning_group())
+	assert_eq(store.lookup(operation).status, Commit.COMMITTED)
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.balance(Currency).native_at_scale(0), 9)
+	assert_eq(store.checkpoint()["generation"], 1)
+	assert_true(store.close())
+
+
+func test_host_suspension_keeps_the_last_closed_frontier_until_earnings_are_durable() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var solo := _authority()
+	assert_true(solo.prepare_orderly_suspension().is_empty())
+	assert_true(solo.close_tick())
+	var scratch := DirAccess.create_temp("agip-ordinary-suspension")
+	var store := LostResultStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var authority := _authority(RunSetup.Role.HOST)
+	var earnings := OrdinaryCurrency.begin(store, _binding("alice", _issuer), _issuer, Currency)
+	assert_true(authority.attach_ordinary_currency(earnings))
+	assert_true(authority.close_tick())
+	var frontier := authority.checkpoint()
+	assert_eq(earnings.accrue("last-before-suspension", Quantity.from_count(17)), Add.QUEUED)
+	var operation := earnings.dispatch(true)
+	assert_true(authority.prepare_orderly_suspension().is_empty())
+	assert_eq(store.lookup(operation).status, Commit.MISSING)
+	assert_eq(earnings.pending_amount().native_at_scale(0), 17)
+	assert_eq(earnings.accrue("after-suspension", Quantity.from_count(1)), Add.FENCED)
+	assert_true(authority.checkpoint().is_empty())
+	assert_false(authority.close_tick())
+	assert_eq(authority.next_tick(), 2)
+	store.keep = true
+	var settled := authority.prepare_orderly_suspension()
+	assert_eq(settled, frontier)
+	settled["tick"] = 9
+	assert_eq(authority.prepare_orderly_suspension(), frontier)
+	assert_eq(store.lookup(operation).status, Commit.COMMITTED)
+	assert_false(authority.can_open_earning_group())
+	assert_true(authority.settle_orderly_quit())
+	assert_true(authority.prepare_orderly_suspension().is_empty())
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.balance(Currency).native_at_scale(0), 17)
+	assert_eq(store.checkpoint()["generation"], 1)
+	assert_true(store.close())
+
+
+func test_disclosure_marker_fences_start_and_closes_only_after_the_last_confirmed_earning() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-disclosure")
+	var store := LostResultStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var authority := _authority()
+	var earnings := OrdinaryCurrency.begin(store, _binding("alice", _issuer), _issuer, Currency)
+	assert_true(authority.attach_ordinary_currency(earnings))
+	assert_false(authority.begin_ordinary_session(store))
+	assert_false(authority.close_tick())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	store.keep = true
+	assert_true(authority.begin_ordinary_session(store))
+	assert_true(authority.begin_ordinary_session(store))
+	assert_eq(store.checkpoint()["generation"], 1)
+	assert_true(authority.close_tick())
+	assert_eq(earnings.accrue("final-enemy", Quantity.from_count(17)), Add.QUEUED)
+	store.keep = false
+	assert_false(authority.settle_orderly_quit())
+	assert_eq(earnings.pending_amount().native_at_scale(0), 17)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	store.keep = true
+	assert_true(earnings.flush())
+	store.keep = false
+	assert_false(authority.settle_orderly_quit())
+	assert_eq(store.balance(Currency).native_at_scale(0), 17)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	store.keep = true
+	assert_true(authority.settle_orderly_quit())
+	assert_true(authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_eq(store.balance(Currency).native_at_scale(0), 17)
+	assert_eq(store.checkpoint()["generation"], 3)
+	assert_true(store.close())
+
+
+func test_orderly_quit_after_a_refused_opening_leaves_no_activity_to_close() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-unopened")
+	var store := LostResultStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var authority := _authority()
+	assert_false(authority.begin_ordinary_session(store))
+	assert_false(authority.close_tick())
+	assert_true(authority.settle_orderly_quit())
+	assert_true(authority.settle_orderly_quit())
+	assert_eq(store.checkpoint().generation, 0)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(store.close())
+
+
+func test_suspension_resolves_an_uncertain_opening_receipt_before_closing_it() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-uncertain-open")
+	var store := DeferredOpeningStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	store.keep = true
+	var authority := _authority(RunSetup.Role.HOST)
+	assert_false(authority.begin_ordinary_session(store))
+	assert_false(authority.can_open_earning_group())
+	assert_true(authority.prepare_orderly_suspension().is_empty())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.UNAVAILABLE)
+	store.visible = true
+	var suspended := authority.prepare_orderly_suspension()
+	assert_false(suspended.is_empty())
+	assert_eq(suspended.get("tick", -1), 0)
+	assert_eq(authority.prepare_orderly_suspension(), suspended)
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.checkpoint().generation, 2)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(store.close())
+
+
+func test_ordinary_disclosure_is_private_and_compares_the_latest_activity_markers() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-disclosure-reopen")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	var other := ProfileStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(other.open("bob", root), ProfileStore.OpenResult.OPENED)
+	var original := _authority()
+	assert_true(original.begin_ordinary_session(store))
+	assert_false(original.begin_ordinary_session(other))
+	var other_earnings := OrdinaryCurrency.begin(other, _binding("bob", _issuer), _issuer, Currency)
+	assert_false(original.attach_ordinary_currency(other_earnings))
+	assert_true(store.close())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.UNAVAILABLE)
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	assert_eq(ProfileOrdinarySession.reopen_status(other), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	var later := _authority()
+	assert_true(later.begin_ordinary_session(store))
+	assert_true(original.settle_orderly_quit())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	assert_true(later.settle_orderly_quit())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_eq(store.checkpoint()["generation"], 4)
+	assert_eq(other.checkpoint()["generation"], 0)
+	assert_true(store.close())
+	assert_true(other.close())
 
 
 func test_failed_flush_retains_original_batch_then_reconciles_lost_success() -> void:
@@ -199,6 +415,35 @@ func test_important_issue_waits_for_its_recipient_currency_flush() -> void:
 	assert_true(store.close())
 
 
+func test_solo_local_currency_reopens_same_claim_and_cannot_bind_to_a_host_run() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-local-ordinary")
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var setup := _setup()
+	var account := OrdinaryCurrency.begin_local(store, setup, ProfileShop.COMMON)
+	assert_not_null(account)
+	assert_false(_authority(RunSetup.Role.HOST).attach_ordinary_currency(account))
+	assert_true(_authority().attach_ordinary_currency(account))
+	assert_eq(account.accrue("original-spawn", Quantity.from_count(6)), Add.QUEUED)
+	assert_true(account.flush())
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 6)
+	assert_eq(store.checkpoint()["generation"], 1)
+	assert_true(store.pending_grants().is_empty())
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var replay := OrdinaryCurrency.begin_local(store, setup, ProfileShop.COMMON)
+	assert_eq(replay.accrue("original-spawn", Quantity.from_count(6)), Add.QUEUED)
+	assert_true(replay.flush())
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 6)
+	assert_eq(store.checkpoint()["generation"], 1)
+	assert_true(store.pending_grants().is_empty())
+	setup.role = RunSetup.Role.HOST
+	assert_null(OrdinaryCurrency.begin_local(store, setup, ProfileShop.COMMON))
+	assert_true(store.close())
+
+
 func _binding(profile: String, recipient: CryptoKey) -> ProfileGrant.Binding:
 	var result := ProfileGrant.Binding.new()
 	result.run = "ordinary-run"
@@ -210,8 +455,15 @@ func _binding(profile: String, recipient: CryptoKey) -> ProfileGrant.Binding:
 	return result
 
 
-static func _authority() -> RunAuthority:
+static func _authority(role: RunSetup.Role = RunSetup.Role.SOLO) -> RunAuthority:
+	var setup := _setup(role)
+	var authority := RunAuthority.new()
+	return authority if authority.start(setup, &"host") else null
+
+
+static func _setup(role: RunSetup.Role = RunSetup.Role.SOLO) -> RunSetup:
 	var setup := RunSetup.new()
+	setup.role = role
 	setup.run_id = &"ordinary-run"
 	setup.epoch = 1
 	setup.rules_revision = &"V42.6/R1"
@@ -219,5 +471,4 @@ static func _authority() -> RunAuthority:
 	setup.authority_id = &"host"
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {&"host": &"overworld"}
-	var authority := RunAuthority.new()
-	return authority if authority.start(setup, &"host") else null
+	return setup

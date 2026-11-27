@@ -3,7 +3,9 @@ extends RefCounted
 ## Shared fog and mutable module state within one realm.
 
 const EXPLORATION_CELL := 32
-const BLOCKER := 1
+const SEALED_BLOCKER := 1
+const VAULTABLE_BLOCKER := 1 << 12
+const BLOCKER := SEALED_BLOCKER | VAULTABLE_BLOCKER
 const STARTER_RADIUS := 14.0
 
 class SolidMotion:
@@ -42,7 +44,7 @@ static func create(layout: WorldTopology, seats: Array[StringName]) -> WorldExpl
 	var result := WorldExploration.new()
 	result._layout = layout
 	result._seats = seats.duplicate()
-	result._geometry = layout.realize(BLOCKER)
+	result._geometry = layout.realize(SEALED_BLOCKER)
 	return result if layout.has_clearance(result._geometry, BLOCKER, STARTER_RADIUS) else null
 
 
@@ -86,6 +88,14 @@ func module_center(id: StringName) -> RealmSweep.Point:
 	return _layout.center(id)
 
 
+func early_observatory_center() -> RealmSweep.Point:
+	return _layout.center(WorldTopology.OBSERVATORY) if _layout.has_early_observatory() else null
+
+
+func layout_seed() -> int:
+	return _layout.seed
+
+
 func route(origin: StringName, destination: StringName) -> Array[StringName]:
 	return _layout.route(origin, destination, _shortcut_open)
 
@@ -114,8 +124,8 @@ func enemy_waypoint(origin: RealmSweep.Point, destination: RealmSweep.Point, rad
 
 
 ## The run reserves reachable occupied or rescue positions by stable ID.
-func reserve_route_approach(id: StringName, point: RealmSweep.Point) -> bool:
-	return _ensure_routes() and _routes.reserve_approach(_geometry, id, point)
+func reserve_route_approach(id: StringName, point: RealmSweep.Point, exclusive: bool = false) -> bool:
+	return _ensure_routes() and _routes.reserve_approach(_geometry, id, point, exclusive)
 
 
 func release_route_approach(id: StringName) -> bool:
@@ -130,7 +140,8 @@ func can_escape_warning(warning: WorldPressureHazard.Warning, actor: StringName,
 
 ## A gameplay placement owns its footprint; ordinary actor shapes do not
 ## participate unless included in the realm's navigation blocker mask.
-func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, durability: Quantity = null) -> bool:
+func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, durability: Quantity = null,
+		vaultable: bool = false) -> bool:
 	if (id.is_empty() or _route_solids.has(id) or center == null or not is_finite(radius) or radius <= 0.0
 			or not is_finite(center.x) or not is_finite(center.y)
 			or absf(center.x) > 1000000.0 or absf(center.y) > 1000000.0
@@ -144,7 +155,8 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 		return false
 	var footprint := RealmBounds.from_sweep(center.x, center.y, center.x, center.y, radius)
 	var draft := _geometry.fork()
-	if not draft.add_circle(id, 0, center, radius, BLOCKER) or not _routes.settle(_geometry, draft, footprint):
+	var category := VAULTABLE_BLOCKER if vaultable else SEALED_BLOCKER
+	if not draft.add_circle(id, 0, center, radius, category) or not _routes.settle(_geometry, draft, footprint):
 		return false
 	_route_solids[id] = radius
 	if durability != null:
@@ -314,6 +326,8 @@ func checkpoint() -> Dictionary:
 			if center == null:
 				return {}
 			var solid := {"id": id, "x": center.x, "y": center.y, "radius": _route_solids[id]}
+			if _geometry.circle_category(id, 0) == VAULTABLE_BLOCKER:
+				solid["vaultable"] = true
 			if _durability.has(id):
 				solid["durability"] = QuantityCodec.encode(_durability[id])
 			solids.append(solid)
@@ -339,7 +353,8 @@ static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExplora
 		return null
 	for solid: Variant in solids:
 		if (not solid is Dictionary or not solid.get("id") is StringName or not solid.get("x") is float
-				or not solid.get("y") is float or not solid.get("radius") is float):
+				or not solid.get("y") is float or not solid.get("radius") is float
+				or not solid.get("vaultable", false) is bool):
 			return null
 		var center := RealmSweep.Point.new(solid["x"], solid["y"])
 		var durability: Quantity
@@ -349,7 +364,7 @@ static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExplora
 			durability = QuantityCodec.decode(solid["durability"])
 			if durability == null:
 				return null
-		if not reopened.place_route_solid(solid["id"], center, solid["radius"], durability):
+		if not reopened.place_route_solid(solid["id"], center, solid["radius"], durability, solid.get("vaultable", false)):
 			return null
 	return reopened
 

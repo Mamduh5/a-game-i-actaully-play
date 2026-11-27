@@ -5,8 +5,10 @@ extends RefCounted
 enum Attempt { COMMITTED, NO_TARGET, REJECTED, FAULT }
 
 const WEAPON_COOLDOWN := &"main_weapon"
+const GRAVITY_PULL_SLOT := 2
 
 class Cue:
+	var radius: float
 	var id: StringName
 	var position: RealmSweep.Point
 	var heading: RealmSweep.Point
@@ -22,12 +24,38 @@ class Arrow:
 	var remaining: float
 
 class Sigil:
+	var placed: int
+	var delivery: CombatDelivery
+	var cue: Cue
+
+class Beam:
+	var delivery: CombatDelivery
+	var heading: RealmSweep.Point
+	var source_life: int
+	var next_pulse: int
+	var last_pulse: int
+	var expires: int
+
+class GravityField:
 	var delivery: CombatDelivery
 	var cue: Cue
 
 var _rules: StarterCombatRules
 var _weapon: StarterWeapon
-var _undying: bool
+var _damage_multiplier: Quantity
+var _weapon_rate: Quantity
+var _boosted_weapon_rate: Quantity
+var _weapon_recovery: CombatCadenceProgress
+var _weapon_rate_tick: int
+var _left_dagger_next := true
+var _boosted_through: int
+var _pending_offering: String
+var _crimson_bonus: Quantity
+var _offering_fault: bool
+var _hero: StringName
+var _force_equipped: bool
+var _lightning_equipped: bool
+var _bleed_equipped: bool
 var _kernel: CombatKernel
 var _geometry: RealmGeometry
 var _actor: StringName
@@ -37,7 +65,16 @@ var _blockers: int
 var _last_tick := -1
 var _arrows: Array[Arrow] = []
 var _sigils: Array[Sigil] = []
+var _beams: Array[Beam] = []
+var _fracture: Cue
+var _gravity: GravityField
 var _effects: Array[Cue] = []
+var _resonance: int
+var _linked_lives: Dictionary[StringName, int] = {}
+var _last_observed_group: CombatInstant
+
+var resonance: int:
+	get: return _resonance
 
 
 static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, preparation: RunPreparation,
@@ -54,7 +91,28 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	var result := StarterCombat.new()
 	result._rules = rules.duplicate() as StarterCombatRules
 	result._weapon = weapon.duplicate() as StarterWeapon
-	result._undying = preparation.hero == StarterCombatRules.UNDYING
+	var damage_bonus := preparation.upgrade_basis_points(&"base_damage")
+	if damage_bonus != 0:
+		result._damage_multiplier = Quantity.from_count(RunPreparation.BASIS_POINTS + damage_bonus, 4)
+	var frequency := preparation.upgrade_basis_points(&"automatic_attack_frequency")
+	if preparation.hero in [StarterCombatRules.ACROBAT, StarterCombatRules.BLOODBOUND]:
+		var rate := RunPreparation.BASIS_POINTS + frequency
+		result._weapon_rate = Quantity.from_count(rate, 4)
+		if preparation.hero == StarterCombatRules.ACROBAT:
+			result._boosted_weapon_rate = Quantity.from_count(rate + rules.close_call_basis_points, 4)
+	else:
+		result._weapon.cooldown_ticks = RunPreparation.rate_period(weapon.cooldown_ticks, frequency)
+	var recovery := preparation.upgrade_basis_points(&"manual_cooldown_recovery")
+	result._rules.siphon_cooldown = RunPreparation.rate_period(rules.siphon_cooldown, recovery)
+	result._rules.vault_cooldown = RunPreparation.rate_period(rules.vault_cooldown, recovery)
+	result._rules.gravity_cooldown = RunPreparation.rate_period(rules.gravity_cooldown, recovery)
+	result._rules.crimson_cooldown = RunPreparation.rate_period(rules.crimson_cooldown, recovery)
+	result._rules.harmonic_cooldown = RunPreparation.rate_period(rules.harmonic_cooldown, recovery)
+	result._rules.fracture_cooldown = RunPreparation.rate_period(rules.fracture_cooldown, recovery)
+	result._hero = preparation.hero
+	result._force_equipped = &"R03" in preparation.runes()
+	result._lightning_equipped = &"R02" in preparation.runes()
+	result._bleed_equipped = &"R01" in preparation.runes()
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor
@@ -72,26 +130,129 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	var start := _geometry.circle_center(_actor, 0)
 	if source == null or not source.is_alive() or not source.accepts_new_actions or start == null:
 		return Attempt.REJECTED
-	if not source.cooldown_ready(WEAPON_COOLDOWN, CombatInstant.at_tick(tick)):
+	if not _advance_weapon_rate(tick):
+		return Attempt.FAULT
+	if _weapon_recovery != null or not source.cooldown_ready(WEAPON_COOLDOWN, CombatInstant.at_tick(tick)):
 		return Attempt.REJECTED
 	var id := targeting.attack_target(start, _weapon.reach, _settled_candidates(candidates))
 	if id.is_empty():
 		return Attempt.NO_TARGET
 	var aim := _geometry.circle_center(id, 0)
-	var action := _action(source, tick, 0, _weapon.id, _weapon.damage,
-		_weapon.cooldown_ticks, CombatAction.Damage.MAGICAL if _weapon.delivery == StarterWeapon.Delivery.SIGIL
-		else CombatAction.Damage.PHYSICAL)
+	var magical := _weapon.delivery in [StarterWeapon.Delivery.SIGIL, StarterWeapon.Delivery.BEAM]
+	var action := _action(source, tick, 0, _weapon.id, _weapon.damage, _weapon.cooldown_ticks,
+		CombatAction.Damage.MAGICAL if magical else CombatAction.Damage.PHYSICAL)
+	if _weapon_rate != null:
+		action.cooldown = &""
+		action.cooldown_ticks = 0
+	if _hero == StarterCombatRules.BLOODBOUND:
+		var blood_pact := _blood_pact_bonus(source)
+		if blood_pact == null:
+			return Attempt.FAULT
+		bonuses = bonuses.duplicate()
+		var blood := QuantityFormula.BonusCategory.new()
+		blood.values.append(blood_pact)
+		if _crimson_bonus != null and tick <= _boosted_through:
+			blood.values.append(_crimson_bonus)
+		bonuses.append(blood)
 	action.components[0].categories = bonuses
 	action.activation_costs = costs
+	if _hero == StarterCombatRules.CHRONOMANCER:
+		action.echo_delay = _rules.echo_delay
+		action.echo_radius = _rules.echo_radius
+		action.echo_targets = _hostiles
+	if _bleed_equipped:
+		action.bleed = _rules.bleed_application(bonuses)
+	if _lightning_equipped:
+		action.lightning_reach = _rules.lightning_reach
+		action.lightning_targets = _hostiles
+		action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
+		action.storm_relay = _force_equipped
+		if _bleed_equipped:
+			action.rupture_per_stack = _rules.rupture_per_stack
 	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
+	if _force_equipped:
+		if _bleed_equipped:
+			action.wake_targets = _hostiles
+			action.wake_radius = _rules.wake_radius
+			action.wake_period = _rules.wake_period
+			action.wake_duration = _rules.wake_duration
+			action.wake_damage = _rules.wake_damage
+		var force := _force_strength(_rules.force_distance)
+		if _weapon.delivery in [StarterWeapon.Delivery.ARROW, StarterWeapon.Delivery.THRUST,
+				StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.BEAM]:
+			action.displacement = RealmSweep.Point.new(heading.x * force, heading.y * force)
+		else:
+			action.push_center = aim if _weapon.delivery == StarterWeapon.Delivery.SIGIL else start
+			action.radial_distance = force
 	var result: Attempt
 	match _weapon.delivery:
 		StarterWeapon.Delivery.CLEAVE: result = _cleave(action, tick, start, heading)
 		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim)
+		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
+		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading)
 	if result == Attempt.COMMITTED:
 		targeting.commit_attack_target(id)
+		if _weapon_rate != null:
+			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
+			_weapon_rate_tick = tick
 	return result
+
+
+## Account for each interval at its active rate. Each new paid activation
+## starts a fresh weapon cooldown after the previous one became eligible.
+func _advance_weapon_rate(tick: int) -> bool:
+	if _weapon_recovery == null or tick == _weapon_rate_tick:
+		return true
+	if tick < _weapon_rate_tick:
+		return false
+	var boosted := clampi(_boosted_through - _weapon_rate_tick, 0, tick - _weapon_rate_tick)
+	var normal := tick - _weapon_rate_tick - boosted
+	var cycles := _weapon_recovery.advance(boosted, _boosted_weapon_rate) if boosted > 0 else 0
+	if cycles == 0 and normal > 0:
+		cycles = _weapon_recovery.advance(normal, _weapon_rate)
+	if cycles < 0:
+		return false
+	if cycles > 0:
+		_weapon_recovery = null
+	_weapon_rate_tick = tick
+	return true
+
+
+func record_close_call(tick: int) -> bool:
+	if (_hero != StarterCombatRules.ACROBAT or tick != _last_tick
+			or tick >= RunAuthority.MAX_TICK or not _advance_weapon_rate(tick)):
+		return false
+	_boosted_through = tick + mini(_rules.close_call_duration, RunAuthority.MAX_TICK - tick)
+	return true
+
+
+func movement_multiplier(tick: int) -> float:
+	if _hero != StarterCombatRules.ACROBAT or _boosted_through == 0 or tick > _boosted_through:
+		return 1.0
+	return 1.0 + float(_rules.close_call_basis_points) / RunPreparation.BASIS_POINTS
+
+
+func _force_strength(authored: float) -> float:
+	return authored * _rules.gravity_force_scale if _hero == StarterCombatRules.GRAVITY_WEAVER else authored
+
+
+func _blood_pact_bonus(source: CombatantState) -> Quantity:
+	var missing := source.max_hp.subtract(source.hp.amount)
+	return _bounded_blood_bonus(missing, source.max_hp, _rules.blood_pact_basis_points)
+
+
+static func _bounded_blood_bonus(amount: Quantity, cap_hp: Quantity, basis_points: int) -> Quantity:
+	if amount == null:
+		return null
+	var cap := Quantity.from_count(basis_points, 4)
+	if amount.compare(cap_hp) >= 0:
+		return cap
+	if amount.sign_value <= 0:
+		return Quantity.from_count(0)
+	var scaled := amount.multiply(cap)
+	var bounds := Quantity.outward_ratio(scaled, cap_hp, 4) if scaled != null else []
+	return bounds[0] if not bounds.is_empty() else null
 
 
 func _settled_candidates(candidates: Array[PlayerTargeting.Candidate]) -> Array[PlayerTargeting.Candidate]:
@@ -115,12 +276,22 @@ func _settled_candidates(candidates: Array[PlayerTargeting.Candidate]) -> Array[
 
 ## A deliberate manual activation can validly miss. Barrier conversion uses
 ## only the actual damage from this pulse, summed across its simultaneous hits.
-func try_manual(tick: int) -> Attempt:
-	if not _undying or not _open_tick(tick) or tick > RunAuthority.MAX_TICK - _rules.siphon_lifetime:
+func try_manual(tick: int, selected: RealmSweep.Point = null) -> Attempt:
+	if not _open_tick(tick):
 		return Attempt.REJECTED
 	var source := _kernel.actor_snapshot(_actor)
 	var center := _geometry.circle_center(_actor, 0)
-	if (source == null or not source.is_alive() or not source.accepts_new_actions or center == null
+	if source == null or not source.is_alive() or not source.accepts_new_actions or center == null:
+		return Attempt.REJECTED
+	if _hero == StarterCombatRules.CONDUCTOR:
+		return _harmonic_burst(tick, source, center)
+	if _hero == StarterCombatRules.CHRONOMANCER:
+		return _place_fracture(tick, source, center, selected)
+	if _hero == StarterCombatRules.GRAVITY_WEAVER:
+		return _place_gravity(tick, source, center, selected)
+	if _hero == StarterCombatRules.BLOODBOUND:
+		return _offer_blood(tick, source)
+	if (_hero != StarterCombatRules.UNDYING or tick > RunAuthority.MAX_TICK - _rules.siphon_lifetime
 			or not source.cooldown_ready(StarterCombatRules.SIPHON, CombatInstant.at_tick(tick))):
 		return Attempt.REJECTED
 	var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _rules.siphon_radius, _hostiles, _actor)
@@ -135,13 +306,238 @@ func try_manual(tick: int) -> Attempt:
 	return result
 
 
+func _offer_blood(tick: int, source: CombatantState) -> Attempt:
+	var id := StarterCombatRules.CRIMSON_OFFERING
+	if (not _pending_offering.is_empty() or tick <= _boosted_through
+			or tick > RunAuthority.MAX_TICK - maxi(_rules.crimson_duration, _rules.crimson_cooldown)
+			or not source.cooldown_ready(id, CombatInstant.at_tick(tick))):
+		return Attempt.REJECTED
+	var action := _action(source, tick, 1, id, 0, _rules.crimson_cooldown, CombatAction.Damage.PHYSICAL)
+	action.components.clear()
+	action.hp_cost = source.max_hp.multiply(Quantity.from_count(_rules.crimson_cost_basis_points, 4))
+	if action.hp_cost == null or action.hp_cost.sign_value <= 0:
+		return Attempt.FAULT
+	_pending_offering = _kernel.commit(action)
+	if _pending_offering.is_empty():
+		return Attempt.REJECTED
+	return Attempt.COMMITTED if _kernel.finish_delivery(_pending_offering) else Attempt.FAULT
+
+
+func _observe_offering(group: CombatKernel.WaveResult) -> void:
+	if _pending_offering.is_empty():
+		return
+	for paid: CombatKernel.ActivationReceipt in group.activations:
+		if paid.source != _actor or paid.origin.occurrence_key() != _pending_offering:
+			continue
+		_pending_offering = ""
+		if paid.outcome != CombatKernel.ActivationOutcome.PAID:
+			return
+		_crimson_bonus = _bounded_blood_bonus(paid.hp_paid, Quantity.from_count(_rules.crimson_hp_for_cap),
+			_rules.crimson_cap_basis_points)
+		if _crimson_bonus == null:
+			_offering_fault = true
+		elif _crimson_bonus.sign_value > 0:
+			_boosted_weapon_rate = _weapon_rate.add(_crimson_bonus)
+			_boosted_through = group.due.tick + _rules.crimson_duration
+		return
+
+
+## The movement owner certifies the Vault route before paying this commitment.
+func commit_vault(tick: int) -> Attempt:
+	if _hero != StarterCombatRules.ACROBAT or not _open_tick(tick):
+		return Attempt.REJECTED
+	var source := _kernel.actor_snapshot(_actor)
+	if source == null or not source.is_alive() or not source.accepts_new_actions:
+		return Attempt.REJECTED
+	var action := _action(source, tick, 1, StarterCombatRules.VAULT, 0, _rules.vault_cooldown, CombatAction.Damage.PHYSICAL)
+	return _instant_delivery(action, tick, [])
+
+
+func _place_gravity(tick: int, source: CombatantState, center: RealmSweep.Point, selected: RealmSweep.Point) -> Attempt:
+	if (_gravity != null or selected == null or not is_finite(selected.x) or not is_finite(selected.y)
+			or tick > RunAuthority.MAX_TICK - maxi(_rules.gravity_delay + 10, _rules.gravity_cooldown)
+			or (selected.x - center.x) ** 2 + (selected.y - center.y) ** 2 > _rules.gravity_reach ** 2
+			or not source.cooldown_ready(StarterCombatRules.SINGULARITY, CombatInstant.at_tick(tick))):
+		return Attempt.REJECTED
+	var clear := _blockers_between(center, selected)
+	if not _certified(clear):
+		return Attempt.FAULT
+	if not clear.contacts.is_empty():
+		return Attempt.REJECTED
+	var victims := _gravity_contacts(selected)
+	if victims == null:
+		return Attempt.FAULT
+	var reversal := _action(source, tick, 1, StarterCombatRules.SINGULARITY, _rules.gravity_damage,
+		_rules.gravity_cooldown, CombatAction.Damage.MAGICAL)
+	reversal.push_center = selected
+	reversal.radial_distance = _force_strength(_rules.gravity_push)
+	var waiting := CombatDelivery.activate(_kernel, reversal, _geometry.realm_id, 0, true)
+	if waiting == null:
+		return Attempt.REJECTED
+	var pull := _action(source, tick, GRAVITY_PULL_SLOT, StarterCombatRules.SINGULARITY, 0,
+		0, CombatAction.Damage.MAGICAL)
+	pull.cooldown = &""
+	pull.components.clear()
+	pull.push_center = selected
+	pull.radial_distance = _force_strength(_rules.gravity_pull)
+	pull.radial_pull = true
+	if _instant_delivery(pull, tick, victims.contacts) != Attempt.COMMITTED:
+		waiting.finish()
+		return Attempt.FAULT
+	_gravity = GravityField.new()
+	_gravity.delivery = waiting
+	var due := tick + _rules.gravity_delay
+	_gravity.cue = _ring(StarterCombatRules.SINGULARITY, PlayerControlState.copy_point(selected),
+		_rules.gravity_radius, due, due + 10)
+	return Attempt.COMMITTED
+
+
+func _gravity_contacts(center: RealmSweep.Point) -> RealmGeometry.SweepCandidates:
+	var targets := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _rules.gravity_radius, _hostiles, _actor)
+	if not _certified(targets):
+		return null
+	var clear: Array[RealmGeometry.Contact] = []
+	for contact: RealmGeometry.Contact in targets.contacts:
+		var body := _geometry.circle_center(contact.entity, contact.shape)
+		var proof := _blockers_between(center, body)
+		if not _certified(proof):
+			return null
+		if proof.contacts.is_empty():
+			clear.append(contact)
+	targets.contacts = clear
+	return targets
+
+
+func _place_fracture(tick: int, source: CombatantState, center: RealmSweep.Point, selected: RealmSweep.Point) -> Attempt:
+	if (selected == null or not is_finite(selected.x) or not is_finite(selected.y)
+			or tick > RunAuthority.MAX_TICK - maxi(_rules.fracture_duration, _rules.fracture_cooldown)
+			or (selected.x - center.x) ** 2 + (selected.y - center.y) ** 2 > _rules.fracture_reach ** 2
+			or not source.cooldown_ready(StarterCombatRules.TIME_FRACTURE, CombatInstant.at_tick(tick))):
+		return Attempt.REJECTED
+	var path := _blockers_between(center, selected)
+	if not _certified(path):
+		return Attempt.FAULT
+	if not path.contacts.is_empty():
+		return Attempt.REJECTED
+	var action := _action(source, tick, 1, StarterCombatRules.TIME_FRACTURE, 0,
+		_rules.fracture_cooldown, CombatAction.Damage.MAGICAL)
+	var result := _instant_delivery(action, tick, [])
+	if result == Attempt.COMMITTED:
+		_fracture = _ring(StarterCombatRules.TIME_FRACTURE, PlayerControlState.copy_point(selected),
+			_rules.fracture_radius, tick, tick + _rules.fracture_duration)
+		_effects.append(_fracture)
+	return result
+
+
+func compresses_at(owner: StringName, realm: StringName, tick: int, point: RealmSweep.Point) -> bool:
+	return (_fracture != null and point != null and owner == _actor and realm == _geometry.realm_id
+		and tick >= _fracture.impact and tick < _fracture.ends and (point.x - _fracture.position.x) ** 2
+		+ (point.y - _fracture.position.y) ** 2 <= _fracture.reach ** 2)
+
+
+func _harmonic_burst(tick: int, source: CombatantState, center: RealmSweep.Point) -> Attempt:
+	if not source.cooldown_ready(StarterCombatRules.HARMONIC_BURST, CombatInstant.at_tick(tick)):
+		return Attempt.REJECTED
+	var nearby := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _rules.harmonic_reach, _hostiles, _actor)
+	if not _certified(nearby):
+		return Attempt.FAULT
+	var links: Array[RealmGeometry.Contact] = []
+	var distances: Dictionary[StringName, float] = {}
+	var reached: Dictionary[StringName, RealmGeometry.Contact] = {}
+	for contact: RealmGeometry.Contact in nearby.contacts:
+		var at := _geometry.circle_center(contact.entity, contact.shape)
+		if at == null or _living_target(contact.entity) == null:
+			continue
+		var distance := (at.x - center.x) ** 2 + (at.y - center.y) ** 2
+		if distance >= float(distances.get(contact.entity, INF)):
+			continue
+		var path := _blockers_between(center, at)
+		if not _certified(path):
+			return Attempt.FAULT
+		if path.contacts.is_empty():
+			distances[contact.entity] = distance
+			reached[contact.entity] = contact
+	var candidates := reached.keys()
+	candidates.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return distances[a] < distances[b] if distances[a] != distances[b] else String(a) < String(b))
+	for i: int in mini(candidates.size(), _resonance + 1):
+		links.append(reached[candidates[i]])
+	var action := _action(source, tick, 1, StarterCombatRules.HARMONIC_BURST, _rules.harmonic_damage,
+		_rules.harmonic_cooldown, CombatAction.Damage.MAGICAL)
+	var result := _instant_delivery(action, tick, links)
+	if result != Attempt.COMMITTED:
+		return result
+	_resonance = 0
+	_linked_lives.clear()
+	for contact: RealmGeometry.Contact in links:
+		var at := _geometry.circle_center(contact.entity, contact.shape)
+		var cue := _ring(StarterCombatRules.HARMONIC_BURST, center, sqrt(distances[contact.entity]), tick, tick + 10)
+		cue.heading = PlayerControlState.direction(center, at, RealmSweep.Point.new(1.0, 0.0))
+		_effects.append(cue)
+	return result
+
+
+## An owned weapon following a landed Burst link on the same life earns one
+## charge. Snapshot earlier links so contacts in one group cannot self-prime.
+func observe_closed_group(group: CombatKernel.WaveResult) -> void:
+	if (group == null or group.result != CombatKernel.Result.CLOSED or group.due == null or (_last_observed_group != null
+			and _last_observed_group.order_against(group.due) != RealmCircleTime.Order.BEFORE)):
+		return
+	_last_observed_group = group.due
+	_observe_offering(group)
+	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.wake_duration > 0:
+			var motion := hit.displacement
+			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)
+			var cue := _ring(&"RP02.blood_wake", PlayerControlState.copy_point(motion.start), length,
+				group.due.tick, group.due.tick + hit.wake_duration + 1)
+			cue.radius = hit.wake_radius
+			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
+			_effects.append(cue)
+		if hit.source == _actor and hit.accepted and hit.arc_start != null and hit.arc_end != null:
+			var distance := sqrt((hit.arc_end.x - hit.arc_start.x) ** 2 + (hit.arc_end.y - hit.arc_start.y) ** 2)
+			var cue := _ring(hit.family, hit.arc_start, distance, group.due.tick, mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10)
+			cue.heading = PlayerControlState.direction(hit.arc_start, hit.arc_end, RealmSweep.Point.new(1.0, 0.0))
+			_effects.append(cue)
+	if _hero != StarterCombatRules.CONDUCTOR:
+		return
+	var actor := _kernel.actor_snapshot(_actor)
+	if actor == null or not actor.is_alive():
+		return
+	var fresh: Dictionary[StringName, int] = {}
+	for hit: CombatKernel.Hit in group.hits:
+		if (hit.source != _actor or hit.source_life != actor.life or not hit.accepted or not hit.hostile
+				or hit.origin == null or hit.origin.owner != actor.owner or hit.parent != 0):
+			continue
+		if hit.family == StarterCombatRules.HARMONIC_BURST and not hit.eliminated:
+			fresh[hit.target] = hit.target_life
+		elif hit.family == _weapon.id and _linked_lives.get(hit.target, 0) == hit.target_life:
+			_linked_lives.erase(hit.target)
+			_resonance = mini(_rules.resonance_cap, _resonance + 1)
+	_linked_lives.merge(fresh, true)
+
+
 ## A run supplies the settled poses and planned obstacle motion at this
 ## boundary. An arrow can admit a hit within the following sub-tick interval.
 func advance(tick: int) -> bool:
-	if not _open_tick(tick) or not _decay(tick):
+	if _offering_fault or not _open_tick(tick) or not _advance_weapon_rate(tick) or not _decay(tick):
 		return false
+	if _fracture != null and _fracture.ends <= tick:
+		_fracture = null
+	if _fracture != null and not _kernel.compress_schedules(_actor, _geometry.realm_id, tick, _fracture.position, _fracture.reach):
+		return false
+	if _gravity != null and _gravity.cue.impact <= tick:
+		var contacts := _gravity_contacts(_gravity.cue.position)
+		if (tick != _gravity.cue.impact or contacts == null or not _admit_all(_gravity.delivery, contacts.contacts, tick)
+				or not _gravity.delivery.finish()):
+			return false
+		_effects.append(_gravity.cue)
+		_gravity = null
 	for index: int in range(_sigils.size() - 1, -1, -1):
 		var sigil := _sigils[index]
+		if tick > sigil.placed and sigil.cue.impact > tick and compresses_at(_actor, _geometry.realm_id, tick, sigil.cue.position):
+			sigil.cue.impact -= 1
+			sigil.cue.ends -= 1
 		if sigil.cue.impact > tick:
 			continue
 		if sigil.cue.impact < tick:
@@ -164,7 +560,8 @@ func advance(tick: int) -> bool:
 			var actor := _living_target(contact.entity)
 			if actor == null:
 				continue
-			if arrow.delivery.admit(tick, contact, actor.life, (contact.category & _hostiles) != 0) != CombatDelivery.Result.ADMITTED:
+			var at := _offset(arrow.position, arrow.heading, step * contact.time)
+			if arrow.delivery.admit(tick, contact, actor.life, (contact.category & _hostiles) != 0, 0, at) != CombatDelivery.Result.ADMITTED:
 				return false
 			hit = true
 			break
@@ -176,6 +573,8 @@ func advance(tick: int) -> bool:
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
+	if not _advance_beams(tick):
+		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:
 			_effects.remove_at(index)
@@ -185,10 +584,25 @@ func advance(tick: int) -> bool:
 
 func cues() -> Array[Cue]:
 	var visible: Array[Cue] = []
+	if _gravity != null:
+		visible.append(_copy_cue(_gravity.cue))
+	if _boosted_through > 0 and _boosted_through > _last_tick:
+		var at := _geometry.circle_center(_actor, 0)
+		var source := _kernel.actor_vitals(_actor)
+		if at != null and source != null and source.hp.sign_value > 0:
+			var id := StarterCombatRules.CLOSE_CALL if _hero == StarterCombatRules.ACROBAT else StarterCombatRules.CRIMSON_OFFERING
+			visible.append(_ring(id, at, 19.0, _last_tick, _boosted_through))
+	if _hero == StarterCombatRules.CHRONOMANCER:
+		for echo: CombatKernel.EchoCue in _kernel.echo_cues(_actor, _geometry.realm_id):
+			visible.append(_ring(StarterCombatRules.TEMPORAL_ECHO, echo.center, echo.radius, echo.due, echo.due))
 	for effect: Cue in _effects:
 		visible.append(_copy_cue(effect))
 	for sigil: Sigil in _sigils:
 		visible.append(_copy_cue(sigil.cue))
+	for beam: Beam in _beams:
+		var cue := _beam_cue(beam)
+		if cue != null:
+			visible.append(cue)
 	for arrow: Arrow in _arrows:
 		var cue := _ring(&"W02", PlayerControlState.copy_point(arrow.position), 0.0, _last_tick, _last_tick + 1)
 		cue.heading = PlayerControlState.copy_point(arrow.heading)
@@ -251,6 +665,99 @@ func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: Real
 	return Attempt.COMMITTED
 
 
+func _begin_beam(action: CombatAction, tick: int, heading: RealmSweep.Point) -> Attempt:
+	if tick > RunAuthority.MAX_TICK - _weapon.beam_duration:
+		return Attempt.REJECTED
+	var delivery := CombatDelivery.activate(_kernel, action, _geometry.realm_id, _weapon.beam_period)
+	if delivery == null:
+		return Attempt.REJECTED
+	var beam := Beam.new()
+	beam.delivery = delivery
+	beam.heading = heading
+	beam.source_life = action.source_life
+	beam.next_pulse = tick
+	beam.expires = tick + _weapon.beam_duration
+	_beams.append(beam)
+	return Attempt.COMMITTED
+
+
+func _advance_beams(tick: int) -> bool:
+	if _beams.is_empty():
+		return true
+	var source := _kernel.actor_vitals(_actor)
+	var center := _geometry.circle_center(_actor, 0)
+	var surviving: Array[Beam] = []
+	for beam: Beam in _beams:
+		if (tick >= beam.expires or source == null or source.realm != _geometry.realm_id
+				or source.life != beam.source_life or center == null):
+			if not beam.delivery.finish():
+				return false
+			continue
+		if tick == beam.next_pulse:
+			var radius := _weapon.beam_width * 0.5
+			var first := _offset(center, beam.heading, radius)
+			var last := _offset(center, beam.heading, _weapon.reach - radius)
+			var path := _geometry.certify_capsule_snapshot(_geometry.realm_id, first, last, radius, _targets, _blockers, _actor)
+			if path == null or not _admit_all(beam.delivery, path.contacts, tick):
+				return false
+			beam.last_pulse = tick
+			beam.next_pulse = tick + mini(_weapon.beam_period, beam.expires - tick)
+		surviving.append(beam)
+	_beams = surviving
+	return true
+
+
+## Between pulses the visible ray still follows the settled owner and walls.
+func _beam_cue(beam: Beam) -> Cue:
+	var center := _geometry.circle_center(_actor, 0)
+	if center == null:
+		return null
+	var radius := _weapon.beam_width * 0.5
+	var first := _offset(center, beam.heading, radius)
+	var last := _offset(center, beam.heading, _weapon.reach - radius)
+	var path := _geometry.certify_frozen_path(_geometry.realm_id, first, last, radius, _blockers, _actor)
+	if not _certified(path):
+		return null
+	var fraction := 1.0
+	for blocker: RealmGeometry.Contact in path.contacts:
+		fraction = minf(fraction, blocker.proof.earliest)
+	if fraction <= 0.0:
+		return null
+	var reach := lerpf(_weapon.beam_width, _weapon.reach, fraction)
+	var cue := _ring(_weapon.id, center, reach, beam.last_pulse, beam.expires)
+	cue.heading = PlayerControlState.copy_point(beam.heading)
+	cue.radius = radius
+	return cue
+
+
+func _thrust(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
+	var single := _weapon.delivery == StarterWeapon.Delivery.DAGGERS
+	var first_eligible := Callable()
+	if single:
+		var side := RealmSweep.Point.new(heading.y, -heading.x)
+		center = _offset(center, side, _weapon.hand_offset if _left_dagger_next else -_weapon.hand_offset)
+		first_eligible = func(id: StringName) -> bool: return _living_target(id) != null
+	var radius := _weapon.thrust_width * 0.5
+	var first := _offset(center, heading, radius)
+	var tip := _offset(center, heading, _weapon.reach - radius)
+	var path := _geometry.certify_capsule_snapshot(_geometry.realm_id, first, tip, radius,
+		_targets, _blockers, _actor, first_eligible)
+	if path == null:
+		return Attempt.FAULT
+	var result := _instant_delivery(action, tick, path.contacts)
+	if result == Attempt.COMMITTED:
+		var reach := _weapon.reach
+		if path.blocker != null:
+			reach = lerpf(_weapon.thrust_width, _weapon.reach, path.blocker.proof.earliest)
+		var cue := _ring(_weapon.id, center, reach, tick, tick + 9)
+		cue.heading = heading
+		cue.radius = radius
+		_effects.append(cue)
+		if single:
+			_left_dagger_next = not _left_dagger_next
+	return result
+
+
 func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, center: RealmSweep.Point) -> Attempt:
 	var blockers := _blockers_between(source, center)
 	if not _certified(blockers):
@@ -261,6 +768,7 @@ func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, cen
 	if delivery == null:
 		return Attempt.REJECTED
 	var sigil := Sigil.new()
+	sigil.placed = tick
 	sigil.delivery = delivery
 	var impact := tick + _weapon.delay_ticks
 	sigil.cue = _ring(&"W03", center, _weapon.area_radius, impact, impact + 12)
@@ -292,7 +800,7 @@ func _living_target(id: StringName) -> CombatantState:
 
 
 func _decay(tick: int) -> bool:
-	if not _undying:
+	if _hero != StarterCombatRules.UNDYING:
 		return true
 	var actor := _kernel.actor_snapshot(_actor)
 	if actor == null:
@@ -314,7 +822,7 @@ func _open_tick(tick: int) -> bool:
 	return tick > 0 and tick < RunAuthority.MAX_TICK - 12 and (_last_tick < 0 or tick == _last_tick + 1)
 
 
-static func _action(source: CombatantState, tick: int, slot: int, family: StringName, damage: int, cooldown: int,
+func _action(source: CombatantState, tick: int, slot: int, family: StringName, damage: int, cooldown: int,
 		kind: CombatAction.Damage) -> CombatAction:
 	var result := CombatAction.new()
 	result.source = source.id
@@ -331,6 +839,8 @@ static func _action(source: CombatantState, tick: int, slot: int, family: String
 	var component := CombatAction.Component.new()
 	component.kind = kind
 	component.base = Quantity.from_count(damage)
+	if _damage_multiplier != null:
+		component.base = component.base.multiply(_damage_multiplier)
 	result.components.append(component)
 	return result
 
@@ -356,5 +866,6 @@ static func _ring(id: StringName, at: RealmSweep.Point, radius: float, impact: i
 static func _copy_cue(cue: Cue) -> Cue:
 	var result := _ring(cue.id, PlayerControlState.copy_point(cue.position), cue.reach, cue.impact, cue.ends)
 	result.half_angle = cue.half_angle
+	result.radius = cue.radius
 	result.heading = PlayerControlState.copy_point(cue.heading) if cue.heading != null else null
 	return result

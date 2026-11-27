@@ -34,6 +34,10 @@ class Offer:
 var _preparation: RunPreparation
 var _random: RunRandom
 var _stream: StringName
+var _seat: StringName
+
+var bound_seat: StringName:
+	get: return _seat
 var _last_offer: int
 var _ranks: Dictionary[StringName, int] = {}
 var _forms: Dictionary[StringName, StringName] = {}
@@ -53,7 +57,18 @@ static func begin(preparation: RunPreparation, random: RunRandom, bound_seat: St
 	queue._preparation = preparation
 	queue._random = random
 	queue._stream = StringName("ordinary_rewards/%s" % bound_seat)
+	queue._seat = bound_seat
 	return queue
+
+
+func prepared_base_damage(authored: int) -> Quantity:
+	var base := Quantity.from_count(authored)
+	var bonus := _preparation.upgrade_basis_points(&"base_damage")
+	return base.multiply(Quantity.from_count(RunPreparation.BASIS_POINTS + bonus, 4)) if bonus != 0 else base
+
+
+func prepared_attack_period(authored: int) -> int:
+	return RunPreparation.rate_period(authored, _preparation.upgrade_basis_points(&"automatic_attack_frequency"))
 
 
 func earn(tick: int) -> int:
