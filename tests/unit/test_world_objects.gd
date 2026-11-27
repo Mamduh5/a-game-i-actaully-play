@@ -310,6 +310,38 @@ func test_one_kinetic_debit_when_a_boulder_hits_two_shapes_of_one_creature() -> 
 	assert_eq(group.creature_impacts[0].collision.impact.primary.owner, &"ironhide")
 
 
+func test_compound_receiver_accepts_one_normal_impulse_without_transferring_to_a_crowd() -> void:
+	for crowd: bool in [false, true]:
+		before_each()
+		assert_true(_field.place(&"boulder", &"stone_boulder", _point(-40, 38)))
+		for slot: int in [2, 0]:
+			assert_true(_world.geometry().add_circle(&"receiver", slot, _point(0, 38), 5.0, CREATURE))
+		var receiver := WorldMomentum.create(3.0, 0.0)
+		var rival := WorldMomentum.create(3.0, 0.0)
+		var bodies: Dictionary[StringName, WorldMomentum] = {&"receiver": receiver}
+		if crowd:
+			assert_true(_world.geometry().add_circle(&"rival", 0, _point(0, 38), 5.0, CREATURE))
+			bodies[&"rival"] = rival
+		var source := _origin(&"ironhide", CombatOrigin.Provenance.SPAWN, 1)
+		assert_true(_field.apply_impulse(&"boulder", RealmSweep.Point.new(17000.0, 0.0), CombatInstant.at_tick(2), source))
+		var movement := _field.advance_movable(&"boulder", 2, bodies)
+		assert_not_null(movement)
+		if movement == null:
+			continue
+		var transferred: Array[int] = []
+		for collision: WorldObjectField.Collision in movement.collisions:
+			if collision.transferred:
+				transferred.append(collision.contact.shape)
+		assert_eq(transferred, [] if crowd else [0])
+		assert_eq(receiver.velocity().x > 0.0, not crowd)
+		assert_eq(rival.velocity().x, 0.0)
+		var at := CombatInstant.at_contact(2, movement.collisions[0].contact.proof)
+		var settled := _field.settle_contacts(_layout.realm, at, 2, [], movement.collisions)
+		assert_not_null(settled)
+		if settled != null:
+			assert_eq(settled.creature_impacts.size(), 2 if crowd else 1)
+
+
 func test_neutral_vessel_ruptures_after_real_wall_contact() -> void:
 	var toward_wall := -1.0 if _entry.y < WorldTopology.MODULE_SIZE else 1.0
 	var start := _point(0, toward_wall * 86.0)

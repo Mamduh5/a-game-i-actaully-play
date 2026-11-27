@@ -44,7 +44,27 @@ static func advance(world: WorldExploration, id: StringName, body: WorldMomentum
 		receipt.contact = hit
 		receipt.impact = impact
 		settled.impacts.append(receipt)
-	if settled.impacts.size() == 1 and draft.stopped_by.size() == 1:
-		var hit := settled.impacts[0]
-		hit.transferred = body.transfer(hit.impact, id, 0, RESTITUTION)
+	var pair := _isolated_pair(settled.impacts, draft.stopped_by)
+	if pair != null:
+		pair.transferred = body.transfer(pair.impact, id, 0, RESTITUTION)
 	return settled
+
+
+## Several certified contacts can describe a single body. A second body or
+## a wall at that instant still requires more than the isolated-pair rule.
+static func _isolated_pair(impacts: Array[WorldExploration.SolidImpact],
+		stops: Array[RealmGeometry.Contact]) -> WorldExploration.SolidImpact:
+	if impacts.is_empty():
+		return null
+	var strongest := impacts[0]
+	for hit: RealmGeometry.Contact in stops:
+		if hit.entity != strongest.contact.entity:
+			return null
+	for hit: WorldExploration.SolidImpact in impacts:
+		if prefers(hit.impact, hit.contact.shape, strongest.impact, strongest.contact.shape):
+			strongest = hit
+	return strongest
+
+
+static func prefers(candidate: WorldMomentum.Impact, shape: int, prior: WorldMomentum.Impact, prior_shape: int) -> bool:
+	return candidate.strength > prior.strength or (candidate.strength == prior.strength and shape < prior_shape)

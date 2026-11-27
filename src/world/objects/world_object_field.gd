@@ -317,8 +317,8 @@ func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 		# the body once at its strongest contact, using the slot for a tie.
 		var pair := "%d:%s/%s" % [collision.mover.length(), collision.mover, target.entity]
 		var strongest: Collision = creature_impacts.get(pair)
-		if (strongest == null or collision.impact.strength > strongest.impact.strength
-				or (collision.impact.strength == strongest.impact.strength and target.shape < strongest.contact.shape)):
+		if (strongest == null or WorldObjectMotion.prefers(collision.impact, target.shape,
+				strongest.impact, strongest.contact.shape)):
 			creature_impacts[pair] = collision
 	return true
 
