@@ -383,7 +383,11 @@ func _sample_reaction(event: Reaction, claims: Array[DamageClaim], result: Resol
 	var proof := geometry.certify_circle_snapshot(geometry.realm_id, event.center, event.radius, mask)
 	if proof == null or not proof.unresolved.is_empty():
 		return false
+	proof.contacts.sort_custom(RealmGeometry._compare_shape_ids)
+	var reached: Dictionary[StringName, bool] = {}
 	for contact: RealmGeometry.Contact in proof.contacts:
+		if reached.has(contact.entity):
+			continue
 		var damageable := contact.shape == 0 and _live(contact.entity) != null
 		var creature := (contact.category & _creature_mask) != 0
 		if not damageable and not creature:
@@ -395,6 +399,7 @@ func _sample_reaction(event: Reaction, claims: Array[DamageClaim], result: Resol
 			return false
 		if not sight.contacts.is_empty():
 			continue
+		reached[contact.entity] = true
 		if damageable and event.amount.sign_value > 0:
 			var claim := _damage(contact.entity, event.kind, event.amount, event.origin, event.neutral_cause)
 			claim.reaction_source = event.object

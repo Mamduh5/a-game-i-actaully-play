@@ -222,6 +222,29 @@ func test_delayed_neutral_collapse_samples_due_positions_and_cover() -> void:
 	assert_not_null(_world.geometry().circle_center(&"cover", 0))
 
 
+func test_reaction_accepts_one_exposed_shape_per_creature_in_either_registration_order() -> void:
+	for reversed: bool in [false, true]:
+		_world = WorldExploration.create(_layout, [&"host"])
+		_field = WorldObjectField.create(_world, RULES, CREATURE)
+		assert_true(_field.place(&"pillar", &"brittle_pillar", _point(-42, 42)))
+		assert_true(_world.place_route_solid(&"cover", _point(-16, 42), 5.0))
+		var shapes: Array[int] = [0, 1]
+		if reversed:
+			shapes.reverse()
+		for slot: int in shapes:
+			assert_true(_world.geometry().add_circle(&"exposed", slot, _point(-41 + 8 * slot, 70), 4.0, CREATURE))
+			assert_true(_world.geometry().add_circle(&"partly_covered", slot, _point(2, 42 + 22 * slot), 4.0, CREATURE))
+		var hit := _hit(&"pillar", 30, null)
+		hit.neutral_cause = &"collapse_fault"
+		assert_not_null(_settle(2, [hit]))
+		var release := _field.settle_reactions(CombatInstant.at_tick(38))
+		assert_not_null(release)
+		var struck: Array[Array] = []
+		for effect: WorldObjectField.EffectContact in release.creature_effects:
+			struck.append([effect.contact.entity, effect.contact.shape])
+		assert_eq(struck, [[&"exposed", 0], [&"partly_covered", 1]])
+
+
 func test_boulder_impact_uses_dominant_remaining_force_and_does_not_repeat_at_rest() -> void:
 	assert_true(_field.place(&"boulder", &"stone_boulder", _point(-40, 38)))
 	assert_true(_world.geometry().add_circle(&"receiver", 0, _point(0, 38), 5.0, CREATURE))
