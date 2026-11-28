@@ -77,6 +77,76 @@ func test_duplicate_frames_count_against_only_the_sending_peer_window() -> void:
 	assert_true(authority.owns(11, 2, 2))
 
 
+func test_guest_admission_validates_the_paired_context_and_waits_for_ready() -> void:
+	var authority := NativeAdmission.new(_host, _run, 2)
+	var driver := NativePeerAdmission.new(authority, 2)
+	var invitation := authority.offer(1, _public_key, 0, 100)
+	assert_null(NativeGuestAdmission.create(2, 1, INITIAL, _host, _run, invitation, _public_key))
+	var guest := NativeGuestAdmission.create(2, 1, INITIAL, _host, _run, invitation, _key)
+	assert_not_null(guest)
+	if guest == null:
+		return
+	assert_true(guest.acknowledge().is_empty())
+	assert_true(guest.leave().is_empty())
+	assert_true(guest.proposed_credential().is_empty())
+	assert_true(driver.attach(21, 0, 100))
+	var challenge := driver.receive(21, _wire(ADMISSION, 1, guest.open()), 1)
+	assert_false(challenge.disconnect)
+	assert_true(guest.open().is_empty())
+	assert_false(guest.receive(_wire(RELIABLE, 1, challenge.reply)))
+	var differently_paired := NativeJoinChallenge.issue(INITIAL, 2, 1, _host, "another-run".sha256_buffer(), _public_key)
+	assert_false(guest.receive(_wire(ADMISSION, 1, NativeAdmissionMessage.challenge(differently_paired))))
+	var other_issuer := NativeJoinChallenge.issue(INITIAL, 2, 1, "other-pin".sha256_buffer(), _run, _public_key)
+	assert_false(guest.receive(_wire(ADMISSION, 1, NativeAdmissionMessage.challenge(other_issuer))))
+	assert_false(guest.receive(_wire(ADMISSION, 2, challenge.reply)))
+	assert_true(guest.prove().is_empty())
+	assert_true(guest.receive(_wire(ADMISSION, 1, challenge.reply)))
+	var accepted := driver.receive(21, _wire(ADMISSION, 2, guest.prove()), 2)
+	assert_false(accepted.disconnect)
+	assert_false(driver.can_send(21))
+	var proposed := NativeAdmissionMessage.decode(accepted.reply)
+	assert_not_null(proposed)
+	if proposed == null:
+		return
+	assert_false(guest.receive(_wire(ADMISSION, 2, NativeAdmissionMessage.accept(2, proposed.bytes))))
+	assert_true(guest.receive(_wire(ADMISSION, 2, accepted.reply)))
+	assert_true(guest.proposed_credential() == proposed.bytes)
+	var detached := guest.proposed_credential()
+	detached[0] ^= 1
+	assert_true(guest.proposed_credential() == proposed.bytes)
+	assert_false(guest.receive(_wire(ADMISSION, 3, NativeAdmissionMessage.ready())))
+	var ready := driver.receive(21, _wire(ADMISSION, 3, guest.acknowledge()), 3)
+	assert_eq(ready.seat, 1)
+	assert_eq(guest.state, NativeGuestAdmission.State.WAIT_READY)
+	var other_generation := NativeSessionFrame.read(NativeSessionFrame.pack(ADMISSION, 3, 3, ready.reply), 0)
+	assert_false(guest.receive(other_generation))
+	assert_true(guest.receive(_wire(ADMISSION, 3, ready.reply)))
+	assert_eq(guest.state, NativeGuestAdmission.State.READY)
+	assert_false(guest.receive(_wire(ADMISSION, 3, ready.reply)))
+	var left := driver.receive(21, _wire(ADMISSION, 4, guest.leave()), 4)
+	assert_true(left.voluntary)
+	assert_eq(guest.state, NativeGuestAdmission.State.CLOSED)
+	assert_true(guest.proposed_credential().is_empty())
+	assert_true(guest.leave().is_empty())
+
+	var reclaim := NativeJoinChallenge.Purpose.RECLAIM
+	var replacement := NativeGuestAdmission.create(2, 1, reclaim, _host, _run, proposed.bytes, _key)
+	assert_not_null(replacement)
+	if replacement == null:
+		return
+	assert_true(driver.attach(22, 5, 100))
+	challenge = driver.receive(22, _wire(ADMISSION, 1, replacement.open()), 6)
+	assert_true(replacement.receive(_wire(ADMISSION, 1, challenge.reply)))
+	accepted = driver.receive(22, _wire(ADMISSION, 2, replacement.prove()), 7)
+	assert_true(replacement.receive(_wire(ADMISSION, 2, accepted.reply)))
+	assert_true(replacement.proposed_credential() != proposed.bytes)
+	assert_false(driver.can_send(22))
+	ready = driver.receive(22, _wire(ADMISSION, 3, replacement.acknowledge()), 8)
+	assert_true(replacement.receive(_wire(ADMISSION, 3, ready.reply)))
+	assert_true(driver.can_send(22))
+	assert_false(driver.can_send(21))
+
+
 func _admit(driver: NativePeerAdmission, authority: NativeAdmission, connection: int, seat: int) -> bool:
 	if not driver.attach(connection, 0, 100):
 		return false

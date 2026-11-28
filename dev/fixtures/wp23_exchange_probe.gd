@@ -23,6 +23,7 @@ var _dropped_ack: bool
 var _host_grants: ProfileGrantHost
 var _grant_connection: int
 var _scheduled_first := false
+var _guest_admission: NativeGuestAdmission
 
 
 func _ready() -> void:
@@ -40,6 +41,11 @@ func _ready() -> void:
 		_finish(false)
 		return
 	_exchange = ProfileGrantExchange.new(_store, _identity_key)
+	if _role == "guest" and OS.get_environment("AGIP_WP23_GUEST_OWNED") == "1":
+		_guest_admission = NativeGuestAdmission.create(EPOCH, 1, INITIAL, _host_id, _run_id, _invitation, _guest_key)
+		if _guest_admission == null:
+			_finish(false)
+			return
 	if _role == "host" and OS.get_environment("AGIP_WP23_HOST_BOUND") == "1":
 		var paired := CryptoKey.new()
 		_host_grants = ProfileGrantHost.create(_session, _store, _identity_key)
@@ -239,7 +245,7 @@ func _guest_ready(peer: ENetPacketPeer) -> bool:
 
 func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 	if frame.kind == ADMISSION:
-		return super._accept(peer, frame)
+		return _accept_owned(peer, frame) if _guest_admission != null else super._accept(peer, frame)
 	if _guest_stage != 3 or frame.generation != EPOCH or frame.sequence != _received.size() + 1:
 		return false
 	var result := _exchange.receive(frame)
@@ -257,16 +263,33 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 			return false
 	elif _received.size() < 3:
 		return result.receipt.status in [Commit.COMMITTED, Commit.DUPLICATE]
-	_left = _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK
+	var leave := _guest_admission.leave() if _guest_admission != null else NativeAdmissionMessage.leave()
+	_left = _link.send(peer, ADMISSION, EPOCH, 4, leave) == OK
 	return _left
+
+
+func _accept_owned(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
+	if not _guest_admission.receive(frame):
+		return false
+	match _guest_admission.state:
+		NativeGuestAdmission.State.PROOF_AVAILABLE:
+			return _link.send(peer, ADMISSION, EPOCH, 2, _guest_admission.prove()) == OK
+		NativeGuestAdmission.State.ACCEPTED:
+			return (_guest_admission.proposed_credential().size() == NativeJoinChallenge.DIGEST_SIZE
+				and _link.send(peer, ADMISSION, EPOCH, 3, _guest_admission.acknowledge()) == OK)
+		NativeGuestAdmission.State.READY:
+			_guest_stage = 3
+			return _guest_ready(peer)
+	return false
 
 
 func _run_guest() -> void:
 	for event: NativeDtlsLink.Event in _link.pump():
 		match event.kind:
 			NativeDtlsLink.EventKind.CONNECT:
-				if _link.send(event.peer, ADMISSION, EPOCH, 1,
-						NativeAdmissionMessage.open_for(1, INITIAL, _invitation)) == OK:
+				var payload := _guest_admission.open() if _guest_admission != null else (
+					NativeAdmissionMessage.open_for(1, INITIAL, _invitation))
+				if _link.send(event.peer, ADMISSION, EPOCH, 1, payload) == OK:
 					continue
 			NativeDtlsLink.EventKind.FRAME:
 				if _accept(event.peer, event.frame):
@@ -289,6 +312,11 @@ func _send_dispatch(payload: PackedByteArray) -> Error:
 func _finish(passed: bool) -> void:
 	set_process(false)
 	var state := {}
+	if _guest_admission != null:
+		var orderly := _left and _guest_admission.state == NativeGuestAdmission.State.CLOSED
+		var admitted := _guest_stage == 3
+		print("WP23_GUEST_ADMISSION ", JSON.stringify({"admitted": admitted, "orderly": orderly}))
+		passed = passed and admitted and orderly
 	if _host_grants != null:
 		var fenced := _grant_connection > 0 and _host_grants.paired_profile(_grant_connection).is_empty()
 		print("WP23_HOST_BINDING ", JSON.stringify({"departed_fenced": fenced, "scheduled_first": _scheduled_first}))
