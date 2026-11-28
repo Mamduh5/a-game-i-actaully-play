@@ -1474,6 +1474,94 @@ func test_blood_wake_samples_real_motion_only_after_owned_bleed_exists() -> void
 		assert_eq(arena.kernel.next_due().tick, 121)
 
 
+func test_glacial_impact_scales_with_resisted_motion_and_caps_one_physical_hit() -> void:
+	var target := &"aim"
+	var owner := &"force-owner"
+	for resistance: float in [0.0, 0.5, 1.0]:
+		for mass: float in [1.0, 8.0]:
+			var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true}, owner)
+			assert_true(arena.add(target, 15, 0, 100, HOSTILE, true, &"", resistance, mass))
+			assert_true(arena.add(&"bystander", 30, 0, 100, HOSTILE, false))
+			assert_true(arena.wall(26, -20, 20))
+			assert_true(_elemental_hit(arena, HERO, target, 1, false, 0))
+			assert_eq(arena.settle(1).size(), 1)
+			assert_eq(arena.attack(2), Committed)
+			var hits := arena.settle(2)
+			var damage := mini(1200, roundi(600 * mass * (1.0 - resistance) ** 2))
+			assert_eq(hits.size(), 2 if damage > 0 else 1)
+			assert_eq(arena.hp(target).native_at_scale(2), 7800 - damage)
+			assert_eq(arena.hp(&"bystander").native_at_scale(0), 100)
+			assert_true(arena.kernel.is_chilled(target, 2))
+			if hits.size() == 2:
+				assert_eq(hits[1].family, &"RP09.glacial_impact")
+				assert_eq(hits[1].origin.owner, owner)
+				assert_eq(hits[1].parent, hits[0].event)
+				assert_eq(hits[1].components[0].kind, CombatAction.Damage.PHYSICAL)
+				assert_null(hits[1].displacement)
+				assert_eq(hits[0].displacement.stopped_by.size(), 1)
+				assert_almost_eq(hits[1].contact_position.x, 23.0, 0.000001)
+			var repeat := arena.swing_action(HERO, 1, 3)
+			repeat.displacement = RealmSweep.Point.new(20, 0)
+			assert_true(arena.admit_swing(repeat, target, 3))
+			assert_eq(arena.settle(3).size(), 1, "Pushing again against a wall does not reopen contact.")
+
+
+func test_glacial_impact_requires_the_pair_prior_owned_chill_and_a_real_stop() -> void:
+	var target := &"aim"
+	for control: String in ["first-hit", "same-instant", "teammate", "expired", "no-pair", "open", "resting"]:
+		var frost := &"" if control == "no-pair" else &"R05"
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", frost, {&"R05": true})
+		var start := 23.0 if control == "resting" else 15.0
+		assert_true(arena.add(target, start, 0, 100))
+		if control != "open":
+			assert_true(arena.wall(26, -20, 20))
+		var attack_tick := 122 if control == "expired" else 2
+		if control == "teammate":
+			assert_true(arena.add(&"partner", 0, 10, 100, FRIEND))
+		if control != "first-hit":
+			var source := &"partner" if control == "teammate" else HERO
+			var chill_tick := 2 if control == "same-instant" else 1
+			# A separate newly applied root at the collision's instant also fails pre-state.
+			var slot := 1 if control == "same-instant" else 0
+			assert_true(_elemental_hit(arena, source, target, chill_tick, false, slot))
+			if chill_tick < attack_tick:
+				assert_eq(arena.settle(chill_tick).size(), 1)
+		assert_eq(arena.attack(attack_tick), Committed, control)
+		var hits := arena.settle(attack_tick)
+		assert_eq(hits.size(), 2 if control == "same-instant" else 1, control)
+		for hit: CombatKernel.Hit in hits:
+			assert_ne(hit.family, &"RP09.glacial_impact", control)
+		assert_eq(arena.hp(target).native_at_scale(0), 80 if control == "first-hit" else 78, control)
+		var end := 35.0 if control == "open" else 23.0
+		assert_almost_eq(arena.geometry.circle_center(target, 0).x, end, 0.000001, control)
+
+
+func test_glacial_impact_uses_the_normal_of_the_compound_member_that_contacts_the_wall() -> void:
+	var target := &"aim"
+	var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true})
+	assert_true(arena.add(target, 15, 0, 100))
+	assert_true(arena.geometry.add_circle(target, 1, RealmSweep.Point.new(15, 90), 3, HOSTILE))
+	assert_true(arena.wall(26, 80, 125))
+	assert_true(_elemental_hit(arena, HERO, target, 1, false, 0))
+	assert_eq(arena.settle(1).size(), 1)
+	var action := arena.swing_action(HERO, 2, 2)
+	action.displacement = RealmSweep.Point.new(12, 16)
+	assert_true(arena.admit_swing(action, target, 2))
+	var draft := arena.kernel.resolve_next(CombatInstant.at_tick(2), 1)
+	assert_eq(draft.result, CombatKernel.Result.YIELDED)
+	assert_true(draft.hits.is_empty())
+	assert_eq(arena.hp(target).native_at_scale(0), 98)
+	assert_eq(arena.geometry.circle_center(target, 0).x, 15.0)
+	var hits := arena.settle(2)
+	assert_eq(hits.size(), 2)
+	if hits.size() == 2:
+		assert_almost_eq(hits[0].displacement.solid_approach, 12.0, 0.000001)
+		assert_eq(hits[1].family, &"RP09.glacial_impact")
+		assert_eq(hits[1].components[0].hp_removed.native_at_scale(2), 216)
+	assert_eq(arena.hp(target).native_at_scale(2), 9384)
+	assert_almost_eq(arena.geometry.circle_center(target, 1).x, 23.0, 0.000001)
+
+
 func test_force_translates_all_body_circles_and_clips_at_an_unstruck_members_wall() -> void:
 	var arena := Arena.new(&"W01", &"H01", false, &"R03")
 	assert_true(arena.add(&"aim", 30, 0, 100))

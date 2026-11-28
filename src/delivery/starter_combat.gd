@@ -132,6 +132,8 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._frost_equipped = &"R05" in preparation.runes()
 	if result._bleed_equipped and result._flame_equipped and not kernel.equip_bloodfire(actor, rules, hostiles):
 		return null
+	if result._force_equipped and result._frost_equipped and not kernel.equip_glacial_impact(actor, rules):
+		return null
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor
@@ -543,6 +545,12 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 				var radius := _geometry.circle_radius(hit.target, hit.shape)
 				_effects.append(_ring(hit.family, target, radius, group.due.tick, through))
+		if (hit.source == _actor and hit.family == StarterCombatRules.GLACIAL_IMPACT
+				and hit.contact_position != null and hit.dealt_hostile_damage()):
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			var radius := _geometry.circle_radius(hit.target, hit.shape)
+			if radius > 0.0:
+				_effects.append(_ring(hit.family, hit.contact_position, radius, group.due.tick, through))
 		if hit.source == _actor and hit.wake_duration > 0:
 			var motion := hit.displacement
 			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)

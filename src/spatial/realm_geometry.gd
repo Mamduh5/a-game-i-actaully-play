@@ -29,6 +29,7 @@ class Displacement:
 	var finish: RealmSweep.Point
 	var revision: int
 	var stopped_by: Array[Contact] = []
+	var solid_approach: float
 
 var realm_id: StringName:
 	get: return _index.realm_id
@@ -398,7 +399,8 @@ func clipped_sweep_finish(start: RealmSweep.Point, requested: RealmSweep.Point, 
 
 ## Commit forced motion against the current geometry revision. A null draft
 ## leaves every pose unchanged. Positive-time blockers retain their proofs.
-func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int) -> Displacement:
+func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int,
+		minimum_approach_distance: float = 0.0) -> Displacement:
 	var mover: Shape = _shapes.get(RealmSpatialIndex.shape_key(entity, slot))
 	if mover == null or mover.center == null or requested == null:
 		return null
@@ -417,6 +419,9 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 		for contact: Contact in path.contacts:
 			if first.proof.order_against(contact.proof) == RealmCircleTime.Order.SAME or first == contact:
 				result.stopped_by.append(contact)
+				if minimum_approach_distance > 0.0:
+					var approach := _solid_approach(contact, start, requested, minimum_approach_distance)
+					result.solid_approach = maxf(approach, result.solid_approach)
 		result.stopped_by.sort_custom(_compare_shape_ids)
 		result.finish = _verify_clipped_pose(start, requested, first.proof.earliest, mover.radius,
 			blockers, entity, certifier)
@@ -431,16 +436,18 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 
 ## Force translates a body's circles together. The earliest obstacle for any
 ## member limits the entire move, including when it misses the contacted slot.
-func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int) -> Displacement:
+func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int,
+		minimum_approach_distance: float = 0.0) -> Displacement:
 	var slots: Array = _circle_slots.get(entity, [])
 	if slots.size() <= 1:
-		return displace_circle(entity, slot, requested, blockers)
+		return displace_circle(entity, slot, requested, blockers, minimum_approach_distance)
 	var start := circle_center(entity, slot)
 	if start == null or requested == null:
 		return null
 	var dx := requested.x - start.x
 	var dy := requested.y - start.y
 	var contacts: Array[Contact] = []
+	var member_starts: Dictionary[Contact, RealmSweep.Point] = {}
 	var certifier := RealmCircleTime.new()
 	for member: int in slots:
 		var center := circle_center(entity, member)
@@ -449,6 +456,9 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 		if path == null or not path.unresolved.is_empty():
 			return null
 		contacts.append_array(path.contacts)
+		if minimum_approach_distance > 0.0:
+			for contact: Contact in path.contacts:
+				member_starts[contact] = center
 	var result := Displacement.new()
 	result.start = start
 	result.finish = start
@@ -460,8 +470,15 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 			return null
 		var recorded: Dictionary[StringName, bool] = {}
 		for contact: Contact in contacts:
+			if first != contact and first.proof.order_against(contact.proof) != RealmCircleTime.Order.SAME:
+				continue
+			if minimum_approach_distance > 0.0:
+				var center := member_starts[contact]
+				var finish := RealmSweep.Point.new(center.x + dx, center.y + dy)
+				var approach := _solid_approach(contact, center, finish, minimum_approach_distance)
+				result.solid_approach = maxf(approach, result.solid_approach)
 			var key := RealmSpatialIndex.shape_key(contact.entity, contact.shape)
-			if not recorded.has(key) and (first == contact or first.proof.order_against(contact.proof) == RealmCircleTime.Order.SAME):
+			if not recorded.has(key):
 				recorded[key] = true
 				result.stopped_by.append(contact)
 		result.stopped_by.sort_custom(_compare_shape_ids)
@@ -491,6 +508,24 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 			return result
 		retreat *= 2.0
 	return null
+
+
+## The resisted displacement is one simulation step of motion. Select its
+## normal component at the certified stop and require genuine prior separation.
+func _solid_approach(contact: Contact, start: RealmSweep.Point, requested: RealmSweep.Point,
+		minimum_distance: float) -> float:
+	var time := contact.proof.earliest
+	if time <= 0.0:
+		return 0.0
+	var center := RealmSweep.Point.new(lerpf(start.x, requested.x, time), lerpf(start.y, requested.y, time))
+	var direction := blocker_direction(contact.entity, contact.shape, center)
+	var length := sqrt(direction.x * direction.x + direction.y * direction.y)
+	if length <= 0.0:
+		return 0.0
+	var dx := requested.x - start.x
+	var dy := requested.y - start.y
+	var approach := dx * (direction.x / length) + dy * (direction.y / length)
+	return approach if approach * time >= minimum_distance else 0.0
 
 
 static func _compare_shape_ids(left: Contact, right: Contact) -> bool:

@@ -83,6 +83,7 @@ class ActivationReceipt:
 class Hit:
 	var wake_duration: int
 	var wake_radius: float
+	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
 	var arc_start: RealmSweep.Point
@@ -191,6 +192,7 @@ class Ancestry:
 
 class Posting:
 	var rupture_stacks: int
+	var glacial_damage: Quantity
 	var rime_chilled: bool
 	var flashfire_burned: bool
 	var before_bleed: CombatBleedLedger.Prestate
@@ -307,7 +309,13 @@ class Wake:
 		result.cadence = cadence.copy()
 		return result
 
+class GlacialImpactRule:
+	var max_damage: Quantity
+	var full_strength: float
+	var min_approach_distance: float
+
 var _wakes: Array[Wake] = []
+var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -349,6 +357,19 @@ func add_actor(actor: CombatantState) -> bool:
 func actor_snapshot(id: StringName) -> CombatantState:
 	var actor: CombatantState = _actors.get(id)
 	return actor.copy() if actor != null else null
+
+
+func equip_glacial_impact(actor: StringName, tuning: StarterCombatRules) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or _glacial_rules.has(source.owner) or tuning == null):
+		return false
+	var rule := GlacialImpactRule.new()
+	rule.max_damage = Quantity.from_count(tuning.glacial_max_damage)
+	rule.full_strength = tuning.glacial_full_strength
+	rule.min_approach_distance = tuning.glacial_min_approach_distance
+	_glacial_rules[source.owner] = rule
+	return true
 
 
 func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int) -> bool:
@@ -1822,11 +1843,22 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 				offset = RealmSweep.Point.new(axis.x * action.radial_distance, axis.y * action.radial_distance)
 		if finish == null:
 			finish = RealmSweep.Point.new(start.x + offset.x * scale, start.y + offset.y * scale)
-		hit.displacement = geometry.displace_body(target.id, hit.shape, finish, _blocker_masks[realm])
+		var glacial := _glacial_rule(hit, target, group.receipt.due) if not _glacial_rules.is_empty() else null
+		var minimum_approach := glacial.min_approach_distance if glacial != null else 0.0
+		hit.displacement = geometry.displace_body(target.id, hit.shape, finish, _blocker_masks[realm], minimum_approach)
 		if hit.displacement == null:
 			return false
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
+			if hit.displacement.solid_approach > 0.0:
+				var speed := hit.displacement.solid_approach
+				var strength := (0.5 * target.effective_mass * speed) * speed
+				var fraction := minf(strength / glacial.full_strength, 1.0)
+				var weight := roundi(fraction * RunPreparation.BASIS_POINTS)
+				if weight > 0:
+					posting.glacial_damage = glacial.max_damage.multiply(Quantity.from_count(weight, 4))
+					if posting.glacial_damage == null:
+						return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
 				var wake := Wake.new()
 				wake.realm = realm
@@ -1845,6 +1877,13 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		elif action.family == StarterWeapon.WHIP_RETRACTION:
 			hit.displacement = null
 	return true
+
+
+func _glacial_rule(hit: Hit, target: CombatantState, due: CombatInstant) -> GlacialImpactRule:
+	if (hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
+			and target.chill != null and target.chill.owned_at(hit.origin, due, true)):
+		return _glacial_rules.get(hit.origin.owner)
+	return null
 
 
 static func _recover(group: Group, postings: Array[Posting]) -> bool:
@@ -1992,8 +2031,11 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 				return &"retraction_geometry"
 			if posting.rupture_stacks > 0 and target.is_alive():
 				var damage := Quantity.from_count(posting.impact.action.rupture_per_stack)
-				_queue_magic_reaction(claims, posting, source, target, &"RP01.thunder_rupture",
+				_queue_damage_reaction(claims, posting, source, target, &"RP01.thunder_rupture",
 					damage.multiply(Quantity.from_count(posting.rupture_stacks)))
+			if posting.glacial_damage != null:
+				_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.GLACIAL_IMPACT,
+					posting.glacial_damage, posting.hit.shape, CombatAction.Damage.PHYSICAL)
 			if posting.thermal_shock and target.is_alive():
 				if not _queue_thermal_shock(group, claims, posting, source, target):
 					return &"thermal_shock_cooldown"
@@ -2069,18 +2111,19 @@ static func _queue_thermal_shock(group: Group, claims: Array[ReactionClaim], pos
 	if next_ready == null:
 		return false
 	target.thermal_shock_ready[owner] = next_ready
-	_queue_magic_reaction(claims, posting, source, target, StarterCombatRules.THERMAL_SHOCK,
+	_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.THERMAL_SHOCK,
 		Quantity.from_count(action.thermal_shock_damage))
 	return true
 
 
-static func _queue_magic_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
-		target: CombatantState, id: StringName, damage: Quantity, shape: int = -1) -> void:
+static func _queue_damage_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		target: CombatantState, id: StringName, damage: Quantity, shape: int = -1,
+		kind: CombatAction.Damage = CombatAction.Damage.MAGICAL) -> void:
 	var rule := CombatFollowUp.new()
 	rule.id = id
 	rule.family = rule.id
 	rule.component = CombatAction.Component.new()
-	rule.component.kind = CombatAction.Damage.MAGICAL
+	rule.component.kind = kind
 	rule.component.base = damage
 	var claim := ReactionClaim.new()
 	claim.rule = rule
@@ -2129,7 +2172,7 @@ func _queue_flashfire(group: Group, claims: Array[ReactionClaim], posting: Posti
 			return false
 		if sight.contacts.is_empty():
 			reached[target.id] = true
-			_queue_magic_reaction(claims, posting, source, target, StarterCombatRules.FLASHFIRE,
+			_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.FLASHFIRE,
 				action.flashfire_damage, contact.shape)
 	group.spent_flashfire[activation] = true
 	hit.flashfire_at = center
@@ -2284,7 +2327,7 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
 				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
-				StarterCombatRules.TEMPORAL_ECHO, StarterWeapon.WHIP_RETRACTION]
+				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()
@@ -2337,6 +2380,8 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	action.damage_recovery = rule.damage_recovery
 	action.consume_status = rule.consume_status
 	var child := Impact.new()
+	if rule.id == StarterCombatRules.GLACIAL_IMPACT:
+		child.contact_position = receipt.displacement.finish
 	if rule.id == &"R02.lightning":
 		child.pre_parent_bleed = claim.posting.before_bleed
 		child.flashfire = cause.flashfire
@@ -2441,6 +2486,7 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	hit.hostile = impact.hostile
 	hit.parent = impact.parent
 	hit.reaction = impact.reaction
+	hit.contact_position = impact.contact_position
 	hit.arc_start = impact.arc_start
 	hit.arc_end = impact.arc_end
 	if before.life != impact.target_life or before.realm_visit != impact.target_visit or not before.is_alive():

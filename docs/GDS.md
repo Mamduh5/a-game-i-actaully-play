@@ -779,6 +779,8 @@ When a displaced Burning enemy genuinely collides with another compatible enemy,
 
 A displaced Chilled enemy takes additional concentrated physical damage on a genuine collision with a compatible creature or solid obstacle. Scale with actual impact strength within bounds. It is not Collision Burst's area shockwave and does not inherently add an explosion. Resistance matters through real movement/impact.
 
+**C07 provisional Glacial Impact solid stops under OWNER-T04 (§§8.2, 16.3).** With Force and Frost equipped, forced motion into a certified blocker can deal one additional physical hit to the displaced enemy. The enemy must already carry the force owner's active Chill when the group begins at that instant. A new positive-time collision needs settled motion and at least 1/64 unit of approach along the contact normal. Use the strongest normal approach among tied contacts and treat the solid as immovable. Convert the kinetic strength from the resisted step to base damage linearly up to 12 at strength 400, quantizing the ratio to basis points. The hit preserves Chill and uses live physical defense. Adjust the three parameters in the starter combat rules after owner playtesting. Creature contacts have a separate qualification checkpoint. [C07 record](records/C07.md#glacial-impact-writer-claim)
+
 #### RP10. Flame + Frost - Thermal Shock
 
 Applying or refreshing Burn to an already Chilled target, or Chill to an already Burning target, causes additional magical burst damage. Use an independent reaction cooldown per enemy and owner. Preserve both statuses. Simultaneous first-time applications do not count as pre-existing statuses. Reapplication/timing and actual accepted status rules still apply.
