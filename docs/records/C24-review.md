@@ -2,6 +2,14 @@
 
 ## C24-F1 correction awaiting independent re-review
 
+`git merge-tree --write-tree eb779311c42c7427f841c542f28605a5a244ffd0 c97c95c` produced tree `b707545035bd02b28b855960bbc6510f42776d20` with Flashfire. The pinned cold archive passed **426/426 GUT with 18,634 assertions**. The 263-file Windows Player pack included the main scene and world-object code, passed development exclusions and booted with isolated profiles and MCP runtime off. The independent C24 review stays assigned to `c97c95c` on `work/c24`. [Flashfire handoff](C07.md#flashfire-review-handoff)
+
+| File under `.qa-evidence/C24/composition-eb77931-c97c95c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `0f909d78c40c0dbc3ca19b07f2e82a5e418129db12a3bd680723184639654bc0` |
+| `player-manifest.txt` | `13b2cf847c8047a30f651c8b6643702a9442fcbf5e74c643e11fe5adfde49a92` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
 The Conductive Rime and Equipment shop composition from `git merge-tree --write-tree eaf008d c97c95c` produced tree `9a46c8bf41d4964cc90c6c48ab8524d15de13147`. Pinned cold import and **423/423 GUT with 18,425 assertions** passed. The JUnit report at `.qa-evidence/C24/composition-eaf008d-c97c95c/gut.xml` has SHA-256 `b110170810198cd0b79964f9dc0cb1f2e3c8495510280e0e382e51dbccb721c6`. The independent C24 review remains on `c97c95c`.
 
 The Thermal Shock composition from `git merge-tree --write-tree af3d102 c97c95c` produced tree `3c44e33532d3b4aca4683087d25c031dbeac3af8`. A pinned cold import and **420/420 GUT with 18,251 assertions** passed. The JUnit report at `.qa-evidence/C24/composition-af3d102-c97c95c/gut.xml` has SHA-256 `c09882dd8c82a0f45ed08368ce865d6ae24a72a2e5f648cd8d58fb82b2d15e8c`. The independent C24 review remains on `c97c95c`. [Thermal Shock handoff](C07.md#thermal-shock-review-handoff)
