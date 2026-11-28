@@ -25,10 +25,10 @@ var _store := ProfileStore.new()
 var _trace: FileAccess
 var _profile_id: String
 var _preset: String
-var _focus_pair: bool
-var _whip_pair: bool
-var _captured_focus: bool
-var _captured_whip: bool
+const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07"}
+
+var _weapon_probe := ""
+var _captured_weapon: bool
 var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
@@ -63,18 +63,19 @@ func _ready() -> void:
 			or _store.open(_profile_id) != ProfileStore.OpenResult.OPENED):
 		_fail("peer setup")
 		return
-	_focus_pair = options.get("focus_pair", false) == true
-	_whip_pair = options.get("whip_pair", false) == true
-	if _focus_pair and _whip_pair:
-		_fail("choose one weapon probe")
-		return
+	for probe: String in PROBE_WEAPONS:
+		if options.get(probe + "_pair", false) == true:
+			if not _weapon_probe.is_empty():
+				_fail("choose one weapon probe")
+				return
+			_weapon_probe = probe
 	var output: String = options["output"]
 	_trace = FileAccess.open(output.path_join("peer.jsonl"), FileAccess.WRITE)
 	_screen = Screen.new()
 	add_child(_screen)
 	var display_build := _preset
-	if _preset == "bow":
-		display_build = "focus" if _focus_pair else ("whip" if _whip_pair else _preset)
+	if _preset == "bow" and not _weapon_probe.is_empty():
+		display_build = _weapon_probe
 	if _trace == null or not _screen.start(_role, display_build, options["python"], options["policy"], output):
 		_fail("screen or policy setup")
 		return
@@ -98,7 +99,7 @@ func _assemble() -> bool:
 	setup.initial_realms = {HOST: REALM, GUEST: REALM}
 	_floor = WorldExploration.create(WorldTopology.generate(SEED), [HOST, GUEST])
 	var other := "bow" if _preset == "sword" else "sword"
-	var special_weapon := &"W09" if _focus_pair else (&"W08" if _whip_pair else &"")
+	var special_weapon: StringName = PROBE_WEAPONS.get(_weapon_probe, &"")
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {
 		HOST: _build(catalog, HOST, _preset, RealmSweep.Point.new(55, 86), special_weapon),
 		GUEST: _build(catalog, GUEST, other, RealmSweep.Point.new(62, 169), special_weapon),
@@ -254,7 +255,7 @@ func _host_step() -> void:
 	_capture_weapon(home)
 	_record({"tick": tick, "accepted": result["accepted"], "outcomes": result["outcomes"],
 		"seat_poses": [_xy(home.player.at), _xy(guest.player.at)], "guest_hp": guest.player.hp.native_at_scale(0)})
-	if _focus_pair or _whip_pair:
+	if not _weapon_probe.is_empty():
 		_passed = tick == WEAPON_LAST_TICK and not guest.defeated
 	else:
 		_passed = guest.cleared and _at_goal(home.player.at) and _at_goal(guest.player.at)
@@ -380,7 +381,7 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 		return true
 	_screen.present(view)
 	_capture_weapon(view)
-	if _focus_pair or _whip_pair:
+	if not _weapon_probe.is_empty():
 		if wire.kind == Kinds.VIEW and (view.tick == WEAPON_LAST_TICK or view.defeated):
 			_end_guest(not view.defeated)
 		return true
@@ -395,18 +396,14 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 
 
 func _capture_weapon(view: StarterEncounter.View) -> void:
-	if _focus_pair and not _captured_focus:
-		for cue: StarterCombat.Cue in view.cues:
-			if cue.id == &"W09":
-				_captured_focus = true
-				_screen.capture("focus.png")
-				return
-	if _whip_pair and not _captured_whip:
-		for cue: StarterCombat.Cue in view.cues:
-			if cue.id == StarterWeapon.WHIP_RETRACTION:
-				_captured_whip = true
-				_screen.capture("whip.png")
-				return
+	if _weapon_probe.is_empty() or _captured_weapon:
+		return
+	var effect: StringName = StarterWeapon.WHIP_RETRACTION if _weapon_probe == "whip" else PROBE_WEAPONS[_weapon_probe]
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == effect:
+			_captured_weapon = true
+			_screen.capture(_weapon_probe + ".png")
+			return
 
 
 func _end_guest(passed: bool) -> void:
@@ -483,20 +480,25 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 	var cues: Array[StringName] = []
 	var focus: Array[Array] = []
 	var whip: Array[Array] = []
+	var blades: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		cues.append(cue.id)
-		if _focus_pair and cue.id == &"W09":
+		if _weapon_probe == "focus" and cue.id == &"W09":
 			focus.append([_xy(cue.position), _xy(cue.heading), cue.reach, cue.radius, cue.impact, cue.ends])
-		if _whip_pair and cue.id == StarterWeapon.WHIP_RETRACTION:
+		if _weapon_probe == "whip" and cue.id == StarterWeapon.WHIP_RETRACTION:
 			var end := RealmSweep.Point.new(cue.position.x + cue.heading.x * cue.reach,
 				cue.position.y + cue.heading.y * cue.reach)
 			whip.append([cue.impact, _xy(cue.position), _xy(end)])
+		if _weapon_probe == "chakram" and cue.id == &"W07":
+			blades.append([_xy(cue.position), _xy(cue.heading), cue.radius, cue.impact, cue.ends])
 	var result := {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
 		"barrier": QuantityCodec.encode(view.barrier).hex_encode(), "actors": actors, "warnings": warnings,
 		"cues": cues, "manual_ready": view.manual_ready, "cleared": view.cleared,
 		"effects": [view.mines.size(), view.darts.size(), view.lances.size(), view.tethers.size(), view.familiars.size()]}
-	if _focus_pair:
+	if _weapon_probe == "focus":
 		result["focus"] = focus
-	if _whip_pair:
+	if _weapon_probe == "whip":
 		result["whip"] = whip
+	if _weapon_probe == "chakram":
+		result["chakram"] = blades
 	return result
