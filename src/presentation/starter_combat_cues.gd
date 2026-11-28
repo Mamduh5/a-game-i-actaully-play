@@ -93,6 +93,11 @@ func _draw() -> void:
 				var ink := SWORD if cue.id == &"RP03.storm_relay" else SIGIL
 				draw_line(center, end, ink, 3.0, true)
 				draw_arc(end, 7.0, 0, TAU, 20, ink, 2.0, true)
+			StarterCombatRules.CONDUCTIVE_RIME:
+				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
+				var ice := Color("#92e4fd")
+				draw_dashed_line(center, end, ice, 2.5, 5.0, true)
+				draw_arc(end, 6.0, 0, TAU, 20, ice, 2.0, true)
 
 
 func _hammer_front(center: Vector2, radius: float) -> void:

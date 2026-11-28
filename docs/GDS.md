@@ -765,6 +765,8 @@ Qualifying lightning damage against an already Burning enemy creates a localized
 
 A qualifying lightning strike against an already Chilled enemy grants an additional eligible chaining opportunity. Real target availability, chain-length bounds and authored repeat-target restrictions still apply. It does not increase range to infinity or guarantee additional targets.
 
+**C07 provisional Conductive Rime under OWNER-T04 and PR10.** With both runes equipped, a normal Lightning arc that removes hostile HP or spends a hostile barrier can chain once from a target with the trigger owner's eligible Chill. Choose the nearest clear living hostile within the normal arc reach, excluding the original weapon target and the first arc's target. Ties follow the existing Lightning order. The extra arc deals six base magical damage, preserves Chill, and carries no base rune application or built-in continuation. Evaluate Chill before the parent impact for the same target life and before the child arc for a different target. Adjust damage through the starter combat rules after owner playtesting. [C07 record](records/C07.md#conductive-rime-review-handoff)
+
 #### RP08. Force + Flame - Cinder Transfer
 
 When a displaced Burning enemy genuinely collides with another compatible enemy, transfer a bounded portion of Burn intensity and remaining duration to the struck enemy. Preserve the original Burn. Another transfer requires a new qualifying displacement/collision; propagation alone is not self-replicating force or a fresh full-duration Burn.

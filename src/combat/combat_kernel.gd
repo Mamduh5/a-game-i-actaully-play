@@ -151,6 +151,8 @@ class Impact:
 	var tether: Commitment
 	var contact_position: RealmSweep.Point
 	var pre_parent_bleed: CombatBleedLedger.Prestate
+	var pre_parent_chill: bool
+	var rime_action: CombatAction
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
 	var action: CombatAction
@@ -184,6 +186,7 @@ class Ancestry:
 
 class Posting:
 	var rupture_stacks: int
+	var rime_chilled: bool
 	var before_bleed: CombatBleedLedger.Prestate
 	var burn_before: bool
 	var chill_before: bool
@@ -1352,6 +1355,8 @@ func _resolve_wave(group: Group) -> StringName:
 				var posting := Posting.new()
 				if group.bleeds.has(id):
 					posting.before_bleed = group.bleeds[id].capture(group.receipt.due)
+				if impact.action.conductive_rime_damage != null or impact.rime_action != null:
+					posting.rime_chilled = _rime_prestate(group, impact, before)
 				if impact.action.thermal_shock_damage > 0:
 					var now := group.receipt.due
 					var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
@@ -1413,6 +1418,14 @@ func _resolve_wave(group: Group) -> StringName:
 				return &"elimination_barrier"
 	group.pending.clear()
 	return _queue_descendants(group, postings)
+
+
+static func _rime_prestate(group: Group, impact: Impact, target: CombatantState) -> bool:
+	if impact.rime_action != null:
+		var parent := group.receipt.hits[impact.parent - 1]
+		if parent.target == impact.target and parent.target_life == impact.target_life:
+			return impact.pre_parent_chill
+	return target.chill != null and target.chill.owned_at(impact.origin, group.receipt.due)
 
 
 static func _apply_chill(group: Group, hit: Hit, application: CombatChillLedger.Application) -> bool:
@@ -1776,7 +1789,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			if posting.thermal_shock and target.is_alive():
 				if not _queue_thermal_shock(group, claims, posting, source, target):
 					return &"thermal_shock_cooldown"
-			if posting.hit.hostile and posting.impact.action.lightning_damage != null:
+			if ((posting.hit.hostile and posting.impact.action.lightning_damage != null)
+					or (posting.impact.rime_action != null and posting.rime_chilled and posting.hit.dealt_hostile_damage())):
 				var arc_failure := _queue_lightning(group, claims, posting, source)
 				if not arc_failure.is_empty():
 					return arc_failure
@@ -1866,8 +1880,10 @@ static func _queue_magic_reaction(claims: Array[ReactionClaim], posting: Posting
 
 
 func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState) -> StringName:
-	var action := posting.impact.action
+	var rime := posting.impact.rime_action != null
+	var action := posting.impact.rime_action if rime else posting.impact.action
 	var hit := posting.hit
+	var preceding_target := group.receipt.hits[hit.parent - 1].target if rime else &""
 	var geometry: RealmGeometry = group.geometry.get(source.realm, _geometry.get(source.realm))
 	if geometry == null or _geometry[source.realm].revision != group.revisions[source.realm]:
 		return &"reaction_geometry"
@@ -1876,7 +1892,7 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 	if center == null:
 		return &"reaction_geometry"
 	var starts: Array[RealmSweep.Point] = [center]
-	if action.storm_relay and motion != null and (motion.finish.x != center.x or motion.finish.y != center.y):
+	if not rime and action.storm_relay and motion != null and (motion.finish.x != center.x or motion.finish.y != center.y):
 		starts.append(motion.finish)
 	for i: int in starts.size():
 		var at := starts[i]
@@ -1887,7 +1903,8 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 		var best := INF
 		for contact: RealmGeometry.Contact in contacts.contacts:
 			var other: CombatantState = group.actors.get(contact.entity)
-			if other == null or not other.is_alive() or other.realm != source.realm or other.id == source.id:
+			if (other == null or not other.is_alive() or other.realm != source.realm or other.id == source.id
+					or other.id == preceding_target):
 				continue
 			var pose := geometry.circle_center(other.id, contact.shape)
 			if pose == null:
@@ -1906,10 +1923,12 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 			continue
 		var rule := CombatFollowUp.new()
 		rule.id = &"R02.lightning" if i == 0 else &"RP03.storm_relay"
+		if rime:
+			rule.id = StarterCombatRules.CONDUCTIVE_RIME
 		rule.family = rule.id
 		rule.component = CombatAction.Component.new()
 		rule.component.kind = CombatAction.Damage.MAGICAL
-		rule.component.base = action.lightning_damage
+		rule.component.base = action.conductive_rime_damage if rime else action.lightning_damage
 		var claim := ReactionClaim.new()
 		claim.rule = rule
 		claim.posting = posting
@@ -2061,6 +2080,9 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	var child := Impact.new()
 	if rule.id == &"R02.lightning":
 		child.pre_parent_bleed = claim.posting.before_bleed
+		if cause.action.conductive_rime_damage != null:
+			child.pre_parent_chill = claim.posting.rime_chilled
+			child.rime_action = cause.action
 	child.action = action
 	child.origin = action.origin
 	child.root_occurrence = cause.root_occurrence

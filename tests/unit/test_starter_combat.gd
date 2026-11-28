@@ -1648,6 +1648,71 @@ func test_lightning_refuses_a_secondary_behind_cover_or_outside_reach() -> void:
 	assert_eq(arena.hp(&"distant").native_at_scale(0), 100)
 
 
+func test_conductive_rime_uses_the_childs_owned_chill_and_stops_after_one_jump() -> void:
+	for mode: String in ["owned", "teammate", "absent", "no_pair", "blocked", "immune"]:
+		var frost := &"" if mode == "no_pair" else &"R05"
+		var arena := Arena.new(&"W02", &"H01", false, &"R02", frost, {&"R05": true})
+		assert_true(arena.add(&"primary", 50, 0, 100))
+		assert_true(arena.add(&"first", 50, 25, 100, HOSTILE, false))
+		assert_true(arena.add(&"next", 82, 45, 100, HOSTILE, false))
+		assert_true(arena.add(&"distant", 50, 100, 100, HOSTILE, false))
+		if mode != "absent":
+			var owner := HERO
+			if mode == "teammate":
+				owner = &"partner"
+				assert_true(arena.add(owner, 0, 5, 100, FRIEND))
+			var primer := arena.swing_action(owner, 1, 1)
+			primer.chill = arena.rules.chill_application()
+			assert_true(arena.admit_swing(primer, &"first", 1))
+			if mode == "owned":
+				var next_primer := arena.swing_action(HERO, 1, 1)
+				next_primer.origin.source_slot = 1
+				next_primer.chill = arena.rules.chill_application()
+				assert_true(arena.admit_swing(next_primer, &"next", 1))
+			assert_eq(arena.settle(1).size(), 2 if mode == "owned" else 1)
+		if mode == "blocked":
+			assert_true(arena.wall(65, 33, 60))
+		if mode == "immune":
+			var defense := CombatantState.Defense.new()
+			defense.immune = true
+			assert_true(arena.kernel.set_defense(&"first", 1, CombatAction.Damage.MAGICAL, defense))
+		assert_eq(arena.attack(2), Committed)
+		var hits: Array[CombatKernel.Hit] = []
+		for tick: int in range(2, 11):
+			assert_true(arena.combat.advance(tick))
+			hits.append_array(arena.settle(tick))
+		assert_eq(hits.size(), 3 if mode == "owned" else 2, mode)
+		assert_eq(arena.hp(&"primary").native_at_scale(0), 76)
+		assert_eq(arena.hp(&"next").native_at_scale(0), 93 if mode == "owned" else 100)
+		assert_eq(arena.hp(&"distant").native_at_scale(0), 100)
+		assert_eq(arena.kernel.is_chilled(&"next", 10), mode == "owned")
+		assert_eq(arena.kernel.is_chilled(&"first", 10), mode != "absent")
+		if mode == "owned" and hits.size() == 3:
+			assert_eq(hits[1].family, &"R02.lightning")
+			assert_eq(hits[2].family, StarterCombatRules.CONDUCTIVE_RIME)
+			assert_eq(hits[2].origin.owner, HERO)
+			assert_eq(hits[2].parent, hits[1].event)
+			assert_eq(hits[2].wave, hits[1].wave + 1)
+			assert_eq(hits[2].arc_start.y, 25.0)
+			assert_eq(hits[2].arc_end.x, 82.0)
+
+
+func test_conductive_rime_reads_same_instant_chill_on_a_different_child_target() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R02", &"R05", {&"R05": true})
+	assert_true(arena.move(HERO, 0, 40))
+	assert_true(arena.add(&"alpha", 60, 18, 100))
+	assert_true(arena.add(&"beta", 60, 62, 100))
+	assert_true(arena.add(&"gamma", 111, 40, 100, HOSTILE, false))
+	assert_eq(arena.attack(1), Committed)
+	var targets: Array[StringName] = []
+	for hit: CombatKernel.Hit in arena.settle(1):
+		if hit.family == StarterCombatRules.CONDUCTIVE_RIME:
+			targets.append(hit.target)
+	assert_eq(targets, [&"gamma", &"gamma"])
+	assert_eq(arena.hp(&"gamma").native_at_scale(0), 88)
+	assert_false(arena.kernel.is_chilled(&"gamma", 1))
+
+
 func test_bow_keeps_its_launch_heading_through_a_paid_miss_and_interception() -> void:
 	for intercepted: bool in [false, true]:
 		var arena := Arena.new(&"W02")

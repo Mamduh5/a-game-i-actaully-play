@@ -194,6 +194,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.lightning_reach = _rules.lightning_reach
 		action.lightning_targets = _hostiles
 		action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
+		if _frost_equipped:
+			action.conductive_rime_damage = Quantity.from_count(_rules.conductive_rime_damage)
 		action.storm_relay = _force_equipped
 		if _bleed_equipped:
 			action.rupture_per_stack = _rules.rupture_per_stack

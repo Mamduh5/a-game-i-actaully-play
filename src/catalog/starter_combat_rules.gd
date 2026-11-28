@@ -5,6 +5,7 @@ const CHRONOMANCER := &"H04"
 const TIME_FRACTURE := &"H04.time_fracture"
 const TEMPORAL_ECHO := &"H04.temporal_echo"
 const THERMAL_SHOCK := &"RP10.thermal_shock"
+const CONDUCTIVE_RIME := &"RP07.conductive_rime"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -65,6 +66,7 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var force_distance: float = 20.0
 @export var lightning_reach: float = 64.0
 @export var lightning_damage: int = 10
+@export var conductive_rime_damage: int = 6
 @export var bleed_damage: int = 3
 @export var bleed_capacity: int = 3
 @export var bleed_duration: int = 180
@@ -107,7 +109,7 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or crimson_cap_basis_points <= 0 or crimson_cap_basis_points > RunPreparation.BASIS_POINTS
 			or crimson_hp_for_cap <= 0 or crimson_duration <= 0 or crimson_cooldown < crimson_duration
 			or not is_finite(force_distance) or force_distance <= 0.0
-			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0
+			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0 or conductive_rime_damage <= 0
 			or bleed_damage <= 0 or bleed_capacity <= 0 or bleed_period <= 0 or bleed_duration < bleed_period or rupture_per_stack <= 0
 			or burn_damage <= 0 or burn_period <= 0 or burn_duration < burn_period
 			or burn_growth_basis_points_per_tick < 0 or burn_cap_basis_points < RunPreparation.BASIS_POINTS
