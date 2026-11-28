@@ -3,8 +3,6 @@ extends "res://dev/fixtures/wp25_native_passage_probe.gd"
 
 const ARCHIVE := &"inverted_archive"
 const RESIDENT := &"spawn/7:arrival/1"
-const LEGION := &"archive/legion"
-const WILD := &"archive/wildborn"
 const SITE := &"arrival"
 
 var _trace: Array[Dictionary] = []
@@ -15,6 +13,9 @@ var _capture: String
 var _ending: bool
 var _interior_unviewed: bool
 var _visit_label := "Silent Garden"
+var _battle_realm := ARCHIVE
+var _legion := &"archive/legion"
+var _wild := &"archive/wildborn"
 var _resident_faction := &"garden"
 
 
@@ -26,16 +27,16 @@ func _ready() -> void:
 func _start_run() -> bool:
 	if not super._start_run():
 		return false
-	_rooms[ARCHIVE] = WorldExploration.create(WorldTopology.generate_optional(SEED, ARCHIVE), [HOST, GUEST])
+	_rooms[_battle_realm] = WorldExploration.create(WorldTopology.generate_optional(SEED, _battle_realm), [HOST, GUEST])
 	var activity := WorldActivity.new(_kernel, SEED)
 	for room: WorldExploration in _rooms.values():
 		if not activity.register_realm(room):
 			return false
 	if not activity.track_player(HOST) or not activity.track_player(GUEST):
 		return false
-	var at := _rooms[ARCHIVE].module_center(WorldTopology.ENTRY)
-	if (not activity.introduce_enemy(LEGION, ARCHIVE, _foe(&"legion", [&"wildborn"], 10, 2), _offset(at, -16))
-			or not activity.introduce_enemy(WILD, ARCHIVE, _foe(&"wildborn", [&"legion"], 30, 12), _offset(at, 16))):
+	var at := _rooms[_battle_realm].module_center(WorldTopology.ENTRY)
+	if (not activity.introduce_enemy(_legion, _battle_realm, _foe(&"legion", [&"wildborn"], 10, 2), _offset(at, -16))
+			or not activity.introduce_enemy(_wild, _battle_realm, _foe(&"wildborn", [&"legion"], 30, 12), _offset(at, 16))):
 		return false
 	var site := WorldActivity.SpawnSite.new()
 	site.realm = _visit_realm
@@ -91,7 +92,7 @@ func _host_verdict() -> bool:
 	var host_filtered := (host != null and host.actors.keys() == [String(HOST)]
 		and host.encounter != null and host.encounter.others.is_empty()
 		and host.party == {"host": "living", "guest": "living"})
-	var no_archive_view := _unviewed(_rooms[ARCHIVE])
+	var battle_unviewed := _unviewed(_rooms[_battle_realm])
 	_trace.append({"state": world, "spawns": _authority.world_frame.spawns, "kills": kills,
 		"host_fog": _rooms[OUTSIDE].view(HOST), "guest_fog": _rooms[_visit_realm].view(GUEST)})
 	var body := JSON.stringify(_trace, "", true, true)
@@ -100,7 +101,7 @@ func _host_verdict() -> bool:
 	_world_facts["spawned_at_arrival"] = _interior_unviewed and _trace[0].spawns == [[SITE, RESIDENT]]
 	_world_facts["draws"] = world.rng[&"world-spawn/arrival"][1]
 	_world_facts["host_filtered"] = host_filtered
-	_world_facts["archive_unviewed"] = no_archive_view
+	_world_facts["archive_unviewed" if _battle_realm == ARCHIVE else "garden_unviewed"] = battle_unviewed
 	if not _capture.is_empty():
 		var output := FileAccess.open(_capture.path_join("world.json"), FileAccess.WRITE)
 		if output == null:
@@ -110,7 +111,7 @@ func _host_verdict() -> bool:
 	if host_filtered:
 		_present(host.encounter, OUTSIDE, "Overworld / Host")
 	return (_world_facts["arrived_with_resident"] and _world_facts["spawned_at_arrival"] and host_filtered
-		and no_archive_view and _world_facts["draws"] == 1 and kills == [[LEGION, 1, WILD]]
+		and battle_unviewed and _world_facts["draws"] == 1 and kills == [[_legion, 1, _wild]]
 		and _authority.world_frame.spawns == [[SITE, &"full"]])
 
 
@@ -122,8 +123,8 @@ func _host_scope() -> RecipientView.Snapshot:
 	var actors := _seat_actors(CombatInstant.at_tick(tick))
 	var view := _living_view(HOST, OUTSIDE, tick)
 	view.others.append(_fighter(GUEST, _visit_realm, false))
-	for id: StringName in [RESIDENT, WILD]:
-		var realm := _visit_realm if id == RESIDENT else ARCHIVE
+	for id: StringName in [RESIDENT, _wild]:
+		var realm := _visit_realm if id == RESIDENT else _battle_realm
 		var fighter := _fighter(id, realm, true)
 		actors.append(_actor(id, realm, fighter.at))
 		view.others.append(fighter)
@@ -164,11 +165,11 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 	_facts["arrival_cell_seen"] = true
 	_world_facts["resident_x"] = local.others[0].at.x
 	_world_facts["resident_hp"] = local.others[0].hp.native_at_scale(0)
-	_world_facts["archive_hidden"] = not body.get_string_from_utf8().contains("archive/")
+	_world_facts["archive_hidden" if _battle_realm == ARCHIVE else "garden_hidden"] = not (body.get_string_from_utf8().contains(String(_legion)) or body.get_string_from_utf8().contains(String(_wild)))
 	_frames[RELIABLE] = true
 	_present(local, _visit_realm, _visit_label + " / Guest")
 	var movement := _movement.issue(PlayerCommand.new(PlayerCommand.MOVE_AXES, 1.0))
-	return (_world_facts["archive_hidden"] and _link.send(peer, SEQUENCED, EPOCH, view.baseline, movement) == OK
+	return (_world_facts["archive_hidden" if _battle_realm == ARCHIVE else "garden_hidden"] and _link.send(peer, SEQUENCED, EPOCH, view.baseline, movement) == OK
 		and _link.send(peer, RELIABLE, EPOCH, view.baseline, _sent_click) == OK)
 
 

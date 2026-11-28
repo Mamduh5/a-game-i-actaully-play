@@ -72,14 +72,15 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
               "native_sessions": [host_session, guest_session]}
     if world:
         host_world, guest_world = (passage_facts(path, "WP18_SPLIT ") for path in (host_log, guest_log))
+        battle = "garden" if realm == "inverted_archive" else "archive"
         trace = evidence / "host-scope" / "world.json"
         result["world"] = {"host": host_world, "guest": guest_world}
         result["passed"] = (passed and host_world["arrived_with_resident"] and host_world["spawned_at_arrival"]
-                            and host_world["host_filtered"] and host_world["archive_unviewed"]
+                            and host_world["host_filtered"] and host_world[f"{battle}_unviewed"]
                             and host_world["draws"] == 1 and guest_world["resident_hp"] == 20
-                            and guest_world["resident_hidden_before_entry"] and guest_world["archive_hidden"]
+                            and guest_world["resident_hidden_before_entry"] and guest_world[f"{battle}_hidden"]
                             and host_world["resident_x"] == guest_world["resident_x"]
-                            and host_world["faction_kills"] == [["archive/legion", 1, "archive/wildborn"]]
+                            and host_world["faction_kills"] == [[f"{battle}/legion", 1, f"{battle}/wildborn"]]
                             and hashlib.sha256(trace.read_bytes()).hexdigest() == host_world["digest"]
                             and (not rendered or all((evidence / f"{role}-scope" / "view.png").is_file()
                                                      for role in ("host", "guest"))))
@@ -112,7 +113,7 @@ def main():
     target.add_argument("--world", action="store_true")
     target.add_argument("--walk-return", action="store_true")
     parser.add_argument("--rendered", action="store_true")
-    parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond"), default="silent_garden")
+    parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond", "hall_of_echoes", "inverted_archive"), default="silent_garden")
     options = parser.parse_args()
     if options.rendered and not (options.world or options.walk_return):
         parser.error("--rendered requires --world or --walk-return")

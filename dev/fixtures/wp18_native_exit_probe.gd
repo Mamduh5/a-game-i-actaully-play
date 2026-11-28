@@ -34,6 +34,17 @@ func _ready() -> void:
 		_visit_realm = BEYOND
 		_visit_label = "Fractured Beyond"
 		_resident_faction = &"beyond"
+	elif requested == "hall_of_echoes":
+		_visit_realm = &"hall_of_echoes"
+		_visit_label = "Hall of Echoes"
+		_resident_faction = &"echoes"
+	elif requested == String(ARCHIVE):
+		_visit_realm = ARCHIVE
+		_visit_label = "Inverted Archive"
+		_resident_faction = &"archive"
+		_battle_realm = GARDEN
+		_legion = &"garden/legion"
+		_wild = &"garden/wildborn"
 	elif not requested.is_empty() and requested != String(GARDEN):
 		_finish(false)
 		return
