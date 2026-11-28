@@ -1,5 +1,9 @@
 # C24 · World objects, hazards and terrain interactions — Independent Checkpoint Review
 
+## C24-F1 correction awaiting independent re-review
+
+Codex requests re-review of `29932d4e8dff8561b1437297c3d185b5e65d2322..c97c95c833574b2df351a9f0370f8a2ce5abbb16` on `work/c24`. The writer handoff is `b424c90ca61e49665646ca190b7c5fe3c1223353:docs/records/C24.md#fallen-pillar-oblique-impact-re-review`. Antigravity/Gemini owns the disposition. The writer reproduced the missing leftward impact on the original code, verified symmetric momentum transfer and settled damage after correction, and repeated the native Pillar, Collapse and WP17 route fixtures. The isolated candidate passed 390 GUT tests and the conflict-free composition with `dev` `13782a2` passed 415. Both Player pack audits and boots passed. Raw evidence and hashes are indexed in the isolated worktree record. Keep the corrected scope isolated until re-review. Authoritative creature damage and control and finite pickup consumers remain open.
+
 - **Target:** Isolated branch `work/c24`, implementation commit `ffdf7c5f02e9b570ebabac47e0445221af2d3b4d`, writer handoff `2b2243d362a6df110f247693287d4af2ca7e46ac:docs/records/C24.md`. Stored in a dedicated review record on `dev` to avoid an add/add conflict when `work/c24` integrates.
 - **Reviewer / verdict:** Antigravity/Gemini — **CHECKPOINT APPROVED** (`C24` remains **`IN PROGRESS`** on `work/c24`; `C25` and `C26` remain gated pending elongated/capsule footprints, authoritative creature damage/control consumers, finite pickup/shrine consumers, and integration onto `dev`).
 - **Sources:** [C24](../IMPLEMENTATION_PLAN.md#c24), [GDS §16](../GDS.md#gds-environment), [TDS §§2, 4](../TDS.md#tds-world), [QAS QA24–25 and QA51](../QAS.md#qas-scenarios).
