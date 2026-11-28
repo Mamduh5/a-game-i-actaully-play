@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StarterUpgradeOffers" format=3]
+
+[ext_resource type="Script" path="res://src/catalog/starter_upgrade_offers.gd" id="1_offers"]
+
+[resource]
+script = ExtResource("1_offers")
+basis_points_per_rank = 500
+common_prices = PackedInt32Array(12, 30, 60, 120)
+rare_last_rank = Array[StringName]([&"maximum_hp", &"base_damage"])
+rare_price = 3

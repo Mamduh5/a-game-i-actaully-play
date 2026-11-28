@@ -100,6 +100,10 @@ func upgrade_basis_points(id: StringName) -> int:
 	return maxi(0, _owned_upgrade_bonus(id)) if _facts.same_profile() else 0
 
 
+func upgrade_rank(id: StringName) -> int:
+	return _owned_upgrade_rank(id) if _facts.same_profile() and id in UPGRADE_STATS else -1
+
+
 ## Freeze account benefits alongside the personal equipment and offer pool.
 func prepare(hero: StringName, weapon: StringName, runes: Array[StringName],
 		candidates: Array[StringName]) -> RunPreparation:
@@ -116,7 +120,11 @@ func prepare(hero: StringName, weapon: StringName, runes: Array[StringName],
 
 
 func _owned_upgrade_bonus(id: StringName) -> int:
-	var total := 0
+	var rank := _owned_upgrade_rank(id)
+	return rank * _offers[_key(id, 1)].basis_points if rank > 0 else rank
+
+
+func _owned_upgrade_rank(id: StringName) -> int:
 	var rank := 1
 	var key := _key(id, rank)
 	while _offers.has(key):
@@ -125,10 +133,9 @@ func _owned_upgrade_bonus(id: StringName) -> int:
 			break
 		if status != ProfileStore.CommitResult.COMMITTED:
 			return -1
-		total += _offers[key].basis_points
 		rank += 1
 		key = _key(id, rank)
-	return total
+	return rank - 1
 
 
 func _eligible(offer: Offer) -> bool:

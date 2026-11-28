@@ -6,9 +6,20 @@ const STATUS := ProfileStore.CommitResult
 
 class RefusableStore extends ProfileStore:
 	var refuse_commit: bool
+	var lose_commit_reply: bool
+	var hide_reply: bool
 
 	func _commit_io() -> bool:
-		return false if refuse_commit else super._commit_io()
+		if refuse_commit:
+			return false
+		var committed := super._commit_io()
+		if committed and lose_commit_reply:
+			hide_reply = true
+			return false
+		return committed
+
+	func lookup(operation: String) -> ProfileStore.Receipt:
+		return _receipt(STATUS.UNKNOWN, operation) if hide_reply else super.lookup(operation)
 
 var _catalog: DefinitionCatalog
 var _scratch: DirAccess
@@ -382,6 +393,39 @@ func test_personal_fusion_identification_and_evolution_verification_preserve_rec
 	var teammate := ProfileProgression.open(_alice, _catalog)
 	assert_null(teammate.recipe(&"E12A"))
 	assert_null(teammate.recipe(&"F06"))
+
+
+func test_profile_upgrade_panel_retries_one_unconfirmed_purchase_without_spending_twice() -> void:
+	if not OS.has_feature("windows"):
+		return
+	const TABLE := preload("res://src/catalog/starter_upgrade_offers.tres")
+	var panel := preload("res://src/presentation/profile_upgrade_panel.tscn").instantiate() as ProfileUpgradePanel
+	add_child_autofree(panel)
+	assert_eq(_fund(_alice, "fund-shop", ProfileShop.COMMON, 100), STATUS.COMMITTED)
+	var shop := ProfileShop.open(_alice, _catalog, "rules-v1", TABLE.build())
+	assert_not_null(shop)
+	assert_eq(shop.upgrade_rank(&"maximum_hp"), 0)
+	panel.show_profile(_alice, shop)
+	_alice.lose_commit_reply = true
+	panel._purchase()
+	var request := panel._request
+	assert_false(request.is_empty())
+	assert_eq(panel._buy.text, "Retry purchase")
+	assert_true(panel._back.disabled)
+	assert_null(shop.prepare(&"H01", &"W01", [&"", &""], _empty_candidates()))
+	panel._select_branch(1)
+	assert_eq(panel._pending_offer.id, &"maximum_hp")
+	_alice.lose_commit_reply = false
+	_alice.hide_reply = false
+	panel._purchase()
+	assert_eq(panel._request, "")
+	assert_false(panel._back.disabled)
+	assert_eq(_alice.lookup("progression/purchase/" + request).status, STATUS.COMMITTED)
+	assert_eq(shop.upgrade_rank(&"maximum_hp"), 1)
+	assert_eq(shop.upgrade_rank(&"base_damage"), 0)
+	assert_eq(_alice.balance(ProfileShop.COMMON).native_at_scale(0), 88)
+	assert_eq(_alice.checkpoint().generation, 2)
+	assert_eq(shop.prepare(&"H01", &"W01", [&"", &""], _empty_candidates()).upgrade_basis_points(&"maximum_hp"), 500)
 
 
 func test_profile_codex_discloses_only_personal_recipe_knowledge() -> void:

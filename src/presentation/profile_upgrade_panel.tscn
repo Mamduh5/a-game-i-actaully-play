@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/presentation/profile_upgrade_panel.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
+bg_color = Color(0.129412, 0.14902, 0.137255, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="PermanentUpgrades" type="PanelContainer"]
+visible = false
+anchor_left = 0.16
+anchor_top = 0.16
+anchor_right = 0.84
+anchor_bottom = 0.84
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("Panel")
+script = ExtResource("1")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 31
+text = "Permanent upgrades"
+
+[node name="Common" type="Label" parent="Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Rare" type="Label" parent="Content/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BackFromUpgrades" type="Button" parent="Content/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 42)
+layout_mode = 2
+text = "Back"
+
+[node name="Body" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 22
+
+[node name="Branches" type="ItemList" parent="Content/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(270, 160)
+layout_mode = 2
+theme_override_constants/v_separation = 9
+
+[node name="Details" type="VBoxContainer" parent="Content/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="UpgradeTitle" type="Label" parent="Content/Body/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
+
+[node name="UpgradeRank" type="Label" parent="Content/Body/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8039, 0.8667, 0.7412, 1)
+autowrap_mode = 3
+
+[node name="UpgradePrice" type="Label" parent="Content/Body/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/line_spacing = 6
+autowrap_mode = 3
+
+[node name="BuyUpgrade" type="Button" parent="Content/Body/Details"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(156, 42)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Buy next rank"
+
+[node name="PurchaseStatus" type="Label" parent="Content/Body/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3

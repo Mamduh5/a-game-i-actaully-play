@@ -7,6 +7,7 @@ const ORDINARY_EXPOSURE_TEXT := "Some ordinary earnings from the previous run ma
 const DUPLICATE_RUNES_TEXT := "Choose different runes or leave a slot empty."
 const SOLO_CONTROLS := "W A S D or right-click to move  ·  Left-click to use your ability"
 const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
+const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrade_offers.tres")
 
 @onready var _identity_label: Label = %IdentityLabel
 @onready var _layout: VBoxContainer = $Layout
@@ -25,9 +26,12 @@ const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 @onready var _candidate_editor: RunProgressionPanel = $CandidateEditor
 @onready var _codex_button: Button = %OpenCodex
 @onready var _codex: ProfileCodexPanel = $ProfileCodex
+@onready var _upgrades_button: Button = %OpenUpgrades
+@onready var _upgrade_panel: ProfileUpgradePanel = $PermanentUpgrades
 var _profile: ProfileStore
 var _authority: RunAuthority
 var _progression: ProfileProgression
+var _shop: ProfileShop
 var _catalog: DefinitionCatalog
 var _candidate_pool: Array[StringName] = []
 var _solo: SoloStarterRun
@@ -61,6 +65,8 @@ func _ready() -> void:
 		_candidate_editor.dismissed.connect(_hide_candidate_pool)
 		_codex_button.pressed.connect(_show_codex)
 		_codex.back_requested.connect(_hide_codex)
+		_upgrades_button.pressed.connect(_show_upgrades)
+		_upgrade_panel.back_requested.connect(_hide_upgrades)
 		for slot: OptionButton in _rune_slots:
 			slot.item_selected.connect(_refresh_rune_limits)
 
@@ -86,12 +92,14 @@ func _open_local_profile() -> void:
 			return
 	var catalog := ROSTER.compile()
 	var progression := ProfileProgression.open(profile, catalog)
-	if progression == null or not bind_profile(profile):
+	var shop := ProfileShop.open(profile, catalog, String(SoloStarterRun.RULES), UPGRADES.build())
+	if progression == null or shop == null or not bind_profile(profile):
 		profile.close()
 		_status.text = "Profile data could not be read."
 		return
 	_owns_profile = true
 	_progression = progression
+	_shop = shop
 	_catalog = catalog
 	_profile_choice.hide()
 	var unlocked := progression.preparation_unlocks()
@@ -106,6 +114,7 @@ func _open_local_profile() -> void:
 	_preparation.show()
 	_candidate_button.show()
 	_codex_button.show()
+	_upgrades_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
 
@@ -132,7 +141,8 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 
 func _start_solo() -> void:
-	if _quit_requested or _progression == null or _solo != null or _codex.visible or _candidate_editor.visible:
+	if (_quit_requested or _shop == null or _solo != null
+			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible):
 		return
 	if _starting == null:
 		var hero: StringName = _hero_choice.get_selected_metadata()
@@ -141,7 +151,7 @@ func _start_solo() -> void:
 		if not runes[0].is_empty() and runes[0] == runes[1]:
 			_status.text = DUPLICATE_RUNES_TEXT
 			return
-		_starting = SoloStarterRun.assemble(_profile, _progression.prepare(hero, weapon, runes, _candidate_pool))
+		_starting = SoloStarterRun.assemble(_profile, _shop.prepare(hero, weapon, runes, _candidate_pool))
 	if _starting == null:
 		_status.text = "The run could not be prepared."
 		return
@@ -181,6 +191,7 @@ func _lock_preparation(locked: bool) -> void:
 	_weapon_choice.disabled = locked
 	_candidate_button.disabled = locked
 	_codex_button.disabled = locked
+	_upgrades_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
 
@@ -220,6 +231,20 @@ func _hide_codex() -> void:
 	_codex.hide()
 	_layout.show()
 	_codex_button.grab_focus()
+
+
+func _show_upgrades() -> void:
+	if _solo != null or _starting != null or _shop == null or _quit_requested:
+		return
+	_layout.hide()
+	_upgrade_panel.show_profile(_profile, _shop)
+
+
+func _hide_upgrades() -> void:
+	_upgrade_panel.hide()
+	_refresh_preparation_status()
+	_layout.show()
+	_upgrades_button.grab_focus()
 
 
 func _refresh_preparation_status() -> void:
