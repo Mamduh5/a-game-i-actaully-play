@@ -118,6 +118,17 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 	return opened
 
 
+## Locate the immutable original binding of a queued envelope within one
+## authenticated peer route. The delivery still checks the retained binding.
+static func signed_route(bytes: PackedByteArray, signer: CryptoKey, issuer_fingerprint: String,
+		recipient: String, recipient_fingerprint: String) -> String:
+	var contents := _open(GRANT_DOMAIN, bytes, signer)
+	if (contents.size() != 10 or contents[3] != recipient or contents[4] != issuer_fingerprint
+			or contents[5] != recipient_fingerprint or not valid_field(contents[0])):
+		return ""
+	return contents[0]
+
+
 func issue_id() -> String:
 	return "issue/" + _identity([_binding[4], _binding[0], occurrence, str(kind), award])
 

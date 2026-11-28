@@ -309,6 +309,62 @@ func test_native_exchange_requires_retained_pairing_and_identical_durable_payloa
 	assert_true(guest.close())
 
 
+func test_background_grant_dispatch_filters_peer_keys_and_retries_the_same_page() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-grant-dispatch")
+	var issuer := ProfileStore.new()
+	var guest := ProfileStore.new()
+	assert_eq(issuer.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	for entry: int in 12:
+		var binding := _binding()
+		binding.run = "dispatch-run-%02d" % entry
+		if entry >= 10:
+			binding.recipient_key = _public(_outsider)
+		if entry == 11:
+			binding.recipient = "eve"
+		assert_eq(ProfileGrantSettlement.retain_original_binding(issuer, binding, _issuer).status, Commit.COMMITTED)
+		if entry < 10:
+			assert_eq(ProfileGrantSettlement.retain_original_binding(guest, binding, _guest).status, Commit.COMMITTED)
+		var item := _entitlement(binding, "award", 1)
+		assert_eq(ProfileGrantSettlement.issue(issuer, _issuer, [item], _frontier(binding.run, 1)).status, Commit.COMMITTED)
+	var issuing := ProfileGrantExchange.new(issuer, _issuer)
+	var receiving := ProfileGrantExchange.new(guest, _guest)
+	var dispatch := issuing.begin_dispatch("bob", _public(_guest))
+	var refused: Array[PackedByteArray] = []
+	var staged: Array[PackedByteArray] = []
+	var failed_send := func(payload: PackedByteArray) -> Error:
+		refused.append(payload)
+		return ERR_CONNECTION_ERROR
+	var sent := func(payload: PackedByteArray) -> Error:
+		staged.append(payload)
+		return OK
+	assert_eq(dispatch.poll(100, failed_send), ERR_CONNECTION_ERROR)
+	assert_eq(refused.size(), 1)
+	assert_eq(dispatch.poll(99, sent), ERR_INVALID_PARAMETER)
+	assert_eq(dispatch.poll(349, sent), OK)
+	assert_true(staged.is_empty())
+	assert_eq(dispatch.poll(350, sent), OK)
+	assert_between(staged.size(), 6, 8)
+	if not staged.is_empty() and not refused.is_empty():
+		assert_eq(staged[0], refused[0])
+	assert_eq(dispatch.poll(600, sent), OK)
+	assert_eq(staged.size(), 10)
+	for payload: PackedByteArray in staged:
+		var applied := receiving.receive(_grant_frame(payload))
+		assert_eq(applied.receipt.status, Commit.COMMITTED)
+		assert_eq(issuing.receive(_grant_frame(applied.reply)).receipt.status, Commit.COMMITTED)
+	assert_eq(guest.balance(Currency).native_at_scale(0), 10)
+	assert_eq(issuer.pending_grants().size(), 2)
+	staged.clear()
+	assert_eq(dispatch.poll(850, sent), OK)
+	assert_true(staged.is_empty())
+	assert_true(issuer.close())
+	assert_eq(dispatch.poll(1100, sent), ERR_UNAUTHORIZED)
+	assert_true(guest.close())
+
+
 func test_local_and_remote_issue_share_the_same_atomic_frontier_receipt() -> void:
 	if not OS.has_feature("windows"):
 		return

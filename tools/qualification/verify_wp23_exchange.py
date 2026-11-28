@@ -17,7 +17,7 @@ def exchange_receipt(log, prefix="WP23_EXCHANGE "):
     return next(json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix))
 
 
-def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse):
+def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, dispatch):
     host, guest = scratch / "host", scratch / "guest"
     host.mkdir(parents=True)
     guest.mkdir()
@@ -33,6 +33,12 @@ def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse):
     if not reverse:
         host_env["AGIP_WP23_ORIGINAL_PEER"] = str(host / "paired-guest.pub")
         guest_env["AGIP_WP23_ORIGINAL_PEER"] = str(guest / "paired-issuer.pub")
+    if dispatch and reverse:
+        peer_key = guest / "paired-current-host.pub"
+        shutil.copyfile(host_identity / "peer.pub", peer_key)
+        host_env["AGIP_WP23_DISPATCH"] = "1"
+        guest_env["AGIP_WP23_DISPATCH"] = "1"
+        guest_env["AGIP_WP23_DISPATCH_PEER"] = str(peer_key)
     ready, offered, invitation = host / "ready", host / "offered", guest / "invitation"
     host_log, guest_log = evidence / "host.log", evidence / "guest.log"
     port = ephemeral_port()
@@ -64,6 +70,7 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--earned", action="store_true")
+    parser.add_argument("--dispatch", action="store_true")
     options = parser.parse_args()
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=False)
@@ -76,7 +83,7 @@ def main():
         for label, host, guest, reverse in (("original", alice, bob, False), ("reversed", bob, alice, True)):
             session = evidence / label
             session.mkdir()
-            report[label] = run_session(exe, session, scratch / label, host, guest, reverse)
+            report[label] = run_session(exe, session, scratch / label, host, guest, reverse, options.dispatch)
     expected = {
         "original": {
             "host": {"reversed": False, "profile": "alice", "balance": 0, "pending": 2,
@@ -94,6 +101,9 @@ def main():
     if options.earned:
         expected["original"]["host"].update(balance=40, generation=7)
         expected["reversed"]["guest"].update(balance=40, generation=9)
+    if options.dispatch:
+        expected["reversed"]["host"]["received"] = [0, 1, 1]
+        expected["reversed"]["guest"]["received"] = [0, 0]
     assert report == expected, report
     if options.earned:
         sources = exchange_receipt(evidence / "original" / "host.log", "WP23_PEER_EARNINGS ")

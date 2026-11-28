@@ -8,10 +8,49 @@ enum Kind { DELIVERY = 1, ACKNOWLEDGEMENT = 2 }
 const TAG := 0x47
 const VERSION := 1
 const HEADER := 5
+const OUTBOX_PAGE := 8
+const RETRY_MSEC := 250
 
 class Result:
 	var receipt := ProfileStore.Receipt.new()
 	var reply: PackedByteArray
+
+## One current authenticated connection, independent of its transport role.
+class Dispatch:
+	var _exchange: ProfileGrantExchange
+	var _profile: String
+	var _recipient: String
+	var _issuer_fingerprint: String
+	var _recipient_fingerprint: String
+	var _after_key: String
+	var _last_poll := -1
+
+	## The supplied callback sends one reliable payload on this connection.
+	func poll(now_msec: int, send: Callable) -> Error:
+		if now_msec < 0 or now_msec < _last_poll or not send.is_valid():
+			return ERR_INVALID_PARAMETER
+		if _exchange == null or _exchange._store.identity() != _profile:
+			return ERR_UNAUTHORIZED
+		if _last_poll >= 0 and now_msec - _last_poll < RETRY_MSEC:
+			return OK
+		_last_poll = now_msec
+		var rows := _exchange._store.pending_grants(_after_key, OUTBOX_PAGE)
+		for row: Dictionary in rows:
+			if row.recipient != _recipient:
+				continue
+			var run := ProfileGrant.signed_route(row.body, _exchange._key, _issuer_fingerprint,
+				_recipient, _recipient_fingerprint)
+			if run.is_empty():
+				continue
+			var bound := _exchange._store.grant_binding(run, _recipient)
+			var packet := _exchange._outgoing(bound, _recipient, row.grant_key, row)
+			if packet.is_empty():
+				continue
+			var error: Error = send.call(packet)
+			if error != OK:
+				return error
+		_after_key = rows.back().grant_key if rows.size() == OUTBOX_PAGE else ""
+		return OK
 
 var _store: ProfileStore
 var _key: CryptoKey
@@ -22,13 +61,33 @@ func _init(store: ProfileStore, local_key: CryptoKey) -> void:
 	_key = local_key
 
 
+func begin_dispatch(recipient: String, authenticated_peer: CryptoKey) -> Dispatch:
+	if (_store == null or _store.identity().is_empty() or _key == null or _key.is_public_only()
+			or not ProfileStore.valid_identity(recipient) or recipient == _store.identity()):
+		return null
+	var peer := ProfileGrant.fingerprint(authenticated_peer)
+	var issuer := ProfileGrant.fingerprint(_key)
+	if peer.is_empty() or issuer.is_empty():
+		return null
+	var dispatch := Dispatch.new()
+	dispatch._exchange = self
+	dispatch._profile = _store.identity()
+	dispatch._recipient = recipient
+	dispatch._issuer_fingerprint = issuer
+	dispatch._recipient_fingerprint = peer
+	return dispatch
+
+
 ## Only a durable outstanding envelope can originate a delivery. The
 ## caller supplies the originally paired run and the intended peer profile.
 func delivery(run: String, recipient: String, grant_key: String) -> PackedByteArray:
 	if _store == null:
 		return PackedByteArray()
 	var bound := _store.grant_binding(run, recipient)
-	var queued := _store.grant(grant_key)
+	return _outgoing(bound, recipient, grant_key, _store.grant(grant_key))
+
+
+func _outgoing(bound: ProfileGrant.Binding, recipient: String, grant_key: String, queued: Dictionary) -> PackedByteArray:
 	if (bound == null or not _holds(bound.issuer) or queued.get("recipient") != recipient
 			or not queued.get("body") is PackedByteArray):
 		return PackedByteArray()

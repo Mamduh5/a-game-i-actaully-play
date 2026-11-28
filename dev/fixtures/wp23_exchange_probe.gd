@@ -16,10 +16,15 @@ var _received: Array[int] = []
 var _sent := 0
 var _left := false
 var _original_issuer: bool
+var _background: bool
+var _dispatch: ProfileGrantExchange.Dispatch
+var _dispatch_peer: ENetPacketPeer
+var _dropped_ack: bool
 
 
 func _ready() -> void:
 	_reverse = OS.get_environment("AGIP_WP23_REVERSED") == "1"
+	_background = _reverse and OS.get_environment("AGIP_WP23_DISPATCH") == "1"
 	_run_id = (Reversed if _reverse else Original).sha256_buffer()
 	super._ready()
 	if not is_processing():
@@ -128,7 +133,8 @@ func _run_host() -> void:
 		print("WP06_SESSION_PHASE host-draining")
 		_session.request_close()
 	if _closing and not _session.is_open():
-		_finish(_admitted == 1 and _sent == (3 if _reverse else 1))
+		var expected_sends := 2 if _background else (3 if _reverse else 1)
+		_finish(_admitted == 1 and _sent == expected_sends and (not _background or _dropped_ack))
 
 
 func _host_command(command: NativeSessionHost.Command) -> bool:
@@ -142,6 +148,15 @@ func _host_command(command: NativeSessionHost.Command) -> bool:
 		return not deliveries.is_empty() and _session.send(command.connection, RELIABLE, _sent, deliveries[0]) == OK
 	var result := _exchange.receive(command.frame)
 	_received.append(result.receipt.status)
+	if _background:
+		if result.reply.is_empty():
+			return false
+		if result.receipt.status == Commit.COMMITTED and not _dropped_ack:
+			_dropped_ack = true
+			print("WP23_DISPATCH first application acknowledgement deliberately withheld")
+			return true
+		_sent += 1
+		return _session.send(command.connection, RELIABLE, _sent, result.reply) == OK
 	if result.reply.is_empty():
 		return result.receipt.status == Commit.INVALID
 	_sent += 1
@@ -157,6 +172,13 @@ func _guest_ready(peer: ENetPacketPeer) -> bool:
 	if not _reverse:
 		return (_retain_original()
 			and _link.send(peer, RELIABLE, EPOCH, 1, PackedByteArray(Start)) == OK)
+	if _background:
+		var key := CryptoKey.new()
+		if key.load(OS.get_environment("AGIP_WP23_DISPATCH_PEER"), true) != OK:
+			return false
+		_dispatch = _exchange.begin_dispatch("bob", key)
+		_dispatch_peer = peer
+		return _dispatch != null
 	var deliveries := _deliveries()
 	if deliveries.is_empty():
 		return false
@@ -184,6 +206,13 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 		if result.receipt.status != Commit.COMMITTED or result.reply.is_empty():
 			return false
 		# Application is durable. Intentionally leave without sending its acknowledgement.
+	elif _background:
+		if result.receipt.status != Commit.COMMITTED:
+			return false
+		if _received.size() == 1:
+			return _store.pending_grants().size() == 1
+		if _received.size() != 2 or not _store.pending_grants().is_empty():
+			return false
 	elif _received.size() < 3:
 		return result.receipt.status in [Commit.COMMITTED, Commit.DUPLICATE]
 	_left = _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK
@@ -205,6 +234,14 @@ func _run_guest() -> void:
 				return
 		_finish(false)
 		return
+	if _dispatch != null and not _left:
+		if _dispatch.poll(Time.get_ticks_msec(), _send_dispatch) != OK:
+			_finish(false)
+
+
+func _send_dispatch(payload: PackedByteArray) -> Error:
+	_sent += 1
+	return _link.send(_dispatch_peer, RELIABLE, EPOCH, _sent, payload)
 
 
 func _finish(passed: bool) -> void:
@@ -215,7 +252,11 @@ func _finish(passed: bool) -> void:
 		var balance: Variant = _store.balance(_currency_account()).native_at_scale(0)
 		var generation: int = _store.checkpoint().get("generation", -1)
 		var expected: Array
-		if _reverse:
+		if _background:
+			_received.sort()
+			expected = [Commit.COMMITTED, Commit.COMMITTED] if _original_issuer else [
+				Commit.COMMITTED, Commit.DUPLICATE, Commit.DUPLICATE]
+		elif _reverse:
 			expected = [Commit.COMMITTED, Commit.DUPLICATE, Commit.COMMITTED] if _original_issuer else [
 				Commit.INVALID, Commit.INVALID, Commit.DUPLICATE, Commit.COMMITTED]
 		else:
