@@ -2,6 +2,19 @@ class_name CombatChillLedger
 extends RefCounted
 ## Separate owned Chill footprints, combined only as a strongest effective slow.
 
+class Application:
+	var basis_points: int
+	var duration: int
+
+	func is_valid() -> bool:
+		return basis_points > 0 and basis_points <= 10_000 and duration > 0
+
+	func copy() -> Application:
+		var result := Application.new()
+		result.basis_points = basis_points
+		result.duration = duration
+		return result
+
 class Chill:
 	var begins: CombatInstant
 	var expiry: CombatInstant
@@ -22,6 +35,15 @@ static func create(target: StringName, life: int) -> CombatChillLedger:
 	var result := CombatChillLedger.new()
 	result._target = target
 	result._life = life
+	return result
+
+
+func copy() -> CombatChillLedger:
+	var result := CombatChillLedger.new()
+	result._target = _target
+	result._life = _life
+	# Apply replaces the owner's record and never edits its existing effects.
+	result._owned = _owned.duplicate()
 	return result
 
 
@@ -67,6 +89,16 @@ func owned_at(origin: CombatOrigin, at: CombatInstant) -> bool:
 	var owned: OwnerChill = _owned.get(_key(origin))
 	if owned != null:
 		for effect: Chill in owned.effects:
+			if _active(effect, at):
+				return true
+	return false
+
+
+func is_active(at: CombatInstant) -> bool:
+	if at == null:
+		return false
+	for owner: OwnerChill in _owned.values():
+		for effect: Chill in owner.effects:
 			if _active(effect, at):
 				return true
 	return false

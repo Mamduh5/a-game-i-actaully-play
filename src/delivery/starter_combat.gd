@@ -61,6 +61,7 @@ var _force_equipped: bool
 var _lightning_equipped: bool
 var _bleed_equipped: bool
 var _flame_equipped: bool
+var _frost_equipped: bool
 var _kernel: CombatKernel
 var _geometry: RealmGeometry
 var _actor: StringName
@@ -120,6 +121,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._lightning_equipped = &"R02" in preparation.runes()
 	result._bleed_equipped = &"R01" in preparation.runes()
 	result._flame_equipped = &"R04" in preparation.runes()
+	result._frost_equipped = &"R05" in preparation.runes()
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor
@@ -173,6 +175,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.bleed = _rules.bleed_application(bonuses)
 	if _flame_equipped:
 		action.burn = _rules.burn_application(bonuses)
+	if _frost_equipped:
+		action.chill = _rules.chill_application()
 	if _lightning_equipped:
 		action.lightning_reach = _rules.lightning_reach
 		action.lightning_targets = _hostiles

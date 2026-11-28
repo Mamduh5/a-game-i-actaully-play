@@ -49,7 +49,8 @@ class Room:
 			rules.pursuit_ticks = pursuit_ticks
 		return world.introduce_enemy(id, Realm, rules, point(x, 0))
 
-	func hit(source: StringName, target_life: int, ordinal: int, commit_tick: int, due: int) -> bool:
+	func hit(source: StringName, target_life: int, ordinal: int, commit_tick: int, due: int,
+			chill: CombatChillLedger.Application = null) -> bool:
 		var state := kernel.actor_snapshot(source)
 		var action := CombatAction.new()
 		action.source = source
@@ -63,6 +64,7 @@ class Room:
 		var component := CombatAction.Component.new()
 		component.base = Quantity.from_count(10)
 		action.components = [component]
+		action.chill = chill
 		var delivery := CombatDelivery.activate(kernel, action, Realm)
 		if delivery == null:
 			return false
@@ -72,6 +74,40 @@ class Room:
 		return (sample.contacts.size() == 1 and sample.contacts[0].entity == Enemy
 			and delivery.admit(due, sample.contacts[0], target_life, true) == CombatDelivery.Result.ADMITTED
 			and delivery.finish())
+
+
+func test_frost_does_not_interrupt_a_committed_world_strike() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	var rules := WorldEnemy.Rules.new()
+	rules.faction = &"striker"
+	rules.family = &"fixture/committed_strike"
+	rules.foes = [WorldEnemy.PARTY]
+	rules.hp = Quantity.from_count(100)
+	rules.damage = Quantity.from_count(4)
+	rules.radius = 4
+	rules.sight = 60
+	rules.attack_range = 48
+	rules.attack_radius = 8
+	rules.windup_ticks = 2
+	rules.recovery_ticks = 2
+	assert_true(room.world.introduce_enemy(Enemy, Realm, rules, room.point(30, 0)))
+	var application := CombatChillLedger.Application.new()
+	application.basis_points = 10_000
+	application.duration = 30
+	assert_true(room.hit(Hero, 1, 1, 1, 1, application))
+	assert_not_null(room.world.advance(1))
+	assert_true(room.kernel.is_chilled(Enemy, 1))
+	var warning := room.world.threats(Realm)
+	assert_eq(warning.size(), 1)
+	if warning.size() == 1:
+		assert_eq(warning[0].impact_tick, 3)
+	assert_not_null(room.world.advance(2))
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 20)
+	assert_not_null(room.world.advance(3))
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 16)
+	assert_true(room.kernel.is_chilled(Enemy, 3))
+	assert_true(room.world.threats(Realm).is_empty())
 
 
 func test_world_health_samples_are_detached_and_refresh_after_cap_change() -> void:

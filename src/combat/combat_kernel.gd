@@ -305,6 +305,26 @@ func actor_vitals(id: StringName) -> ActorVitals:
 	return result
 
 
+func voluntary_movement_multiplier(id: StringName, tick: int) -> float:
+	var actor: CombatantState = _actors.get(id)
+	if actor == null:
+		return NAN
+	if actor.chill == null:
+		return 1.0
+	var resistance := Quantity.from_count(actor.slow_resistance_basis_points, 4)
+	var slow := actor.chill.strongest_at(CombatInstant.at_tick(tick), resistance)
+	var units: Variant = slow.native_at_scale(8) if slow != null else null
+	if not units is int:
+		return NAN
+	return maxf(0.20, 1.0 - float(units) / 100_000_000.0)
+
+
+func is_chilled(id: StringName, tick: int) -> bool:
+	var actor: CombatantState = _actors.get(id)
+	return (actor != null and actor.is_alive() and actor.chill != null
+		and actor.chill.is_active(CombatInstant.at_tick(tick)))
+
+
 ## Absolute HP changes at the closed run boundary. No hit or recovery is emitted.
 func change_max_hp(id: StringName, life: int, maximum: Quantity) -> bool:
 	var actor: CombatantState = _actors.get(id)
@@ -336,6 +356,7 @@ func revive_player(id: StringName, life: int, now: CombatInstant,
 		return false
 	actor.life += 1
 	actor.hp = QuantityLayerLedger.Pool.new(restored, QuantityErrorBounds.new())
+	actor.chill = null
 	actor.revival_protected_until = protection
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
@@ -355,6 +376,7 @@ func reanimate_spawn(id: StringName, life: int, now: CombatInstant, fraction: Qu
 		return false
 	actor.life += 1
 	actor.hp = QuantityLayerLedger.Pool.new(restored, QuantityErrorBounds.new())
+	actor.chill = null
 	actor.statuses.clear()
 	actor.barriers.clear()
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
@@ -1320,6 +1342,9 @@ func _resolve_wave(group: Group) -> StringName:
 		var burn := posting.impact.action.burn
 		if burn != null and not _apply_burn(group, hit, burn):
 			return &"burn_application"
+		var chill := posting.impact.action.chill
+		if chill != null and not _apply_chill(group, hit, chill):
+			return &"chill_application"
 		var application := posting.impact.action.bleed
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
 			continue
@@ -1341,6 +1366,15 @@ func _resolve_wave(group: Group) -> StringName:
 				return &"elimination_barrier"
 	group.pending.clear()
 	return _queue_descendants(group, postings)
+
+
+static func _apply_chill(group: Group, hit: Hit, application: CombatChillLedger.Application) -> bool:
+	var target := group.actors[hit.target]
+	if not hit.dealt_hostile_damage() or not target.is_alive():
+		return true
+	if target.chill == null:
+		target.chill = CombatChillLedger.create(target.id, target.life)
+	return target.chill.apply(hit, group.receipt.due, Quantity.from_count(application.basis_points, 4), application.duration)
 
 
 static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Application) -> bool:

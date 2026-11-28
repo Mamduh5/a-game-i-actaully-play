@@ -42,6 +42,7 @@ class Fighter:
 	var hp: Quantity
 	var maximum: Quantity
 	var enemy: bool
+	var chilled: bool
 
 	func at_pose(pose: RealmSweep.Point) -> Fighter:
 		var fighter := Fighter.new()
@@ -51,6 +52,7 @@ class Fighter:
 		fighter.hp = hp
 		fighter.maximum = maximum
 		fighter.enemy = enemy
+		fighter.chilled = chilled
 		return fighter
 
 class View:
@@ -246,7 +248,7 @@ func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSna
 	state.acknowledged = movement_acknowledgement(seat)
 	state.position = member.position
 	state.movement = _party.movement_input(seat)
-	state.speed = _movement_speed(_seats[seat], tick + 1)
+	state.speed = _movement_speed(seat, tick + 1)
 	state.radius = _geometry.circle_radius(seat, 0)
 	state.permits_prediction = _party.can_control(seat) and _seats[seat].vault == null
 	return state
@@ -351,14 +353,15 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 	return true
 
 
-static func _movement_speed(seat: Seat, tick: int) -> float:
-	return seat.speed * seat.combat.movement_multiplier(tick)
+func _movement_speed(id: StringName, tick: int) -> float:
+	var seat := _seats[id]
+	return seat.speed * seat.combat.movement_multiplier(tick) * _kernel.voluntary_movement_multiplier(id, tick)
 
 
 func _move_seat(id: StringName, tick: int) -> RealmSweep.Point:
 	var seat := _seats[id]
 	if seat.vault == null:
-		return _party.step_movement(id, _movement_speed(seat, tick), 1.0 / 60.0)
+		return _party.step_movement(id, _movement_speed(id, tick), 1.0 / 60.0)
 	var controlled := _party.can_control(id)
 	var advanced := seat.vault.advance(_geometry) if controlled else seat.vault.settle_if_interrupted(_geometry, false)
 	if not advanced:
@@ -528,6 +531,7 @@ func _fighter(id: StringName, enemy: bool) -> Fighter:
 	fighter.hp = actor.hp
 	fighter.maximum = actor.maximum
 	fighter.enemy = enemy
+	fighter.chilled = _kernel.is_chilled(id, _party.closed_tick)
 	return fighter
 
 

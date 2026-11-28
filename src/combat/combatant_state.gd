@@ -52,9 +52,11 @@ var physical := Defense.new()
 var magical := Defense.new()
 var prevents_hit: bool
 var displacement_resistance: float = 0.0
+var slow_resistance_basis_points: int
 var accepts_new_actions := true
 var revival_protected_until: CombatInstant
 var statuses: Dictionary[StringName, int] = {}
+var chill: CombatChillLedger
 var resources: Dictionary[StringName, Quantity] = {}
 var follow_ups: Array[CombatFollowUp] = []
 var _rates: Dictionary[int, QuantityRateCursor] = {}
@@ -67,6 +69,7 @@ func is_valid() -> bool:
 			or provenance not in [CombatOrigin.Provenance.SEAT, CombatOrigin.Provenance.SPAWN]
 			or not _valid_pool(hp) or physical == null or not physical.is_valid()
 			or not is_finite(displacement_resistance) or displacement_resistance < 0.0 or displacement_resistance > 1.0
+			or slow_resistance_basis_points < 0 or slow_resistance_basis_points > 10_000
 			or magical == null or not magical.is_valid()
 			or (barrier_on_elimination != null and not barrier_on_elimination.is_valid())):
 		return false
@@ -117,11 +120,13 @@ func copy() -> CombatantState:
 	result.magical = magical.copy()
 	result.prevents_hit = prevents_hit
 	result.displacement_resistance = displacement_resistance
+	result.slow_resistance_basis_points = slow_resistance_basis_points
 	result.accepts_new_actions = accepts_new_actions
 	result.revival_protected_until = revival_protected_until
 	if barrier_on_elimination != null:
 		result.barrier_on_elimination = barrier_on_elimination.copy()
 	result.statuses = statuses.duplicate()
+	result.chill = chill.copy() if chill != null else null
 	result.resources = resources.duplicate()
 	for follow_up: CombatFollowUp in follow_ups:
 		result.follow_ups.append(follow_up.copy())

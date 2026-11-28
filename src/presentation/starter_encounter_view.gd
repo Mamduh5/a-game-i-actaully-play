@@ -129,6 +129,11 @@ func _draw_fighter(unit: StarterEncounter.Fighter, selected: bool) -> void:
 	_diamond(at, unit.radius * 0.55, Color("#3d514c") if not unit.enemy else Color("#744f48"))
 	if selected:
 		draw_arc(at, unit.radius + 3.0, 0, TAU, 32, INK, 1.4, true)
+	if unit.chilled:
+		var marker := at + Vector2(unit.radius + 6.0, -unit.radius * 0.45)
+		for direction: int in 3:
+			var tip := Vector2.from_angle(float(direction) * PI / 3.0) * 4.5
+			draw_line(marker - tip, marker + tip, Color("#b0e9ff"), 1.6, true)
 	var fraction := _health_fraction(unit.hp, unit.maximum)
 	var label := Rect2(at - Vector2(unit.radius, unit.radius + 8.0), Vector2(unit.radius * 2.0, 3.0))
 	draw_rect(label, Color("#202d2c"))

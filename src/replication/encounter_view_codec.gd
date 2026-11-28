@@ -26,8 +26,11 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 			continue
 		if fighter.hp == null or fighter.maximum == null or roster.has(id):
 			return {}
-		roster[id] = [fighter.radius, QuantityCodec.encode(fighter.hp).hex_encode(),
+		var row := [fighter.radius, QuantityCodec.encode(fighter.hp).hex_encode(),
 			QuantityCodec.encode(fighter.maximum).hex_encode(), fighter.enemy]
+		if fighter.chilled:
+			row.append(true)
+		roster[id] = row
 	if roster.size() != visible.size() or roster.size() > MAX_RECORDS:
 		return {}
 	var effects: Array[Array] = []
@@ -102,11 +105,15 @@ static func read(fields_value: Variant, sample: RecipientView.Snapshot) -> Start
 
 
 static func _read_fighter(id: String, at: RealmSweep.Point, row: Variant) -> StarterEncounter.Fighter:
-	if not row is Array or row.size() != 4 or not _size(row[0]) or row[0] <= 0.0 or not row[3] is bool:
+	if (not row is Array or row.size() not in [4, 5] or not _size(row[0])
+			or row[0] <= 0.0 or not row[3] is bool):
 		return null
 	var hp := _amount(row[1])
 	var maximum := _amount(row[2])
 	if hp == null or maximum == null or maximum.sign_value <= 0 or hp.compare(maximum) > 0:
+		return null
+	var chilled: bool = row.size() == 5
+	if chilled and (not row[4] is bool or not row[4] or hp.sign_value <= 0):
 		return null
 	var fighter := StarterEncounter.Fighter.new()
 	fighter.id = StringName(id)
@@ -115,6 +122,7 @@ static func _read_fighter(id: String, at: RealmSweep.Point, row: Variant) -> Sta
 	fighter.hp = hp
 	fighter.maximum = maximum
 	fighter.enemy = row[3]
+	fighter.chilled = chilled
 	return fighter
 
 

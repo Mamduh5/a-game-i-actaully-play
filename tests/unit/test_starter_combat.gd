@@ -1017,6 +1017,88 @@ func test_flame_time_fracture_moves_only_its_owners_schedule() -> void:
 	assert_null(arena.kernel.next_due())
 
 
+func test_frost_refreshes_without_damage_or_changed_force() -> void:
+	for frosted: bool in [false, true]:
+		var rune := &"R05" if frosted else &""
+		var arena := Arena.new(&"W01", &"H01", false, rune, &"R03", {&"R05": true})
+		assert_false(&"R05" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.RUNE, {}))
+		assert_true(&"R05" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.RUNE, {&"R05": true}))
+		assert_true(arena.add(&"aim", 30, 0, 500))
+		for at: int in [1, 61]:
+			assert_eq(arena.attack(at), Committed)
+			var hits := arena.settle(at)
+			assert_eq(hits.size(), 1)
+			if hits.size() == 1:
+				assert_eq(hits[0].family, &"W01")
+				assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), 20)
+				assert_not_null(hits[0].displacement)
+			assert_almost_eq(arena.kernel.voluntary_movement_multiplier(&"aim", at), 0.7 if frosted else 1.0, 0.000001)
+		assert_eq(arena.geometry.circle_center(&"aim", 0).x, 70.0)
+		assert_eq(arena.hp(&"aim").native_at_scale(0), 460)
+		assert_eq(arena.kernel.is_chilled(&"aim", 181), frosted)
+		assert_false(arena.kernel.is_chilled(&"aim", 182))
+		assert_eq(arena.kernel.voluntary_movement_multiplier(&"aim", 182), 1.0)
+		assert_null(arena.kernel.next_due())
+
+
+func test_frost_strongest_for_two_owners_falls_back_at_expiry_and_respects_life() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R05", &"", {&"R05": true}, &"seat_a")
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	assert_true(arena.add(&"partner", 0, 2, 100, FRIEND))
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"R05", &""], slots, {&"R05": true})
+	var authored := arena.rules.duplicate() as StarterCombatRules
+	authored.chill_basis_points = 10_000
+	authored.chill_duration = 30
+	var partner := StarterCombat.create(authored, arena.catalog, prep, arena.kernel, arena.geometry,
+		&"partner", HOSTILE, HOSTILE, BLOCKER)
+	assert_eq(arena.attack(1), Committed)
+	arena.settle(1)
+	assert_eq(partner.try_weapon(11, PlayerTargeting.new(), arena.candidates), Committed)
+	arena.settle(11)
+	assert_true(arena.swing_from(&"aim", HERO, 900, 14))
+	arena.settle(14)
+	assert_false(arena.kernel.actor_snapshot(HERO).is_alive())
+	assert_almost_eq(arena.kernel.voluntary_movement_multiplier(&"aim", 41), 0.20, 0.000001)
+	assert_almost_eq(arena.kernel.voluntary_movement_multiplier(&"aim", 42), 0.70, 0.000001)
+	assert_true(arena.kernel.is_chilled(&"aim", 118))
+	assert_true(arena.swing_from(&"partner", &"aim", 500, 119))
+	arena.settle(119)
+	assert_true(arena.kernel.reanimate_spawn(&"aim", 1, CombatInstant.at_tick(119), Quantity.from_count(1)))
+	assert_false(arena.kernel.is_chilled(&"aim", 120))
+	assert_eq(arena.kernel.voluntary_movement_multiplier(&"aim", 120), 1.0)
+
+
+func test_frost_requires_hostile_damage_and_stays_private_until_group_publishes() -> void:
+	for immune: bool in [false, true]:
+		var control := Arena.new(&"W01", &"H01", false, &"R05", &"", {&"R05": true})
+		assert_true(control.add(&"aim", 30, 0, 100, HOSTILE if immune else OBJECT))
+		if immune:
+			var defense := CombatantState.Defense.new()
+			defense.immune = true
+			assert_true(control.kernel.set_defense(&"aim", 1, CombatAction.Damage.PHYSICAL, defense))
+		assert_eq(control.attack(1), Committed)
+		control.settle(1)
+		assert_false(control.kernel.is_chilled(&"aim", 1))
+	for interrupted: bool in [false, true]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R05", &"R02", {&"R05": true})
+		assert_true(arena.add(&"aim", 64, 0, 500))
+		assert_true(arena.add(&"rear", 101, 0, 500))
+		assert_eq(arena.attack(1), Committed)
+		var now := CombatInstant.at_tick(1)
+		assert_eq(arena.kernel.resolve_next(now, 1).result, CombatKernel.Result.YIELDED)
+		assert_false(arena.kernel.is_chilled(&"aim", 1))
+		if interrupted:
+			assert_true(arena.move(&"rear", 103, 0))
+		var result := arena.kernel.resolve_next(now)
+		assert_eq(result.result, CombatKernel.Result.INTERRUPTED if interrupted else CombatKernel.Result.CLOSED)
+		assert_eq(arena.kernel.is_chilled(&"aim", 1), not interrupted)
+		assert_false(arena.kernel.is_chilled(&"rear", 1))
+		assert_eq(arena.hp(&"aim").native_at_scale(0), 500 if interrupted else 480)
+
+
 func test_lethal_lightning_rechecks_bleed_before_recording_death_statuses() -> void:
 	var arena := Arena.new(&"W01", &"H01", false, &"R01", &"R02")
 	assert_true(arena.add(&"front", 30, 0, 25))

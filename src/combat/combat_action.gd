@@ -133,6 +133,7 @@ var wake_duration: int
 var wake_damage: int
 var bleed: CombatBleedLedger.Application
 var burn: CombatBurn.Application
+var chill: CombatChillLedger.Application
 var restore_source: Quantity
 var damage_recovery: Array[DamageRecovery] = []
 var barrier_for_source: BarrierGrant
@@ -164,6 +165,7 @@ func is_valid() -> bool:
 				or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0))
 			or (bleed != null and not bleed.is_valid())
 			or (burn != null and not burn.is_valid())
+			or (chill != null and not chill.is_valid())
 			or (restore_source != null and restore_source.sign_value <= 0)
 			or (barrier_for_source != null and not barrier_for_source.is_valid())
 			or (converted_barrier != null and not converted_barrier.is_valid())):
@@ -221,6 +223,7 @@ func copy() -> CombatAction:
 	result.wake_damage = wake_damage
 	result.bleed = bleed.copy() if bleed != null else null
 	result.burn = burn.copy() if burn != null else null
+	result.chill = chill.copy() if chill != null else null
 	result.restore_source = restore_source
 	for rule: DamageRecovery in damage_recovery:
 		result.damage_recovery.append(rule.copy())
