@@ -384,6 +384,45 @@ func test_personal_fusion_identification_and_evolution_verification_preserve_rec
 	assert_null(teammate.recipe(&"F06"))
 
 
+func test_profile_codex_discloses_only_personal_recipe_knowledge() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var panel := preload("res://src/presentation/profile_codex_panel.tscn").instantiate() as ProfileCodexPanel
+	add_child_autofree(panel)
+	var names: Dictionary[StringName, String] = {&"E07A": "Crimson Reservoir", &"E12A": "Mirror Guard",
+		&"F06": "Sanguine Aegis", &"P07": "Vital Exchange", &"P12": "Reprisal Pulse"}
+	var journal := ProfileProgression.open(_alice, _catalog)
+	panel._tabs.current_tab = 4
+	assert_true(panel.show_profile(journal, _catalog, names))
+	assert_eq(panel._entries.item_count, 0)
+	assert_eq(panel._title.text, "No recipes discovered.")
+	var rumor := journal.recipe_claim(&"F06", ProfileProgression.Knowledge.RUMORED)
+	assert_eq(_claim(_alice, "codex-rumor", rumor), STATUS.COMMITTED)
+	assert_true(panel.show_profile(journal, _catalog, names))
+	assert_eq(panel._entries.item_count, 1)
+	assert_eq(panel._title.text, "Fusion research")
+	assert_eq(panel._status.text, "Rumored")
+	assert_eq(panel._requirements.text, "")
+	var fusion := journal.recipe_claim(&"F06", ProfileProgression.Knowledge.IDENTIFIED)
+	assert_eq(_claim(_alice, "codex-identified", fusion), STATUS.COMMITTED)
+	assert_true(panel.show_profile(journal, _catalog, names))
+	assert_eq(panel._entries.item_count, 1)
+	assert_eq(panel._title.text, "Sanguine Aegis")
+	assert_eq(panel._status.text, "Recipe identified")
+	assert_eq(panel._requirements.text, "Components · Crimson Reservoir + Mirror Guard")
+	var evolution := journal.recipe_claim(&"E12A", ProfileProgression.Knowledge.VERIFIED)
+	assert_eq(_claim(_alice, "codex-verified", evolution), STATUS.COMMITTED)
+	assert_true(panel.show_profile(journal, _catalog, names))
+	assert_eq(panel._entries.item_count, 2)
+	assert_eq(panel._status.text, "Personally verified")
+	assert_eq(panel._requirements.text, "Rank 5 · Reprisal Pulse\nCatalyst · Vital Exchange")
+	assert_true(_alice.close())
+	assert_eq(_alice.open("bob", _scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_true(panel.show_profile(ProfileProgression.open(_alice, _catalog), _catalog, names))
+	assert_eq(panel._entries.item_count, 0)
+	assert_eq(panel._requirements.text, "")
+
+
 static func _definition(id: StringName, kind: CatalogEntry.Kind, eligibility: CatalogEntry.Eligibility) -> CatalogEntry:
 	var value := CatalogEntry.new()
 	value.id = id

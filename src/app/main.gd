@@ -21,9 +21,12 @@ const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 @onready var _rune_slots: Array[OptionButton] = [%FirstRune, %SecondRune]
 @onready var _start_button: Button = %StartSolo
 @onready var _status: Label = %ProfileStatus
+@onready var _codex_button: Button = %OpenCodex
+@onready var _codex: ProfileCodexPanel = $ProfileCodex
 var _profile: ProfileStore
 var _authority: RunAuthority
 var _progression: ProfileProgression
+var _catalog: DefinitionCatalog
 var _solo: SoloStarterRun
 var _starting: SoloStarterRun
 var _owns_profile: bool
@@ -48,6 +51,8 @@ func _ready() -> void:
 		_open_profile_button.pressed.connect(_open_local_profile)
 		_profile_name.text_submitted.connect(func(_value: String) -> void: _open_local_profile())
 		_start_button.pressed.connect(_start_solo)
+		_codex_button.pressed.connect(_show_codex)
+		_codex.back_requested.connect(_hide_codex)
 		for slot: OptionButton in _rune_slots:
 			slot.item_selected.connect(_refresh_rune_limits)
 
@@ -79,6 +84,7 @@ func _open_local_profile() -> void:
 		return
 	_owns_profile = true
 	_progression = progression
+	_catalog = catalog
 	_profile_choice.hide()
 	var unlocked := progression.preparation_unlocks()
 	_fill_choice(_hero_choice, RunPreparation.available(catalog, CatalogEntry.Kind.HERO, unlocked))
@@ -90,6 +96,7 @@ func _open_local_profile() -> void:
 	_refresh_rune_limits()
 	_rune_row.show()
 	_preparation.show()
+	_codex_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
 
@@ -116,7 +123,7 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 
 func _start_solo() -> void:
-	if _quit_requested or _progression == null or _solo != null:
+	if _quit_requested or _progression == null or _solo != null or _codex.visible:
 		return
 	if _starting == null:
 		var candidates: Array[StringName] = []
@@ -166,8 +173,22 @@ func _return_to_preparation() -> void:
 func _lock_preparation(locked: bool) -> void:
 	_hero_choice.disabled = locked
 	_weapon_choice.disabled = locked
+	_codex_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
+
+
+func _show_codex() -> void:
+	if _solo != null or _starting != null or _quit_requested:
+		return
+	if _codex.show_profile(_progression, _catalog, ROSTER.display_names):
+		_layout.hide()
+
+
+func _hide_codex() -> void:
+	_codex.hide()
+	_layout.show()
+	_codex_button.grab_focus()
 
 
 func _refresh_preparation_status() -> void:

@@ -1,0 +1,140 @@
+class_name ProfileCodexPanel
+extends PanelContainer
+## Passive inspection for the opened profile. Recipe inputs come only from
+## the progression projection for that profile's earned knowledge.
+
+signal back_requested
+
+const EQUIPMENT_TABS: Array[CatalogEntry.Kind] = [
+	CatalogEntry.Kind.HERO, CatalogEntry.Kind.WEAPON, CatalogEntry.Kind.RUNE, CatalogEntry.Kind.POWER,
+]
+
+@onready var _tabs: TabBar = %CodexTabs
+@onready var _entries: ItemList = %CodexEntries
+@onready var _title: Label = %CodexEntry
+@onready var _status: Label = %CodexKnowledge
+@onready var _requirements: Label = %CodexRequirements
+@onready var _back: Button = %BackFromCodex
+var _progression: ProfileProgression
+var _catalog: DefinitionCatalog
+var _names: Dictionary[StringName, String]
+
+
+func _ready() -> void:
+	for title: String in ["Heroes", "Weapons", "Runes", "Powers", "Recipes"]:
+		_tabs.add_tab(title)
+	_tabs.tab_changed.connect(_populate)
+	_entries.item_selected.connect(_inspect)
+	_back.pressed.connect(back_requested.emit)
+
+
+func show_profile(progression: ProfileProgression, catalog: DefinitionCatalog,
+		display_names: Dictionary[StringName, String]) -> bool:
+	if progression == null or not progression.ready() or catalog == null or not catalog.is_valid():
+		return false
+	_progression = progression
+	_catalog = catalog
+	_names = display_names
+	_populate(_tabs.current_tab)
+	show()
+	_tabs.grab_focus()
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
+
+
+func _populate(tab: int) -> void:
+	if _progression == null:
+		return
+	_entries.clear()
+	_set_inspection("", "")
+	var recipes := tab == EQUIPMENT_TABS.size()
+	if recipes:
+		for kind: CatalogEntry.Kind in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
+			for id: StringName in _catalog.ids_of_kind(kind):
+				var recipe := _progression.recipe(id)
+				if recipe != null:
+					_add_entry(id, _recipe_title(recipe, kind))
+	else:
+		for id: StringName in _catalog.ids_of_kind(EQUIPMENT_TABS[tab]):
+			if not _access_text(id).is_empty():
+				_add_entry(id, _display(id))
+	if _entries.item_count == 0:
+		_set_inspection("No recipes discovered." if recipes else "No entries discovered.", "")
+		return
+	_entries.select(0)
+	_inspect(0)
+
+
+func _add_entry(id: StringName, title: String) -> void:
+	var index := _entries.add_item(title)
+	_entries.set_item_metadata(index, id)
+
+
+func _inspect(index: int) -> void:
+	var id: StringName = _entries.get_item_metadata(index)
+	if _tabs.current_tab != EQUIPMENT_TABS.size():
+		var access := _access_text(id)
+		_set_inspection(_display(id) if not access.is_empty() else "", access)
+		return
+	var recipe := _progression.recipe(id)
+	if recipe == null:
+		_set_inspection("", "")
+		return
+	var kind := _progression.definition(id).kind
+	var stage: String
+	match recipe.stage:
+		ProfileProgression.Knowledge.RUMORED: stage = "Rumored"
+		ProfileProgression.Knowledge.PARTIAL: stage = "Partially identified"
+		ProfileProgression.Knowledge.IDENTIFIED: stage = "Recipe identified"
+		ProfileProgression.Knowledge.VERIFIED: stage = "Personally verified"
+	_set_inspection(_recipe_title(recipe, kind), stage, _recipe_requirements(recipe))
+
+
+func _access_text(id: StringName) -> String:
+	match _progression.access_to(id):
+		ProfileProgression.Access.STARTER: return "Starter"
+		ProfileProgression.Access.OWNED: return "Owned"
+		ProfileProgression.Access.DISCOVERED:
+			if _progression.definition(id).eligibility == CatalogEntry.Eligibility.DISCOVERY:
+				return "Discovered"
+			return "Discovered · Ownership required"
+	return ""
+
+
+func _recipe_title(recipe: ProfileProgression.Recipe, kind: CatalogEntry.Kind) -> String:
+	if recipe.stage >= ProfileProgression.Knowledge.IDENTIFIED:
+		return _display(recipe.id)
+	return "Fusion research" if kind == CatalogEntry.Kind.FUSION else "Evolution research"
+
+
+func _recipe_requirements(recipe: ProfileProgression.Recipe) -> String:
+	if not recipe.base.is_empty():
+		return "Rank 5 · %s\nCatalyst · %s" % [_display(recipe.base), _display(recipe.catalyst)]
+	var requirements: PackedStringArray = []
+	if not recipe.components.is_empty():
+		requirements.append("Components · " + " + ".join(_display_list(recipe.components)))
+	if not recipe.runes.is_empty():
+		requirements.append("Equipped runes · " + " + ".join(_display_list(recipe.runes)))
+	return "\n".join(requirements)
+
+
+func _display_list(ids: Array[StringName]) -> PackedStringArray:
+	var names: PackedStringArray = []
+	for id: StringName in ids:
+		names.append(_display(id))
+	return names
+
+
+func _display(id: StringName) -> String:
+	return _names.get(id, String(id))
+
+
+func _set_inspection(title: String, status: String, requirements: String = "") -> void:
+	_title.text = title
+	_status.text = status
+	_requirements.text = requirements
