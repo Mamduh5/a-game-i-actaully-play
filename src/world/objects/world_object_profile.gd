@@ -15,6 +15,7 @@ const ALL_DAMAGE := CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL
 @export var kind: Kind
 @export var region: StringName
 @export var radius: float = 10.0
+@export var end_offset: float = 0.0
 @export var durability: int = 10
 @export_flags("Physical", "Magical") var damage_mask: int = ALL_DAMAGE
 @export var mass: float = 0.0
@@ -37,6 +38,8 @@ func is_valid() -> bool:
 	if (id.is_empty() or display_name.is_empty() or kind not in Kind.values()
 			or (not region.is_empty() and region not in WorldTopology.REGIONS)
 			or not is_finite(radius) or radius <= 0.0 or durability <= 0
+			or not is_finite(end_offset) or end_offset < 0.0 or end_offset >= radius * 2.0
+			or (end_offset > 0.0) != (kind == Kind.FALLEN_PILLAR)
 			or damage_mask <= 0 or (damage_mask & ALL_DAMAGE) != damage_mask
 			or not is_finite(mass) or (mass > 0.0) != movable()
 			or (not movable() and mass != 0.0)

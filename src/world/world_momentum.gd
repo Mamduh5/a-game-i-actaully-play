@@ -173,6 +173,10 @@ func contact(entity: StringName, slot: int, normal: RealmSweep.Point, minimum_sp
 	return result
 
 
+static func prefers_impact(candidate: Impact, shape: int, prior: Impact, prior_shape: int) -> bool:
+	return candidate.strength > prior.strength or (candidate.strength == prior.strength and shape < prior_shape)
+
+
 ## Apply a passive normal impulse for an isolated pair. Each body uses its
 ## own displacement resistance. Attribution follows the impact.
 func transfer(impact: Impact, mover_id: StringName, mover_shape: int, restitution: float) -> bool:

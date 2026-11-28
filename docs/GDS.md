@@ -1696,6 +1696,8 @@ Regional variants may change effects, not just skins: Wilds roots/boulders/seed 
 
 Compatible force can move them into creatures or objects, causing real damage/displacement and further reactions. Stationary resting objects do not continuously deal impact damage. Heavy objects need sufficient force; momentum decays. Friendly/hostile/neutral eligibility and protected terrain still apply. Loose objects cannot permanently seal mandatory traversal/rescue access.
 
+**C24 provisional Fallen Pillar under OWNER-T04 and §16.2.** Use an 88-by-44-unit horizontal footprint made of three overlapping circles with radius 22 and tips centered 22 units to either side. They translate and restore as one placement. The first certified member contact limits the motion and supplies its impact direction. An exact tie against the same receiving shape uses the lower mover slot. A delivery to several members shares one durability debit. Clear space beside the long axis and test the whole swept footprint against essential routes. Adjust the authored end offset and radius after owner playtesting. [C24 record](records/C24.md#fallen-pillar-writer-claim)
+
 ### 16.3 Controlled Physical Momentum
 
 Slow resistance, mass, forced-displacement resistance and stability remain separate. Chill changes compatible voluntary movement, not forced velocity. Ordinary knockback is not automatically a stun or cancellation of an attack telegraph.

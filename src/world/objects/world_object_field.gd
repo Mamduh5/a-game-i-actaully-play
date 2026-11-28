@@ -104,12 +104,19 @@ func place(id: StringName, profile_id: StringName, center: RealmSweep.Point) -> 
 	var profile := _catalog.lookup(profile_id)
 	if profile == null or not profile.is_valid():
 		return false
+	var members: Array[RealmSweep.Point] = []
+	if profile.end_offset > 0.0:
+		members = [RealmSweep.Point.new(center.x - profile.end_offset, center.y),
+			RealmSweep.Point.new(center.x + profile.end_offset, center.y)]
 	var geometry := _world.geometry()
 	if _creature_mask != 0:
-		var proof := geometry.certify_circle_snapshot(geometry.realm_id, center, profile.radius, _creature_mask)
-		if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
-			return false
-	if not _world.place_route_solid(id, center, profile.radius, Quantity.from_count(profile.durability)):
+		var centers: Array[RealmSweep.Point] = [center]
+		centers.append_array(members)
+		for at: RealmSweep.Point in centers:
+			var proof := geometry.certify_circle_snapshot(geometry.realm_id, at, profile.radius, _creature_mask)
+			if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
+				return false
+	if not _world.place_route_solid(id, center, profile.radius, Quantity.from_count(profile.durability), false, members):
 		return false
 	var placement := Placement.new()
 	placement.profile = profile.duplicate() as WorldObjectProfile
@@ -133,18 +140,20 @@ func attack_candidates(damage_mask: int) -> Array[PlayerTargeting.Candidate]:
 	var result: Array[PlayerTargeting.Candidate] = []
 	var ids := _placed.keys()
 	ids.sort()
+	var geometry := _world.geometry()
 	for id: StringName in ids:
 		var placement := _placed[id]
 		if not placement.known or placement.broken_at != null:
 			continue
-		var candidate := PlayerTargeting.Candidate.new()
-		candidate.id = id
-		candidate.kind = placement.profile.target_kind()
-		candidate.position = _world.geometry().circle_center(id, 0)
-		candidate.pick_radius = placement.profile.radius
-		candidate.known = true
-		candidate.compatible = (placement.profile.damage_mask & damage_mask) != 0
-		result.append(candidate)
+		for slot: int in geometry.circle_slots(id):
+			var candidate := PlayerTargeting.Candidate.new()
+			candidate.id = id
+			candidate.kind = placement.profile.target_kind()
+			candidate.position = geometry.circle_center(id, slot)
+			candidate.pick_radius = geometry.circle_radius(id, slot)
+			candidate.known = true
+			candidate.compatible = (placement.profile.damage_mask & damage_mask) != 0
+			result.append(candidate)
 	return result
 
 
@@ -186,6 +195,7 @@ func settle_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits
 		return null
 	var claims: Array[DamageClaim] = []
 	var seen: Dictionary[String, bool] = {}
+	var deliveries: Dictionary[String, ContactDamage] = {}
 	var result := Resolution.new()
 	for hit: ContactDamage in hits:
 		if (hit == null or hit.contact == null or hit.contact.entity.is_empty() or hit.contact.shape < 0
@@ -195,28 +205,39 @@ func settle_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits
 		var contact_time := CombatInstant.at_contact(start_tick, hit.contact.proof)
 		if contact_time == null or contact_time.order_against(at) != RealmCircleTime.Order.SAME:
 			return null
-		if hit.contact.shape != 0 or (hit.contact.category & WorldExploration.BLOCKER) == 0:
+		if not _object_member(hit.contact):
 			continue
 		var claim := _damage(hit.contact.entity, hit.kind, hit.amount, hit.origin, hit.neutral_cause)
 		var cause := hit.origin.occurrence_key() if hit.origin != null else "neutral/%s" % hit.neutral_cause
 		claim.delivery_key = "%s/%d" % [cause, claim.kind]
 		var key := "%d:%s/%s" % [claim.target.length(), claim.target, claim.delivery_key]
-		if seen.has(key):
+		var member := "hit/%s/%d" % [key, hit.contact.shape]
+		if seen.has(member):
 			return null
-		seen[key] = true
+		seen[member] = true
+		var prior: ContactDamage = deliveries.get(key)
+		if prior != null:
+			if prior.amount.compare(hit.amount) != 0:
+				return null
+			continue
+		deliveries[key] = hit
 		claims.append(claim)
 	var self_impacts: Dictionary[StringName, Collision] = {}
-	var creature_impacts: Dictionary[String, Collision] = {}
+	var target_impacts: Dictionary[String, Collision] = {}
 	for collision: Collision in collisions:
-		if not _gather_collision(collision, at, start_tick, seen, claims, self_impacts, creature_impacts):
+		if not _gather_collision(collision, at, start_tick, seen, self_impacts, target_impacts):
 			return null
-	var impact_ids := creature_impacts.keys()
+	var impact_ids := target_impacts.keys()
 	impact_ids.sort()
 	for id: String in impact_ids:
-		var collision := creature_impacts[id]
+		var collision := target_impacts[id]
+		var amount := _impact_damage(collision.impact.strength)
+		if _object_member(collision.contact):
+			claims.append(_kinetic_debit(collision.contact.entity, collision, amount))
+			continue
 		var posted := CreatureImpact.new()
 		posted.collision = collision
-		posted.damage = Quantity.from_count(_impact_damage(collision.impact.strength))
+		posted.damage = Quantity.from_count(amount)
 		result.creature_impacts.append(posted)
 	for collision: Collision in self_impacts.values():
 		var profile := _placed[collision.mover].profile
@@ -278,8 +299,8 @@ func advance_movable(id: StringName, tick: int,
 
 
 func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
-		seen: Dictionary[String, bool], claims: Array[DamageClaim],
-		self_impacts: Dictionary[StringName, Collision], creature_impacts: Dictionary[String, Collision]) -> bool:
+		seen: Dictionary[String, bool], self_impacts: Dictionary[StringName, Collision],
+		target_impacts: Dictionary[String, Collision]) -> bool:
 	if (collision == null or collision.contact == null or collision.impact == null or collision.mover.is_empty()
 			or collision.contact.entity.is_empty() or collision.contact.entity == collision.mover
 			or collision.contact.shape < 0 or not is_finite(collision.impact.strength)
@@ -301,25 +322,20 @@ func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 	if seen.has(key):
 		return false
 	seen[key] = true
-	var amount := _impact_damage(collision.impact.strength)
 	if mover != null:
 		var previous: Collision = self_impacts.get(collision.mover)
 		if (previous == null or collision.impact.strength > previous.impact.strength
 				or (collision.impact.strength == previous.impact.strength
 					and String(target.entity) < String(previous.contact.entity))):
 			self_impacts[collision.mover] = collision
-	if amount == 0:
-		return true
-	if target.shape == 0 and _live(target.entity) != null:
-		claims.append(_kinetic_debit(target.entity, collision, amount))
-	elif (target.category & _creature_mask) != 0:
+	if _impact_damage(collision.impact.strength) > 0 and (_object_member(target) or (target.category & _creature_mask) != 0):
 		# This group has already proved one common contact instant. Debit
 		# the body once at its strongest contact, using the slot for a tie.
 		var pair := "%d:%s/%s" % [collision.mover.length(), collision.mover, target.entity]
-		var strongest: Collision = creature_impacts.get(pair)
-		if (strongest == null or WorldObjectMotion.prefers(collision.impact, target.shape,
+		var strongest: Collision = target_impacts.get(pair)
+		if (strongest == null or WorldMomentum.prefers_impact(collision.impact, target.shape,
 				strongest.impact, strongest.contact.shape)):
-			creature_impacts[pair] = collision
+			target_impacts[pair] = collision
 	return true
 
 
@@ -400,7 +416,7 @@ func _sample_reaction(event: Reaction, claims: Array[DamageClaim], result: Resol
 	for contact: RealmGeometry.Contact in proof.contacts:
 		if reached.has(contact.entity):
 			continue
-		var damageable := contact.shape == 0 and _live(contact.entity) != null
+		var damageable := _object_member(contact)
 		var creature := (contact.category & _creature_mask) != 0
 		if not damageable and not creature:
 			continue
@@ -486,6 +502,11 @@ func _can_advance(at: CombatInstant) -> bool:
 func _live(id: StringName) -> Placement:
 	var placement: Placement = _placed.get(id)
 	return placement if placement != null and placement.known and placement.broken_at == null else null
+
+
+func _object_member(contact: RealmGeometry.Contact) -> bool:
+	var category := _world.geometry().circle_category(contact.entity, contact.shape)
+	return (category & contact.category & WorldExploration.BLOCKER) != 0 and _live(contact.entity) != null
 
 
 static func _damage(target: StringName, kind: CombatAction.Damage, amount: Quantity,

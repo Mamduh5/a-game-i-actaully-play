@@ -127,6 +127,7 @@ id = &"fallen_pillar"
 display_name = "Fallen Pillar"
 kind = 11
 radius = 22.0
+end_offset = 22.0
 durability = 72
 mass = 9.5
 resistance = 0.52
@@ -252,4 +253,5 @@ contents_amount = 11
 
 [resource]
 script = ExtResource("1_catalog")
+revision = 2
 profiles = Array[ExtResource("2_profile")]([SubResource("supply_container"), SubResource("fragile_barricade"), SubResource("brittle_pillar"), SubResource("volatile_crystal"), SubResource("unstable_machinery"), SubResource("sealed_cache"), SubResource("loose_crate"), SubResource("stone_boulder"), SubResource("broken_construct"), SubResource("burial_sarcophagus"), SubResource("volatile_vessel"), SubResource("fallen_pillar"), SubResource("wilds_tangled_roots"), SubResource("wilds_moss_boulder"), SubResource("wilds_spore_pod"), SubResource("expanse_runic_crystal"), SubResource("expanse_archive_storage"), SubResource("expanse_overloaded_conduit"), SubResource("lands_ash_urn"), SubResource("lands_iron_sarcophagus"), SubResource("lands_bone_barricade"), SubResource("lands_buried_reliquary")])
