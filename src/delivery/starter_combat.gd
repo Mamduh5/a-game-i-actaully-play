@@ -177,6 +177,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.burn = _rules.burn_application(bonuses)
 	if _frost_equipped:
 		action.chill = _rules.chill_application()
+	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
+		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
 		action.lightning_reach = _rules.lightning_reach
 		action.lightning_targets = _hostiles
@@ -201,7 +203,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			action.radial_distance = force
 	var result: Attempt
 	match _weapon.delivery:
-		StarterWeapon.Delivery.CLEAVE: result = _cleave(action, tick, start, heading)
+		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading)
 		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
@@ -502,6 +504,13 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.family == StarterWeapon.WHIP_RETRACTION and hit.displacement != null:
+			var motion := hit.displacement
+			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 9) + 9
+			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
+			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
+			_effects.append(cue)
 		if hit.source == _actor and hit.family == CombatBurn.FAMILY and hit.dealt_hostile_damage():
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
@@ -672,7 +681,7 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 				hits.append(candidate)
 	var result := _instant_delivery(action, tick, hits)
 	if result == Attempt.COMMITTED:
-		var cue := _ring(&"W01", center, _weapon.reach, tick, tick + 9)
+		var cue := _ring(_weapon.id, center, _weapon.reach, tick, tick + 9)
 		cue.heading = heading
 		cue.half_angle = angle
 		_effects.append(cue)

@@ -53,9 +53,10 @@ class Arena:
 		return actor
 
 	func add(id: StringName, x: float, y: float, hp: int, kind: int = HOSTILE,
-			known: bool = true, controller: StringName = &"", resistance: float = 0.0) -> bool:
+			known: bool = true, controller: StringName = &"", resistance: float = 0.0, mass: float = 1.0) -> bool:
 		var actor := make_actor(id, hp, CombatOrigin.Provenance.SEAT if kind == FRIEND else CombatOrigin.Provenance.SPAWN)
 		actor.displacement_resistance = resistance
+		actor.effective_mass = mass
 		if not controller.is_empty():
 			actor.controller = controller
 			actor.owner = controller
@@ -1015,6 +1016,74 @@ func test_flame_time_fracture_moves_only_its_owners_schedule() -> void:
 	assert_eq(mine, [[31, 55], [91, 80], [151, 80]])
 	assert_eq(theirs, [61, 121, 181])
 	assert_null(arena.kernel.next_due())
+
+
+func test_chain_whip_pays_once_and_keeps_force_and_mass_sensitive_retraction_distinct() -> void:
+	for force: bool in [false, true]:
+		var rune := &"R03" if force else &""
+		var arena := Arena.new(&"W08", &"H01", false, rune, &"", {&"W08": true})
+		assert_false(&"W08" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.WEAPON, {}))
+		assert_true(arena.add(&"aim", 60, 0, 100))
+		assert_true(arena.geometry.add_circle(&"aim", 1, RealmSweep.Point.new(64, 0), 2.0, HOSTILE))
+		assert_true(arena.add(&"heavy", 110, 0, 100, HOSTILE, true, &"", 0.0, 2.0))
+		assert_true(arena.add(&"fixed", 84, -64, 100, HOSTILE, true, &"", 1.0))
+		assert_true(arena.add(&"out_of_arc", 30, 110, 100))
+		assert_true(arena.add(&"out_of_reach", 160, 0, 100))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+		var hits := arena.settle(1)
+		var direct: Dictionary[StringName, CombatKernel.Hit] = {}
+		var applied: Array[StringName] = []
+		for hit: CombatKernel.Hit in hits:
+			if hit.family == &"W08":
+				assert_false(direct.has(hit.target))
+				assert_eq(hit.wave, 1)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 18)
+				direct[hit.target] = hit
+			elif hit.family == StarterWeapon.WHIP_RETRACTION:
+				assert_true(direct.has(hit.target))
+				assert_eq(hit.parent, direct[hit.target].event)
+				assert_eq(hit.wave, 2)
+				assert_true(hit.components.is_empty())
+				assert_false(hit.dealt_hostile_damage())
+				assert_not_null(hit.displacement)
+				var outward: float = 20.0 if force else 0.0
+				var source_x: float = (60.0 if hit.target == &"aim" else 110.0) + outward
+				assert_eq(hit.displacement.start.x, source_x)
+				assert_eq(hit.displacement.finish.x, source_x - (18.0 if hit.target == &"aim" else 9.0))
+				applied.append(hit.target)
+		assert_eq(applied, [&"aim", &"heavy"])
+		assert_eq(direct.size(), 3)
+		assert_eq(arena.hp(&"fixed").native_at_scale(0), 82)
+		assert_eq(arena.hp(&"out_of_arc").native_at_scale(0), 100)
+		assert_eq(arena.hp(&"out_of_reach").native_at_scale(0), 100)
+		assert_eq(arena.attack(60), StarterCombat.Attempt.REJECTED)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8)
+
+
+func test_chain_whip_excludes_covered_targets_and_clips_the_inward_body_sweep() -> void:
+	var covered := Arena.new(&"W08", &"H01", false, &"", &"", {&"W08": true})
+	assert_true(covered.add(&"front", 60, 0, 100))
+	assert_true(covered.add(&"rear", 110, 0, 100))
+	assert_true(covered.wall(85, -20, 20))
+	assert_eq(covered.attack(1), Committed)
+	assert_eq(covered.settle(1).size(), 2)
+	assert_eq(covered.hp(&"rear").native_at_scale(0), 100)
+	assert_eq(covered.geometry.circle_center(&"rear", 0).x, 110.0)
+	var clipped := Arena.new(&"W08", &"H01", false, &"", &"", {&"W08": true})
+	assert_true(clipped.add(&"aim", 60, 0, 100))
+	assert_true(clipped.wall(50, 2.5, 6.0))
+	assert_eq(clipped.attack(1), Committed)
+	var hits := clipped.settle(1)
+	assert_eq(hits.size(), 2)
+	if hits.size() == 2:
+		var pull := hits[1]
+		assert_eq(pull.family, StarterWeapon.WHIP_RETRACTION)
+		assert_not_null(pull.displacement)
+		assert_eq(pull.displacement.stopped_by[0].entity, &"wall")
+		var settled := pull.displacement.finish.x
+		assert_gt(settled, 50.0)
+		assert_lt(settled, 60.0)
+	assert_eq(clipped.hp(&"aim").native_at_scale(0), 82)
 
 
 func test_frost_refreshes_without_damage_or_changed_force() -> void:

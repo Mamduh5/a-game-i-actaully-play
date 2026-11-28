@@ -197,6 +197,8 @@ class ReactionClaim:
 	var actor: CombatantState
 	var target: CombatantState
 	var shape: int
+	var pull_center: RealmSweep.Point
+	var pull_distance: float
 
 class Group:
 	var penetrations: Dictionary[Commitment, int] = {}
@@ -1576,6 +1578,8 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 				hit.wake_radius = action.wake_radius
 			var poses: Dictionary = group.displaced_poses.get_or_add(target.id, {})
 			poses[hit.shape] = [settled.x, settled.y]
+		elif action.family == StarterWeapon.WHIP_RETRACTION:
+			hit.displacement = null
 	return true
 
 
@@ -1718,6 +1722,9 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if source != null and (source.life != posting.hit.source_life or source.realm != target.realm):
 			source = null
 		if source != null:
+			if (posting.impact.action.retraction_distance > 0.0
+					and not _queue_retraction(group, claims, posting, source, target)):
+				return &"retraction_geometry"
 			if posting.rupture_stacks > 0 and target.is_alive():
 				_queue_rupture(group, claims, posting, source)
 			if posting.hit.hostile and posting.impact.action.lightning_damage != null:
@@ -1735,6 +1742,41 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if not failure.is_empty():
 			return failure
 	return &"causal_cycle" if _has_repeated_continuation(group) else &""
+
+
+func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Posting,
+		source: CombatantState, target: CombatantState) -> bool:
+	var hit := posting.hit
+	if not hit.dealt_hostile_damage() or not target.is_alive() or target.displacement_resistance == 1.0:
+		return true
+	var floor: RealmGeometry = group.geometry.get(source.realm, _geometry.get(source.realm))
+	if floor == null or _geometry[source.realm].revision != group.revisions[source.realm]:
+		return false
+	var center := floor.circle_center(source.id, 0)
+	var from := floor.circle_center(target.id, hit.shape)
+	if center == null or from == null or (center.x == from.x and center.y == from.y):
+		return true
+	var path := floor.certify_frozen_path(source.realm, from, center, 0.0, _blocker_masks[source.realm], hit.target)
+	if path == null or not path.unresolved.is_empty():
+		return false
+	if not path.contacts.is_empty():
+		return true
+	var distance := posting.impact.action.retraction_distance / maxf(target.effective_mass, 1.0)
+	if distance <= 0.0:
+		return true
+	var rule := CombatFollowUp.new()
+	rule.id = StarterWeapon.WHIP_RETRACTION
+	rule.family = rule.id
+	var claim := ReactionClaim.new()
+	claim.rule = rule
+	claim.posting = posting
+	claim.actor = source
+	claim.target = target
+	claim.shape = hit.shape
+	claim.pull_center = center
+	claim.pull_distance = distance
+	claims.append(claim)
+	return true
 
 
 static func _queue_rupture(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState) -> void:
@@ -1895,7 +1937,7 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 	if not defending:
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
-				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.TEMPORAL_ECHO]
+				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.TEMPORAL_ECHO, StarterWeapon.WHIP_RETRACTION]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()
@@ -1938,7 +1980,12 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	action.origin.owner = claim.actor.owner
 	action.origin.provenance = claim.actor.provenance
 	action.origin.priority = rule.priority
-	action.components = [rule.component]
+	if claim.pull_center == null:
+		action.components = [rule.component]
+	else:
+		action.push_center = claim.pull_center
+		action.radial_distance = claim.pull_distance
+		action.radial_pull = true
 	action.restore_source = rule.restore_source
 	action.damage_recovery = rule.damage_recovery
 	action.consume_status = rule.consume_status

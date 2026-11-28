@@ -73,6 +73,16 @@ beam_width = 24.0
 beam_period = 15
 beam_duration = 60
 
+[sub_resource type="Resource" id="ChainWhip"]
+script = ExtResource("2_weapon")
+id = &"W08"
+delivery = 7
+damage = 18
+cooldown_ticks = 60
+reach = 150.0
+half_angle_degrees = 50.0
+retraction_distance = 18.0
+
 [resource]
 script = ExtResource("1_rules")
-weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("TwinDaggers"), SubResource("Chakram"), SubResource("ArcaneFocus")])
+weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("TwinDaggers"), SubResource("Chakram"), SubResource("ChainWhip"), SubResource("ArcaneFocus")])

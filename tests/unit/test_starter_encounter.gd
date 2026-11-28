@@ -27,6 +27,30 @@ class EarningClock:
 		return now
 
 
+func test_chain_whip_retraction_cues_use_only_the_remaining_view_budget() -> void:
+	var encounter := _encounter(62.0)
+	assert_true(encounter.close_tick())
+	var view := encounter.view_for(SEAT)
+	var regular := StarterCombat.Cue.new()
+	regular.id = &"W01"
+	regular.position = view.player.at
+	var pull := StarterCombat.Cue.new()
+	pull.id = StarterWeapon.WHIP_RETRACTION
+	pull.position = RealmSweep.Point.new(120, 128)
+	view.cues.resize(EncounterViewCodec.MAX_RECORDS - 1)
+	view.cues.fill(regular)
+	view.cues.push_front(pull)
+	view.cues.append(pull)
+	var fields := EncounterViewCodec.fields(view, {String(SEAT): true})
+	assert_eq(fields.cues.size(), EncounterViewCodec.MAX_RECORDS)
+	assert_eq(fields.cues[0][0], "W01")
+	assert_eq(fields.cues.back()[0], String(StarterWeapon.WHIP_RETRACTION))
+	view.cues.append(regular)
+	fields = EncounterViewCodec.fields(view, {String(SEAT): true})
+	assert_eq(fields.cues.size(), EncounterViewCodec.MAX_RECORDS)
+	assert_eq(fields.cues.back()[0], "W01")
+
+
 func test_generated_encounter_strike_hits_a_stationary_player_and_misses_after_legal_movement() -> void:
 	for evades: bool in [false, true]:
 		var encounter := _encounter(62.0)

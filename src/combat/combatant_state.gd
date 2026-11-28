@@ -52,6 +52,7 @@ var physical := Defense.new()
 var magical := Defense.new()
 var prevents_hit: bool
 var displacement_resistance: float = 0.0
+var effective_mass := 1.0
 var slow_resistance_basis_points: int
 var accepts_new_actions := true
 var revival_protected_until: CombatInstant
@@ -69,6 +70,7 @@ func is_valid() -> bool:
 			or provenance not in [CombatOrigin.Provenance.SEAT, CombatOrigin.Provenance.SPAWN]
 			or not _valid_pool(hp) or physical == null or not physical.is_valid()
 			or not is_finite(displacement_resistance) or displacement_resistance < 0.0 or displacement_resistance > 1.0
+			or not is_finite(effective_mass) or effective_mass <= 0.0
 			or slow_resistance_basis_points < 0 or slow_resistance_basis_points > 10_000
 			or magical == null or not magical.is_valid()
 			or (barrier_on_elimination != null and not barrier_on_elimination.is_valid())):
@@ -120,6 +122,7 @@ func copy() -> CombatantState:
 	result.magical = magical.copy()
 	result.prevents_hit = prevents_hit
 	result.displacement_resistance = displacement_resistance
+	result.effective_mass = effective_mass
 	result.slow_resistance_basis_points = slow_resistance_basis_points
 	result.accepts_new_actions = accepts_new_actions
 	result.revival_protected_until = revival_protected_until

@@ -9,6 +9,7 @@ const SIGIL := Color("#a9c1ff")
 const SIPHON := Color("#73d9c3")
 const DAGGERS := Color("#d9e5f6")
 const CHAKRAM := Color("#f6cc86")
+const WHIP := Color("#f2b79b")
 const FOCUS := Color("#c0baff")
 
 var _cues: Array[StarterCombat.Cue]
@@ -42,6 +43,13 @@ func _draw() -> void:
 				draw_arc(center, cue.radius, 0.0, TAU, 24, CHAKRAM, 1.75, true)
 				draw_line(center - Vector2.from_angle(angle) * cue.radius,
 					center + Vector2.from_angle(angle) * cue.radius, CHAKRAM, 1.5, true)
+			&"W08": _fan(center, cue, WHIP)
+			StarterWeapon.WHIP_RETRACTION:
+				var axis := Vector2(cue.heading.x, cue.heading.y)
+				var end := center + axis * cue.reach
+				draw_line(center, end, WHIP, 2.5, true)
+				draw_line(end - axis.rotated(0.55) * 6.0, end, WHIP, 2.5, true)
+				draw_line(end - axis.rotated(-0.55) * 6.0, end, WHIP, 2.5, true)
 			&"W09":
 				_thrust(center, cue, FOCUS)
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
@@ -72,7 +80,7 @@ func _draw() -> void:
 				draw_arc(end, 7.0, 0, TAU, 20, ink, 2.0, true)
 
 
-func _fan(center: Vector2, cue: StarterCombat.Cue) -> void:
+func _fan(center: Vector2, cue: StarterCombat.Cue, ink: Color = SWORD) -> void:
 	var facing := atan2(cue.heading.y, cue.heading.x)
 	var minimum := facing - cue.half_angle
 	var maximum := facing + cue.half_angle
@@ -80,10 +88,10 @@ func _fan(center: Vector2, cue: StarterCombat.Cue) -> void:
 	for index: int in 25:
 		polygon.append(center + Vector2.from_angle(lerpf(minimum, maximum, float(index) / 24.0)) * cue.reach)
 	if not _reduce_fill:
-		draw_colored_polygon(polygon, Color(SWORD, 0.24))
-	draw_line(center, polygon[1], SWORD, 2.0, true)
-	draw_line(center, polygon[-1], SWORD, 2.0, true)
-	draw_arc(center, cue.reach, minimum, maximum, 24, SWORD, 3.0, true)
+		draw_colored_polygon(polygon, Color(ink, 0.24))
+	draw_line(center, polygon[1], ink, 2.0, true)
+	draw_line(center, polygon[-1], ink, 2.0, true)
+	draw_arc(center, cue.reach, minimum, maximum, 24, ink, 3.0, true)
 
 
 func _thrust(center: Vector2, cue: StarterCombat.Cue, ink: Color = SWORD) -> void:

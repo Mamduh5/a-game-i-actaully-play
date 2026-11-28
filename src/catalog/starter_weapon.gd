@@ -2,7 +2,9 @@ class_name StarterWeapon
 extends Resource
 ## Authored native delivery values for the available main weapons.
 
-enum Delivery { CLEAVE, ARROW, SIGIL, THRUST, DAGGERS, BEAM, CHAKRAM }
+enum Delivery { CLEAVE, ARROW, SIGIL, THRUST, DAGGERS, BEAM, CHAKRAM, WHIP }
+
+const WHIP_RETRACTION := &"W08.retraction"
 
 @export var id: StringName
 @export var delivery: Delivery
@@ -22,6 +24,7 @@ enum Delivery { CLEAVE, ARROW, SIGIL, THRUST, DAGGERS, BEAM, CHAKRAM }
 @export var blade_steps: int
 @export var blade_limit: int
 @export var return_turn_degrees: float
+@export var retraction_distance: float
 
 
 func matches(catalog: DefinitionCatalog) -> bool:
@@ -29,7 +32,7 @@ func matches(catalog: DefinitionCatalog) -> bool:
 	if (entry == null or entry.kind != CatalogEntry.Kind.WEAPON or entry.source_family != id
 			or damage <= 0 or cooldown_ticks <= 0 or not is_finite(reach) or reach <= 0.0):
 		return false
-	var unlocked := delivery in [Delivery.THRUST, Delivery.DAGGERS, Delivery.BEAM, Delivery.CHAKRAM]
+	var unlocked := delivery in [Delivery.THRUST, Delivery.DAGGERS, Delivery.BEAM, Delivery.CHAKRAM, Delivery.WHIP]
 	var eligibility := CatalogEntry.Eligibility.OWNERSHIP if unlocked else CatalogEntry.Eligibility.STARTER
 	if entry.eligibility != eligibility:
 		return false
@@ -50,4 +53,7 @@ func matches(catalog: DefinitionCatalog) -> bool:
 			return (id == &"W07" and is_finite(travel_per_tick) and travel_per_tick > 0.0
 				and is_finite(blade_radius) and blade_radius > 0.0 and blade_steps > 0 and blade_limit > 0
 				and is_finite(return_turn_degrees) and return_turn_degrees > 0.0 and return_turn_degrees <= 180.0)
+		Delivery.WHIP:
+			return (id == &"W08" and half_angle_degrees > 0.0 and half_angle_degrees < 90.0
+				and is_finite(retraction_distance) and retraction_distance > 0.0 and retraction_distance < reach)
 	return false

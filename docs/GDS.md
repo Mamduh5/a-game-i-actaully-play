@@ -655,6 +655,8 @@ Naturally pierces compatible creatures. A creature may take one ordinary hit in 
 
 Retraction respects mass/resistance/obstacles and does not permanently attach enemies. Resisting the pull does not cancel sweep damage. Force Rune's outward contribution and the innate inward retraction remain distinct effects, not an automatically canceled rule. **Discovery - Converging Force:** an inward-displacement accomplishment using environmental Gravity Wells or already available abilities.
 
+**C06 provisional retraction under OWNER-T04, O23–O24 and O26.** Sweep the 100-degree sector out to 150 units, centered on the committed heading. Compatible obstructions exclude covered shapes. Each reached life can take one paid sweep hit. For a surviving hostile whose HP or barrier absorbed actual damage, recheck the line from the struck member to the owner's settled body. Pull up to 18 units on the following causal wave. Mass above one and displacement resistance reduce that distance, and the real body sweep can clip it further. Equipped Force moves the target outward before the retraction reads its pose. The inward effect has no damage component or fresh weapon cost. Adjust the retraction distance in the starter combat resource after owner playtesting. [C06 record](records/C06.md#chain-whip-writer-claim)
+
 ### W09. Arcane Focus - unlockable
 <a id="catalog-w09"></a>
 

@@ -6,12 +6,12 @@ extends RefCounted
 const MAX_RECORDS := 32
 const MAX_QUANTITY_HEX := 512
 const POINT_FIELDS := [&"mines", &"darts", &"lances", &"familiars"]
-const CUES := [&"W01", &"W02", &"W03", &"W04", &"W06", &"W07", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
+const CUES := [&"W01", &"W02", &"W03", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
 	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
-	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY]
-const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W09", StarterCombatRules.HARMONIC_BURST,
-	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay"]
+	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION]
+const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
+	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION]
 
 
 static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictionary:
@@ -34,11 +34,18 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 	if roster.size() != visible.size() or roster.size() > MAX_RECORDS:
 		return {}
 	var effects: Array[Array] = []
+	var retractions: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
-		effects.append([String(cue.id), _coordinates(cue.position), _coordinates(cue.heading),
-			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)])
+		var row := [String(cue.id), _coordinates(cue.position), _coordinates(cue.heading),
+			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)]
+		if cue.id == StarterWeapon.WHIP_RETRACTION:
+			retractions.append(row)
+		else:
+			effects.append(row)
 	if effects.size() > MAX_RECORDS or view.tethers.size() > MAX_RECORDS:
 		return {}
+	# Pull arrows are optional. The actor poses already carry every realized motion.
+	effects.append_array(retractions.slice(0, MAX_RECORDS - effects.size()))
 	var links: Array[Array] = []
 	for segment: Array in view.tethers:
 		if segment.size() != 2:

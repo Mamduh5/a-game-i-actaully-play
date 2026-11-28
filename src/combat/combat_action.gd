@@ -116,6 +116,7 @@ var displacement: RealmSweep.Point
 var push_center: RealmSweep.Point
 var radial_distance: float
 var radial_pull := false
+var retraction_distance: float
 var lightning_reach: float
 var lightning_targets: int
 var lightning_damage: Quantity
@@ -151,6 +152,8 @@ func is_valid() -> bool:
 			or not is_finite(radial_distance) or radial_distance < 0.0
 			or (push_center == null) != (radial_distance == 0.0)
 			or (radial_pull and push_center == null)
+			or not is_finite(retraction_distance) or retraction_distance < 0.0
+			or (retraction_distance > 0.0 and family != &"W08")
 			or (push_center != null and (displacement != null or not is_finite(push_center.x) or not is_finite(push_center.y)))
 			or not is_finite(lightning_reach) or lightning_reach < 0.0 or lightning_targets < 0
 			or (lightning_damage == null) != (lightning_reach == 0.0)
@@ -214,6 +217,7 @@ func copy() -> CombatAction:
 	result.echo_delay = echo_delay
 	result.ascending_pierce = ascending_pierce
 	result.resonant_interval = resonant_interval
+	result.retraction_distance = retraction_distance
 	result.echo_radius = echo_radius
 	result.echo_targets = echo_targets
 	result.wake_targets = wake_targets

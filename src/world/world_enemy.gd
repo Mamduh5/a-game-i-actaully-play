@@ -14,6 +14,7 @@ class Rules:
 	var damage_kind: CombatAction.Damage = CombatAction.Damage.PHYSICAL
 	var radius: float
 	var displacement_resistance: float
+	var effective_mass := 1.0
 	var slow_resistance_basis_points: int
 	var sight: float
 	var stride: float
@@ -30,6 +31,7 @@ class Rules:
 			and hp != null and hp.sign_value > 0 and damage != null and damage.sign_value > 0
 			and damage_kind in CombatAction.Damage.values() and radius > 0.0 and is_finite(radius)
 			and is_finite(displacement_resistance) and displacement_resistance >= 0.0 and displacement_resistance <= 1.0
+			and is_finite(effective_mass) and effective_mass > 0.0
 			and slow_resistance_basis_points >= 0 and slow_resistance_basis_points <= 10_000
 			and sight > 0.0 and is_finite(sight) and stride >= 0.0 and is_finite(stride)
 			and attack_range > 0.0 and is_finite(attack_range) and attack_radius > 0.0 and is_finite(attack_radius)
@@ -46,6 +48,7 @@ class Rules:
 		captured.damage_kind = damage_kind
 		captured.radius = radius
 		captured.displacement_resistance = displacement_resistance
+		captured.effective_mass = effective_mass
 		captured.slow_resistance_basis_points = slow_resistance_basis_points
 		captured.sight = sight
 		captured.stride = stride
