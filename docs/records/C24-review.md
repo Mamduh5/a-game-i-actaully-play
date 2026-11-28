@@ -2,6 +2,14 @@
 
 ## C24-F1 correction awaiting independent re-review
 
+`git merge-tree --write-tree 36d77fde4a31a54983bf95c3f1e96e16dbb765c7 c97c95c` produced tree `0d04e0a64c32e1aad3c75b0266633653945f6f7b` with Bloodfire and Flashfire. Pinned cold import, **428/428 GUT with 18,698 assertions**, the 263-file Player pack audit and isolated boot passed. The pack includes the main scene and world-object code and excludes the development payload. The independent C24 review assignment remains `c97c95c`. [Bloodfire handoff](C07.md#bloodfire-review-handoff)
+
+| File under `.qa-evidence/C24/composition-36d77fd-c97c95c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `a247aa58e6908484e8acacdcf099adff7e9df627657d6a5eb218e5e3eb0b1499` |
+| `player-manifest.txt` | `13b2cf847c8047a30f651c8b6643702a9442fcbf5e74c643e11fe5adfde49a92` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
 `git merge-tree --write-tree eb779311c42c7427f841c542f28605a5a244ffd0 c97c95c` produced tree `b707545035bd02b28b855960bbc6510f42776d20` with Flashfire. The pinned cold archive passed **426/426 GUT with 18,634 assertions**. The 263-file Windows Player pack included the main scene and world-object code, passed development exclusions and booted with isolated profiles and MCP runtime off. The independent C24 review stays assigned to `c97c95c` on `work/c24`. [Flashfire handoff](C07.md#flashfire-review-handoff)
 
 | File under `.qa-evidence/C24/composition-eb77931-c97c95c/` | SHA-256 |
