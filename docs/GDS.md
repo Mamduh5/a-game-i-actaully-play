@@ -777,6 +777,8 @@ A displaced Chilled enemy takes additional concentrated physical damage on a gen
 
 Applying or refreshing Burn to an already Chilled target, or Chill to an already Burning target, causes additional magical burst damage. Use an independent reaction cooldown per enemy and owner. Preserve both statuses. Simultaneous first-time applications do not count as pre-existing statuses. Reapplication/timing and actual accepted status rules still apply.
 
+**C07 provisional Thermal Shock under OWNER-T04 and O10.** Equipped Flame and Frost permit one 12-base-magical-damage burst on the affected target after an accepted application or refresh with the owner's opposing status already active. Both directions share the 120-logical-tick cooldown on that owner and target life. An existing opposing status qualifies through its inclusive expiry instant. Prior applications during the same instant do not qualify. The burst uses live magical defense and applies no new status. Adjust damage and cooldown in the starter combat rules after owner playtesting. [C07 record](records/C07.md#thermal-shock-review-handoff)
+
 ### 8.3 Depth, spectral state and status compatibility
 
 Fully burrowed enemies cannot be hit by ordinary surface delivery. Explicitly underground-compatible attacks can affect them. Existing DoTs continue; new status application needs compatible delivery; underground displacement needs explicit authorization. Magical damage alone does not penetrate ground. Exposed recovery returns ordinary eligibility.

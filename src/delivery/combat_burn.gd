@@ -102,9 +102,9 @@ func compress(tick: int) -> void:
 	_clock.compress_step(tick)
 
 
-func active_for(owner: CombatOrigin, at: CombatInstant) -> bool:
+func active_for(owner: CombatOrigin, at: CombatInstant, already_active: bool = false) -> bool:
 	return (owner != null and owner.owner == _origin.owner and owner.provenance == _origin.provenance
-		and _clock.active_at(at))
+		and _clock.active_at(at) and (not already_active or _ignition.order_against(at) == RealmCircleTime.Order.BEFORE))
 
 
 func refresh(hit: CombatKernel.Hit, now: CombatInstant, duration: int) -> bool:

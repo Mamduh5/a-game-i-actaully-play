@@ -12,19 +12,25 @@ var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _equipped: bool
+var _sustained: bool
+var _paired: bool
 var _capture: String
 var _captured := true
 var _strikes: Array[int] = []
 var _burn_ticks: Array[int] = []
+var _shocks: Array[int] = []
 var _observations: Array[Array] = []
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["flame", "plain"] or not DirAccess.dir_exists_absolute(args[1]):
+	if (args.size() != 2 or args[0] not in ["flame", "plain", "shock", "flame-cadence"]
+			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false)
 		return
-	_equipped = args[0] == "flame"
+	_equipped = args[0] != "plain"
+	_sustained = args[0] in ["shock", "flame-cadence"]
+	_paired = args[0] == "shock"
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
@@ -38,6 +44,8 @@ func _ready() -> void:
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 30)
 	title.text = "Sword with Flame" if _equipped else "Sword with empty rune slots"
+	if _paired:
+		title.text = "Thermal Shock"
 	add_child(title)
 
 
@@ -49,7 +57,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	var build := StarterEncounter.Build.new()
 	var rune: StringName = &"R04" if _equipped else &""
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, &""], slots, {&"R04": true})
+	var frost: StringName = &"R05" if _paired else &""
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, frost], slots, {&"R04": true, &"R05": true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	build.start = RealmSweep.Point.new(62, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -67,7 +76,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	var target := WorldEnemy.Rules.new()
 	target.faction = &"fixture"
 	target.family = &"fixture/target"
-	target.hp = Quantity.from_count(100)
+	target.hp = Quantity.from_count(300 if _sustained else 100)
 	target.damage = Quantity.from_count(1)
 	target.radius = 8.0
 	target.sight = 10.0
@@ -80,7 +89,7 @@ func _assemble(floor: WorldExploration) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
-	if tick == 2:
+	if tick == (182 if _sustained else 2):
 		var move := PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 215)
 		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, move.action, move)
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
@@ -95,6 +104,8 @@ func _physics_process(_delta: float) -> void:
 				_strikes.append(outcome.at)
 			elif outcome.get("family") == CombatBurn.FAMILY:
 				_burn_ticks.append(outcome.at)
+			elif outcome.get("family") == StarterCombatRules.THERMAL_SHOCK:
+				_shocks.append(outcome.at)
 	var view := _read_view(tick)
 	if view == null:
 		_finish(false)
@@ -103,11 +114,14 @@ func _physics_process(_delta: float) -> void:
 	if tick in SAMPLES and not _observe(tick, view):
 		_finish(false)
 		return
-	if tick == 192:
+	if tick == (237 if _sustained else 192):
 		var expected := [61, 121, 181] if _equipped else []
-		_finish(_captured and _strikes == [1] and _burn_ticks == expected
+		var strikes := [1, 61, 121, 181] if _sustained else [1]
+		var next_event := _encounter._kernel.next_due()
+		_finish(_captured and _strikes == strikes and _burn_ticks == expected
+			and _shocks == ([61, 181] if _paired else [])
 			and _encounter.movement_acknowledgement(SEAT) == 1 and view.player.at.y >= 210
-			and _encounter._kernel.next_due() == null)
+			and (next_event != null and next_event.tick == 241 if _sustained else next_event == null))
 
 
 func _read_view(tick: int) -> StarterEncounter.View:
@@ -129,13 +143,21 @@ func _observe(tick: int, view: StarterEncounter.View) -> bool:
 	var target := view.others[0]
 	var hp: int = target.hp.native_at_scale(0)
 	var burning := false
+	var shock := false
 	for cue: StarterCombat.Cue in view.cues:
-		if cue.id == CombatBurn.FAMILY and is_equal_approx(cue.position.x, target.at.x) and is_equal_approx(cue.position.y, target.at.y):
-			burning = true
-	_observations.append([tick, hp, burning])
+		if is_equal_approx(cue.position.x, target.at.x) and is_equal_approx(cue.position.y, target.at.y):
+			burning = burning or cue.id == CombatBurn.FAMILY
+			shock = shock or cue.id == StarterCombatRules.THERMAL_SHOCK
 	if not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
 	var expected_hp := {61: 73, 121: 65, 181: 57, 191: 57}
+	if _sustained:
+		expected_hp = {1: 280, 61: 253, 121: 225, 181: 197, 191: 197}
+		var damage := 12 * (int(tick >= 61) + int(tick >= 181)) if _paired else 0
+		_observations.append([tick, hp, burning, target.chilled, shock])
+		return (hp == expected_hp[tick] - damage and burning == (tick in [61, 121, 181])
+			and target.chilled == _paired and shock == (_paired and tick in [61, 181]))
+	_observations.append([tick, hp, burning])
 	return hp == (expected_hp.get(tick, 80) if _equipped else 80) and burning == (_equipped and tick in [61, 121, 181])
 
 
@@ -145,6 +167,10 @@ func _save(tick: int) -> void:
 
 func _finish(passed: bool) -> void:
 	set_physics_process(false)
-	print("C07_FLAME ", JSON.stringify({"passed": passed, "equipped": _equipped, "strikes": _strikes,
-		"burn_ticks": _burn_ticks, "observations": _observations}))
+	var receipt := {"passed": passed, "equipped": _equipped, "strikes": _strikes,
+		"burn_ticks": _burn_ticks, "observations": _observations}
+	if _sustained:
+		receipt["shocks"] = _shocks
+		receipt["paired"] = _paired
+	print("C07_FLAME ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

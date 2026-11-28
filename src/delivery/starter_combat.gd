@@ -185,6 +185,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.burn = _rules.burn_application(bonuses)
 	if _frost_equipped:
 		action.chill = _rules.chill_application()
+		if _flame_equipped:
+			action.thermal_shock_damage = _rules.thermal_shock_damage
+			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
@@ -524,12 +527,12 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
-		if hit.source == _actor and hit.family == CombatBurn.FAMILY and hit.dealt_hostile_damage():
+		if hit.source == _actor and hit.family in [CombatBurn.FAMILY, StarterCombatRules.THERMAL_SHOCK] and hit.dealt_hostile_damage():
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
 				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 				var radius := _geometry.circle_radius(hit.target, hit.shape)
-				_effects.append(_ring(CombatBurn.FAMILY, target, radius, group.due.tick, through))
+				_effects.append(_ring(hit.family, target, radius, group.due.tick, through))
 		if hit.source == _actor and hit.wake_duration > 0:
 			var motion := hit.displacement
 			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)

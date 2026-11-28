@@ -9,7 +9,8 @@ const POINT_FIELDS := [&"mines", &"darts", &"lances", &"familiars"]
 const CUES := [&"W01", &"W02", &"W03", &"W04", &"W05", StarterWeapon.HAMMER_FRONT, &"W06", &"W07", &"W08", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
 	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
-	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION]
+	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION,
+	StarterCombatRules.THERMAL_SHOCK]
 const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION]
 
@@ -34,18 +35,18 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 	if roster.size() != visible.size() or roster.size() > MAX_RECORDS:
 		return {}
 	var effects: Array[Array] = []
-	var retractions: Array[Array] = []
+	var optional_effects: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		var row := [String(cue.id), _coordinates(cue.position), _coordinates(cue.heading),
 			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)]
-		if cue.id == StarterWeapon.WHIP_RETRACTION:
-			retractions.append(row)
+		if cue.id in [StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK]:
+			optional_effects.append(row)
 		else:
 			effects.append(row)
 	if effects.size() > MAX_RECORDS or view.tethers.size() > MAX_RECORDS:
 		return {}
-	# Pull arrows are optional. The actor poses already carry every realized motion.
-	effects.append_array(retractions.slice(0, MAX_RECORDS - effects.size()))
+	# Optional reaction cues can yield to attack geometry at the packet limit.
+	effects.append_array(optional_effects.slice(0, MAX_RECORDS - effects.size()))
 	var links: Array[Array] = []
 	for segment: Array in view.tethers:
 		if segment.size() != 2:

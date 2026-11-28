@@ -4,6 +4,7 @@ extends Resource
 const CHRONOMANCER := &"H04"
 const TIME_FRACTURE := &"H04.time_fracture"
 const TEMPORAL_ECHO := &"H04.temporal_echo"
+const THERMAL_SHOCK := &"RP10.thermal_shock"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -75,6 +76,8 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var burn_cap_basis_points: int = 20000
 @export var chill_basis_points: int = 3000
 @export var chill_duration: int = 120
+@export var thermal_shock_damage: int = 12
+@export var thermal_shock_cooldown_ticks: int = 120
 @export var frozen_wounds_cap_basis_points: int = 3000
 @export var rupture_per_stack: int = 6
 @export var wake_radius: float = 5.0
@@ -109,6 +112,8 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or burn_damage <= 0 or burn_period <= 0 or burn_duration < burn_period
 			or burn_growth_basis_points_per_tick < 0 or burn_cap_basis_points < RunPreparation.BASIS_POINTS
 			or chill_basis_points <= 0 or chill_basis_points > RunPreparation.BASIS_POINTS or chill_duration <= 0
+			or thermal_shock_damage <= 0 or thermal_shock_cooldown_ticks <= 0
+			or thermal_shock_cooldown_ticks > RunAuthority.MAX_TICK
 			or frozen_wounds_cap_basis_points <= 0 or frozen_wounds_cap_basis_points > RunPreparation.BASIS_POINTS
 			or not is_finite(wake_radius) or wake_radius <= 0 or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0
 			or resonance_cap <= 0 or harvest_per_kill <= 0 or harvest_cap < harvest_per_kill

@@ -7,6 +7,7 @@ enum Terminal { ACTIVE, VICTORY, DEFEAT }
 enum BarrierEnd { EXPIRED, REPLACED, CLAMPED, DECAYED, REMOVED }
 enum BarrierAdjustment { CAP, DECAY, REMOVE }
 enum ActivationOutcome { PAID, LETHAL, REJECTED, SUPPRESSED }
+enum StatusApplication { SKIPPED, APPLIED, FAULT }
 
 class ActorVitals:
 	var realm: StringName
@@ -184,6 +185,9 @@ class Ancestry:
 class Posting:
 	var rupture_stacks: int
 	var before_bleed: CombatBleedLedger.Prestate
+	var burn_before: bool
+	var chill_before: bool
+	var thermal_shock: bool
 	var impact: Impact
 	var hit: Hit
 
@@ -362,6 +366,7 @@ func revive_player(id: StringName, life: int, now: CombatInstant,
 	actor.life += 1
 	actor.hp = QuantityLayerLedger.Pool.new(restored, QuantityErrorBounds.new())
 	actor.chill = null
+	actor.thermal_shock_ready.clear()
 	actor.revival_protected_until = protection
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
@@ -382,6 +387,7 @@ func reanimate_spawn(id: StringName, life: int, now: CombatInstant, fraction: Qu
 	actor.life += 1
 	actor.hp = QuantityLayerLedger.Pool.new(restored, QuantityErrorBounds.new())
 	actor.chill = null
+	actor.thermal_shock_ready.clear()
 	actor.statuses.clear()
 	actor.barriers.clear()
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
@@ -1346,6 +1352,13 @@ func _resolve_wave(group: Group) -> StringName:
 				var posting := Posting.new()
 				if group.bleeds.has(id):
 					posting.before_bleed = group.bleeds[id].capture(group.receipt.due)
+				if impact.action.thermal_shock_damage > 0:
+					var now := group.receipt.due
+					var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
+					var prior: CombatBurn = group.burns.get(id, {}).get(owner)
+					posting.burn_before = (prior != null and prior.target_life() == hit.target_life
+						and prior.active_for(hit.origin, now, true))
+					posting.chill_before = before.chill != null and before.chill.owned_at(hit.origin, now, true)
 				posting.hit = hit
 				posting.impact = impact
 				postings.append(posting)
@@ -1368,11 +1381,17 @@ func _resolve_wave(group: Group) -> StringName:
 			return &"echo_schedule"
 		var hit := posting.hit
 		var burn := posting.impact.action.burn
-		if burn != null and not _apply_burn(group, hit, burn):
-			return &"burn_application"
 		var chill := posting.impact.action.chill
-		if chill != null and not _apply_chill(group, hit, chill):
-			return &"chill_application"
+		if (burn != null or chill != null) and hit.dealt_hostile_damage() and group.actors[hit.target].is_alive():
+			if burn != null:
+				var applied := _apply_burn(group, hit, burn)
+				if applied == StatusApplication.FAULT:
+					return &"burn_application"
+				posting.thermal_shock = applied == StatusApplication.APPLIED and posting.chill_before
+			if chill != null:
+				if not _apply_chill(group, hit, chill):
+					return &"chill_application"
+				posting.thermal_shock = posting.thermal_shock or posting.burn_before
 		var application := posting.impact.action.bleed
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
 			continue
@@ -1398,16 +1417,12 @@ func _resolve_wave(group: Group) -> StringName:
 
 static func _apply_chill(group: Group, hit: Hit, application: CombatChillLedger.Application) -> bool:
 	var target := group.actors[hit.target]
-	if not hit.dealt_hostile_damage() or not target.is_alive():
-		return true
 	if target.chill == null:
 		target.chill = CombatChillLedger.create(target.id, target.life)
 	return target.chill.apply(hit, group.receipt.due, Quantity.from_count(application.basis_points, 4), application.duration)
 
 
-static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Application) -> bool:
-	if not hit.dealt_hostile_damage() or not group.actors[hit.target].is_alive():
-		return true
+static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Application) -> StatusApplication:
 	var now := group.receipt.due
 	var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
 	if not group.burns.has(hit.target):
@@ -1416,20 +1431,20 @@ static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Applicat
 	var owners := group.burns[hit.target]
 	var prior: CombatBurn = owners.get(owner)
 	if prior != null and prior.target_life() == hit.target_life and prior.active_for(hit.origin, now):
-		return prior.refresh(hit, now, application.duration)
+		return StatusApplication.APPLIED if prior.refresh(hit, now, application.duration) else StatusApplication.FAULT
 	var potency := QuantityFormula.amplified_damage(application.offense.base, application.offense.categories)
 	if potency == null or potency.sign_value < 0:
-		return false
+		return StatusApplication.FAULT
 	if potency.sign_value == 0:
 		if owners.is_empty():
 			group.burns.erase(hit.target)
-		return true
+		return StatusApplication.SKIPPED
 	var burn := CombatBurn.ignite(hit, now, potency, application.duration, application.period,
 		application.growth, application.cap)
 	if burn == null:
-		return false
+		return StatusApplication.FAULT
 	owners[owner] = burn
-	return true
+	return StatusApplication.APPLIED
 
 
 static func _burn_owner(provenance: CombatOrigin.Provenance, owner: StringName) -> String:
@@ -1755,7 +1770,12 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 					and not _queue_retraction(group, claims, posting, source, target)):
 				return &"retraction_geometry"
 			if posting.rupture_stacks > 0 and target.is_alive():
-				_queue_rupture(group, claims, posting, source)
+				var damage := Quantity.from_count(posting.impact.action.rupture_per_stack)
+				_queue_magic_reaction(claims, posting, source, target, &"RP01.thunder_rupture",
+					damage.multiply(Quantity.from_count(posting.rupture_stacks)))
+			if posting.thermal_shock and target.is_alive():
+				if not _queue_thermal_shock(group, claims, posting, source, target):
+					return &"thermal_shock_cooldown"
 			if posting.hit.hostile and posting.impact.action.lightning_damage != null:
 				var arc_failure := _queue_lightning(group, claims, posting, source)
 				if not arc_failure.is_empty():
@@ -1808,20 +1828,40 @@ func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Post
 	return true
 
 
-static func _queue_rupture(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState) -> void:
-	var hit := posting.hit
+static func _queue_thermal_shock(group: Group, claims: Array[ReactionClaim], posting: Posting,
+		source: CombatantState, target: CombatantState) -> bool:
+	var origin := posting.hit.origin
+	var owner := _burn_owner(origin.provenance, origin.owner)
+	var now := group.receipt.due
+	var ready: CombatInstant = target.thermal_shock_ready.get(owner)
+	if ready != null:
+		match now.order_against(ready):
+			RealmCircleTime.Order.BEFORE: return true
+			RealmCircleTime.Order.UNRESOLVED: return false
+	var action := posting.impact.action
+	var next_ready := now.after_ticks(action.thermal_shock_cooldown_ticks)
+	if next_ready == null:
+		return false
+	target.thermal_shock_ready[owner] = next_ready
+	_queue_magic_reaction(claims, posting, source, target, StarterCombatRules.THERMAL_SHOCK,
+		Quantity.from_count(action.thermal_shock_damage))
+	return true
+
+
+static func _queue_magic_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		target: CombatantState, id: StringName, damage: Quantity) -> void:
 	var rule := CombatFollowUp.new()
-	rule.id = &"RP01.thunder_rupture"
+	rule.id = id
 	rule.family = rule.id
 	rule.component = CombatAction.Component.new()
 	rule.component.kind = CombatAction.Damage.MAGICAL
-	rule.component.base = Quantity.from_count(posting.impact.action.rupture_per_stack).multiply(Quantity.from_count(posting.rupture_stacks))
+	rule.component.base = damage
 	var claim := ReactionClaim.new()
 	claim.rule = rule
 	claim.posting = posting
 	claim.actor = source
-	claim.target = group.actors[hit.target]
-	claim.shape = hit.shape
+	claim.target = target
+	claim.shape = posting.hit.shape
 	claims.append(claim)
 
 

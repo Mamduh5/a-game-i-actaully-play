@@ -105,6 +105,12 @@ class Arena:
 
 	func swing_from(source_id: StringName, target_id: StringName, amount: int, tick: int, hostile: bool = true,
 			grant: CombatAction.BarrierGrant = null, restore: Quantity = null) -> bool:
+		var action := swing_action(source_id, amount, tick)
+		action.barrier_for_source = grant
+		action.restore_source = restore
+		return admit_swing(action, target_id, tick, hostile)
+
+	func swing_action(source_id: StringName, amount: int, tick: int) -> CombatAction:
 		var actor := kernel.actor_snapshot(source_id)
 		var action := CombatAction.new()
 		action.source = source_id
@@ -118,8 +124,9 @@ class Arena:
 		var part := CombatAction.Component.new()
 		part.base = Quantity.from_count(amount)
 		action.components.append(part)
-		action.barrier_for_source = grant
-		action.restore_source = restore
+		return action
+
+	func admit_swing(action: CombatAction, target_id: StringName, tick: int, hostile: bool = true) -> bool:
 		var held := kernel.commit(action)
 		if held.is_empty():
 			return false
@@ -955,6 +962,116 @@ func test_flame_refresh_keeps_original_potency_and_cadence_and_expiry_resets_int
 	arena.settle(241)
 	assert_eq(arena.settle(301).size(), 1)
 	assert_eq(arena.hp(&"aim").native_at_scale(0), 390)
+
+
+func test_thermal_shock_preserves_burn_and_chill_at_the_inclusive_cooldown() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R04", &"R05", {&"R04": true, &"R05": true})
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	var bursts: Array[int] = []
+	var burns: Array[int] = []
+	for tick: int in [1, 61, 121, 181]:
+		assert_eq(arena.attack(tick), Committed)
+		var hits := arena.settle(tick)
+		assert_true(arena.kernel.is_chilled(&"aim", tick))
+		for hit: CombatKernel.Hit in hits:
+			match hit.family:
+				CombatBurn.FAMILY:
+					burns.append(tick)
+					assert_eq(hit.origin.committed_at.tick, 1)
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 7 if tick == 61 else 8)
+				StarterCombatRules.THERMAL_SHOCK:
+					bursts.append(tick)
+					assert_gt(hit.parent, 0)
+					assert_eq(hit.components[0].kind, CombatAction.Damage.MAGICAL)
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 12)
+	assert_eq(bursts, [61, 181])
+	assert_eq(burns, [61, 121, 181])
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 373)
+
+
+func test_thermal_shock_requires_accepted_status_and_owns_both_trigger_directions() -> void:
+	for burn_first: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(&"own", 30, 0, 500))
+		assert_true(arena.add(&"other", 40, 0, 500))
+		assert_true(arena.add(&"partner", 0, 3, 100, FRIEND))
+		assert_true(_elemental_hit(arena, HERO, &"own", 1, burn_first, 0))
+		assert_true(_elemental_hit(arena, &"partner", &"other", 1, burn_first, 0))
+		assert_eq(arena.settle(1).size(), 2)
+		assert_true(_elemental_hit(arena, HERO, &"own", 2, not burn_first, 0, false))
+		assert_eq(arena.settle(2).size(), 1)
+		assert_true(_elemental_hit(arena, HERO, &"own", 3, not burn_first, 0))
+		assert_true(_elemental_hit(arena, HERO, &"other", 3, not burn_first, 1))
+		var hits := arena.settle(3)
+		assert_eq(hits.size(), 3)
+		var first := hits.filter(func(hit: CombatKernel.Hit) -> bool: return hit.family == StarterCombatRules.THERMAL_SHOCK)
+		assert_eq(first.size(), 1)
+		if not first.is_empty():
+			assert_eq(first[0].target, &"own")
+			assert_eq(first[0].origin.owner, HERO)
+		assert_true(_elemental_hit(arena, HERO, &"other", 4, burn_first, 0))
+		assert_true(_elemental_hit(arena, &"partner", &"own", 4, burn_first, 0))
+		assert_eq(arena.settle(4).size(), 3)
+		assert_true(_elemental_hit(arena, &"partner", &"own", 5, not burn_first, 0))
+		hits = arena.settle(5)
+		assert_eq(hits.size(), 2)
+		if hits.size() == 2:
+			assert_eq(hits[1].family, StarterCombatRules.THERMAL_SHOCK)
+			assert_eq(hits[1].origin.owner, &"partner")
+
+
+func test_same_instant_elemental_siblings_cannot_prime_thermal_shock() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	assert_true(_elemental_hit(arena, HERO, &"aim", 1, true, 0))
+	assert_true(_elemental_hit(arena, HERO, &"aim", 1, false, 1))
+	assert_eq(arena.settle(1).size(), 2)
+	assert_true(_elemental_hit(arena, HERO, &"aim", 2, true, 0))
+	assert_true(_elemental_hit(arena, HERO, &"aim", 2, false, 1))
+	var hits := arena.settle(2)
+	assert_eq(hits.size(), 3)
+	if hits.size() == 3:
+		assert_eq(hits[2].family, StarterCombatRules.THERMAL_SHOCK)
+	assert_true(_elemental_hit(arena, HERO, &"aim", 121, true, 0))
+	var early := arena.settle(121)
+	assert_false(early.any(func(hit: CombatKernel.Hit) -> bool: return hit.family == StarterCombatRules.THERMAL_SHOCK))
+	assert_true(_elemental_hit(arena, HERO, &"aim", 122, true, 0))
+	var ready := arena.settle(122)
+	assert_true(ready.any(func(hit: CombatKernel.Hit) -> bool: return hit.family == StarterCombatRules.THERMAL_SHOCK))
+
+
+func test_thermal_shock_skips_a_new_burn_with_zero_potency() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	assert_true(_elemental_hit(arena, HERO, &"aim", 1, false, 0))
+	assert_eq(arena.settle(1).size(), 1)
+	var hit := arena.swing_action(HERO, 2, 2)
+	var suppress := QuantityFormula.BonusCategory.new()
+	suppress.values.append(Quantity.from_count(-1))
+	hit.burn = arena.rules.burn_application([suppress])
+	hit.thermal_shock_damage = 12
+	hit.thermal_shock_cooldown_ticks = 120
+	assert_true(arena.admit_swing(hit, &"aim", 2))
+	assert_eq(arena.settle(2).size(), 1)
+	assert_null(arena.kernel.next_due())
+	assert_true(_elemental_hit(arena, HERO, &"aim", 3, true, 0))
+	var hits := arena.settle(3)
+	assert_eq(hits.size(), 2)
+	if hits.size() == 2:
+		assert_eq(hits[1].family, StarterCombatRules.THERMAL_SHOCK)
+
+
+func _elemental_hit(arena: Arena, source: StringName, target: StringName, tick: int, burn: bool,
+		slot: int, hostile: bool = true) -> bool:
+	var action := arena.swing_action(source, 2, tick)
+	action.origin.source_slot = slot
+	action.thermal_shock_damage = 12
+	action.thermal_shock_cooldown_ticks = 120
+	if burn:
+		action.burn = arena.rules.burn_application([])
+	else:
+		action.chill = arena.rules.chill_application()
+	return arena.admit_swing(action, target, tick, hostile)
 
 
 func test_flame_keeps_distinct_owner_clocks_and_never_hits_a_reanimated_life() -> void:

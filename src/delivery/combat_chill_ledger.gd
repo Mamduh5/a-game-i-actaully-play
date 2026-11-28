@@ -83,13 +83,13 @@ func apply(hit: CombatKernel.Hit, now: CombatInstant, potency: Quantity, duratio
 	return true
 
 
-func owned_at(origin: CombatOrigin, at: CombatInstant) -> bool:
+func owned_at(origin: CombatOrigin, at: CombatInstant, already_active: bool = false) -> bool:
 	if origin == null or at == null:
 		return false
 	var owned: OwnerChill = _owned.get(_key(origin))
 	if owned != null:
 		for effect: Chill in owned.effects:
-			if _active(effect, at):
+			if _active(effect, at) and (not already_active or effect.begins.order_against(at) == RealmCircleTime.Order.BEFORE):
 				return true
 	return false
 

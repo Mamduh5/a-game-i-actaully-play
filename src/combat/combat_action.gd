@@ -143,6 +143,8 @@ var wake_damage: int
 var bleed: CombatBleedLedger.Application
 var burn: CombatBurn.Application
 var chill: CombatChillLedger.Application
+var thermal_shock_damage: int
+var thermal_shock_cooldown_ticks: int
 var restore_source: Quantity
 var damage_recovery: Array[DamageRecovery] = []
 var barrier_for_source: BarrierGrant
@@ -177,6 +179,10 @@ func is_valid() -> bool:
 			or (bleed != null and not bleed.is_valid())
 			or (burn != null and not burn.is_valid())
 			or (chill != null and not chill.is_valid())
+			or thermal_shock_damage < 0 or thermal_shock_cooldown_ticks < 0
+			or thermal_shock_cooldown_ticks > RunAuthority.MAX_TICK
+			or (thermal_shock_damage == 0) != (thermal_shock_cooldown_ticks == 0)
+			or (thermal_shock_damage > 0 and burn == null and chill == null)
 			or (restore_source != null and restore_source.sign_value <= 0)
 			or (barrier_for_source != null and not barrier_for_source.is_valid())
 			or (converted_barrier != null and not converted_barrier.is_valid())):
@@ -249,6 +255,8 @@ func copy() -> CombatAction:
 	result.bleed = bleed.copy() if bleed != null else null
 	result.burn = burn.copy() if burn != null else null
 	result.chill = chill.copy() if chill != null else null
+	result.thermal_shock_damage = thermal_shock_damage
+	result.thermal_shock_cooldown_ticks = thermal_shock_cooldown_ticks
 	result.restore_source = restore_source
 	for rule: DamageRecovery in damage_recovery:
 		result.damage_recovery.append(rule.copy())
