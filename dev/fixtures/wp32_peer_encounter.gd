@@ -13,6 +13,7 @@ const CELLS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT]
 const PASSAGE := Vector2(256, 135)
 const GOAL := Vector2(454, 128)
 const SNAPSHOT_INTERVAL := 3
+const FOCUS_LAST_TICK := 300
 
 var _encounter: StarterEncounter
 var _floor: WorldExploration
@@ -24,6 +25,8 @@ var _store := ProfileStore.new()
 var _trace: FileAccess
 var _profile_id: String
 var _preset: String
+var _focus_pair: bool
+var _captured_focus: bool
 var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
@@ -58,11 +61,13 @@ func _ready() -> void:
 			or _store.open(_profile_id) != ProfileStore.OpenResult.OPENED):
 		_fail("peer setup")
 		return
+	_focus_pair = options.get("focus_pair", false) == true
 	var output: String = options["output"]
 	_trace = FileAccess.open(output.path_join("peer.jsonl"), FileAccess.WRITE)
 	_screen = Screen.new()
 	add_child(_screen)
-	if _trace == null or not _screen.start(_role, _preset, options["python"], options["policy"], output):
+	var display_build := "focus" if _focus_pair and _preset == "bow" else _preset
+	if _trace == null or not _screen.start(_role, display_build, options["python"], options["policy"], output):
 		_fail("screen or policy setup")
 		return
 	if _role == "host" and not _assemble():
@@ -86,8 +91,8 @@ func _assemble() -> bool:
 	_floor = WorldExploration.create(WorldTopology.generate(SEED), [HOST, GUEST])
 	var other := "bow" if _preset == "sword" else "sword"
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {
-		HOST: _build(catalog, HOST, _preset, RealmSweep.Point.new(55, 86)),
-		GUEST: _build(catalog, GUEST, other, RealmSweep.Point.new(62, 169)),
+		HOST: _build(catalog, HOST, _preset, RealmSweep.Point.new(55, 86), _focus_pair),
+		GUEST: _build(catalog, GUEST, other, RealmSweep.Point.new(62, 169), _focus_pair),
 	}
 	_encounter = StarterEncounter.assemble(setup, HOST, _floor, builds)
 	if _encounter == null:
@@ -116,7 +121,7 @@ func _assemble() -> bool:
 
 
 static func _build(catalog: DefinitionCatalog, seat: StringName, preset: String,
-		at: RealmSweep.Point) -> StarterEncounter.Build:
+		at: RealmSweep.Point, focus_pair: bool) -> StarterEncounter.Build:
 	var sword := preset == "sword"
 	var hero := &"H01" if sword else &"H03"
 	var weapon := &"W01" if sword else &"W02"
@@ -128,6 +133,9 @@ static func _build(catalog: DefinitionCatalog, seat: StringName, preset: String,
 	if not sword:
 		slots[1] = &"P14"
 	var licensed: Dictionary[StringName, bool] = {&"P14": not sword}
+	if focus_pair and not sword:
+		weapon = &"W09"
+		licensed[weapon] = true
 	var prep := RunPreparation.select(catalog, hero, weapon, runes, slots, licensed)
 	if prep == null:
 		return null
@@ -234,9 +242,13 @@ func _host_step() -> void:
 	var home := _encounter.view_for(HOST)
 	var guest := _encounter.view_for(GUEST)
 	_screen.present(home)
+	_capture_focus(home)
 	_record({"tick": tick, "accepted": result["accepted"], "outcomes": result["outcomes"],
 		"seat_poses": [_xy(home.player.at), _xy(guest.player.at)], "guest_hp": guest.player.hp.native_at_scale(0)})
-	_passed = guest.cleared and _at_goal(home.player.at) and _at_goal(guest.player.at)
+	if _focus_pair:
+		_passed = tick == FOCUS_LAST_TICK and not guest.defeated
+	else:
+		_passed = guest.cleared and _at_goal(home.player.at) and _at_goal(guest.player.at)
 	_ending = _passed or guest.defeated
 	if tick % SNAPSHOT_INTERVAL == 0 or lifecycle or _ending:
 		var state := _encounter.movement_state(GUEST, _baseline, tick + 1)
@@ -358,6 +370,11 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 	if _ending:
 		return true
 	_screen.present(view)
+	_capture_focus(view)
+	if _focus_pair:
+		if wire.kind == Kinds.VIEW and (view.tick == FOCUS_LAST_TICK or view.defeated):
+			_end_guest(not view.defeated)
+		return true
 	for ally: StarterEncounter.Fighter in view.others:
 		if (ally.id == HOST and wire.kind == Kinds.VIEW and view.cleared
 				and _at_goal(ally.at) and _at_goal(view.player.at)):
@@ -366,6 +383,15 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 	if view.defeated:
 		_end_guest(false)
 	return true
+
+
+func _capture_focus(view: StarterEncounter.View) -> void:
+	if _focus_pair and not _captured_focus:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == &"W09":
+				_captured_focus = true
+				_screen.capture("focus.png")
+				return
 
 
 func _end_guest(passed: bool) -> void:
@@ -430,7 +456,7 @@ static func _xy(at: RealmSweep.Point) -> Array[float]:
 	return [at.x, at.y]
 
 
-static func _facts(view: StarterEncounter.View) -> Dictionary:
+func _facts(view: StarterEncounter.View) -> Dictionary:
 	var actors := {}
 	for fighter: StarterEncounter.Fighter in view.others:
 		actors[String(fighter.id)] = [_xy(fighter.at), QuantityCodec.encode(fighter.hp).hex_encode()]
@@ -440,9 +466,15 @@ static func _facts(view: StarterEncounter.View) -> Dictionary:
 	warnings.sort_custom(func(first: Array, second: Array) -> bool:
 		return JSON.stringify(first) < JSON.stringify(second))
 	var cues: Array[StringName] = []
+	var focus: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		cues.append(cue.id)
-	return {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
+		if _focus_pair and cue.id == &"W09":
+			focus.append([_xy(cue.position), _xy(cue.heading), cue.reach, cue.radius, cue.impact, cue.ends])
+	var result := {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
 		"barrier": QuantityCodec.encode(view.barrier).hex_encode(), "actors": actors, "warnings": warnings,
 		"cues": cues, "manual_ready": view.manual_ready, "cleared": view.cleared,
 		"effects": [view.mines.size(), view.darts.size(), view.lances.size(), view.tethers.size(), view.familiars.size()]}
+	if _focus_pair:
+		result["focus"] = focus
+	return result

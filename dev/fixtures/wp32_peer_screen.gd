@@ -28,7 +28,9 @@ func start(role: String, preset: String, python: String, policy: String, directo
 	get_window().title = "A Game I Actually Play | WP32 " + role
 	RenderingServer.set_default_clear_color(Color("#1e2b29"))
 	add_child(stage)
-	var build := "The Undying · Sword" if preset == "sword" else "The Conductor · Bow"
+	var loadouts := {"sword": "The Undying · Sword", "bow": "The Conductor · Bow",
+		"focus": "The Conductor · Arcane Focus"}
+	var build: String = loadouts[preset]
 	_make_label(_title, 31, "%s — %s" % [role.capitalize(), build])
 	_make_label(_status, 21, "Connecting")
 	_make_label(_control, 19, "Clear both rooms and reach the marked circle")
