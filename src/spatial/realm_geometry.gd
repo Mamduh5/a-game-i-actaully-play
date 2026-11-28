@@ -425,15 +425,9 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 		var first := _first_contact(contacts)
 		if first == null:
 			return null
-		var recorded: Dictionary[StringName, Contact] = {}
 		for contact: Contact in contacts:
-			if first != contact and first.proof.order_against(contact.proof) != RealmCircleTime.Order.SAME:
-				continue
-			var key := RealmSpatialIndex.shape_key(contact.entity, contact.shape)
-			var prior: Contact = recorded.get(key)
-			if prior == null or contact.mover_shape < prior.mover_shape:
-				recorded[key] = contact
-		result.stopped_by.assign(recorded.values())
+			if first == contact or first.proof.order_against(contact.proof) == RealmCircleTime.Order.SAME:
+				result.stopped_by.append(contact)
 		result.stopped_by.sort_custom(_compare_shape_ids)
 		limit = first.proof.earliest
 		var scratch := PackedByteArray()
@@ -465,6 +459,8 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 
 static func _compare_shape_ids(left: Contact, right: Contact) -> bool:
 	if left.entity == right.entity:
+		if left.shape == right.shape:
+			return left.mover_shape < right.mover_shape
 		return left.shape < right.shape
 	return String(left.entity) < String(right.entity)
 

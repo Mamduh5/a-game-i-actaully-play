@@ -513,7 +513,7 @@ func test_fallen_pillar_tip_cannot_cross_a_reserved_rescue_approach() -> void:
 	assert_false(_world.physical_route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
 
 
-func test_same_shape_impact_uses_the_lower_mover_slot_at_an_exact_tie() -> void:
+func test_displacement_keeps_all_exactly_tied_mover_contacts_in_slot_order() -> void:
 	for reverse: bool in [false, true]:
 		var geometry := RealmGeometry.new(_layout.realm)
 		var slots := [2, 0] if reverse else [0, 2]
@@ -522,11 +522,74 @@ func test_same_shape_impact_uses_the_lower_mover_slot_at_an_exact_tie() -> void:
 		assert_true(geometry.add_circle(&"foe", 0, _point(11, 38), 3.0, CREATURE))
 		var moved := geometry.displace_body(&"body", 0, _point(0, 23), CREATURE)
 		assert_not_null(moved)
-		if moved == null or moved.stopped_by.size() != 1:
-			fail_test("One struck shape should have one stable mover slot")
+		if moved == null or moved.stopped_by.size() != 2:
+			fail_test("Both member contacts should survive the sweep")
 			continue
 		assert_eq(moved.stopped_by[0].entity, &"foe")
 		assert_eq(moved.stopped_by[0].mover_shape, 0)
+		assert_eq(moved.stopped_by[1].entity, &"foe")
+		assert_eq(moved.stopped_by[1].mover_shape, 2)
+
+
+func test_vertical_pillar_impact_uses_the_lower_mover_slot_at_equal_strength() -> void:
+	for side: int in [-1, 1]:
+		before_each()
+		assert_true(_field.place(&"pillar", &"fallen_pillar", _point(0, -42.75)))
+		assert_true(_world.geometry().add_circle(&"foe", 0, _point(side * 11, -10.75), 9.25, CREATURE))
+		var body := WorldMomentum.create(9.5, 0.0)
+		assert_true(body.apply_impulse(RealmSweep.Point.new(0, 836), null, &"test"))
+		var moved := _world.push_route_solid(&"pillar", body, 0.0625, 8.0, 0.25, {}, 0.2, CREATURE)
+		assert_not_null(moved)
+		if moved == null:
+			continue
+		assert_false(moved.route_limited)
+		assert_eq(moved.motion.stopped_by.size(), 2)
+		assert_eq(moved.impacts.size(), 1)
+		if moved.impacts.size() == 1:
+			assert_eq(moved.impacts[0].contact.mover_shape, 0)
+
+
+func test_oblique_pillar_saddle_transfers_and_settles_mirrored_impacts() -> void:
+	var velocity_x := 219.375
+	var velocity_y := 82.5
+	var profile := RULES.lookup(&"fallen_pillar")
+	var force_scale := profile.mass / (1.0 - profile.resistance)
+	var receivers: Array[RealmSweep.Point] = []
+	var damage: Array[int] = []
+	for direction: int in [1, -1]:
+		before_each()
+		# At the halfway point both circles touch the same foe exactly:
+		# 11² + 29.25² = (22 + 9.25)². One circle is tangent to the path.
+		assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-direction * 1.828125, -40.6875)))
+		assert_true(_world.geometry().add_circle(&"foe", 0, _point(11, -10.75), 9.25, CREATURE))
+		var force := RealmSweep.Point.new(direction * velocity_x * force_scale, velocity_y * force_scale)
+		var origin := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+		assert_true(_field.apply_impulse(&"pillar", force, CombatInstant.at_tick(1), origin))
+		var receiver := WorldMomentum.create(2.0, 0.0)
+		var moved := _field.advance_movable(&"pillar", 2, {&"foe": receiver})
+		assert_not_null(moved)
+		if moved == null or moved.collisions.size() != 1:
+			fail_test("Expected exactly one impact in direction %d" % direction)
+			continue
+		var collision := moved.collisions[0]
+		assert_eq(collision.contact.mover_shape, 0 if direction == 1 else 2)
+		assert_true(collision.transferred)
+		assert_eq(collision.impact.primary.owner, &"host")
+		receivers.append(receiver.velocity())
+		var at := CombatInstant.at_contact(2, collision.contact.proof)
+		var settled := _field.settle_contacts(_layout.realm, at, 2, [], moved.collisions)
+		assert_not_null(settled)
+		if settled == null or settled.creature_impacts.size() != 1:
+			fail_test("Expected exactly one creature debit in direction %d" % direction)
+			continue
+		damage.append(settled.creature_impacts[0].damage.native_at_scale(0))
+	if receivers.size() == 2 and damage.size() == 2:
+		assert_gt(receivers[0].x, 0.0)
+		assert_gt(receivers[0].y, 0.0)
+		assert_almost_eq(receivers[0].x, -receivers[1].x, 0.000001)
+		assert_almost_eq(receivers[0].y, receivers[1].y, 0.000001)
+		assert_gt(damage[0], 0)
+		assert_eq(damage[0], damage[1])
 
 
 func _point(dx: float, dy: float = 0.0) -> RealmSweep.Point:

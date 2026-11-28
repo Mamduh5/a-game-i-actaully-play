@@ -18,6 +18,10 @@ class SolidImpact:
 	var impact: WorldMomentum.Impact
 	var transferred: bool
 
+class SolidContacts:
+	var hits: Dictionary[int, RealmGeometry.Contact] = {}
+	var normals: Dictionary[int, RealmSweep.Point] = {}
+
 class SolidDamage:
 	var solid: StringName
 	var paid: Quantity
@@ -276,6 +280,7 @@ func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 	dx = requested.x - centers[0].x
 	dy = requested.y - centers[0].y
 	momentum.refresh_contacts(near)
+	var contacts: Dictionary[StringName, SolidContacts] = {}
 	for hit: RealmGeometry.Contact in settled.motion.stopped_by:
 		if hit.proof.latest == 0.0:
 			continue
@@ -283,11 +288,20 @@ func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 		var member := centers[hit.mover_shape]
 		var finish := requested if centers.size() == 1 else RealmSweep.Point.new(member.x + dx, member.y + dy)
 		var center := RealmSweep.Point.new(lerpf(member.x, finish.x, at), lerpf(member.y, finish.y, at))
-		var normal := _geometry.blocker_direction(hit.entity, hit.shape, center)
-		var impulse := momentum.contact(hit.entity, hit.shape, normal, minimum_approach, recipients.get(hit.entity))
+		var key := RealmSpatialIndex.shape_key(hit.entity, hit.shape)
+		var group: SolidContacts = contacts.get(key)
+		if group == null:
+			group = SolidContacts.new()
+			contacts[key] = group
+		group.hits[hit.mover_shape] = hit
+		group.normals[hit.mover_shape] = _geometry.blocker_direction(hit.entity, hit.shape, center)
+	for group: SolidContacts in contacts.values():
+		var first: RealmGeometry.Contact = group.hits.values()[0]
+		var impulse := momentum.contact_members(first.entity, first.shape, group.normals, minimum_approach,
+			recipients.get(first.entity))
 		if impulse != null:
 			var impact := SolidImpact.new()
-			impact.contact = hit
+			impact.contact = group.hits[impulse.mover_shape]
 			impact.impact = impulse
 			settled.impacts.append(impact)
 	var pair := _isolated_impact(settled)
