@@ -34,7 +34,7 @@ static func damage_component(base_with_flat_terms: Quantity, categories: Array[B
 	if (base_with_flat_terms == null or defense == null or reduction == null or penetration == null
 			or vulnerability == null or mitigation_constant == null or mitigation_constant.sign_value <= 0):
 		return null
-	var offense := amplified_damage(base_with_flat_terms, categories)
+	var offense := base_with_flat_terms if categories.is_empty() else amplified_damage(base_with_flat_terms, categories)
 	if offense == null:
 		return null
 	var reduction_factor := one.subtract(reduction)

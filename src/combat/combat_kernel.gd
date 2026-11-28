@@ -947,7 +947,7 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		_group.pending.append(impact)
 	if not _advance_bleeds(_group, false):
 		return _interrupt(&"bleed_cadence")
-	if not _advance_burns(_group, false):
+	if not _group.burns.is_empty() and not _advance_burns(_group, false):
 		return _interrupt(&"burn_cadence")
 	if not _advance_wakes(_group):
 		return _interrupt(&"wake_geometry_or_cadence")
@@ -1316,10 +1316,11 @@ func _resolve_wave(group: Group) -> StringName:
 	for posting: Posting in postings:
 		if not _schedule_echo(group, posting):
 			return &"echo_schedule"
-		if not _apply_burn(group, posting):
+		var hit := posting.hit
+		var burn := posting.impact.action.burn
+		if burn != null and not _apply_burn(group, hit, burn):
 			return &"burn_application"
 		var application := posting.impact.action.bleed
-		var hit := posting.hit
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
 			continue
 		if not group.bleeds.has(hit.target):
@@ -1342,10 +1343,8 @@ func _resolve_wave(group: Group) -> StringName:
 	return _queue_descendants(group, postings)
 
 
-static func _apply_burn(group: Group, posting: Posting) -> bool:
-	var application := posting.impact.action.burn
-	var hit := posting.hit
-	if application == null or not hit.dealt_hostile_damage() or not group.actors[hit.target].is_alive():
+static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Application) -> bool:
+	if not hit.dealt_hostile_damage() or not group.actors[hit.target].is_alive():
 		return true
 	var now := group.receipt.due
 	var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
@@ -1384,7 +1383,7 @@ func _publish_group() -> WaveResult:
 		return _interrupt(&"barrier_time")
 	if not _advance_bleeds(group, true):
 		return _interrupt(&"bleed_expiry")
-	if not _advance_burns(group, true):
+	if not group.burns.is_empty() and not _advance_burns(group, true):
 		return _interrupt(&"burn_expiry")
 	if not group.root.origins.is_empty() and not _queue.close(group.root):
 		return _interrupt(&"stale_wave")
