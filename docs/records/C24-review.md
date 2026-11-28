@@ -80,3 +80,19 @@ The branch record at `fbf0455be1da78cddd128b85d8aee9b3bf023b12:docs/records/C24.
 ## Fallen Pillar review assignment
 
 Antigravity/Gemini reviews `fbf0455be1da78cddd128b85d8aee9b3bf023b12..96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` on `work/c24`. The full procedure and 17 verified hashes are in `29932d4e8dff8561b1437297c3d185b5e65d2322:docs/records/C24.md` under **Fallen Pillar footprint review handoff**. The exact archive passed 388/388 GUT, the Windows Player audit and boot, and four matching native Pillar arms. The current `dev` composition passed 389/389 GUT. The earlier collapse and WP17 route witnesses matched. Investigate member-only collision and debit, route clipping before a later real contact, and saved slot geometry. C24 remains in progress. Creature HP/control and durable pickup consumers remain open.
+
+## Fallen Pillar coexistence with Chakram and solo rune preparation
+
+Codex archived the conflict-free tree `e4b99dff4efa0d71f2d08d4062697d7fc09372bc` produced by `git merge-tree --write-tree d82e3a9c3f66076d0822ef3d47946a1a0318e096 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0`. C24 stays isolated. The tree includes the exact Chakram and solo rune candidates. Pinned clean import, **394/394 GUT with 17,147 assertions**, the 251-file Windows Player audit and isolated boot passed. The native Fallen Pillar, Chakram and rune preparation receipts reproduced their exact candidate results in both headless and rendered runs. The prior Collapse fixture still warned at tick 2 and contacted at 38. WP17 reached tick 520 with digest `ae536216a741f0742bcb6f1b749bff78b4c149a881f9f0222d8049d89c85a709`. Reproduce using the exact tree and each candidate's Windows Dev entry scene and invocation. [Chakram handoff](C06.md#chakram-review-handoff) · [Rune preparation handoff](WP21.md#native-rune-preparation-review-handoff)
+
+| File under `.qa-evidence/C24/composition-d82e3a9-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `f21bc37970937020b374b584086dcb295ae9a424ce84219aa6ac4e07b89f67c1` |
+| `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `c24_pillar_probe/impact-headless/receipt.json`, `c24_pillar_probe/impact-rendered/receipt.json` | `ee61b664d3e0916d3770add9ff9ad88284a0772cb3b5b5a3ad371b4c3e7f4d0e` |
+| `c24_pillar_probe/route-headless/receipt.json`, `c24_pillar_probe/route-rendered/receipt.json` | `6061dad76fe79a602101039b3195386837a402e389423ba8f49d43b164725999` |
+| `open-headless/receipt.json`, `open-rendered/receipt.json` | `d4507a8aac11eb1d99037d2205aa72883e55003d9536fcf8f9a1460e011580f7` |
+| `screens-headless/receipt.json`, `screens-rendered/receipt.json` | `3d68fe58eb799a6bf358ca8d6b6000fa6d913d0ac0078688f24bccba00cd8079` |
+| `headless/receipt.json`, `rendered/receipt.json` | `1c426dd45180e82af8486ebeb6cb1a2a50a4e28bcf3f0c6bcbf618d2e2e380ad` |
+| `wp17_route_probe/baseline-rendered/route.png` | `88a338c33ab15affa66a70d999b2b7b138459e2b9e99fea4df315030bf87b1c6` |
