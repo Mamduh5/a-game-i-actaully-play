@@ -21,12 +21,15 @@ const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 @onready var _rune_slots: Array[OptionButton] = [%FirstRune, %SecondRune]
 @onready var _start_button: Button = %StartSolo
 @onready var _status: Label = %ProfileStatus
+@onready var _candidate_button: Button = %ChooseCandidates
+@onready var _candidate_editor: RunProgressionPanel = $CandidateEditor
 @onready var _codex_button: Button = %OpenCodex
 @onready var _codex: ProfileCodexPanel = $ProfileCodex
 var _profile: ProfileStore
 var _authority: RunAuthority
 var _progression: ProfileProgression
 var _catalog: DefinitionCatalog
+var _candidate_pool: Array[StringName] = []
 var _solo: SoloStarterRun
 var _starting: SoloStarterRun
 var _owns_profile: bool
@@ -51,6 +54,11 @@ func _ready() -> void:
 		_open_profile_button.pressed.connect(_open_local_profile)
 		_profile_name.text_submitted.connect(func(_value: String) -> void: _open_local_profile())
 		_start_button.pressed.connect(_start_solo)
+		_candidate_pool.resize(RunPreparation.CANDIDATE_SLOTS)
+		_candidate_pool.fill(&"")
+		_candidate_button.pressed.connect(_show_candidate_pool)
+		_candidate_editor.candidates_saved.connect(_save_candidate_pool)
+		_candidate_editor.dismissed.connect(_hide_candidate_pool)
 		_codex_button.pressed.connect(_show_codex)
 		_codex.back_requested.connect(_hide_codex)
 		for slot: OptionButton in _rune_slots:
@@ -96,6 +104,7 @@ func _open_local_profile() -> void:
 	_refresh_rune_limits()
 	_rune_row.show()
 	_preparation.show()
+	_candidate_button.show()
 	_codex_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
@@ -123,19 +132,16 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 
 func _start_solo() -> void:
-	if _quit_requested or _progression == null or _solo != null or _codex.visible:
+	if _quit_requested or _progression == null or _solo != null or _codex.visible or _candidate_editor.visible:
 		return
 	if _starting == null:
-		var candidates: Array[StringName] = []
-		candidates.resize(RunPreparation.CANDIDATE_SLOTS)
-		candidates.fill(&"")
 		var hero: StringName = _hero_choice.get_selected_metadata()
 		var weapon: StringName = _weapon_choice.get_selected_metadata()
 		var runes: Array[StringName] = [_rune_slots[0].get_selected_metadata(), _rune_slots[1].get_selected_metadata()]
 		if not runes[0].is_empty() and runes[0] == runes[1]:
 			_status.text = DUPLICATE_RUNES_TEXT
 			return
-		_starting = SoloStarterRun.assemble(_profile, _progression.prepare(hero, weapon, runes, candidates))
+		_starting = SoloStarterRun.assemble(_profile, _progression.prepare(hero, weapon, runes, _candidate_pool))
 	if _starting == null:
 		_status.text = "The run could not be prepared."
 		return
@@ -173,9 +179,34 @@ func _return_to_preparation() -> void:
 func _lock_preparation(locked: bool) -> void:
 	_hero_choice.disabled = locked
 	_weapon_choice.disabled = locked
+	_candidate_button.disabled = locked
 	_codex_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
+
+
+func _show_candidate_pool() -> void:
+	if _solo != null or _starting != null or _progression == null or _quit_requested:
+		return
+	_layout.hide()
+	_candidate_editor.edit_candidates(_catalog, _progression.preparation_unlocks(), ROSTER.display_names, _candidate_pool)
+
+
+func _save_candidate_pool(candidates: Array[StringName]) -> void:
+	_candidate_pool = candidates.duplicate()
+	_hide_candidate_pool()
+
+
+func _hide_candidate_pool() -> void:
+	_candidate_editor.hide()
+	_layout.show()
+	_candidate_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _candidate_editor.visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_hide_candidate_pool()
 
 
 func _show_codex() -> void:

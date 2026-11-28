@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bkkoksws037m" path="res://src/app/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://src/presentation/profile_codex_panel.tscn" id="2_codex"]
+[ext_resource type="Script" path="res://src/presentation/run_progression_panel.gd" id="3_progression"]
 
 [node name="Main" type="Control" unique_id=835777990]
 layout_mode = 3
@@ -124,7 +125,19 @@ custom_minimum_size = Vector2(136, 38)
 layout_mode = 2
 tooltip_text = "Second rune slot"
 
-[node name="OpenCodex" type="Button" parent="Layout/ProfileEntry"]
+[node name="PreparationPanels" type="HBoxContainer" parent="Layout/ProfileEntry"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="ChooseCandidates" type="Button" parent="Layout/ProfileEntry/PreparationPanels"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(154, 38)
+layout_mode = 2
+text = "Choose powers"
+
+[node name="OpenCodex" type="Button" parent="Layout/ProfileEntry/PreparationPanels"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(120, 38)
@@ -141,3 +154,15 @@ autowrap_mode = 2
 
 [node name="ProfileCodex" parent="." instance=ExtResource("2_codex")]
 layout_mode = 1
+
+[node name="CandidateEditor" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.18
+anchor_top = 0.21
+anchor_right = 0.82
+anchor_bottom = 0.79
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_progression")
