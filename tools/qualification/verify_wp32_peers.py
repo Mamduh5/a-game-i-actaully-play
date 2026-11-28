@@ -125,15 +125,25 @@ def measure(evidence, host_facts, guest_facts, focus_pair):
         beams = {}
         focus_samples = 0
         translated = set()
+        heading_changes = 0
+        displaced_origins = 0
+        focus_is_guest = presets["guest"] == "bow"
         for observation in replays:
             for at, heading, _, _, _, expiry in observation["focus"]:
                 focus_samples += 1
                 origin, committed_heading = beams.setdefault(expiry, (at, heading))
-                if same_point(heading, committed_heading) and dist(at, origin) > 0.25:
+                owner_position = observation["player"] if focus_is_guest else observation["actors"]["host"][0]
+                if not same_point(at, owner_position):
+                    displaced_origins += 1
+                if not same_point(heading, committed_heading):
+                    heading_changes += 1
+                if dist(at, origin) > 0.25:
                     translated.add(expiry)
         result["focus_samples"] = focus_samples
         result["translated_beams"] = len(translated)
-        result["passed"] = result["passed"] and bool(translated)
+        result["heading_changes"] = heading_changes
+        result["displaced_origins"] = displaced_origins
+        result["passed"] = result["passed"] and bool(translated) and heading_changes == displaced_origins == 0
     return result
 
 
