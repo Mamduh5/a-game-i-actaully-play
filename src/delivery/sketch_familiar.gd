@@ -72,7 +72,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 		if owner_pose == null or not _follow(owner_pose):
 			return false
 		if actor.cooldown_ready(FAMILY, CombatInstant.at_tick(tick)):
-			var target := CombatDelivery.nearest_known_hostile(_kernel, _geometry, _position, REACH, candidates)
+			var target := CombatDelivery.nearest_known_hostile(_kernel, _geometry, _position, REACH, candidates,
+				DART_STEP, _rewards.rank(Sharpsight.ID))
 			if target != null and not _launch(tick, actor, target, _rewards.ranks()[FAMILY]):
 				return false
 	else:

@@ -58,7 +58,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 		var start := _geometry.circle_center(_owner, 0)
 		if start == null:
 			return false
-		var aim := CombatDelivery.nearest_known_hostile(_kernel, _geometry, start, REACH, candidates)
+		var aim := CombatDelivery.nearest_known_hostile(_kernel, _geometry, start, REACH, candidates,
+			STEP, _rewards.rank(Sharpsight.ID))
 		if aim != null and not _launch(tick, source, start, aim, _rewards.ranks()[FAMILY]):
 			return false
 	if _delivery != null and not _fly(tick):

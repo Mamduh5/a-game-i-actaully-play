@@ -15,12 +15,19 @@ class Build:
 	var physical_defense := Quantity.from_count(0)
 	var magical_defense := Quantity.from_count(0)
 
+class TargetSample:
+	var at: RealmSweep.Point
+	var life: int
+	var tick: int
+
 class Seat:
 	var weapon: StarterWeapon
 	var manual: StringName
 	var targeting := PlayerTargeting.new()
 	var selected: StringName
 	var combat: StarterCombat
+	var powers: RunRewardQueue
+	var aim_samples: Dictionary[StringName, TargetSample] = {}
 	var speed: float
 	var vault: VaultTravel
 	var familiar: SketchFamiliar
@@ -150,6 +157,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	var movement_bonus := float(prep.upgrade_basis_points(&"movement")) / RunPreparation.BASIS_POINTS
 	seat.speed = PlayerControlState.REFERENCE_SPEED * (1.0 + movement_bonus)
 	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
+	seat.powers = build.powers
 	match build.preparation.hero:
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
@@ -161,7 +169,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
 	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
-		_kernel, _geometry, id, foes, foes, walls)
+		_kernel, _geometry, id, foes, foes, walls, build.powers)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
@@ -318,7 +326,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		var at := _move_seat(id, tick)
 		if at == null:
 			return false
-		targets[id] = _targets(at)
+		targets[id] = _targets(at, _seats[id], tick)
 	if not _sample_enemy_earnings(CombatInstant.at_tick(tick)):
 		return false
 	for intent: RunIntent in accepted:
@@ -403,6 +411,11 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 	if not _queue_enemy_earnings(closed):
 		return false
 	for seat: Seat in _seats.values():
+		if not seat.aim_samples.is_empty():
+			for hit: CombatKernel.Hit in closed.hits:
+				var motion := hit.displacement
+				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
+					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
 	return true
 
@@ -459,8 +472,9 @@ func _queue_enemy_earnings(closed: CombatKernel.WaveResult) -> bool:
 	return true
 
 
-func _targets(from: RealmSweep.Point) -> Array[PlayerTargeting.Candidate]:
+func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTargeting.Candidate]:
 	var result: Array[PlayerTargeting.Candidate] = []
+	var observe_motion := seat.powers.rank(Sharpsight.ID) > 0
 	for id: StringName in _enemies:
 		var actor := _kernel.actor_vitals(id)
 		var at := _geometry.circle_center(id, 0)
@@ -473,6 +487,16 @@ func _targets(from: RealmSweep.Point) -> Array[PlayerTargeting.Candidate]:
 		candidate.pick_radius = _geometry.circle_radius(id, 0)
 		candidate.known = true
 		candidate.compatible = true
+		if observe_motion:
+			var sample: TargetSample = seat.aim_samples.get(id)
+			if sample == null:
+				sample = TargetSample.new()
+				seat.aim_samples[id] = sample
+			elif sample.life == actor.life and sample.tick == tick - 1:
+				candidate.velocity = RealmSweep.Point.new(at.x - sample.at.x, at.y - sample.at.y)
+			sample.at = at
+			sample.life = actor.life
+			sample.tick = tick
 		result.append(candidate)
 	return result
 

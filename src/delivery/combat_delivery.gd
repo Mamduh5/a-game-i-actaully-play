@@ -196,7 +196,7 @@ static func _contact_order(left: RealmGeometry.Contact, right: RealmGeometry.Con
 
 
 static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry, origin: RealmSweep.Point, reach: float,
-		candidates: Array[PlayerTargeting.Candidate]) -> RealmSweep.Point:
+		candidates: Array[PlayerTargeting.Candidate], speed: float = 0.0, sharpsight_rank: int = 0) -> RealmSweep.Point:
 	var visible: Array[PlayerTargeting.Candidate] = []
 	for entry: PlayerTargeting.Candidate in candidates:
 		if entry == null or entry.kind != PlayerTargeting.Kind.HOSTILE or not entry.known or not entry.compatible:
@@ -211,4 +211,6 @@ static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry,
 		settled.compatible = true
 		visible.append(settled)
 	var id := PlayerTargeting.new().attack_target(origin, reach, visible)
-	return geometry.circle_center(id, 0) if not id.is_empty() else null
+	if id.is_empty():
+		return null
+	return Sharpsight.aim(origin, geometry.circle_center(id, 0), id, candidates, speed, reach, sharpsight_rank)

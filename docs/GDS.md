@@ -922,6 +922,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 | 4 | Further compatible scaling. |
 | 5 - Convergent Aim | Calculate each compatible projectile's firing angle independently; converge or distribute using predicted valid targets instead of rigid spread alone. |
 
+**C08 provisional linear Sharpsight under OWNER-T04 (§§2.3, 9).** Bow, Ink Dart and Spectral Lance use the previous step's velocity from consecutive visible positions of the same target life. Forced displacement invalidates the old sample. Aim along the estimated interception line using the source's normal projectile speed. Cap the prediction at 18 ticks at rank one and 36 ticks at rank two, within each source's flight range. If no supported estimate is available, aim at the settled target position. The usual target selection, costs, fixed flight and blocker contacts still apply. The two horizon constants are adjustable in the Sharpsight script after owner playtesting. [C08 record](records/C08.md#sharpsight-writer-claim)
+
 <a id="evolution-e06a"></a>
 **E06A - Guided Flight. Recipe: Sharpsight 5 + Spectral Lance.** Compatible projectiles gain controlled in-flight steering, with explicit turning/tracking limits and ordinary obstacle collision. Preserve predictive launch aiming and Convergent Aim. Curving a lance does not remove its piercing rules. This is the authored exception to otherwise fixed default flight, not an unconditional guaranteed hit.
 

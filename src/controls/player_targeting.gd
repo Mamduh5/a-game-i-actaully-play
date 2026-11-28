@@ -8,6 +8,7 @@ class Candidate:
 	var id: StringName
 	var kind: Kind
 	var position: RealmSweep.Point
+	var velocity: RealmSweep.Point
 	var pick_radius: float
 	var known: bool
 	var compatible: bool

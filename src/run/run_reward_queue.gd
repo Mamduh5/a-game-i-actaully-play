@@ -152,6 +152,10 @@ func ranks() -> Dictionary[StringName, int]:
 	return _ranks.duplicate()
 
 
+func rank(id: StringName) -> int:
+	return _ranks.get(id, 0)
+
+
 func active_form(base: StringName) -> StringName:
 	return _forms.get(base, base) if _ranks.has(base) else &""
 

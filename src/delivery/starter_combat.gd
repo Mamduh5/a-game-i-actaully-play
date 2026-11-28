@@ -87,6 +87,7 @@ var _effects: Array[Cue] = []
 var _resonance: int
 var _linked_lives: Dictionary[StringName, int] = {}
 var _last_observed_group: CombatInstant
+var _rewards: RunRewardQueue
 
 var resonance: int:
 	get: return _resonance
@@ -94,10 +95,11 @@ var resonance: int:
 
 static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, preparation: RunPreparation,
 		kernel: CombatKernel, geometry: RealmGeometry, actor: StringName, targets: int, hostiles: int,
-		blockers: int) -> StarterCombat:
+		blockers: int, rewards: RunRewardQueue = null) -> StarterCombat:
 	if (rules == null or not rules.is_valid_for(catalog) or preparation == null
 			or preparation.catalog_revision != catalog.revision or kernel == null or geometry == null
-			or hostiles <= 0 or (hostiles & targets) != hostiles or blockers <= 0 or (blockers & targets) != 0):
+			or hostiles <= 0 or (hostiles & targets) != hostiles or blockers <= 0 or (blockers & targets) != 0
+			or (rewards != null and rewards.bound_seat != actor)):
 		return null
 	var weapon := rules.weapon_for(preparation.weapon)
 	var source := kernel.actor_snapshot(actor)
@@ -106,6 +108,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	var result := StarterCombat.new()
 	result._rules = rules.duplicate() as StarterCombatRules
 	result._weapon = weapon.duplicate() as StarterWeapon
+	result._rewards = rewards
 	var damage_bonus := preparation.upgrade_basis_points(&"base_damage")
 	if damage_bonus != 0:
 		result._damage_multiplier = Quantity.from_count(RunPreparation.BASIS_POINTS + damage_bonus, 4)
@@ -161,6 +164,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	if id.is_empty():
 		return Attempt.NO_TARGET
 	var aim := _geometry.circle_center(id, 0)
+	if _weapon.delivery == StarterWeapon.Delivery.ARROW and _rewards != null:
+		aim = Sharpsight.aim(start, aim, id, candidates, _weapon.travel_per_tick, _weapon.reach,
+			_rewards.rank(Sharpsight.ID))
 	var magical := _weapon.delivery in [StarterWeapon.Delivery.SIGIL, StarterWeapon.Delivery.BEAM]
 	var action := _action(source, tick, 0, _weapon.id, _weapon.damage, _weapon.cooldown_ticks,
 		CombatAction.Damage.MAGICAL if magical else CombatAction.Damage.PHYSICAL)
