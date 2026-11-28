@@ -814,6 +814,34 @@ func test_hit_at_expiry_drains_before_expiration_and_idle_advance_cannot_skip_it
 	assert_eq(_count(kernel.actor_snapshot(&"target").hp.amount), 10)
 
 
+func test_idle_barrier_expiry_preserves_actor_and_layer_order_in_mixed_group() -> void:
+	var kernel := CombatKernel.new()
+	for id: StringName in [&"zeta", &"unshielded", &"alpha"]:
+		var actor := _actor(id, 10)
+		if id != &"unshielded":
+			var first := _barrier(&"outer", 2, 1)
+			var second := _barrier(&"inner", 3, 1)
+			first.expires = CombatInstant.at_tick(2)
+			second.expires = first.expires
+			actor.barriers = [first, _barrier(&"persistent", 4, 1), second]
+		assert_true(kernel.add_actor(actor))
+	assert_true(kernel.advance_survival(CombatInstant.at_tick(1)).ended_barriers.is_empty())
+	var expiry := kernel.advance_survival(CombatInstant.at_tick(2))
+	assert_eq(expiry.result, CombatKernel.Result.CLOSED)
+	var ended: Array[Array] = []
+	for barrier: CombatKernel.EndedBarrier in expiry.ended_barriers:
+		ended.append([barrier.target, barrier.id, _count(barrier.remaining)])
+		assert_eq(barrier.reason, CombatKernel.BarrierEnd.EXPIRED)
+	assert_eq(ended, [[&"alpha", &"outer", 2], [&"alpha", &"inner", 3],
+		[&"zeta", &"outer", 2], [&"zeta", &"inner", 3]])
+	for id: StringName in [&"alpha", &"zeta"]:
+		var layers := kernel.actor_snapshot(id).barriers
+		assert_eq(layers.size(), 1)
+		if layers.size() == 1:
+			assert_eq(layers[0].id, &"persistent")
+	assert_true(kernel.advance_survival(CombatInstant.at_tick(3)).ended_barriers.is_empty())
+
+
 func test_barrier_accumulation_is_capped_and_clamping_and_decay_have_no_hit() -> void:
 	var kernel := CombatKernel.new()
 	assert_true(kernel.add_actor(_actor(&"source", 10)))

@@ -1468,7 +1468,10 @@ func _retire_combat_work() -> void:
 
 
 static func _expire_barriers(group: Group, at_deadline: bool) -> bool:
-	var ids := group.actors.keys()
+	var ids: Array[StringName] = []
+	for id: StringName in group.actors:
+		if not group.actors[id].barriers.is_empty():
+			ids.append(id)
 	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	for id: StringName in ids:
 		var actor := group.actors[id]
