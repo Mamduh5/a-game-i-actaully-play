@@ -1,6 +1,25 @@
 # C24 · World objects, hazards and terrain interactions — Independent Checkpoint Review
 
-## C24-F1 correction awaiting independent re-review
+<a id="c24-f1-correction-awaiting-independent-re-review"></a>
+
+## C24-F1 correction and integration evidence
+
+### R11 integration candidate
+
+**REVIEW REQUIRED** on `work/c24-r11-integration` at `fffacbb3b08e48b9ab41a1cf0b0129e64a30964c`. Reviewer Antigravity/Gemini. The exact parents are `dev` `68800f8577fb032f5c99a8378475d296e5672913` and the R10-approved branch handoff `b424c90ca61e49665646ca190b7c5fe3c1223353`. From the first parent, verify the C24 objects and the one `RealmGeometry.displace_body()` resolution. The resolved geometry blob is `ca0c56d402f7def67d31ad1dabca03c5096db7fd`. Production source, addons, project settings and export settings match the detached tested tree `5b19d5429abab6967577d8ef5dde670a61e499b4`.
+
+Exact cold import and **435/435 GUT with 19,501 assertions** passed, including the corrected mirrored oblique Pillar case, compound Glacial Impact and existing route invariants. The 265-file Windows Player exclusion audit and isolated boot passed. The headless `Pillar impact`, `Pillar route` and `Glacial solid` Dev receipts match the detached tree's results. The prior detached run also verified the corresponding rendered Pillar arms and the dense full-step trace.
+
+Reproduce from an exact archive of the candidate branch with the pinned toolchain. Use the procedure in the detached composition section below, then challenge simultaneous tied member normals and a mixed wall and creature contact. Confirm that C24 retains the required mover slots and RP09 uses one strongest qualifying normal. Integrate the reviewed code onto the intended `dev` revision and retest the merge with any newer records. W05 movable-object integration depends on that step. C25/C26 still await the remaining C24 consumers and package acceptance. [R10 correction approval](#independent-r10-c24-f1-re-review-c97c95c)
+
+| File under `.qa-evidence/C24/r11-integration/` | SHA-256 |
+|---|---|
+| `gut.xml` | `bc4459da8d236aa4eadf084015b480a9b1004b0d6067ba48c1c67a44ee39a6fb` |
+| `player-manifest.txt` | `baea7ad4b2d7b9d24b5394e858ab3c1c97883ed8f3ffff363ce0be76af38af1e` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `pillar-impact/receipt.json` | `1855943f6ff8c2ea87932503d7a65b029dc79aedd324636ee4457506837d1b93` |
+| `pillar-route/receipt.json` | `74ed39658e3f81a2bd14aaffa8acf9513f67f6e9bebf5f045df45e8b3ce6692c` |
+| `glacial/receipt.json` | `2fe7b9b3f389cbe87705f5eca5f97c49b12a40c49dec80c2536f7522b0190184` |
 
 ### Detached composition with Glacial Impact and Vital Exchange
 
