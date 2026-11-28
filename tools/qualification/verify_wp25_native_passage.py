@@ -20,7 +20,7 @@ def passage_facts(path, marker="WP25_NATIVE "):
     raise RuntimeError(f"Missing {marker.strip()} receipt in {path.name}")
 
 
-def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm):
+def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
     offered, ready = host / "offered", host / "ready"
@@ -29,7 +29,7 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
     children = []
     try:
         host_env, guest_env = (dict(peer_env(role / "run"), AGIP_WP06_BIND="127.0.0.1") for role in (host, guest))
-        if world:
+        if world or rescue:
             for role, environment in (("host", host_env), ("guest", guest_env)):
                 captures = evidence / f"{role}-scope"
                 captures.mkdir()
@@ -44,13 +44,16 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
         visitor = launch([exe], guest_log, guest_env, "guest", port, guest, fingerprint,
                          guest / "guest.key", copied, "-", "paired", rendered=rendered)
         children.append(visitor)
-        exits = [child.wait(timeout=32 if walk_return else 10) for child in children]
+        exits = [child.wait(timeout=32 if walk_return or rescue else 10) for child in children]
     finally:
         for child in children:
             stop(child)
     host_facts, guest_facts = map(passage_facts, (host_log, guest_log))
     host_session, guest_session = map(receipt, (host_log, guest_log))
-    if gateway:
+    if rescue:
+        expected_host = {}
+        expected_guest = {}
+    elif gateway:
         expected_host = {"arena_movement_ack": 2, "body_wait_preserved": True, "gated_before_rebaseline": True,
                          "generation": 1, "settled": 17, "stale_refused": True}
         expected_guest = {"arena_epoch": 3, "arena_movement_ack": 2, "arrival_tick": 90000,
@@ -101,6 +104,23 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
                             and host_return["resident_retained"] and host_return["later_resident"]
                             and hashlib.sha256(trace.read_bytes()).hexdigest() == host_return["world_digest"]
                             and (not rendered or (evidence / "guest-scope" / "overworld-return.png").is_file()))
+    if rescue:
+        host_rescue, guest_rescue = (passage_facts(path, "WP18_RESCUE ") for path in (host_log, guest_log))
+        result["rescue"] = {"host": host_rescue, "guest": guest_rescue}
+        result["passed"] = (
+            passed and host_rescue.get("split") and guest_rescue.get("hidden_while_split")
+            and host_rescue.get("far_refused") and host_rescue.get("same_pose")
+            and host_rescue.get("lethal_source") == "rescue-guardian"
+            and host_rescue.get("initial_gap", 0) > 32 and host_rescue.get("approach_gap") == 20
+            and host_rescue.get("life") == 2 and host_rescue.get("hp") == guest_rescue.get("hp") == 6
+            and host_rescue.get("body") == guest_rescue.get("body")
+            and host_rescue.get("channel_tick") == guest_rescue.get("channel_tick")
+            and host_rescue.get("revived_tick") == guest_rescue.get("revived_tick")
+            and host_rescue["ready_tick"] == host_rescue["death_tick"] + 300
+            and guest_rescue["arrived_tick"] == host_rescue["ready_tick"] + 1
+            and host_rescue["revived_tick"] == host_rescue["channel_tick"] + 119
+            and (not rendered or all((evidence / "guest-scope" / image).is_file() for image in ("downed.png", "revived.png")))
+        )
     return result
 
 
@@ -112,11 +132,12 @@ def main():
     target.add_argument("--gateway", action="store_true")
     target.add_argument("--world", action="store_true")
     target.add_argument("--walk-return", action="store_true")
+    target.add_argument("--rescue", action="store_true")
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond", "hall_of_echoes", "inverted_archive"), default="silent_garden")
     options = parser.parse_args()
-    if options.rendered and not (options.world or options.walk_return):
-        parser.error("--rendered requires --world or --walk-return")
+    if options.rendered and not (options.world or options.walk_return or options.rescue):
+        parser.error("--rendered requires --world, --walk-return or --rescue")
     if options.realm != "silent_garden" and not options.walk_return:
         parser.error("--realm requires --walk-return")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
@@ -128,7 +149,7 @@ def main():
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
         fingerprint = enroll(exe, secrets, evidence)
         result = run_peers(exe, evidence, secrets, fingerprint, options.gateway, options.world or options.walk_return,
-                           options.rendered, options.walk_return, options.realm)
+                           options.rendered, options.walk_return, options.realm, options.rescue)
     body = json.dumps(result, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
     print(body)
