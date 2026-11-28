@@ -2,6 +2,27 @@
 
 ## C24-F1 correction awaiting independent re-review
 
+### Detached composition with Glacial Impact and Vital Exchange
+
+Codex ran `git merge-tree --write-tree 907111684724316205a68fe6b7200b6565574ea7 c97c95c833574b2df351a9f0370f8a2ce5abbb16`. The result had one conflict in the shared `RealmGeometry.displace_body()` tied-contact loop. The detached resolution retains every tied mover slot for C24. Glacial Impact uses that slot to read the original member center and selects the strongest normal approach before adopting the draft. The resolution changed only `src/spatial/realm_geometry.gd` relative to the preliminary merge tree. Resolved tree `5b19d5429abab6967577d8ef5dde670a61e499b4`, geometry blob `ca0c56d402f7def67d31ad1dabca03c5096db7fd`.
+
+The pinned cold archive passed **435/435 GUT with 19,501 assertions**, the 265-file Windows Player pack audit and isolated boot. The native Pillar impact and route arms matched between headless and 960×540 runs. Mover slot 2 produced one 48-HP debit credited to the host, with zero resting impacts. The route arm clipped movement and retained the exit across reopen. The Glacial solid and half-resisted receipts matched their original RP09 candidate. The 54-body, 120-tick WP18 dense fixture reproduced the approved full-step trace. The run supplies a compatibility result. Dense capacity and NF-04 remain open.
+
+Reproduce by archiving the resolved tree. To recreate it, set a disposable `GIT_INDEX_FILE`, read preliminary tree `cf90424cc7901f4e025023e2fc67b2499f8c79b2` with `git read-tree`, use `git apply --cached` with the retained `resolution.patch`, then run `git write-tree`. The replay reproduced the exact resolved tree. Use pinned import and GUT, the normal Player export, and disposable Windows Dev entries for `c24_pillar_probe.tscn` (`impact`, `route`), `c07_glacial_probe.tscn` (`solid`, `half`) and `wp18_world_probe.tscn` (`dense`). Run each with `--headless --fixed-fps 60 -- <arm> <directory>` and repeat the Pillar arms rendered at 960×540. Antigravity/Gemini still owns C24-F1 at `c97c95c` and RP09 at `1ef8dd6`. Both branches retain their exact review commits. Repeat the resolution and checks against the intended integration revision after approval. [RP09 handoff](C07.md#glacial-impact-review-handoff)
+
+| File under `.qa-evidence/C24/composition-9071116-c97c95c/` | SHA-256 |
+|---|---|
+| `merge-tree.log` | `55a360d26edcdddf78862f7ba119cdc503b5d4deaff59aec138324c076be3695` |
+| `resolution.patch` | `44b65b004d283b3795cb47065a9279c21e408e443cc8ac61c392187949f3abd6` |
+| `gut.xml` | `734b336f100afbe10efd40460da72a83a9316f969ce39a31c97cdf7e89a9067b` |
+| `player-manifest.txt` | `baea7ad4b2d7b9d24b5394e858ab3c1c97883ed8f3ffff363ce0be76af38af1e` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `pillar-impact-headless/receipt.json`, `pillar-impact-rendered/receipt.json` | `1855943f6ff8c2ea87932503d7a65b029dc79aedd324636ee4457506837d1b93` |
+| `pillar-route-headless/receipt.json`, `pillar-route-rendered/receipt.json` | `74ed39658e3f81a2bd14aaffa8acf9513f67f6e9bebf5f045df45e8b3ce6692c` |
+| `glacial-solid-headless/receipt.json` | `2fe7b9b3f389cbe87705f5eca5f97c49b12a40c49dec80c2536f7522b0190184` |
+| `glacial-half-headless/receipt.json` | `ca5bab5ae050195db4235767d041c21b284022d71c2ff345a2cacc57124068b9` |
+| `world-dense-headless/trace.json` | `c862244bf06de589712aa71df3a93c89a85e0b933206c853c13cb7668cb23cce` |
+
 `git merge-tree --write-tree 36d77fde4a31a54983bf95c3f1e96e16dbb765c7 c97c95c` produced tree `0d04e0a64c32e1aad3c75b0266633653945f6f7b` with Bloodfire and Flashfire. Pinned cold import, **428/428 GUT with 18,698 assertions**, the 263-file Player pack audit and isolated boot passed. The pack includes the main scene and world-object code and excludes the development payload. The independent C24 review assignment remains `c97c95c`. [Bloodfire handoff](C07.md#bloodfire-review-handoff)
 
 | File under `.qa-evidence/C24/composition-36d77fd-c97c95c/` | SHA-256 |
