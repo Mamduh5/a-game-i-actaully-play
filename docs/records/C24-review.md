@@ -126,3 +126,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `a96f8ff3e45a148d160a1d57e7e872678525f795ae0e22700481aecddb35f57d` |
 | `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with the Profile Codex
+
+`git merge-tree --write-tree bb7271373d9f03e4ebfc04847bd4151d2298ae63 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced the conflict-free tree `a896d190c64258c4e22e6163d9c99288faa1b1f0`. Pinned cold import, **408/408 GUT with 17,725 assertions**, and the 255-file Windows Player audit and boot passed. The pack audit requires both the Codex scene and world object definitions. This composition includes the WP18 barrier scan. The independent C24 assignment still targets the isolated Fallen Pillar. [Codex handoff](WP21.md#profile-codex-review-handoff)
+
+| File under `.qa-evidence/C24/composition-bb72713-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `b49c47ad5bc8dca0110c6b7e9cb1780d8099928a27dae5af458423c90f56c535` |
+| `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
