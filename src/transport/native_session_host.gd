@@ -94,6 +94,11 @@ func send(connection: int, kind: NativeSessionFrame.Kind, sequence: int, bytes: 
 	return _link.send(_peers.get(connection), kind, _generation, sequence, bytes)
 
 
+## The application associates this proven public identity with its local pairing.
+func authenticated_public_key(connection: int) -> CryptoKey:
+	return _driver.authenticated_public_key(connection)
+
+
 func _attach(peer: ENetPacketPeer, now: int) -> bool:
 	if _closing or _next_connection == MAX_CONNECTION_ID or now > MAX_CONNECTION_ID - _admission_timeout:
 		_link.request_peer_close(peer)

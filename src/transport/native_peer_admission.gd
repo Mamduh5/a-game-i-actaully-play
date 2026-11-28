@@ -72,6 +72,11 @@ func controlled_seat(connection: int) -> int:
 	return peer.seat if peer != null and peer.ready and _authority.owns(connection, _generation, peer.seat) else 0
 
 
+func authenticated_public_key(connection: int) -> CryptoKey:
+	var seat := controlled_seat(connection)
+	return _authority.controller_public_key(connection, _generation, seat) if seat > 0 else null
+
+
 func receive(connection: int, frame: NativeSessionFrame, now: int) -> Action:
 	var peer: Peer = _peers.get(connection)
 	if peer == null or frame == null or now < 0 or frame.generation != _generation:

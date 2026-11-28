@@ -56,7 +56,9 @@ func offer(seat_id: int, guest: CryptoKey, now: int, expires_at: int) -> PackedB
 	if credential.size() != NativeJoinChallenge.DIGEST_SIZE:
 		return PackedByteArray()
 	var invitation := Offer.new()
-	invitation.guest = guest
+	invitation.guest = _copy_public_key(guest)
+	if invitation.guest == null:
+		return PackedByteArray()
 	invitation.credential_hash = _hash(credential)
 	invitation.expires_at = expires_at
 	_offers[seat_id] = invitation
@@ -147,6 +149,15 @@ func drop_connection(connection: int) -> void:
 func owns(connection: int, generation: int, seat_id: int) -> bool:
 	var seat: Seat = _seats.get(seat_id)
 	return connection > 0 and generation == _generation and seat != null and seat.controller == connection
+
+
+func controller_public_key(connection: int, generation: int, seat_id: int) -> CryptoKey:
+	return _copy_public_key(_seats[seat_id].guest) if owns(connection, generation, seat_id) else null
+
+
+static func _copy_public_key(key: CryptoKey) -> CryptoKey:
+	var result := CryptoKey.new()
+	return result if result.load_from_string(key.save_to_string(true), true) == OK else null
 
 
 func _eligible_key(attempt: Attempt, now: int) -> CryptoKey:

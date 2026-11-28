@@ -55,10 +55,13 @@ func _keygen(_role_name: String, output: String) -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-func _retain_original() -> bool:
-	var remote := CryptoKey.new()
-	if remote.load(OS.get_environment("AGIP_WP23_ORIGINAL_PEER"), true) != OK:
-		return false
+func _retain_original(remote: CryptoKey = null) -> bool:
+	if remote == null:
+		if _role == "host":
+			return false
+		remote = CryptoKey.new()
+		if remote.load(OS.get_environment("AGIP_WP23_ORIGINAL_PEER"), true) != OK:
+			return false
 	var binding := ProfileGrant.Binding.new()
 	binding.run = Original
 	binding.rules = "V42.6/R1"
@@ -141,7 +144,7 @@ func _host_command(command: NativeSessionHost.Command) -> bool:
 	if not _reverse:
 		if _sent != 0 or command.frame.kind != RELIABLE or command.frame.payload != PackedByteArray(Start):
 			return false
-		if not _retain_original() or not _issue():
+		if not _retain_original(_session.authenticated_public_key(command.connection)) or not _issue():
 			return false
 		var deliveries := _deliveries()
 		_sent += 1
