@@ -68,6 +68,11 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var bleed_capacity: int = 3
 @export var bleed_duration: int = 180
 @export var bleed_period: int = 60
+@export var burn_damage: int = 4
+@export var burn_period: int = 60
+@export var burn_duration: int = 180
+@export var burn_growth_basis_points_per_tick: int = 125
+@export var burn_cap_basis_points: int = 20000
 @export var rupture_per_stack: int = 6
 @export var wake_radius: float = 5.0
 @export var wake_period: int = 15
@@ -98,6 +103,8 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or not is_finite(force_distance) or force_distance <= 0.0
 			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0
 			or bleed_damage <= 0 or bleed_capacity <= 0 or bleed_period <= 0 or bleed_duration < bleed_period or rupture_per_stack <= 0
+			or burn_damage <= 0 or burn_period <= 0 or burn_duration < burn_period
+			or burn_growth_basis_points_per_tick < 0 or burn_cap_basis_points < RunPreparation.BASIS_POINTS
 			or not is_finite(wake_radius) or wake_radius <= 0 or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0
 			or resonance_cap <= 0 or harvest_per_kill <= 0 or harvest_cap < harvest_per_kill
 			or not is_finite(siphon_radius) or siphon_radius <= 0.0 or siphon_damage <= 0
@@ -130,6 +137,19 @@ func bleed_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatB
 	application.capacity = bleed_capacity
 	application.duration = bleed_duration
 	application.period = bleed_period
+	return application
+
+
+func burn_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatBurn.Application:
+	var application := CombatBurn.Application.new()
+	application.offense = CombatAction.Component.new()
+	application.offense.kind = CombatAction.Damage.MAGICAL
+	application.offense.base = Quantity.from_count(burn_damage)
+	application.offense.categories = bonuses
+	application.duration = burn_duration
+	application.period = burn_period
+	application.growth = Quantity.from_count(burn_growth_basis_points_per_tick, 4)
+	application.cap = Quantity.from_count(burn_cap_basis_points, 4)
 	return application
 
 

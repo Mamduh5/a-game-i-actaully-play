@@ -701,6 +701,8 @@ Eligible hits add directional knockback according to actual attack geometry. Swo
 
 Burn does not inherently spread, create fields or grant Flame damage to every primary hit. **Discovery - Heart of the Furnace:** restore an optional furnace/conduit mechanism in the Ancient Foundry and reveal its inscription, using starter-accessible means; then permanent-currency purchase or explicit direct exception.
 
+**C07 provisional Burn under OWNER-T04, O12–O13 and PR10.** An equipped Flame Rune applies Burn after a compatible main-weapon hit removes hostile HP or is absorbed by a hostile barrier and the target survives. The first application snapshots four base magical damage with the weapon's applicable offense categories. Tick every 60 logical ticks through a 180-tick duration. Intensity starts at one, gains 0.0125 per elapsed active tick and caps at two. Refresh extends the remaining duration to at least 180 ticks while retaining the snapshot and phase. Time Fracture advances the affected owned cadence and expiry together. Intensity still uses elapsed active time. Adjust the potency, timing, growth and cap in the starter combat rules after owner playtesting. [C07 record](records/C07.md)
+
 ### R05. Frost - unlockable
 
 **Chill / Persistent Chill:** Apply its defined movement suppression immediately; reapplication refreshes duration without stacking strength. No innate damage, freeze, attack interruption, outgoing-damage reduction, projectile slowdown or knockback-distance reduction. Slow resistance and positive minimum voluntary speed apply. Committed dashes follow explicit compatibility.

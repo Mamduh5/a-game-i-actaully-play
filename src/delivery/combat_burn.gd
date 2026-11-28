@@ -3,15 +3,42 @@ extends RefCounted
 ## One owner's continuous Burn on one target life. Potency and tick phase
 ## persist across ordinary refresh. Only a stronger transfer can replace it.
 
+const FAMILY := &"R04.burn"
+
+class Application:
+	var offense: CombatAction.Component
+	var duration: int
+	var period: int
+	var growth: Quantity
+	var cap: Quantity
+
+	func is_valid() -> bool:
+		return (offense != null and offense.is_valid() and offense.kind == CombatAction.Damage.MAGICAL
+			and offense.base.sign_value > 0 and offense.penetration.sign_value == 0 and period > 0 and duration >= period
+			and growth != null and growth.sign_value >= 0 and cap != null and cap.compare(Quantity.from_count(1)) >= 0)
+
+	func copy() -> Application:
+		var result := Application.new()
+		result.offense = offense.copy()
+		result.duration = duration
+		result.period = period
+		result.growth = growth
+		result.cap = cap
+		return result
+
 class Tick:
 	var _burn: CombatBurn
 	var _revision: int
 	var due: CombatDeliverySchedule.Due
 	var unmitigated: Quantity
 	var origin: CombatOrigin
+	var source: StringName
+	var source_life: int
 
 var _target: StringName
 var _life: int
+var _source: StringName
+var _source_life: int
 var _origin: CombatOrigin
 var _clock: CombatDeliverySchedule
 var _ignition: CombatInstant
@@ -36,11 +63,43 @@ static func ignite(hit: CombatKernel.Hit, now: CombatInstant, potency: Quantity,
 	result._ignition = now
 	result._target = hit.target
 	result._life = hit.target_life
+	result._source = hit.source
+	result._source_life = hit.source_life
 	result._origin = hit.origin.copy()
 	result._potency = potency
 	result._growth = intensity_per_tick
 	result._maximum = maximum_intensity
 	return result
+
+
+func copy() -> CombatBurn:
+	var result := CombatBurn.new()
+	result._target = _target
+	result._life = _life
+	result._source = _source
+	result._source_life = _source_life
+	result._origin = _origin.copy()
+	result._clock = _clock.copy()
+	result._ignition = _ignition
+	result._potency = _potency
+	result._potency_intensity = _potency_intensity
+	result._growth = _growth
+	result._maximum = _maximum
+	result._revision = _revision
+	return result
+
+
+func deadline() -> CombatInstant:
+	var next := _clock.next_event()
+	return next.instant if next != null else null
+
+
+func target_life() -> int:
+	return _life
+
+
+func compress(tick: int) -> void:
+	_clock.compress_step(tick)
 
 
 func active_for(owner: CombatOrigin, at: CombatInstant) -> bool:
@@ -79,6 +138,8 @@ func due_through(through: CombatInstant) -> Tick:
 	result._revision = _revision
 	result.due = event
 	result.origin = _origin.copy()
+	result.source = _source
+	result.source_life = _source_life
 	if event.kind == CombatDeliverySchedule.Kind.TICK:
 		result.unmitigated = _tick_amount(_intensity_at(event.instant))
 		if result.unmitigated == null:

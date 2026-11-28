@@ -52,6 +52,11 @@ func _draw() -> void:
 			StarterCombatRules.CLOSE_CALL: draw_arc(center, cue.reach, 0.0, TAU, 48, SIPHON, 2.0, true)
 			StarterCombatRules.SINGULARITY: _circle(center, cue.reach, Color("#d8a4ee"), _tick >= cue.impact)
 			StarterCombatRules.CRIMSON_OFFERING: draw_arc(center, cue.reach, 0.0, TAU, 48, Color("#ef8d99"), 2.0, true)
+			CombatBurn.FAMILY:
+				var ink := Color("#ffac71")
+				for index: int in 3:
+					var ember := center + Vector2((index - 1) * 5.0, -cue.reach - 18.0 - 3.0 * int(index == 1))
+					draw_line(ember + Vector2(-1.0, 2.0), ember + Vector2(1.0, -3.0), ink, 2.0, true)
 			&"RP02.blood_wake":
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var ink := Color("#e78491")

@@ -7,6 +7,23 @@ class BonusCategory:
 	var values: Array[Quantity] = []
 
 
+static func amplified_damage(base: Quantity, categories: Array[BonusCategory]) -> Quantity:
+	if base == null or categories.is_empty():
+		return base
+	var one := Quantity.from_count(1)
+	var offense := base
+	for category: BonusCategory in categories:
+		var multiplier := one
+		for bonus: Quantity in category.values:
+			multiplier = multiplier.add(bonus)
+			if multiplier == null:
+				return null
+		offense = offense.multiply(multiplier)
+		if offense == null:
+			return null
+	return offense
+
+
 static func damage_component(base_with_flat_terms: Quantity, categories: Array[BonusCategory],
 		defense: Quantity, reduction: Quantity, penetration: Quantity, mitigation_constant: Quantity,
 		vulnerability: Quantity, immune: bool) -> QuantityFraction:
@@ -17,16 +34,9 @@ static func damage_component(base_with_flat_terms: Quantity, categories: Array[B
 	if (base_with_flat_terms == null or defense == null or reduction == null or penetration == null
 			or vulnerability == null or mitigation_constant == null or mitigation_constant.sign_value <= 0):
 		return null
-	var offense := base_with_flat_terms
-	for category: BonusCategory in categories:
-		var multiplier := one
-		for bonus: Quantity in category.values:
-			multiplier = multiplier.add(bonus)
-			if multiplier == null:
-				return null
-		offense = offense.multiply(multiplier)
-		if offense == null:
-			return null
+	var offense := amplified_damage(base_with_flat_terms, categories)
+	if offense == null:
+		return null
 	var reduction_factor := one.subtract(reduction)
 	var penetration_factor := one.subtract(penetration)
 	if reduction_factor == null or penetration_factor == null:

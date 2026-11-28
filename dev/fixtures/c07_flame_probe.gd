@@ -1,0 +1,150 @@
+extends Node2D
+## Compare the same native Sword delivery with and without Flame equipped.
+
+const SEAT := &"player"
+const TARGET := &"target"
+const RUN := &"c07-flame"
+const REALM := WorldTopology.OVERWORLD
+const SEED := 3207
+const SAMPLES := [1, 61, 121, 181, 191]
+
+var _encounter: StarterEncounter
+var _replica := GuestReplica.new()
+var _display := StarterEncounterView.new()
+var _equipped: bool
+var _capture: String
+var _captured := true
+var _strikes: Array[int] = []
+var _burn_ticks: Array[int] = []
+var _observations: Array[Array] = []
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 2 or args[0] not in ["flame", "plain"] or not DirAccess.dir_exists_absolute(args[1]):
+		_finish(false)
+		return
+	_equipped = args[0] == "flame"
+	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
+	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
+	if floor == null or not _assemble(floor):
+		_finish(false)
+		return
+	_display.position = Vector2(320, 112)
+	_display.scale = Vector2(2, 2)
+	add_child(_display)
+	_display.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
+	var title := Label.new()
+	title.position = Vector2(320, 38)
+	title.add_theme_font_size_override("font_size", 30)
+	title.text = "Sword with Flame" if _equipped else "Sword with empty rune slots"
+	add_child(title)
+
+
+func _assemble(floor: WorldExploration) -> bool:
+	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
+	var catalog := roster.compile()
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var build := StarterEncounter.Build.new()
+	var rune: StringName = &"R04" if _equipped else &""
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, &""], slots, {&"R04": true})
+	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
+	build.start = RealmSweep.Point.new(62, 128)
+	build.maximum_hp = Quantity.from_count(100)
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.SOLO
+	setup.run_id = RUN
+	setup.authority_id = SEAT
+	setup.epoch = 1
+	setup.seed = SEED
+	setup.rules_revision = &"V42.6/R1"
+	setup.catalog_revision = catalog.revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {SEAT: REALM}
+	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	var target := WorldEnemy.Rules.new()
+	target.faction = &"fixture"
+	target.family = &"fixture/target"
+	target.hp = Quantity.from_count(100)
+	target.damage = Quantity.from_count(1)
+	target.radius = 8.0
+	target.sight = 10.0
+	target.attack_range = 10.0
+	target.attack_radius = 8.0
+	target.windup_ticks = 1
+	target.recovery_ticks = 1
+	return _encounter != null and _encounter.place_enemy(TARGET, target, RealmSweep.Point.new(120, 128))
+
+
+func _physics_process(_delta: float) -> void:
+	var tick := _encounter.next_tick()
+	if tick == 2:
+		var move := PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 215)
+		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, move.action, move)
+		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
+			_finish(false)
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false)
+		return
+	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
+		if outcome.get("target") == TARGET and outcome.get("damage") and outcome.get("owner") == SEAT:
+			if outcome.get("family") == &"W01":
+				_strikes.append(outcome.at)
+			elif outcome.get("family") == CombatBurn.FAMILY:
+				_burn_ticks.append(outcome.at)
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false)
+		return
+	_display.display(view)
+	if tick in SAMPLES and not _observe(tick, view):
+		_finish(false)
+		return
+	if tick == 192:
+		var expected := [61, 121, 181] if _equipped else []
+		_finish(_captured and _strikes == [1] and _burn_ticks == expected
+			and _encounter.movement_acknowledgement(SEAT) == 1 and view.player.at.y >= 210
+			and _encounter._kernel.next_due() == null)
+
+
+func _read_view(tick: int) -> StarterEncounter.View:
+	var state := _encounter.movement_state(SEAT, 1, tick)
+	if tick == 1 and not _replica.install_scope(REALM, state):
+		return null
+	var body := RecipientView.pack_encounter(_encounter.view_for(SEAT), state, REALM, _encounter.party_statuses(), null)
+	var kind := ReplicationMessage.Kind.VIEW_STATE
+	var lane := ReplicationMessage.transport_kind(kind)
+	var packet := NativeSessionFrame.pack(lane, 1, tick, ReplicationMessage.pack(kind, body))
+	if _replica.receive_frame(NativeSessionFrame.read(packet, NativeSessionFrame.channel(lane))) != GuestReplica.Acceptance.APPLIED:
+		return null
+	return _replica.encounter_view(SEAT, tick)
+
+
+func _observe(tick: int, view: StarterEncounter.View) -> bool:
+	if view.others.size() != 1 or view.others[0].id != TARGET:
+		return false
+	var target := view.others[0]
+	var hp: int = target.hp.native_at_scale(0)
+	var burning := false
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == CombatBurn.FAMILY and is_equal_approx(cue.position.x, target.at.x) and is_equal_approx(cue.position.y, target.at.y):
+			burning = true
+	_observations.append([tick, hp, burning])
+	if not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
+	var expected_hp := {61: 73, 121: 65, 181: 57, 191: 57}
+	return hp == (expected_hp.get(tick, 80) if _equipped else 80) and burning == (_equipped and tick in [61, 121, 181])
+
+
+func _save(tick: int) -> void:
+	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("flame-%d.png" % tick)) == OK and _captured
+
+
+func _finish(passed: bool) -> void:
+	set_physics_process(false)
+	print("C07_FLAME ", JSON.stringify({"passed": passed, "equipped": _equipped, "strikes": _strikes,
+		"burn_ticks": _burn_ticks, "observations": _observations}))
+	get_tree().quit(0 if passed else 1)

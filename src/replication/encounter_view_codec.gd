@@ -9,7 +9,7 @@ const POINT_FIELDS := [&"mines", &"darts", &"lances", &"familiars"]
 const CUES := [&"W01", &"W02", &"W03", &"W04", &"W06", &"W07", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
 	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
-	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay"]
+	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY]
 const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay"]
 

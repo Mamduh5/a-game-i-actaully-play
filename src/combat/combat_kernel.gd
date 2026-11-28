@@ -205,6 +205,7 @@ class Group:
 	var echoes: Array[Echo] = []
 	var wakes: Array[Wake] = []
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
+	var burns: Dictionary[StringName, Dictionary] = {}
 	var root: CombatRootQueue.Wave
 	var pending: Array[Impact] = []
 	var actors: Dictionary[StringName, CombatantState]
@@ -253,6 +254,7 @@ var _wakes: Array[Wake] = []
 var _echoes: Array[Echo] = []
 var _actors: Dictionary[StringName, CombatantState] = {}
 var _bleeds: Dictionary[StringName, CombatBleedLedger] = {}
+var _burns: Dictionary[StringName, Dictionary] = {}
 var _actions: Dictionary[String, Commitment] = {}
 var _hp_activations: Dictionary[String, Commitment] = {}
 var _latest_activation: Dictionary[String, int] = {}
@@ -453,9 +455,12 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 		if _actors.get(id) != transfer._players[id]:
 			return false
 	var carried: Dictionary[StringName, CombatBleedLedger] = {}
+	var carried_burns: Dictionary[StringName, Dictionary] = {}
 	for id: StringName in transfer._players:
 		if _bleeds.has(id):
 			carried[id] = _bleeds[id]
+		if _burns.has(id):
+			carried_burns[id] = _burns[id]
 	for source: RealmGeometry in transfer._departures:
 		source.adopt(transfer._departures[source])
 	_arena = transfer._arena
@@ -471,6 +476,7 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 	_blocker_masks = {_arena.realm_id: transfer._blockers}
 	_retire_combat_work()
 	_bleeds = carried
+	_burns = carried_burns
 	return true
 
 
@@ -786,7 +792,7 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 
 
 func pending_count() -> int:
-	return _queue.pending_count() + _bleeds.size() + _wakes.size() + _echoes.size()
+	return _queue.pending_count() + _bleeds.size() + _burns.size() + _wakes.size() + _echoes.size()
 
 
 ## The fixed-step owner can drain older sub-tick impacts before it admits
@@ -800,7 +806,8 @@ func next_due() -> CombatInstant:
 
 func _next_wave() -> CombatRootQueue.Wave:
 	var roots := _queue.earliest_wave()
-	if (_bleeds.is_empty() and _wakes.is_empty() and _echoes.is_empty()) or (roots == null and _queue.pending_count() > 0):
+	if ((_bleeds.is_empty() and _burns.is_empty() and _wakes.is_empty() and _echoes.is_empty())
+			or (roots == null and _queue.pending_count() > 0)):
 		return roots
 	var times: Array[CombatInstant] = []
 	for echo: Echo in _echoes:
@@ -809,6 +816,9 @@ func _next_wave() -> CombatRootQueue.Wave:
 		times.append(roots.due)
 	for ledger: CombatBleedLedger in _bleeds.values():
 		times.append_array(ledger.deadlines())
+	for owners: Dictionary in _burns.values():
+		for burn: CombatBurn in owners.values():
+			times.append(burn.deadline())
 	for wake: Wake in _wakes:
 		var next := wake.cadence.next_event()
 		times.append(next.instant if next != null else null)
@@ -895,6 +905,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 	_group.receipt.due = wave.due
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
+	for id: StringName in _burns:
+		var owners: Dictionary[String, CombatBurn] = {}
+		for owner: String in _burns[id]:
+			owners[owner] = _burns[id][owner].copy()
+		_group.burns[id] = owners
 	for wake: Wake in _wakes:
 		_group.wakes.append(wake.copy())
 	_group.echoes = _echoes.duplicate()
@@ -932,6 +947,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		_group.pending.append(impact)
 	if not _advance_bleeds(_group, false):
 		return _interrupt(&"bleed_cadence")
+	if not _advance_burns(_group, false):
+		return _interrupt(&"burn_cadence")
 	if not _advance_wakes(_group):
 		return _interrupt(&"wake_geometry_or_cadence")
 	if not _deliver_echoes(_group):
@@ -970,6 +987,58 @@ static func _advance_bleeds(group: Group, expiring: bool) -> bool:
 				return false
 		if ledger.owners().is_empty():
 			group.bleeds.erase(id)
+	return true
+
+
+static func _advance_burns(group: Group, expiring: bool) -> bool:
+	var now := group.receipt.due
+	for id: StringName in group.burns.keys():
+		var target := group.actors[id]
+		if not target.is_alive():
+			group.burns.erase(id)
+			continue
+		var owners := group.burns[id]
+		for owner: String in owners.keys():
+			var burn: CombatBurn = owners[owner]
+			if target.life != burn.target_life():
+				owners.erase(owner)
+				continue
+			var deadline := burn.deadline()
+			if deadline == null:
+				return false
+			match deadline.order_against(now):
+				RealmCircleTime.Order.AFTER: continue
+				RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.UNRESOLVED: return false
+			var due := burn.due_through(now)
+			if due == null:
+				return false
+			var expiry := due.due.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY
+			if expiry != expiring:
+				continue
+			if not burn.settle(due):
+				return false
+			if expiry:
+				owners.erase(owner)
+				continue
+			var impact := Impact.new()
+			impact.action = CombatAction.new()
+			impact.action.source = due.source
+			impact.action.source_life = due.source_life
+			impact.action.origin = due.origin
+			impact.action.family = CombatBurn.FAMILY
+			var component := CombatAction.Component.new()
+			component.kind = CombatAction.Damage.MAGICAL
+			component.base = due.unmitigated
+			impact.action.components = [component]
+			impact.origin = due.origin
+			impact.root_occurrence = due.origin.occurrence_key()
+			impact.target = id
+			impact.target_life = target.life
+			impact.target_visit = target.realm_visit
+			impact.hostile = true
+			group.pending.append(impact)
+		if owners.is_empty():
+			group.burns.erase(id)
 	return true
 
 
@@ -1041,6 +1110,14 @@ func compress_schedules(actor_id: StringName, realm: StringName, tick: int, cent
 		var point := _geometry[realm].circle_center(id, 0)
 		if point != null and (point.x - center.x) ** 2 + (point.y - center.y) ** 2 <= radius ** 2:
 			_bleeds[id].compress_owner(source.provenance, source.owner, tick)
+	var owner := _burn_owner(source.provenance, source.owner)
+	for id: StringName in _burns:
+		var burn: CombatBurn = _burns[id].get(owner)
+		if burn == null or _actors[id].realm != realm:
+			continue
+		var point := _geometry[realm].circle_center(id, 0)
+		if point != null and (point.x - center.x) ** 2 + (point.y - center.y) ** 2 <= radius ** 2:
+			burn.compress(tick)
 	return true
 
 
@@ -1239,6 +1316,8 @@ func _resolve_wave(group: Group) -> StringName:
 	for posting: Posting in postings:
 		if not _schedule_echo(group, posting):
 			return &"echo_schedule"
+		if not _apply_burn(group, posting):
+			return &"burn_application"
 		var application := posting.impact.action.bleed
 		var hit := posting.hit
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
@@ -1263,6 +1342,39 @@ func _resolve_wave(group: Group) -> StringName:
 	return _queue_descendants(group, postings)
 
 
+static func _apply_burn(group: Group, posting: Posting) -> bool:
+	var application := posting.impact.action.burn
+	var hit := posting.hit
+	if application == null or not hit.dealt_hostile_damage() or not group.actors[hit.target].is_alive():
+		return true
+	var now := group.receipt.due
+	var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
+	if not group.burns.has(hit.target):
+		var empty: Dictionary[String, CombatBurn] = {}
+		group.burns[hit.target] = empty
+	var owners := group.burns[hit.target]
+	var prior: CombatBurn = owners.get(owner)
+	if prior != null and prior.target_life() == hit.target_life and prior.active_for(hit.origin, now):
+		return prior.refresh(hit, now, application.duration)
+	var potency := QuantityFormula.amplified_damage(application.offense.base, application.offense.categories)
+	if potency == null or potency.sign_value < 0:
+		return false
+	if potency.sign_value == 0:
+		if owners.is_empty():
+			group.burns.erase(hit.target)
+		return true
+	var burn := CombatBurn.ignite(hit, now, potency, application.duration, application.period,
+		application.growth, application.cap)
+	if burn == null:
+		return false
+	owners[owner] = burn
+	return true
+
+
+static func _burn_owner(provenance: CombatOrigin.Provenance, owner: StringName) -> String:
+	return "%d/%s" % [provenance, owner]
+
+
 func _publish_group() -> WaveResult:
 	var group := _group
 	for realm: StringName in group.revisions:
@@ -1272,12 +1384,15 @@ func _publish_group() -> WaveResult:
 		return _interrupt(&"barrier_time")
 	if not _advance_bleeds(group, true):
 		return _interrupt(&"bleed_expiry")
+	if not _advance_burns(group, true):
+		return _interrupt(&"burn_expiry")
 	if not group.root.origins.is_empty() and not _queue.close(group.root):
 		return _interrupt(&"stale_wave")
 	for realm: StringName in group.geometry:
 		_geometry[realm].adopt(group.geometry[realm])
 	_actors = group.actors
 	_bleeds = group.bleeds
+	_burns = group.burns
 	_wakes = group.wakes
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
@@ -1307,6 +1422,7 @@ func _publish_group() -> WaveResult:
 
 func _retire_combat_work() -> void:
 	_bleeds.clear()
+	_burns.clear()
 	_wakes.clear()
 	_echoes.clear()
 	_queue = CombatRootQueue.new()
@@ -1746,7 +1862,7 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 	if not defending:
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
-				&"R01.bleed", &"RP02.blood_wake", StarterCombatRules.TEMPORAL_ECHO]
+				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.TEMPORAL_ECHO]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()

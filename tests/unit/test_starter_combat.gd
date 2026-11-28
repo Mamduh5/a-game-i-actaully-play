@@ -880,6 +880,143 @@ func test_bleed_keeps_committed_offense_after_owner_death_and_uses_live_defense(
 	assert_eq(arena.hp(&"aim").native_at_scale(0), 148)
 
 
+func test_flame_refresh_keeps_original_potency_and_cadence_and_expiry_resets_intensity() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R04", &"", {&"R04": true}, HERO,
+		{&"automatic_attack_frequency": 2500})
+	assert_false(&"R04" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.RUNE, {}))
+	assert_true(&"R04" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.RUNE, {&"R04": true}))
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	assert_eq(arena.attack(1), Committed)
+	assert_eq(arena.settle(1).size(), 1)
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 480)
+	var increase := QuantityFormula.BonusCategory.new()
+	increase.values = [Quantity.from_count(1)]
+	assert_eq(arena.combat.try_weapon(60, arena.targeting, arena.candidates, [increase]), Committed)
+	assert_eq(arena.settle(60).size(), 1)
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 440)
+	for at: int in [61, 121, 181]:
+		var hits := arena.settle(at)
+		assert_eq(hits.size(), 1)
+		if hits.size() == 1:
+			assert_eq(hits[0].family, CombatBurn.FAMILY)
+			assert_eq(hits[0].components[0].kind, CombatAction.Damage.MAGICAL)
+			assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), 7 if at == 61 else 8)
+			assert_eq(hits[0].origin.committed_at.tick, 1)
+	assert_eq(arena.settle(240).size(), 0)
+	assert_null(arena.kernel.next_due())
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 417)
+	assert_eq(arena.attack(241), Committed)
+	arena.settle(241)
+	assert_eq(arena.settle(301).size(), 1)
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 390)
+
+
+func test_flame_keeps_distinct_owner_clocks_and_never_hits_a_reanimated_life() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R04", &"", {&"R04": true}, &"seat_a")
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	assert_true(arena.add(&"partner", 0, 2, 100, FRIEND))
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"R04", &""], slots, {&"R04": true})
+	var partner := StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+		&"partner", HOSTILE, HOSTILE, BLOCKER)
+	assert_eq(arena.attack(1), Committed)
+	arena.settle(1)
+	assert_eq(partner.try_weapon(11, PlayerTargeting.new(), arena.candidates), Committed)
+	arena.settle(11)
+	assert_true(arena.swing_from(&"aim", HERO, 900, 14))
+	arena.settle(14)
+	assert_false(arena.kernel.actor_snapshot(HERO).is_alive())
+	var defense := CombatantState.Defense.new()
+	defense.vulnerability = Quantity.from_count(2)
+	assert_true(arena.kernel.set_defense(&"aim", 1, CombatAction.Damage.MAGICAL, defense))
+	for at: int in [61, 71]:
+		var hits := arena.settle(at)
+		assert_eq(hits.size(), 1)
+		if hits.size() == 1:
+			assert_eq(hits[0].origin.owner, &"seat_a" if at == 61 else &"partner")
+			assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), 14)
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 432)
+	assert_true(arena.swing_from(&"partner", &"aim", 500, 120))
+	arena.settle(120)
+	assert_true(arena.kernel.reanimate_spawn(&"aim", 1, CombatInstant.at_tick(120), Quantity.from_count(1)))
+	assert_null(arena.kernel.next_due())
+	assert_eq(arena.settle(191).size(), 0)
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 500)
+
+
+func test_flame_requires_hostile_damage_and_preserves_the_atomic_group() -> void:
+	for defense_arm: bool in [false, true]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R04", &"", {&"R04": true})
+		assert_true(arena.add(&"aim", 30, 0, 100, HOSTILE if defense_arm else OBJECT))
+		if defense_arm:
+			var defense := CombatantState.Defense.new()
+			defense.immune = true
+			assert_true(arena.kernel.set_defense(&"aim", 1, CombatAction.Damage.PHYSICAL, defense))
+		assert_eq(arena.attack(1), Committed)
+		assert_eq(arena.settle(1).size(), 1)
+		assert_null(arena.kernel.next_due())
+	var barrier_arm := Arena.new(&"W01", &"H01", false, &"R04", &"", {&"R04": true})
+	assert_true(barrier_arm.add(&"aim", 30, 0, 100))
+	var ward := CombatAction.BarrierGrant.new()
+	ward.id = &"ward"
+	ward.mask = CombatAction.Damage.PHYSICAL
+	ward.capacity = Quantity.from_count(30)
+	assert_true(barrier_arm.swing_from(&"aim", HERO, 0, 1, true, ward))
+	barrier_arm.settle(1)
+	assert_eq(barrier_arm.attack(2), Committed)
+	assert_eq(barrier_arm.settle(2).size(), 1)
+	assert_eq(barrier_arm.hp(&"aim").native_at_scale(0), 100)
+	var due := barrier_arm.kernel.next_due()
+	assert_not_null(due)
+	if due != null:
+		assert_eq(due.tick, 62)
+	var arena := Arena.new(&"W01", &"H01", false, &"R04", &"R02", {&"R04": true})
+	assert_true(arena.add(&"aim", 64, 0, 500))
+	assert_true(arena.add(&"rear", 101, 0, 500))
+	assert_eq(arena.attack(1), Committed)
+	var now := CombatInstant.at_tick(1)
+	assert_eq(arena.kernel.resolve_next(now, 1).result, CombatKernel.Result.YIELDED)
+	assert_true(arena.kernel._burns.is_empty())
+	assert_true(arena.move(&"rear", 103, 0))
+	assert_eq(arena.kernel.resolve_next(now).result, CombatKernel.Result.INTERRUPTED)
+	assert_true(arena.kernel._burns.is_empty())
+	assert_eq(arena.hp(&"aim").native_at_scale(0), 500)
+
+
+func test_flame_time_fracture_moves_only_its_owners_schedule() -> void:
+	var seat := &"seat_a"
+	var arena := Arena.new(&"W01", &"H04", false, &"R04", &"", {&"H04": true, &"R04": true}, seat)
+	assert_true(arena.add(&"target", 30, 0, 500))
+	assert_true(arena.add(&"partner", 0, 4, 100, FRIEND))
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"R04", &""], slots, {&"R04": true})
+	var partner := StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+		&"partner", HOSTILE, HOSTILE, BLOCKER)
+	var mine: Array[Array] = []
+	var theirs: Array[int] = []
+	for tick: int in range(1, 183):
+		if tick == 1:
+			assert_eq(arena.attack(tick), Committed)
+			assert_eq(partner.try_weapon(tick, PlayerTargeting.new(), arena.candidates), Committed)
+			assert_eq(arena.combat.try_manual(tick, RealmSweep.Point.new(30, 0)), Committed)
+		if tick == 32:
+			assert_true(arena.move(&"target", 100, 0))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == CombatBurn.FAMILY:
+				if hit.origin.owner == seat:
+					mine.append([tick, hit.components[0].hp_removed.native_at_scale(1)])
+				else:
+					theirs.append(tick)
+	assert_eq(mine, [[31, 55], [91, 80], [151, 80]])
+	assert_eq(theirs, [61, 121, 181])
+	assert_null(arena.kernel.next_due())
+
+
 func test_lethal_lightning_rechecks_bleed_before_recording_death_statuses() -> void:
 	var arena := Arena.new(&"W01", &"H01", false, &"R01", &"R02")
 	assert_true(arena.add(&"front", 30, 0, 25))

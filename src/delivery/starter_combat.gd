@@ -60,6 +60,7 @@ var _hero: StringName
 var _force_equipped: bool
 var _lightning_equipped: bool
 var _bleed_equipped: bool
+var _flame_equipped: bool
 var _kernel: CombatKernel
 var _geometry: RealmGeometry
 var _actor: StringName
@@ -118,6 +119,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._force_equipped = &"R03" in preparation.runes()
 	result._lightning_equipped = &"R02" in preparation.runes()
 	result._bleed_equipped = &"R01" in preparation.runes()
+	result._flame_equipped = &"R04" in preparation.runes()
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor
@@ -169,6 +171,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_targets = _hostiles
 	if _bleed_equipped:
 		action.bleed = _rules.bleed_application(bonuses)
+	if _flame_equipped:
+		action.burn = _rules.burn_application(bonuses)
 	if _lightning_equipped:
 		action.lightning_reach = _rules.lightning_reach
 		action.lightning_targets = _hostiles
@@ -494,6 +498,12 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.family == CombatBurn.FAMILY and hit.dealt_hostile_damage():
+			var target := _geometry.circle_center(hit.target, hit.shape)
+			if target != null:
+				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+				var radius := _geometry.circle_radius(hit.target, hit.shape)
+				_effects.append(_ring(CombatBurn.FAMILY, target, radius, group.due.tick, through))
 		if hit.source == _actor and hit.wake_duration > 0:
 			var motion := hit.displacement
 			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)
