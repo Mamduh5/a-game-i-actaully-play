@@ -370,7 +370,7 @@ The `dev` writer-verified integration checkpoint is `dfd3697`. Antigravity/Gemin
 
 | Review group | Pending candidates |
 |---|---|
-| Weapon delivery | C06 Warhammer creature delivery and shared spatial proof `f230102`, Chakram `3fb63bc`, Chain Whip `19cbfca` and the evidence-only Arcane Focus peer witness `a2369bd`. [C06 record](records/C06.md#warhammer-creature-delivery-review-handoff) |
+| Weapon delivery | C06 Warhammer creature delivery and shared spatial proof `f230102`, Chakram `3fb63bc`, Chain Whip `19cbfca` and the Arcane Focus peer witness `a2369bd` with [per-sample verifier correction](records/C06.md#peer-verifier-review-handoff) `2b7eeb3`. [C06 record](records/C06.md#warhammer-creature-delivery-review-handoff) |
 | Rune delivery | C07 Flame `9f5fc7c` and Frost `02a2a5e`. Their reviews precede the dependent rune pair implementations. [C07 record](records/C07.md#frost-rune-review-handoff) |
 | Profile preparation and shop | WP21 solo rune preparation `71993c8`, profile Codex `bb72713`, candidate editor `cab42e7` and stat shop `360c521`. [WP21 record](records/WP21.md#permanent-stat-shop-review-handoff) |
 | Peer settlement | WP23 outgoing grant dispatch `f5debcf`. [WP23 record](records/WP23.md#background-grant-dispatch-review-handoff) |
