@@ -13,7 +13,9 @@ var _display: StarterEncounterView
 var _caption: Label
 var _capture: String
 var _ending: bool
-var _garden_unviewed: bool
+var _interior_unviewed: bool
+var _visit_label := "Silent Garden"
+var _resident_faction := &"garden"
 
 
 func _ready() -> void:
@@ -36,13 +38,13 @@ func _start_run() -> bool:
 			or not activity.introduce_enemy(WILD, ARCHIVE, _foe(&"wildborn", [&"legion"], 30, 12), _offset(at, 16))):
 		return false
 	var site := WorldActivity.SpawnSite.new()
-	site.realm = GARDEN
+	site.realm = _visit_realm
 	site.id = SITE
 	site.first_tick = 1
 	site.period = 1
 	site.limit = 1
-	site.rules = _foe(&"garden", [], 20, 1)
-	at = _rooms[GARDEN].module_center(WorldTopology.ENTRY)
+	site.rules = _foe(_resident_faction, [], 20, 1)
+	at = _rooms[_visit_realm].module_center(WorldTopology.ENTRY)
 	site.positions = [_offset(at, 24), _offset(at, -24)]
 	_authority.activity = activity
 	return activity.schedule_spawn(site)
@@ -50,29 +52,30 @@ func _start_run() -> bool:
 
 func _close_and_publish() -> bool:
 	if _baseline == 1:
-		_garden_unviewed = _unviewed(_rooms[GARDEN])
+		_interior_unviewed = _unviewed(_rooms[_visit_realm])
 	return super._close_and_publish()
 
 
 func _arrival_fighters(scope: RecipientView.Scope, actors: Array[RecipientView.Actor], tick: int) -> StarterEncounter.View:
-	if scope.realm != GARDEN:
+	if scope.realm != _visit_realm:
 		return null
 	var settled := _authority.activity.snapshot()
 	var resident: Array = settled.actors.get(RESIDENT, [])
-	if resident.is_empty() or resident[0] != GARDEN:
+	if resident.is_empty() or resident[0] != _visit_realm:
 		return null
 	var pose := _party.view(GUEST, CombatInstant.at_tick(tick)).position
-	var at := _rooms[GARDEN].geometry().circle_center(RESIDENT, 0)
-	var clear := _rooms[GARDEN].geometry().certify_frozen_path(GARDEN, pose, at, 0.0, WorldExploration.BLOCKER)
+	var floor := _rooms[_visit_realm].geometry()
+	var at := floor.circle_center(RESIDENT, 0)
+	var clear := floor.certify_frozen_path(_visit_realm, pose, at, 0.0, WorldExploration.BLOCKER)
 	if clear == null or not clear.contacts.is_empty() or not clear.unresolved.is_empty():
 		return null
 	scope.actors[RESIDENT] = true
-	actors.append(_actor(RESIDENT, GARDEN, at))
-	var view := _living_view(GUEST, GARDEN, tick)
-	view.others.append(_fighter(RESIDENT, GARDEN, true))
+	actors.append(_actor(RESIDENT, _visit_realm, at))
+	var view := _living_view(GUEST, _visit_realm, tick)
+	view.others.append(_fighter(RESIDENT, _visit_realm, true))
 	_world_facts["arrived_with_resident"] = true
 	_world_facts["resident_x"] = at.x
-	_trace.append({"state": settled, "spawns": _authority.world_frame.spawns, "arrival": String(GARDEN)})
+	_trace.append({"state": settled, "spawns": _authority.world_frame.spawns, "arrival": String(_visit_realm)})
 	return view
 
 
@@ -90,11 +93,11 @@ func _host_verdict() -> bool:
 		and host.party == {"host": "living", "guest": "living"})
 	var no_archive_view := _unviewed(_rooms[ARCHIVE])
 	_trace.append({"state": world, "spawns": _authority.world_frame.spawns, "kills": kills,
-		"host_fog": _rooms[OUTSIDE].view(HOST), "guest_fog": _rooms[GARDEN].view(GUEST)})
+		"host_fog": _rooms[OUTSIDE].view(HOST), "guest_fog": _rooms[_visit_realm].view(GUEST)})
 	var body := JSON.stringify(_trace, "", true, true)
 	_world_facts["digest"] = body.sha256_text()
 	_world_facts["faction_kills"] = kills
-	_world_facts["spawned_at_arrival"] = _garden_unviewed and _trace[0].spawns == [[SITE, RESIDENT]]
+	_world_facts["spawned_at_arrival"] = _interior_unviewed and _trace[0].spawns == [[SITE, RESIDENT]]
 	_world_facts["draws"] = world.rng[&"world-spawn/arrival"][1]
 	_world_facts["host_filtered"] = host_filtered
 	_world_facts["archive_unviewed"] = no_archive_view
@@ -118,9 +121,9 @@ func _host_scope() -> RecipientView.Snapshot:
 	scope.realm = OUTSIDE
 	var actors := _seat_actors(CombatInstant.at_tick(tick))
 	var view := _living_view(HOST, OUTSIDE, tick)
-	view.others.append(_fighter(GUEST, GARDEN, false))
+	view.others.append(_fighter(GUEST, _visit_realm, false))
 	for id: StringName in [RESIDENT, WILD]:
-		var realm := GARDEN if id == RESIDENT else ARCHIVE
+		var realm := _visit_realm if id == RESIDENT else ARCHIVE
 		var fighter := _fighter(id, realm, true)
 		actors.append(_actor(id, realm, fighter.at))
 		view.others.append(fighter)
@@ -149,7 +152,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 		_world_facts["resident_hidden_before_entry"] = true
 		return super._receive_view(peer, frame, body)
 	if (_replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED or view.baseline != 2 or view.tick != 1
-			or view.realm != String(GARDEN) or view.party != {"host": "living", "guest": "living"}
+			or view.realm != String(_visit_realm) or view.party != {"host": "living", "guest": "living"}
 			or _replica.actor_ids() != ["guest", String(RESIDENT)] or view.explored.is_empty()):
 		return false
 	var local := _replica.encounter_view(GUEST, view.tick)
@@ -163,7 +166,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 	_world_facts["resident_hp"] = local.others[0].hp.native_at_scale(0)
 	_world_facts["archive_hidden"] = not body.get_string_from_utf8().contains("archive/")
 	_frames[RELIABLE] = true
-	_present(local, GARDEN, "Silent Garden / Guest")
+	_present(local, _visit_realm, _visit_label + " / Guest")
 	var movement := _movement.issue(PlayerCommand.new(PlayerCommand.MOVE_AXES, 1.0))
 	return (_world_facts["archive_hidden"] and _link.send(peer, SEQUENCED, EPOCH, view.baseline, movement) == OK
 		and _link.send(peer, RELIABLE, EPOCH, view.baseline, _sent_click) == OK)

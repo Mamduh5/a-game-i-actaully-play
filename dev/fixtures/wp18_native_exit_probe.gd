@@ -1,9 +1,10 @@
 extends "res://dev/fixtures/wp18_split_native_probe.gd"
-## Both realms keep stepping while the guest walks a generated return route.
+## Every inhabited realm keeps stepping while the guest walks a generated return route.
 
 const ABSENT_STEPS := 60
 const LATER_SITE := &"after_exit"
 const RESEND_MS := 250
+const BEYOND := &"fractured_beyond"
 
 var _markers: Array[RealmSweep.Point] = []
 var _closed_legs: Array[Array] = []
@@ -28,7 +29,15 @@ var _return_facts: Dictionary
 
 
 func _ready() -> void:
-	var route := WorldTopology.generate_optional(SEED, GARDEN)
+	var requested := OS.get_environment("AGIP_WP18_RETURN_REALM")
+	if requested == String(BEYOND):
+		_visit_realm = BEYOND
+		_visit_label = "Fractured Beyond"
+		_resident_faction = &"beyond"
+	elif not requested.is_empty() and requested != String(GARDEN):
+		_finish(false)
+		return
+	var route := WorldTopology.generate_optional(SEED, _visit_realm)
 	for module: StringName in route.route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).slice(1):
 		_markers.append(route.center(module))
 	super._ready()
@@ -117,33 +126,33 @@ func _advance_host() -> bool:
 			_first_pair_ok = super._host_verdict()
 			return _first_pair_ok
 	if _exit_queued:
-		return _exit_garden()
+		return _exit_interior()
 	if _reentry_queued:
-		return _reenter_garden()
+		return _reenter_interior()
 	return true
 
 
-func _exit_garden() -> bool:
+func _exit_interior() -> bool:
 	_exit_queued = false
-	if not _cross_passage() or not _unviewed(_rooms[GARDEN]):
+	if not _cross_passage() or not _unviewed(_rooms[_visit_realm]):
 		return false
 	_cached_state.clear()
 	_exit_tick = _authority.next_tick() - 1
 	var site := WorldActivity.SpawnSite.new()
-	site.realm = GARDEN
+	site.realm = _visit_realm
 	site.id = LATER_SITE
 	site.first_tick = _exit_tick + 30
 	site.period = 60
 	site.limit = 1
-	site.positions = [_offset(_rooms[GARDEN].module_center(WorldTopology.ENTRY), 48)]
-	site.rules = _foe(&"garden", [], 14, 1)
+	site.positions = [_offset(_rooms[_visit_realm].module_center(WorldTopology.ENTRY), 48)]
+	site.rules = _foe(_resident_faction, [], 14, 1)
 	_baseline = 3
 	return _authority.activity.schedule_spawn(site) and _publish_scope()
 
 
-func _reenter_garden() -> bool:
+func _reenter_interior() -> bool:
 	_reentry_queued = false
-	if _new_resident.is_empty() or not _unviewed(_rooms[GARDEN]) or not _cross_passage():
+	if _new_resident.is_empty() or not _unviewed(_rooms[_visit_realm]) or not _cross_passage():
 		return false
 	_cached_state.clear()
 	_reentry_tick = _authority.next_tick() - 1
@@ -166,7 +175,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var state := _snapshot()
 	if _walking:
-		if not _rooms[GARDEN].observe_seat(GUEST, GARDEN, state.position):
+		if not _rooms[_visit_realm].observe_seat(GUEST, _visit_realm, state.position):
 			_finish(false)
 			return
 		var goal := _markers[_closed_legs.size()]
@@ -176,7 +185,7 @@ func _physics_process(_delta: float) -> void:
 			if not _publish_movement(state):
 				_finish(false)
 	else:
-		if not _unviewed(_rooms[GARDEN]):
+		if not _unviewed(_rooms[_visit_realm]):
 			_finish(false)
 			return
 		if state.tick == _exit_tick + 30:
@@ -194,11 +203,11 @@ func _arrival_fighters(scope: RecipientView.Scope, actors: Array[RecipientView.A
 		view.others.append(_fighter(HOST, OUTSIDE, false))
 		return view
 	if _baseline == 4:
-		var view := _living_view(GUEST, GARDEN, tick)
+		var view := _living_view(GUEST, _visit_realm, tick)
 		for id: StringName in [RESIDENT, _new_resident]:
-			var fighter := _fighter(id, GARDEN, true)
+			var fighter := _fighter(id, _visit_realm, true)
 			scope.actors[id] = true
-			actors.append(_actor(id, GARDEN, fighter.at))
+			actors.append(_actor(id, _visit_realm, fighter.at))
 			view.others.append(fighter)
 		return view
 	return super._arrival_fighters(scope, actors, tick)
@@ -223,7 +232,7 @@ func _finish_guest_move(peer: ENetPacketPeer, scope: GuestMovement.Scope) -> boo
 		var click := _movement.interaction_packet(PlayerCommand.new(PlayerCommand.INTERACT, state.position.x, state.position.y))
 		return (_return_facts.get("returned", false) and state.tick == _return_facts["exit_tick"] + ABSENT_STEPS
 			and _outside_capture_ok and _send_guest(peer, RELIABLE, _old_exit) and _send_guest(peer, RELIABLE, click))
-	if scope.realm != GARDEN or state.acknowledged != _seen_legs.size() + (2 if state.tick == 2 else 3):
+	if scope.realm != _visit_realm or state.acknowledged != _seen_legs.size() + (2 if state.tick == 2 else 3):
 		return false
 	_guest_peer = peer
 	if state.tick == 2:
@@ -270,8 +279,8 @@ func _capture_return_view() -> void:
 
 func _receive_reentry(peer: ENetPacketPeer, frame: NativeSessionFrame, snapshot: RecipientView.Snapshot) -> bool:
 	var state := _movement.confirmed_scope()
-	if (_replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED or state == null or state.realm != GARDEN
-			or snapshot.realm != String(GARDEN) or snapshot.tick != _return_facts.get("final_tick", 0) + 1
+	if (_replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED or state == null or state.realm != _visit_realm
+			or snapshot.realm != String(_visit_realm) or snapshot.tick != _return_facts.get("final_tick", 0) + 1
 			or snapshot.tick != state.state.tick or state.state.acknowledged != 5
 			or snapshot.party != {"host": "living", "guest": "living"}):
 		return false
@@ -291,7 +300,7 @@ func _receive_reentry(peer: ENetPacketPeer, frame: NativeSessionFrame, snapshot:
 	_return_facts["reentry_tick"] = snapshot.tick
 	_return_facts["reentry_hp"] = saved
 	_return_facts["exit_cell_retained"] = true
-	_present(returned, GARDEN, "Silent Garden / Re-entered")
+	_present(returned, _visit_realm, _visit_label + " / Re-entered")
 	return _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK
 
 
@@ -317,7 +326,7 @@ func _host_verdict() -> bool:
 	return (_first_pair_ok and _closed_legs.size() == 3 and _exit_tick >= 760
 		and _new_spawn_tick == _exit_tick + 30 and world.tick == _reentry_tick
 		and _reentry_tick == _exit_tick + ABSENT_STEPS + 1 and _stale_exit_refused
-		and _party.view(GUEST, CombatInstant.at_tick(_reentry_tick)).realm == GARDEN
+		and _party.view(GUEST, CombatInstant.at_tick(_reentry_tick)).realm == _visit_realm
 		and returned.acknowledged == 5 and _return_facts["resident_retained"] and _return_facts["later_resident"])
 
 

@@ -20,7 +20,7 @@ def passage_facts(path, marker="WP25_NATIVE "):
     raise RuntimeError(f"Missing {marker.strip()} receipt in {path.name}")
 
 
-def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return):
+def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
     offered, ready = host / "offered", host / "ready"
@@ -34,6 +34,8 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
                 captures = evidence / f"{role}-scope"
                 captures.mkdir()
                 environment["AGIP_WP18_CAPTURE"] = str(captures)
+                if walk_return:
+                    environment["AGIP_WP18_RETURN_REALM"] = realm
         server = launch([exe], host_log, host_env, "host", port, host / "host.crt", host / "host.key",
                         host / "guest.pub", offered, ready, "paired", rendered=rendered)
         children.append(server)
@@ -55,8 +57,8 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
                           "party": {"guest": "living", "host": "down"}, "visible": ["guest", "host"]}
     else:
         expected_host = {"crossed_tick": 1, "source_moved_one_unit": True, "stale_refused": True,
-                         "guest_realm": "silent_garden", "host_realm": "overworld", "movement_ack": 2}
-        expected_guest = {"arrival_realm": "silent_garden", "visible": ["guest"],
+                         "guest_realm": realm, "host_realm": "overworld", "movement_ack": 2}
+        expected_guest = {"arrival_realm": realm, "visible": ["guest"],
                           "party": {"guest": "living", "host": "living"},
                           "arrival_cell_seen": True, "movement_ack": 2}
         if world:
@@ -110,9 +112,12 @@ def main():
     target.add_argument("--world", action="store_true")
     target.add_argument("--walk-return", action="store_true")
     parser.add_argument("--rendered", action="store_true")
+    parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond"), default="silent_garden")
     options = parser.parse_args()
     if options.rendered and not (options.world or options.walk_return):
         parser.error("--rendered requires --world or --walk-return")
+    if options.realm != "silent_garden" and not options.walk_return:
+        parser.error("--realm requires --walk-return")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="agip-wp25-passage-") as directory:
@@ -122,7 +127,7 @@ def main():
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
         fingerprint = enroll(exe, secrets, evidence)
         result = run_peers(exe, evidence, secrets, fingerprint, options.gateway, options.world or options.walk_return,
-                           options.rendered, options.walk_return)
+                           options.rendered, options.walk_return, options.realm)
     body = json.dumps(result, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
     print(body)

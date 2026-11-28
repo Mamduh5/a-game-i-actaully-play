@@ -43,6 +43,7 @@ var _setup: RunSetup
 var _passages: RunRealmPassages
 var _party: RunParty
 var _rooms: Dictionary[StringName, WorldExploration] = {}
+var _visit_realm := GARDEN
 var _movement := GuestMovement.new()
 var _replica := GuestReplica.new()
 var _connection: int
@@ -63,7 +64,7 @@ func _ready() -> void:
 
 func _start_run() -> bool:
 	_rooms[OUTSIDE] = WorldExploration.create(WorldTopology.generate(SEED), [HOST, GUEST])
-	_rooms[GARDEN] = WorldExploration.create(WorldTopology.generate_optional(SEED, GARDEN), [HOST, GUEST])
+	_rooms[_visit_realm] = WorldExploration.create(WorldTopology.generate_optional(SEED, _visit_realm), [HOST, GUEST])
 	_kernel = CombatKernel.new()
 	var floors: Dictionary[StringName, RealmGeometry] = {}
 	for id: StringName in _rooms:
@@ -98,7 +99,7 @@ func _start_run() -> bool:
 	_authority.party = _party
 	_passages = RunRealmPassages.new(_authority, _party)
 	return (_party != null and _authority.start(setup, HOST)
-		and _passages.register_optional(&"garden", _rooms[OUTSIDE], handle, _rooms[GARDEN], 36.0, 10.0))
+		and _passages.register_optional(&"garden", _rooms[OUTSIDE], handle, _rooms[_visit_realm], 36.0, 10.0))
 
 
 func _catalog_revision() -> StringName:
@@ -175,7 +176,7 @@ func _close_and_publish() -> bool:
 	_facts["host_realm"] = _party.view(HOST, CombatInstant.at_tick(state.tick)).realm
 	_facts["guest_realm"] = _party.view(GUEST, CombatInstant.at_tick(state.tick)).realm
 	_facts["movement_ack"] = state.acknowledged
-	return (state.acknowledged == 2 and _facts["host_realm"] == OUTSIDE and _facts["guest_realm"] == GARDEN
+	return (state.acknowledged == 2 and _facts["host_realm"] == OUTSIDE and _facts["guest_realm"] == _visit_realm
 		and _authority.clicks.is_empty() and _publish_movement(state))
 
 
@@ -263,7 +264,7 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 
 
 func _finish_guest_move(peer: ENetPacketPeer, scope: GuestMovement.Scope) -> bool:
-	if scope.realm != GARDEN or scope.state.acknowledged != 2 or scope.state.tick != 2:
+	if scope.realm != _visit_realm or scope.state.acknowledged != 2 or scope.state.tick != 2:
 		return false
 	_facts["movement_ack"] = scope.state.acknowledged
 	_frames[SEQUENCED] = true
@@ -282,7 +283,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 		var at := _movement.position()
 		_sent_click = _movement.interaction_packet(PlayerCommand.new(PlayerCommand.INTERACT, at.x, at.y))
 	else:
-		if view.baseline != 2 or view.realm != String(GARDEN) or view.tick != 1 or _replica.actor_ids() != ["guest"]:
+		if view.baseline != 2 or view.realm != String(_visit_realm) or view.tick != 1 or _replica.actor_ids() != ["guest"]:
 			return false
 		_facts["arrival_realm"] = view.realm
 		_facts["visible"] = _replica.actor_ids()
