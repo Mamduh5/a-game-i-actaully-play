@@ -116,3 +116,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `742da9aa6fd1626d5ef7f866918371ab9d47c85845ff60f3a3b1833eabc1bb64` |
 | `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with Chain Whip
+
+`git merge-tree --write-tree 19cbfca4b7bd08f4663ecde8d02015eb66935ceb 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced the conflict-free tree `01d701bff0bdc913bcb8d82e721ce09dd7837ca0`. Pinned cold import, **406/406 GUT with 17,682 assertions**, and the 251-file Windows Player audit and boot passed. This composition includes the independently pending WP23 dispatcher. The C24 assignment still targets the isolated Fallen Pillar. [Chain Whip handoff](C06.md#chain-whip-review-handoff) · [WP23 dispatch handoff](WP23.md#background-grant-dispatch-review-handoff)
+
+| File under `.qa-evidence/C24/composition-19cbfca-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `a96f8ff3e45a148d160a1d57e7e872678525f795ae0e22700481aecddb35f57d` |
+| `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
