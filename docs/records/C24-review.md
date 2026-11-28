@@ -96,3 +96,13 @@ Codex archived the conflict-free tree `e4b99dff4efa0d71f2d08d4062697d7fc09372bc`
 | `screens-headless/receipt.json`, `screens-rendered/receipt.json` | `3d68fe58eb799a6bf358ca8d6b6000fa6d913d0ac0078688f24bccba00cd8079` |
 | `headless/receipt.json`, `rendered/receipt.json` | `1c426dd45180e82af8486ebeb6cb1a2a50a4e28bcf3f0c6bcbf618d2e2e380ad` |
 | `wp17_route_probe/baseline-rendered/route.png` | `88a338c33ab15affa66a70d999b2b7b138459e2b9e99fea4df315030bf87b1c6` |
+
+## Fallen Pillar coexistence with Flame
+
+The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and `96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` is tree `fbcde1bb1ba4a59076fb612e0426e9a1b266e86c`. Its pinned cold archive passed **398/398 GUT with 17,412 assertions**, including the five Fallen Pillar and four Flame tests, and the 251-file Windows Player audit and boot. The initial Flame composition `f88f84c8ce0ae2d8052733f8e669c8f357d1b8de` passed the same count. This verifies source coexistence. The package-specific native evidence and independent assignments apply to their respective source commits. [Flame handoff](C07.md#flame-rune-review-handoff)
+
+| File under `.qa-evidence/C24/composition-9f5fc7c-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `4184ae96702dee0393d6ad1bdad9337e3fcd6c499b71e5013430a1ed16195853` |
+| `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
