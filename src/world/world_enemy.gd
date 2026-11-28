@@ -167,7 +167,7 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 	var held := _attack
 	var clear := _unobstructed(geometry, held.origin, held.center, blockers)
 	if clear:
-		var plan := held.delivery.plan_sweep(geometry, held.center, held.center, _rules.attack_radius, targets)
+		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, targets)
 		if plan == null:
 			return false
 		var watched_contact := false

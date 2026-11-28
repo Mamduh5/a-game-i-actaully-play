@@ -113,6 +113,14 @@ func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmS
 	return plan
 
 
+## An instantaneous area samples the shapes already settled in this realm.
+func plan_snapshot(geometry: RealmGeometry, center: RealmSweep.Point, radius: float, targets: int) -> RealmGeometry.SweepCandidates:
+	if _commitment.is_empty() or geometry == null or geometry.realm_id != _realm:
+		return null
+	var path := geometry.certify_circle_snapshot(_realm, center, radius, targets, _source)
+	return path if path != null and path.unresolved.is_empty() else null
+
+
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
 		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null,
 		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> Result:

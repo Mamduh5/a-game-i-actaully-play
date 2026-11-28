@@ -127,6 +127,37 @@ func test_world_health_samples_are_detached_and_refresh_after_cap_change() -> vo
 	assert_eq(observed[8], ["30", 0])
 
 
+func test_committed_strike_rechecks_aim_point_after_blocker_changes() -> void:
+	for control: String in ["actor-motion", "new-wall", "closed-wall", "reopened"]:
+		var room := Room.new()
+		assert_true(room.enter())
+		assert_true(room.add(Attacker, 30, [WorldEnemy.PARTY]))
+		var floor := room.exploration.geometry()
+		var wall := RealmOutline.Edge.new()
+		wall.first = room.point(15, -12)
+		wall.last = room.point(15, 12)
+		if control == "closed-wall":
+			assert_true(floor.add_segment(&"screen", 0, wall, WorldActivity.ACTORS, false))
+		assert_not_null(room.world.advance(1))
+		assert_eq(room.world.threats(Realm).size(), 1, control)
+		var original_revision := floor.compatible_revision(WorldExploration.BLOCKER)
+		match control:
+			"actor-motion":
+				assert_true(floor.commit_circle_pose(Attacker, 0, room.point(30, 15)))
+				assert_eq(floor.compatible_revision(WorldExploration.BLOCKER), original_revision)
+			"new-wall", "reopened":
+				assert_true(floor.add_segment(&"screen", 0, wall, WorldExploration.SEALED_BLOCKER, false))
+			"closed-wall":
+				assert_true(floor.change_category(&"screen", 0, WorldExploration.SEALED_BLOCKER))
+		assert_not_null(room.world.advance(2))
+		if control == "reopened":
+			assert_true(floor.remove_mutable(&"screen", 0))
+		assert_not_null(room.world.advance(3))
+		var expected := 16 if control in ["actor-motion", "reopened"] else 20
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), expected, control)
+		assert_true(room.world.threats(Realm).is_empty(), control)
+
+
 func test_due_strike_checks_cover_after_the_targets_world_movement() -> void:
 	for moves_into_cover: bool in [false, true]:
 		var room := Room.new()
@@ -168,6 +199,24 @@ func test_due_strike_checks_cover_after_the_targets_world_movement() -> void:
 		assert_eq(floor.circle_center(&"walker", 0).y, room.center.y + (15.0 if moves_into_cover else 0.0))
 		assert_eq(room.kernel.actor_vitals(&"aim").hp.native_at_scale(0), 6)
 		assert_eq(room.kernel.actor_vitals(&"walker").hp.native_at_scale(0), 10 if moves_into_cover else 6)
+
+
+func test_due_strike_uses_only_the_targets_settled_pose() -> void:
+	for settle_motion: bool in [false, true]:
+		var room := Room.new()
+		assert_true(room.enter())
+		assert_true(room.add(Attacker, 30, [WorldEnemy.PARTY]))
+		assert_not_null(room.world.advance(1))
+		assert_eq(room.world.threats(Realm).size(), 1)
+		var floor := room.exploration.geometry()
+		assert_true(floor.commit_circle_pose(Hero, 0, room.point(0, 24)))
+		assert_true(floor.stage_circle_motion(Hero, 0, room.point(0, 0)))
+		assert_not_null(room.world.advance(2))
+		if settle_motion:
+			assert_true(floor.commit_circle_motion(Hero, 0))
+		assert_not_null(room.world.advance(3))
+		assert_not_null(room.world.advance(4))
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 16 if settle_motion else 20)
 
 
 func test_first_entry_to_idle_realm_matches_early_registration_during_remote_combat() -> void:
