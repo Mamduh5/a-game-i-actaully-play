@@ -153,6 +153,13 @@ custom_minimum_size = Vector2(120, 38)
 layout_mode = 2
 text = "Upgrades"
 
+[node name="OpenEquipment" type="Button" parent="Layout/ProfileEntry/PreparationPanels"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(120, 38)
+layout_mode = 2
+text = "Equipment"
+
 [node name="ProfileStatus" type="Label" parent="Layout/ProfileEntry"]
 unique_name_in_owner = true
 layout_mode = 2

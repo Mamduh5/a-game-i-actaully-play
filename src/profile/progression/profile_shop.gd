@@ -66,6 +66,28 @@ func quote(id: StringName, rank: int) -> Offer:
 	return offer.copy() if offer != null and _facts.same_profile() else null
 
 
+## Only personally known offers enter the equipment list.
+func equipment_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for kind: CatalogEntry.Kind in ProfileProgression.PREPARATION_KINDS:
+		for id: StringName in _catalog.ids_of_kind(kind):
+			if equipment_access(id) in [ProfileProgression.Access.DISCOVERED, ProfileProgression.Access.OWNED]:
+				result.append(id)
+	return result
+
+
+func equipment_access(id: StringName) -> ProfileProgression.Access:
+	if not _offers.has(_key(id, 0)):
+		return ProfileProgression.Access.UNAVAILABLE
+	return _facts.access_to(id)
+
+
+func equipment_purchase_ready(id: StringName) -> bool:
+	var offer: Offer = _offers.get(_key(id, 0))
+	return (offer != null and _facts.access_to(id) == ProfileProgression.Access.DISCOVERED
+		and _eligible(offer))
+
+
 ## Repeating a request uses the original operation ID and exact mutation.
 ## The included one-time claim fences a different request for the same item.
 func buy(request: String, id: StringName, rank: int = 0) -> ProfileStore.Receipt:

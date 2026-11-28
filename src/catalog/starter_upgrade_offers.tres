@@ -8,3 +8,4 @@ basis_points_per_rank = 500
 common_prices = PackedInt32Array(12, 30, 60, 120)
 rare_last_rank = Array[StringName]([&"maximum_hp", &"base_damage"])
 rare_price = 3
+equipment_prices = Dictionary[int, int]({0: 40, 1: 24, 2: 18, 3: 30})

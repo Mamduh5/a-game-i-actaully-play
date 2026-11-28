@@ -2009,6 +2009,8 @@ No repeated-Hunter XP/currency penalty, no elapsed-time reward multiplier, no au
 
 Heroes, weapons, expanded runes and the six expanded acquired powers follow approved discovery accomplishments followed by permanent-currency purchase, with explicitly designated direct-unlock exceptions. Discovery and partial persistent quest progress survive defeat where eligible. Ownership is permanent; actual run acquisition/ranks reset. No circular unlock dependency or mandatory challenge-exclusive gameplay item. Recipes, powers and currencies do not unlock merely because a teammate knows them.
 
+**WP21 provisional equipment prices under OWNER-T04 and O40.** A permanent purchase costs 40 common currency for a hero, 24 for a weapon, 18 for a rune and 30 for an acquired power. The Equipment menu lists authored ownership offers after personal discovery and shows confirmed ownership after purchase. Eligibility and prerequisite checks still apply. Adjust prices in `starter_upgrade_offers.tres` after owner playtesting. [WP21 handoff](records/WP21.md#native-equipment-shop-review-handoff)
+
 | Content | Discovery condition |
 |---|---|
 | Chronomancer | Temporal knowledge in Inverted Archive. |

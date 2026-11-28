@@ -428,6 +428,47 @@ func test_profile_upgrade_panel_retries_one_unconfirmed_purchase_without_spendin
 	assert_eq(shop.prepare(&"H01", &"W01", [&"", &""], _empty_candidates()).upgrade_basis_points(&"maximum_hp"), 500)
 
 
+func test_equipment_shop_lists_only_known_ownership_and_confirms_one_purchase() -> void:
+	if not OS.has_feature("windows"):
+		return
+	const TABLE := preload("res://src/catalog/starter_upgrade_offers.tres")
+	var panel := preload("res://src/presentation/profile_upgrade_panel.tscn").instantiate() as ProfileUpgradePanel
+	add_child_autofree(panel)
+	var shop := ProfileShop.open(_alice, _catalog, "rules-v1", TABLE.build(_catalog))
+	var facts := ProfileProgression.open(_alice, _catalog)
+	assert_not_null(shop)
+	if shop == null:
+		return
+	assert_eq(shop.equipment_ids(), [])
+	assert_eq(shop.equipment_access(&"R01"), ProfileProgression.Access.UNAVAILABLE)
+	assert_eq(shop.buy("locked-frost", &"R05").status, STATUS.MISSING)
+	assert_eq(_claim(_alice, "direct-rune", facts.discovery_claim(&"R99")), STATUS.COMMITTED)
+	assert_eq(_claim(_alice, "discovered-frost", facts.discovery_claim(&"R05")), STATUS.COMMITTED)
+	assert_eq(shop.equipment_ids(), [&"R05"])
+	assert_true(shop.equipment_purchase_ready(&"R05"))
+	assert_eq(_fund(_alice, "fund-equipment", ProfileShop.COMMON, 25), STATUS.COMMITTED)
+	panel.show_profile(_alice, shop, {&"R05": "Frost"})
+	assert_eq(panel._price.text, "18 common currency")
+	_alice.lose_commit_reply = true
+	panel._purchase()
+	var request := panel._request
+	assert_false(request.is_empty())
+	assert_true(panel._back.disabled)
+	assert_eq(panel._pending_offer.id, &"R05")
+	_alice.lose_commit_reply = false
+	_alice.hide_reply = false
+	panel._purchase()
+	assert_eq(panel._request, "")
+	assert_eq(panel._rank.text, "Owned")
+	assert_true(panel._buy.disabled)
+	assert_eq(_alice.lookup("progression/purchase/" + request).status, STATUS.COMMITTED)
+	assert_eq(_alice.balance(ProfileShop.COMMON).native_at_scale(0), 7)
+	assert_eq(_alice.checkpoint().generation, 4)
+	assert_eq(shop.equipment_ids(), [&"R05"])
+	assert_false(shop.equipment_purchase_ready(&"R05"))
+	assert_not_null(shop.prepare(&"H01", &"W01", [&"R05", &""], _empty_candidates()))
+
+
 func test_profile_codex_discloses_only_personal_recipe_knowledge() -> void:
 	if not OS.has_feature("windows"):
 		return

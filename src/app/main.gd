@@ -27,11 +27,13 @@ const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrad
 @onready var _codex_button: Button = %OpenCodex
 @onready var _codex: ProfileCodexPanel = $ProfileCodex
 @onready var _upgrades_button: Button = %OpenUpgrades
+@onready var _equipment_button: Button = %OpenEquipment
 @onready var _upgrade_panel: ProfileUpgradePanel = $PermanentUpgrades
 var _profile: ProfileStore
 var _authority: RunAuthority
 var _progression: ProfileProgression
 var _shop: ProfileShop
+var _shop_button: Button
 var _catalog: DefinitionCatalog
 var _candidate_pool: Array[StringName] = []
 var _solo: SoloStarterRun
@@ -66,6 +68,7 @@ func _ready() -> void:
 		_codex_button.pressed.connect(_show_codex)
 		_codex.back_requested.connect(_hide_codex)
 		_upgrades_button.pressed.connect(_show_upgrades)
+		_equipment_button.pressed.connect(_show_upgrades.bind(true))
 		_upgrade_panel.back_requested.connect(_hide_upgrades)
 		for slot: OptionButton in _rune_slots:
 			slot.item_selected.connect(_refresh_rune_limits)
@@ -92,7 +95,7 @@ func _open_local_profile() -> void:
 			return
 	var catalog := ROSTER.compile()
 	var progression := ProfileProgression.open(profile, catalog)
-	var shop := ProfileShop.open(profile, catalog, String(SoloStarterRun.RULES), UPGRADES.build())
+	var shop := ProfileShop.open(profile, catalog, String(SoloStarterRun.RULES), UPGRADES.build(catalog))
 	if progression == null or shop == null or not bind_profile(profile):
 		profile.close()
 		_status.text = "Profile data could not be read."
@@ -102,30 +105,36 @@ func _open_local_profile() -> void:
 	_shop = shop
 	_catalog = catalog
 	_profile_choice.hide()
-	var unlocked := progression.preparation_unlocks()
-	_fill_choice(_hero_choice, RunPreparation.available(catalog, CatalogEntry.Kind.HERO, unlocked))
-	_fill_choice(_weapon_choice, RunPreparation.available(catalog, CatalogEntry.Kind.WEAPON, unlocked))
-	var runes: Array[StringName] = [&""]
-	runes.append_array(RunPreparation.available(catalog, CatalogEntry.Kind.RUNE, unlocked))
-	for slot: OptionButton in _rune_slots:
-		_fill_choice(slot, runes)
-	_refresh_rune_limits()
+	_refresh_equipment_choices()
 	_rune_row.show()
 	_preparation.show()
 	_candidate_button.show()
 	_codex_button.show()
 	_upgrades_button.show()
+	_equipment_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
 
 
+func _refresh_equipment_choices() -> void:
+	var unlocked := _progression.preparation_unlocks()
+	_fill_choice(_hero_choice, RunPreparation.available(_catalog, CatalogEntry.Kind.HERO, unlocked))
+	_fill_choice(_weapon_choice, RunPreparation.available(_catalog, CatalogEntry.Kind.WEAPON, unlocked))
+	var runes: Array[StringName] = [&""]
+	runes.append_array(RunPreparation.available(_catalog, CatalogEntry.Kind.RUNE, unlocked))
+	for slot: OptionButton in _rune_slots:
+		_fill_choice(slot, runes)
+	_refresh_rune_limits()
+
+
 static func _fill_choice(choice: OptionButton, available: Array[StringName]) -> void:
+	var previous: StringName = choice.get_selected_metadata() if choice.selected >= 0 else &""
 	choice.clear()
 	for id: StringName in available:
 		choice.add_item("Empty" if id.is_empty() else ROSTER.display_names.get(id, String(id)))
 		choice.set_item_metadata(choice.item_count - 1, id)
 	if not available.is_empty():
-		choice.select(0)
+		choice.select(maxi(0, available.find(previous)))
 
 
 func _refresh_rune_limits(_selected: int = 0) -> void:
@@ -192,6 +201,7 @@ func _lock_preparation(locked: bool) -> void:
 	_candidate_button.disabled = locked
 	_codex_button.disabled = locked
 	_upgrades_button.disabled = locked
+	_equipment_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
 
@@ -233,18 +243,23 @@ func _hide_codex() -> void:
 	_codex_button.grab_focus()
 
 
-func _show_upgrades() -> void:
+func _show_upgrades(equipment: bool = false) -> void:
 	if _solo != null or _starting != null or _shop == null or _quit_requested:
 		return
 	_layout.hide()
-	_upgrade_panel.show_profile(_profile, _shop)
+	_shop_button = _equipment_button if equipment else _upgrades_button
+	if equipment:
+		_upgrade_panel.show_profile(_profile, _shop, ROSTER.display_names)
+	else:
+		_upgrade_panel.show_profile(_profile, _shop)
 
 
 func _hide_upgrades() -> void:
 	_upgrade_panel.hide()
+	_refresh_equipment_choices()
 	_refresh_preparation_status()
 	_layout.show()
-	_upgrades_button.grab_focus()
+	_shop_button.grab_focus()
 
 
 func _refresh_preparation_status() -> void:

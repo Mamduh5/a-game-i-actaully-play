@@ -3,16 +3,23 @@ extends "res://dev/fixtures/wp21_rune_entry_probe.gd"
 
 const FUNDED := "wp21-shop-funded"
 const FRESH := "wp21-shop-fresh"
+const EQUIPMENT := "wp21-equipment-funded"
+const UNDISCOVERED := "wp21-equipment-fresh"
 
 
 func _ready() -> void:
 	if "read-upgrades" in OS.get_cmdline_user_args():
 		_read_upgraded_profile(true)
+	elif "read-equipment" in OS.get_cmdline_user_args():
+		_read_equipment_profile(true)
 	else:
 		super._ready()
 
 
 func _exercise() -> void:
+	if "equipment" in OS.get_cmdline_user_args():
+		await _exercise_equipment()
+		return
 	var fresh := SHELL.instantiate()
 	get_tree().root.add_child(fresh)
 	await get_tree().process_frame
@@ -86,19 +93,110 @@ func _exercise() -> void:
 	_read_upgraded_profile()
 
 
-func _open_shop(shell: Node, id: String) -> ProfileUpgradePanel:
+func _open_shop(shell: Node, id: String, equipment: bool = false) -> ProfileUpgradePanel:
 	var name_field := shell.get_node("%ProfileName") as LineEdit
 	var open := shell.get_node("%OpenProfile") as Button
 	name_field.text = id
 	_click(open.get_global_rect().get_center())
 	await get_tree().process_frame
-	var menu := shell.get_node("%OpenUpgrades") as Button
+	var menu := shell.get_node("%OpenEquipment" if equipment else "%OpenUpgrades") as Button
 	if not menu.is_visible_in_tree():
 		return null
+	if equipment:
+		var first := shell.get_node("%FirstRune") as OptionButton
+		if &"R05" in _items(first) or not (await _choose(first, _items(first).find(&"R01"))):
+			return null
 	_click(menu.get_global_rect().get_center())
 	await get_tree().process_frame
 	var panel := shell.get_node("PermanentUpgrades") as ProfileUpgradePanel
 	return panel if panel.is_visible_in_tree() else null
+
+
+func _exercise_equipment() -> void:
+	var fresh := SHELL.instantiate()
+	get_tree().root.add_child(fresh)
+	await get_tree().process_frame
+	var panel := await _open_shop(fresh, UNDISCOVERED, true)
+	if panel == null or panel._branches.item_count != 0 or not panel._buy.disabled:
+		_fail("unknown equipment appeared")
+		return
+	await _capture("equipment-empty.png")
+	fresh.queue_free()
+	await get_tree().process_frame
+	var store := ProfileStore.new()
+	if store.open(EQUIPMENT) != ProfileStore.OpenResult.OPENED:
+		_fail("equipment funding")
+		return
+	var seed := ProfileMutation.new()
+	seed.id = "fixture/native-equipment-funding"
+	seed.rules = "wp21-equipment-fixture"
+	seed.catalog = "wp21-equipment-fixture"
+	seed.deltas[ProfileShop.COMMON] = Quantity.from_count(25)
+	seed.claims = ["progression/discovery/R05"]
+	var funded := store.commit_confirmed(seed).status == ProfileStore.CommitResult.COMMITTED
+	if not store.close() or not funded:
+		_fail("equipment discovery")
+		return
+	var shell := SHELL.instantiate()
+	get_tree().root.add_child(shell)
+	await get_tree().process_frame
+	panel = await _open_shop(shell, EQUIPMENT, true)
+	if (panel == null or panel._branches.item_count != 1 or panel._offer == null or panel._offer.id != &"R05"
+			or panel._price.text != "18 common currency" or panel._buy.disabled):
+		_fail("equipment quote")
+		return
+	await _capture("equipment-discovered.png")
+	_click(panel._buy.get_global_rect().get_center())
+	await get_tree().process_frame
+	if panel._rank.text != "Owned" or not panel._buy.disabled:
+		_fail("equipment receipt")
+		return
+	await _capture("equipment-owned.png")
+	_click(panel._back.get_global_rect().get_center())
+	await get_tree().process_frame
+	var first := shell.get_node("%FirstRune") as OptionButton
+	var second := shell.get_node("%SecondRune") as OptionButton
+	var frost := _items(second).find(&"R05")
+	if first.get_selected_metadata() != &"R01" or frost < 0 or not (await _choose(second, frost)):
+		_fail("confirmed preparation")
+		return
+	var start := shell.get_node("%StartSolo") as Button
+	_click(start.get_global_rect().get_center())
+	var run := shell._solo as SoloStarterRun
+	if run == null:
+		_fail("equipped run")
+		return
+	run.set_physics_process(false)
+	var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
+	if not seat.combat._frost_equipped or not seat.combat._bleed_equipped:
+		_fail("frozen equipment")
+		return
+	_click(run._end.get_global_rect().get_center())
+	await get_tree().process_frame
+	if shell._solo != null:
+		_fail("equipment run exit")
+		return
+	shell.queue_free()
+	await get_tree().process_frame
+	_read_equipment_profile()
+
+
+func _read_equipment_profile(cold: bool = false) -> void:
+	var store := ProfileStore.new()
+	if store.open(EQUIPMENT) != ProfileStore.OpenResult.OPENED:
+		_fail("equipment cold reopen")
+		return
+	var catalog := preload("res://src/catalog/starter_roster.tres").compile()
+	var authored := preload("res://src/catalog/starter_upgrade_offers.tres")
+	var shop := ProfileShop.open(store, catalog, "V42.6/R1", authored.build(catalog))
+	var balance: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
+	var ids := shop.equipment_ids()
+	var owned := shop.equipment_access(&"R05") == ProfileProgression.Access.OWNED
+	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
+	var passed := store.close() and _captures_ok and ids == [&"R05"] and owned and clear and balance == 7
+	var label := "WP21_EQUIPMENT_READ " if cold else "WP21_EQUIPMENT "
+	print(label, JSON.stringify({"passed": passed, "equipment": ids, "owned": owned, "common": balance, "clear": clear}))
+	get_tree().quit(0 if passed else 1)
 
 
 func _enter_and_return(shell: Node, hp: int, speed: float) -> bool:
