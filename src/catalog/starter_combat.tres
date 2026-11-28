@@ -39,6 +39,20 @@ cooldown_ticks = 60
 reach = 125.0
 thrust_width = 22.0
 
+[sub_resource type="Resource" id="Warhammer"]
+script = ExtResource("2_weapon")
+id = &"W05"
+delivery = 8
+damage = 28
+cooldown_ticks = 108
+reach = 65.0
+travel_per_tick = 10.0
+delay_ticks = 18
+area_radius = 20.0
+wave_damage = 8
+wave_radius = 110.0
+wave_push = 20.0
+
 [sub_resource type="Resource" id="TwinDaggers"]
 script = ExtResource("2_weapon")
 id = &"W06"
@@ -85,4 +99,4 @@ retraction_distance = 18.0
 
 [resource]
 script = ExtResource("1_rules")
-weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("TwinDaggers"), SubResource("Chakram"), SubResource("ChainWhip"), SubResource("ArcaneFocus")])
+weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("Warhammer"), SubResource("TwinDaggers"), SubResource("Chakram"), SubResource("ChainWhip"), SubResource("ArcaneFocus")])

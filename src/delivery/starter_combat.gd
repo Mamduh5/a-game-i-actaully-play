@@ -40,6 +40,13 @@ class Beam:
 	var last_pulse: int
 	var expires: int
 
+class Hammer:
+	var delivery: CombatDelivery
+	var source: RealmSweep.Point
+	var center: RealmSweep.Point
+	var impact: int
+	var front_radius: float
+
 class GravityField:
 	var delivery: CombatDelivery
 	var cue: Cue
@@ -73,6 +80,7 @@ var _arrows: Array[Arrow] = []
 var _chakrams: Array[Chakram] = []
 var _sigils: Array[Sigil] = []
 var _beams: Array[Beam] = []
+var _hammers: Array[Hammer] = []
 var _fracture: Cue
 var _gravity: GravityField
 var _effects: Array[Cue] = []
@@ -209,6 +217,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading)
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
+		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading)
 	if result == Attempt.COMMITTED:
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
@@ -276,7 +285,11 @@ static func _bounded_blood_bonus(amount: Quantity, cap_hp: Quantity, basis_point
 func _settled_candidates(candidates: Array[PlayerTargeting.Candidate]) -> Array[PlayerTargeting.Candidate]:
 	var visible: Array[PlayerTargeting.Candidate] = []
 	for entry: PlayerTargeting.Candidate in candidates:
-		if entry == null or not entry.known or not entry.compatible or _living_target(entry.id) == null:
+		if entry == null or not entry.known or not entry.compatible:
+			continue
+		var target := _living_target(entry.id)
+		if (target == null or (_weapon.delivery == StarterWeapon.Delivery.HAMMER
+				and (not target.ground_reachable or target.prevents_hit))):
 			continue
 		var pose := _geometry.circle_center(entry.id, 0)
 		if pose == null:
@@ -604,7 +617,7 @@ func advance(tick: int) -> bool:
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
-	if not _advance_beams(tick) or not _advance_chakrams(tick):
+	if not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
 		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:
@@ -634,6 +647,9 @@ func cues() -> Array[Cue]:
 		var cue := _beam_cue(beam)
 		if cue != null:
 			visible.append(cue)
+	for hammer: Hammer in _hammers:
+		if _last_tick < hammer.impact:
+			visible.append(_ring(&"W05", hammer.center, _weapon.area_radius, hammer.impact, hammer.impact + 1))
 	for blade: Chakram in _chakrams:
 		var cue := _ring(&"W07", blade.flight.position(), 0.0, _last_tick, _last_tick + 1)
 		cue.heading = blade.flight.heading()
@@ -855,6 +871,85 @@ func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, cen
 	sigil.cue = _ring(&"W03", center, _weapon.area_radius, impact, impact + 12)
 	_sigils.append(sigil)
 	return Attempt.COMMITTED
+
+
+func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim: RealmSweep.Point,
+		heading: RealmSweep.Point) -> Attempt:
+	var travel_ticks := ceili(_weapon.wave_radius / _weapon.travel_per_tick)
+	if tick > RunAuthority.MAX_TICK - _weapon.delay_ticks - maxi(travel_ticks + 2, 10):
+		return Attempt.REJECTED
+	var distance := sqrt((aim.x - start.x) ** 2 + (aim.y - start.y) ** 2)
+	var lead := clampf(distance - _weapon.area_radius * 0.5, 0.0, _weapon.reach - _weapon.area_radius)
+	var hammer := Hammer.new()
+	hammer.source = start
+	hammer.center = _offset(start, heading, lead)
+	hammer.impact = tick + _weapon.delay_ticks
+	action.ground_only = true
+	action.shockwave = CombatAction.Shockwave.new()
+	action.shockwave.base = Quantity.from_count(_weapon.wave_damage)
+	if _damage_multiplier != null:
+		action.shockwave.base = action.shockwave.base.multiply(_damage_multiplier)
+	action.shockwave.center = hammer.center
+	action.shockwave.distance = _force_strength(_weapon.wave_push) + action.radial_distance
+	hammer.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
+	if hammer.delivery == null:
+		return Attempt.REJECTED
+	_hammers.append(hammer)
+	return Attempt.COMMITTED
+
+
+func _advance_hammers(tick: int) -> bool:
+	for index: int in range(_hammers.size() - 1, -1, -1):
+		var hammer := _hammers[index]
+		if tick < hammer.impact:
+			continue
+		if tick == hammer.impact:
+			var path := _blockers_between(hammer.source, hammer.center)
+			if not _certified(path):
+				return false
+			if not path.contacts.is_empty():
+				if not hammer.delivery.finish():
+					return false
+				_hammers.remove_at(index)
+				continue
+			var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, hammer.center,
+				_weapon.area_radius, _hostiles, _actor)
+			if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.PRIMARY):
+				return false
+			_effects.append(_ring(&"W05", hammer.center, _weapon.area_radius, tick, tick + 9))
+			continue
+		var radius := minf(_weapon.wave_radius, hammer.front_radius + _weapon.travel_per_tick)
+		var contacts := _geometry.certify_expanding_front(_geometry.realm_id, hammer.center,
+			hammer.front_radius, radius, _hostiles, _actor)
+		if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.SHOCKWAVE):
+			return false
+		hammer.front_radius = radius
+		_effects.append(_ring(StarterWeapon.HAMMER_FRONT, hammer.center, radius, tick, tick + 1))
+		if radius == _weapon.wave_radius:
+			if not hammer.delivery.finish():
+				return false
+			_hammers.remove_at(index)
+	return true
+
+
+func _admit_hammer(hammer: Hammer, contacts: RealmGeometry.SweepCandidates, tick: int,
+		stage: CombatAction.Stage) -> bool:
+	if not _certified(contacts):
+		return false
+	for contact: RealmGeometry.Contact in contacts.contacts:
+		var target := _living_target(contact.entity)
+		if target == null or not target.ground_reachable or target.prevents_hit:
+			continue
+		var at := _geometry.circle_center(contact.entity, contact.shape)
+		var cover := _blockers_between(hammer.center, at)
+		if not _certified(cover):
+			return false
+		if not cover.contacts.is_empty():
+			continue
+		var result := hammer.delivery.admit(tick, contact, target.life, true, 0, at, null, stage)
+		if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
+			return false
+	return true
 
 
 func _instant_delivery(action: CombatAction, tick: int, contacts: Array[RealmGeometry.Contact]) -> Attempt:

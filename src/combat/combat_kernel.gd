@@ -88,6 +88,7 @@ class Hit:
 	var source: StringName
 	var source_life: int
 	var family: StringName
+	var stage: CombatAction.Stage
 	var target: StringName
 	var target_life: int
 	var shape: int
@@ -139,6 +140,7 @@ class Commitment:
 	var mine_blast_radius: float
 	var mine_targets: int
 	var action: CombatAction
+	var shockwave: CombatAction
 	var realm: StringName
 	var parts: Dictionary[int, bool] = {}
 	var payment_pending: bool
@@ -151,6 +153,7 @@ class Impact:
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
 	var action: CombatAction
+	var stage: CombatAction.Stage
 	var origin: CombatOrigin
 	var root_occurrence: String
 	var target: StringName
@@ -661,6 +664,14 @@ static func _hold(action: CombatAction, realm: StringName) -> Commitment:
 	var held := Commitment.new()
 	held.action = action.copy()
 	held.realm = realm
+	if action.shockwave != null:
+		held.action.shockwave = null
+		held.shockwave = held.action.copy()
+		held.shockwave.components[0].base = action.shockwave.base
+		held.shockwave.push_center = PlayerControlState.copy_point(action.shockwave.center)
+		held.shockwave.radial_distance = action.shockwave.distance
+		held.shockwave.displacement = null
+		held.shockwave.radial_pull = false
 	return held
 
 
@@ -761,7 +772,7 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 
 func admit_contact(key: String, part: int, realm: StringName, start_tick: int, contact: RealmGeometry.Contact,
 		target_life: int, hostile: bool, position: RealmSweep.Point = null,
-		travel_heading: RealmSweep.Point = null) -> CombatRootQueue.Result:
+		travel_heading: RealmSweep.Point = null, stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> CombatRootQueue.Result:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or part <= 0 or held.realm != realm
 			or contact == null or contact.shape < 0):
@@ -771,6 +782,11 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		return CombatRootQueue.Result.INVALID
 	if held.parts.has(part):
 		return CombatRootQueue.Result.REPEATED
+	var payload := held.action
+	if stage != CombatAction.Stage.PRIMARY:
+		if stage != CombatAction.Stage.SHOCKWAVE or held.shockwave == null:
+			return CombatRootQueue.Result.INVALID
+		payload = held.shockwave
 	if held.action.continuation == CombatAction.Continuation.LIVE_CONTROLLER:
 		var source: CombatantState = _actors.get(held.action.source)
 		if source == null or source.life != held.action.source_life or not _live_controller(_actors, source):
@@ -785,14 +801,15 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		return CombatRootQueue.Result.INVALID
 	var impact := Impact.new()
 	impact.contact_position = PlayerControlState.copy_point(position) if position != null else null
-	impact.action = held.action
-	if travel_heading != null and held.action.displacement != null:
+	impact.action = payload
+	impact.stage = stage
+	if travel_heading != null and payload.displacement != null:
 		var axis := PlayerControlState.direction(RealmSweep.Point.new(0.0, 0.0), travel_heading, RealmSweep.Point.new(0.0, 0.0))
-		var authored := held.action.displacement
+		var authored := payload.displacement
 		var distance := sqrt(authored.x * authored.x + authored.y * authored.y)
 		if (axis.x == 0.0 and axis.y == 0.0) or not is_finite(axis.x) or not is_finite(axis.y) or not is_finite(distance):
 			return CombatRootQueue.Result.INVALID
-		impact.action = held.action.copy()
+		impact.action = payload.copy()
 		impact.action.displacement = RealmSweep.Point.new(axis.x * distance, axis.y * distance)
 	if held.action.ascending_pierce:
 		impact.lance = held
@@ -2083,6 +2100,7 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	var hit := Hit.new()
 	hit.origin = impact.origin.copy()
 	hit.family = impact.action.family
+	hit.stage = impact.stage
 	hit.source = impact.action.source
 	hit.source_life = impact.action.source_life
 	hit.target = impact.target
@@ -2096,7 +2114,7 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	if before.life != impact.target_life or before.realm_visit != impact.target_visit or not before.is_alive():
 		return hit
 	hit.before_statuses = impact.inherited_statuses.duplicate() if impact.uses_inherited_statuses else before.statuses.duplicate()
-	hit.accepted = not before.prevents_hit
+	hit.accepted = not before.prevents_hit and (not impact.action.ground_only or before.ground_reachable)
 	if not hit.accepted:
 		return hit
 	if impact.hostile and before.revival_protected_until != null:

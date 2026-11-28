@@ -44,6 +44,8 @@ func test_preparation_enforces_fixed_slot_counts_distinct_runes_and_profile_acce
 	assert_null(RunPreparation.select(catalog, &"H01", &"W01", [&"R01", &"R01"], blanks, {}))
 	assert_null(RunPreparation.select(catalog, &"H01", &"W01", [&"R01", &"", &"R02"], blanks, {}))
 	assert_null(RunPreparation.select(catalog, &"H05", &"W01", [&"", &""], blanks, {&"H05": true}))
+	assert_null(RunPreparation.select(catalog, &"H01", &"W05", [&"", &""], blanks, {}))
+	assert_not_null(RunPreparation.select(catalog, &"H01", &"W05", [&"", &""], blanks, {&"W05": true}))
 	assert_not_null(RunPreparation.select(catalog, &"H05", &"W01", [&"", &""], blanks,
 		{&"H05": true, &"W05": true}))
 	blanks[0] = &"P13"

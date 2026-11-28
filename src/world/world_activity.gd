@@ -317,6 +317,7 @@ func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: Real
 	actor.max_hp = rules.hp
 	actor.displacement_resistance = rules.displacement_resistance
 	actor.effective_mass = rules.effective_mass
+	actor.ground_reachable = rules.ground_reachable
 	actor.slow_resistance_basis_points = rules.slow_resistance_basis_points
 	actor.hp = QuantityLayerLedger.Pool.new(rules.hp, QuantityErrorBounds.new())
 	if not _kernel.add_actor(actor):

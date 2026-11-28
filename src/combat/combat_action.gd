@@ -6,6 +6,12 @@ extends RefCounted
 enum Damage { PHYSICAL = 1, MAGICAL = 2 }
 enum BarrierRule { KEEP, STRONGEST, ACCUMULATE }
 enum Continuation { COMMITTED, LIVE_CONTROLLER }
+enum Stage { PRIMARY, SHOCKWAVE }
+
+class Shockwave:
+	var base: Quantity
+	var center: RealmSweep.Point
+	var distance: float
 
 class Component:
 	var kind: Damage = Damage.PHYSICAL
@@ -117,6 +123,8 @@ var push_center: RealmSweep.Point
 var radial_distance: float
 var radial_pull := false
 var retraction_distance: float
+var ground_only: bool
+var shockwave: Shockwave
 var lightning_reach: float
 var lightning_targets: int
 var lightning_damage: Quantity
@@ -180,6 +188,13 @@ func is_valid() -> bool:
 	for component: Component in components:
 		if component == null or not component.is_valid():
 			return false
+	if (shockwave != null and (family != &"W05" or not ground_only or hp_cost != null
+			or components.size() != 1 or components[0].kind != Damage.PHYSICAL
+			or shockwave.base == null or shockwave.base.sign_value <= 0
+			or shockwave.base.compare(components[0].base) >= 0 or shockwave.center == null
+			or not is_finite(shockwave.center.x) or not is_finite(shockwave.center.y)
+			or not is_finite(shockwave.distance) or shockwave.distance <= 0.0)):
+		return false
 	if not valid_recovery(damage_recovery):
 		return false
 	return true
@@ -218,6 +233,12 @@ func copy() -> CombatAction:
 	result.ascending_pierce = ascending_pierce
 	result.resonant_interval = resonant_interval
 	result.retraction_distance = retraction_distance
+	result.ground_only = ground_only
+	if shockwave != null:
+		result.shockwave = Shockwave.new()
+		result.shockwave.base = shockwave.base
+		result.shockwave.center = PlayerControlState.copy_point(shockwave.center)
+		result.shockwave.distance = shockwave.distance
 	result.echo_radius = echo_radius
 	result.echo_targets = echo_targets
 	result.wake_targets = wake_targets

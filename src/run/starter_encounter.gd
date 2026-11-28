@@ -289,9 +289,12 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	for closed: CombatKernel.WaveResult in frame.combat:
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
-				outcomes.append({"at": closed.due.tick, "family": hit.family, "owner": hit.origin.owner,
+				var outcome := {"at": closed.due.tick, "family": hit.family, "owner": hit.origin.owner,
 					"target": hit.target, "damage": hit.dealt_hostile_damage(), "eliminated": hit.eliminated,
-					"pushed": hit.displacement != null})
+					"pushed": hit.displacement != null}
+				if hit.family == &"W05":
+					outcome["stage"] = "shockwave" if hit.stage == CombatAction.Stage.SHOCKWAVE else "impact"
+				outcomes.append(outcome)
 	for id: StringName in frame.near_misses:
 		if not _party.can_control(id):
 			continue

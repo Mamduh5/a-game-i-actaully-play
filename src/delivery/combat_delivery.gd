@@ -114,7 +114,8 @@ func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmS
 
 
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
-		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null) -> Result:
+		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null,
+		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> Result:
 	if _commitment.is_empty():
 		return Result.CLOSED
 	if contact == null or contact.entity.is_empty() or target_life <= 0 or phase < 0 or _next_part == Quantity.INT_MAX:
@@ -123,6 +124,8 @@ func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, ho
 	if due == null:
 		return Result.UNRESOLVED
 	var key := "%d:%s/%d/%d" % [contact.entity.length(), contact.entity, target_life, phase]
+	if stage != CombatAction.Stage.PRIMARY:
+		key += "/%d" % stage
 	var prior: CombatInstant = _last_contact.get(key)
 	if prior != null:
 		var order := prior.order_against(due)
@@ -137,7 +140,8 @@ func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, ho
 			match ready.order_against(due):
 				RealmCircleTime.Order.AFTER: return Result.CADENCE
 				RealmCircleTime.Order.UNRESOLVED: return Result.UNRESOLVED
-	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life, hostile, position, travel_heading):
+	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life,
+			hostile, position, travel_heading, stage):
 		CombatRootQueue.Result.ACCEPTED:
 			_next_part += 1
 			_last_contact[key] = due

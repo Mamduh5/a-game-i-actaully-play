@@ -4,6 +4,34 @@ const BODY := 1
 const BLOCKER := 2
 
 
+func test_warhammer_front_orders_exact_arrivals_and_excludes_spent_interior() -> void:
+	var center := RealmSweep.Point.new(0, 0)
+	var geometry := RealmGeometry.new(&"outer")
+	assert_true(geometry.add_circle(&"four", 0, RealmSweep.Point.new(36, 0), 2, BODY))
+	assert_true(geometry.add_circle(&"three-b", 0, RealmSweep.Point.new(28, 21), 2, BODY))
+	assert_true(geometry.add_circle(&"three-a", 0, RealmSweep.Point.new(21, 28), 2, BODY))
+	assert_true(geometry.add_circle(&"behind", 0, RealmSweep.Point.new(26, 0), 3, BODY))
+	assert_true(geometry.add_circle(&"start", 0, RealmSweep.Point.new(27, 0), 3, BODY))
+	assert_true(geometry.add_circle(&"end", 0, RealmSweep.Point.new(42, 0), 2, BODY))
+	assert_true(geometry.add_circle(&"outside", 0, RealmSweep.Point.new(44, 0), 3, BODY))
+	var front := geometry.certify_expanding_front(&"outer", center, 30, 40, BODY, &"")
+	assert_true(front.unresolved.is_empty())
+	var ids: Array[StringName] = []
+	for contact: RealmGeometry.Contact in front.contacts:
+		ids.append(contact.entity)
+	assert_eq(ids, [&"start", &"three-a", &"three-b", &"four", &"end"])
+	if ids.size() != 5:
+		return
+	var straight := RealmCircleTime.new().measure(center, RealmSweep.Point.new(10, 0), 0,
+		RealmSweep.Point.new(4, 0), RealmSweep.Point.new(4, 0), 1)
+	assert_eq(front.contacts[1].proof.order_against(straight), RealmCircleTime.Order.SAME)
+	assert_eq(straight.order_against(front.contacts[1].proof), RealmCircleTime.Order.SAME)
+	assert_eq(front.contacts[3].proof.order_against(straight), RealmCircleTime.Order.AFTER)
+	assert_eq(straight.order_against(front.contacts[3].proof), RealmCircleTime.Order.BEFORE)
+	assert_eq(CombatInstant.at_contact(7, front.contacts[4].proof).tick, 8)
+	assert_eq(front.contacts[0].time, 0.0)
+
+
 func test_next_sweep_observes_committed_pose_and_removed_blocker() -> void:
 	var geometry := RealmGeometry.new(&"outer")
 	var initial_center := RealmSweep.Point.new(6.0, 0.0)

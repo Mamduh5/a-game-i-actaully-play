@@ -1,6 +1,6 @@
 extends RefCounted
-## Rare-path predicates for the first root of a swept contact. Binary64 inputs
-## are exact dyadics. Coefficients use a common integer unit per path.
+## Exact predicates for ordered contact times. Binary64 inputs are exact
+## dyadics. Coefficients use a common integer unit per path.
 
 class Integer:
 	const BITS := 30
@@ -130,16 +130,19 @@ class Root:
 	var projection: Integer
 	var separation: Integer
 	var discriminant: Integer
+	var increasing: bool
 
 	func first_contact() -> bool:
 		return (speed.direction > 0 and projection.direction > 0 and discriminant.direction >= 0
 			and evaluate_linear(speed, speed.opposite()) <= 0)
 
-	## Compare this first root against another first root. Past the other
-	## vertex we are after its entry. On the near side the polynomial's
-	## sign gives the order, including shared roots of different equations.
+	## On the active side of the other parabola its sign orders the
+	## roots, including shared roots of different equations.
 	func compare(other: Root) -> int:
-		if evaluate_linear(other.speed, other.projection.opposite()) > 0:
+		var side := evaluate_linear(other.speed, other.projection.opposite())
+		if other.increasing:
+			return -1 if side < 0 else evaluate_path(other)
+		if side > 0:
 			return 1
 		return -evaluate_path(other)
 
@@ -150,13 +153,14 @@ class Root:
 		var offset := speed.multiply(other.separation).subtract(other.speed.multiply(separation))
 		return evaluate_linear(slope.add(slope), offset)
 
-	## Sign of slope * t + offset at the smaller root.
+	## Sign of slope * t + offset at the selected root.
 	func evaluate_linear(slope: Integer, offset: Integer) -> int:
 		var left := speed.multiply(offset).add(slope.multiply(projection))
 		if discriminant.direction == 0 or slope.direction == 0:
 			return left.direction
-		if left.direction != slope.direction:
-			return -slope.direction
+		var subtracted := -slope.direction if increasing else slope.direction
+		if left.direction != subtracted:
+			return -subtracted
 		var left_squared := left.multiply(left)
 		var right_squared := slope.multiply(slope).multiply(discriminant)
 		return left.direction * left_squared.compare_magnitude(right_squared)
@@ -206,6 +210,29 @@ static func segment_side(values: PackedFloat64Array) -> Root:
 	if root.evaluate_linear(along_speed, along) < 0 or root.evaluate_linear(along_speed, along.subtract(length)) > 0:
 		return null
 	return root
+
+
+## The front only reaches a settled body if it overlaps the evolving
+## circumference. A body entirely inside the old circumference is past it.
+static func expanding_front(values: PackedFloat64Array) -> Root:
+	var numbers := Integer.from_doubles(values)
+	var x := numbers[0].subtract(numbers[2])
+	var y := numbers[1].subtract(numbers[3])
+	var squared := x.multiply(x).add(y.multiply(y))
+	var far_edge := numbers[4].subtract(numbers[6])
+	if far_edge.direction > 0 and squared.subtract(far_edge.multiply(far_edge)).direction < 0:
+		return null
+	var start := numbers[4].add(numbers[6])
+	var separation := start.multiply(start).subtract(squared)
+	if separation.direction >= 0:
+		return ratio(PackedFloat64Array([0.0, 1.0]))
+	var finish := numbers[5].add(numbers[6])
+	if finish.multiply(finish).subtract(squared).direction < 0:
+		return null
+	var growth := numbers[5].subtract(numbers[4])
+	var result := _root(growth.multiply(growth), growth.multiply(start).opposite(), separation)
+	result.increasing = true
+	return result
 
 
 static func ratio(values: PackedFloat64Array) -> Root:

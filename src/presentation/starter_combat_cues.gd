@@ -8,6 +8,7 @@ const ARROW := Color("#fff0b7")
 const SIGIL := Color("#a9c1ff")
 const SIPHON := Color("#73d9c3")
 const DAGGERS := Color("#d9e5f6")
+const HAMMER := Color("#f0b76c")
 const CHAKRAM := Color("#f6cc86")
 const WHIP := Color("#f2b79b")
 const FOCUS := Color("#c0baff")
@@ -15,6 +16,14 @@ const FOCUS := Color("#c0baff")
 var _cues: Array[StarterCombat.Cue]
 var _tick: int
 var _reduce_fill: bool
+var _terrain := PackedVector2Array()
+
+
+func set_terrain(edges: Array[RealmOutline.Edge]) -> void:
+	_terrain.clear()
+	for edge: RealmOutline.Edge in edges:
+		_terrain.append(Vector2(edge.first.x, edge.first.y))
+		_terrain.append(Vector2(edge.last.x, edge.last.y))
 
 
 func present(cues: Array[StarterCombat.Cue], tick: int, reduce_fill: bool = false) -> void:
@@ -37,6 +46,8 @@ func _draw() -> void:
 					center - axis * 5.0 - axis.orthogonal() * 4.0]), ARROW)
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
 			&"W04": _thrust(center, cue)
+			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)
+			StarterWeapon.HAMMER_FRONT: _hammer_front(center, cue.reach)
 			&"W06": _thrust(center, cue, DAGGERS)
 			&"W07":
 				var angle := float(_tick % 28) * TAU / 28.0
@@ -78,6 +89,25 @@ func _draw() -> void:
 				var ink := SWORD if cue.id == &"RP03.storm_relay" else SIGIL
 				draw_line(center, end, ink, 3.0, true)
 				draw_arc(end, 7.0, 0, TAU, 20, ink, 2.0, true)
+
+
+func _hammer_front(center: Vector2, radius: float) -> void:
+	const SEGMENTS := 96
+	const STEP := TAU / SEGMENTS
+	var lines := PackedVector2Array()
+	for segment: int in SEGMENTS:
+		var arc := float(segment) * STEP
+		var middle := center + Vector2.from_angle(arc + STEP * 0.5) * radius
+		var covered := false
+		for edge: int in range(0, _terrain.size(), 2):
+			if Geometry2D.segment_intersects_segment(center, middle, _terrain[edge], _terrain[edge + 1]) != null:
+				covered = true
+				break
+		if not covered:
+			lines.append(center + Vector2.from_angle(arc) * radius)
+			lines.append(center + Vector2.from_angle(arc + STEP) * radius)
+	if not lines.is_empty():
+		draw_multiline(lines, HAMMER, 2.5, true)
 
 
 func _fan(center: Vector2, cue: StarterCombat.Cue, ink: Color = SWORD) -> void:

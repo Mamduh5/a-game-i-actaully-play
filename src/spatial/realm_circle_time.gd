@@ -156,6 +156,27 @@ static func _measure_exact(root: ExactContact.Root) -> Contact:
 		return Contact.new(Result.HIT)
 	if not root.first_contact():
 		return Contact.new(Result.MISS)
+	return _bracket(root)
+
+
+## One interval of an expanding front against a settled circular footprint.
+func measure_expanding_front(center: RealmSweep.Point, first_radius: float, last_radius: float,
+		target: RealmSweep.Point, target_radius: float) -> Contact:
+	if (not _finite_point(center) or not _finite_point(target) or not is_finite(first_radius)
+			or not is_finite(last_radius) or not is_finite(target_radius)
+			or first_radius < 0.0 or last_radius <= first_radius or target_radius < 0.0):
+		return Contact.new(Result.UNRESOLVED)
+	var root := ExactContact.expanding_front(PackedFloat64Array([
+		center.x, center.y, target.x, target.y, first_radius, last_radius, target_radius,
+	]))
+	if root == null:
+		return Contact.new(Result.MISS)
+	if root.compare_time(0.0) == 0:
+		return Contact.new(Result.HIT)
+	return _bracket(root)
+
+
+static func _bracket(root: ExactContact.Root) -> Contact:
 	var lower := 0.0
 	var upper := 1.0
 	for iteration: int in 64:

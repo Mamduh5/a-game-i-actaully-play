@@ -15,6 +15,7 @@ class Rules:
 	var radius: float
 	var displacement_resistance: float
 	var effective_mass := 1.0
+	var ground_reachable := true
 	var slow_resistance_basis_points: int
 	var sight: float
 	var stride: float
@@ -49,6 +50,7 @@ class Rules:
 		captured.radius = radius
 		captured.displacement_resistance = displacement_resistance
 		captured.effective_mass = effective_mass
+		captured.ground_reachable = ground_reachable
 		captured.slow_resistance_basis_points = slow_resistance_basis_points
 		captured.sight = sight
 		captured.stride = stride

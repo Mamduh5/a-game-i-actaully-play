@@ -2,9 +2,10 @@ class_name StarterWeapon
 extends Resource
 ## Authored native delivery values for the available main weapons.
 
-enum Delivery { CLEAVE, ARROW, SIGIL, THRUST, DAGGERS, BEAM, CHAKRAM, WHIP }
+enum Delivery { CLEAVE, ARROW, SIGIL, THRUST, DAGGERS, BEAM, CHAKRAM, WHIP, HAMMER }
 
 const WHIP_RETRACTION := &"W08.retraction"
+const HAMMER_FRONT := &"W05.shockwave"
 
 @export var id: StringName
 @export var delivery: Delivery
@@ -25,6 +26,9 @@ const WHIP_RETRACTION := &"W08.retraction"
 @export var blade_limit: int
 @export var return_turn_degrees: float
 @export var retraction_distance: float
+@export var wave_damage: int
+@export var wave_radius: float
+@export var wave_push: float
 
 
 func matches(catalog: DefinitionCatalog) -> bool:
@@ -32,7 +36,7 @@ func matches(catalog: DefinitionCatalog) -> bool:
 	if (entry == null or entry.kind != CatalogEntry.Kind.WEAPON or entry.source_family != id
 			or damage <= 0 or cooldown_ticks <= 0 or not is_finite(reach) or reach <= 0.0):
 		return false
-	var unlocked := delivery in [Delivery.THRUST, Delivery.DAGGERS, Delivery.BEAM, Delivery.CHAKRAM, Delivery.WHIP]
+	var unlocked := delivery in [Delivery.THRUST, Delivery.DAGGERS, Delivery.BEAM, Delivery.CHAKRAM, Delivery.WHIP, Delivery.HAMMER]
 	var eligibility := CatalogEntry.Eligibility.OWNERSHIP if unlocked else CatalogEntry.Eligibility.STARTER
 	if entry.eligibility != eligibility:
 		return false
@@ -56,4 +60,12 @@ func matches(catalog: DefinitionCatalog) -> bool:
 		Delivery.WHIP:
 			return (id == &"W08" and half_angle_degrees > 0.0 and half_angle_degrees < 90.0
 				and is_finite(retraction_distance) and retraction_distance > 0.0 and retraction_distance < reach)
+		Delivery.HAMMER:
+			return (id == &"W05" and delay_ticks > 0 and delay_ticks < cooldown_ticks
+				and is_finite(area_radius) and area_radius > 0.0 and area_radius < reach
+				and wave_damage > 0 and wave_damage < damage
+				and is_finite(wave_radius) and wave_radius > area_radius
+				and is_finite(travel_per_tick) and travel_per_tick > 0.0
+				and wave_radius / travel_per_tick < cooldown_ticks - delay_ticks
+				and is_finite(wave_push) and wave_push > 0.0)
 	return false

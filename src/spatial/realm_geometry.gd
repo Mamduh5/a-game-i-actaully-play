@@ -257,6 +257,43 @@ func certify_circle_snapshot(realm: StringName, center: RealmSweep.Point, radius
 	return certify_frozen_path(realm, center, center, radius, compatible, except_entity)
 
 
+## Closed-pose circular footprints under a growing front. Contacts retain
+## their exact time in this interval and arrive in first-contact order.
+func certify_expanding_front(realm: StringName, center: RealmSweep.Point, first_radius: float,
+		last_radius: float, compatible: int, except_entity: StringName) -> SweepCandidates:
+	if (realm != realm_id or center == null or compatible <= 0 or not is_finite(first_radius)
+			or not is_finite(last_radius) or first_radius < 0.0 or last_radius <= first_radius):
+		return null
+	var broad := _index.query(RealmBounds.from_sweep(center.x, center.y, center.x, center.y, last_radius))
+	if broad == null:
+		return null
+	var candidates := SweepCandidates.new()
+	candidates.revision = revision
+	var certifier := RealmCircleTime.new()
+	for proxy: RealmSpatialIndex.Proxy in broad.proxies:
+		var shape := _shapes[RealmSpatialIndex.shape_key(proxy.entity, proxy.shape)]
+		if proxy.entity == except_entity or (shape.category & compatible) == 0 or shape.edge != null:
+			continue
+		var proof := certifier.measure_expanding_front(center, first_radius, last_radius, shape.center, shape.radius)
+		if proof.outcome == RealmCircleTime.Result.MISS:
+			continue
+		var contact := Contact.new()
+		contact.entity = proxy.entity
+		contact.shape = proxy.shape
+		contact.category = shape.category
+		contact.time = proof.earliest
+		contact.proof = proof
+		if proof.outcome == RealmCircleTime.Result.UNRESOLVED:
+			candidates.unresolved.append(contact)
+		else:
+			candidates.contacts.append(contact)
+	candidates.contacts.sort_custom(func(left: Contact, right: Contact) -> bool:
+		var order := left.proof.order_against(right.proof)
+		return order == RealmCircleTime.Order.BEFORE or (order == RealmCircleTime.Order.SAME
+			and _compare_shape_ids(left, right)))
+	return candidates
+
+
 ## An instantaneous area at a certified time inside the staged movement
 ## interval. The index includes every staged path's complete swept bounds.
 func certify_disk_at(realm: StringName, center: RealmSweep.Point, radius: float,

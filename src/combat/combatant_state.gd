@@ -51,6 +51,7 @@ var barrier_on_elimination: CombatAction.BarrierGrant
 var physical := Defense.new()
 var magical := Defense.new()
 var prevents_hit: bool
+var ground_reachable := true
 var displacement_resistance: float = 0.0
 var effective_mass := 1.0
 var slow_resistance_basis_points: int
@@ -121,6 +122,7 @@ func copy() -> CombatantState:
 	result.physical = physical.copy()
 	result.magical = magical.copy()
 	result.prevents_hit = prevents_hit
+	result.ground_reachable = ground_reachable
 	result.displacement_resistance = displacement_resistance
 	result.effective_mass = effective_mass
 	result.slow_resistance_basis_points = slow_resistance_basis_points

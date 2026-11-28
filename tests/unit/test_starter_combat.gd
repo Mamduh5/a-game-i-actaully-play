@@ -53,10 +53,12 @@ class Arena:
 		return actor
 
 	func add(id: StringName, x: float, y: float, hp: int, kind: int = HOSTILE,
-			known: bool = true, controller: StringName = &"", resistance: float = 0.0, mass: float = 1.0) -> bool:
+			known: bool = true, controller: StringName = &"", resistance: float = 0.0, mass: float = 1.0,
+			ground_reachable: bool = true) -> bool:
 		var actor := make_actor(id, hp, CombatOrigin.Provenance.SEAT if kind == FRIEND else CombatOrigin.Provenance.SPAWN)
 		actor.displacement_resistance = resistance
 		actor.effective_mass = mass
+		actor.ground_reachable = ground_reachable
 		if not controller.is_empty():
 			actor.controller = controller
 			actor.owner = controller
@@ -1016,6 +1018,89 @@ func test_flame_time_fracture_moves_only_its_owners_schedule() -> void:
 	assert_eq(mine, [[31, 55], [91, 80], [151, 80]])
 	assert_eq(theirs, [61, 121, 181])
 	assert_null(arena.kernel.next_due())
+
+
+func test_warhammer_pays_once_and_resolves_distinct_ground_stages_from_a_fixed_anchor() -> void:
+	var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+	assert_true(arena.add(&"center", 55, 0, 100))
+	assert_true(arena.geometry.add_circle(&"center", 1, RealmSweep.Point.new(55, 1), 3, HOSTILE))
+	assert_true(arena.add(&"rim", 105, 0, 100, HOSTILE, true, &"", 1.0))
+	assert_true(arena.add(&"incompatible", 54, 4, 100, HOSTILE, true, &"", 0.0, 1.0, false))
+	assert_true(arena.add(&"late", 220, 0, 100))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+	var impacts: Array[Array] = []
+	for tick: int in range(1, 34):
+		if tick == 2:
+			assert_true(arena.move(HERO, 0, 45))
+		if tick == 23:
+			assert_true(arena.move(&"late", 52, 0))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, &"W05")
+			assert_eq(hit.origin.activation, 1)
+			assert_eq(hit.origin.source_slot, 0)
+			assert_eq(hit.components[0].kind, CombatAction.Damage.PHYSICAL)
+			impacts.append([tick, hit.stage, hit.target, hit.displacement != null])
+	assert_eq(impacts, [[19, CombatAction.Stage.PRIMARY, &"center", false],
+		[21, CombatAction.Stage.SHOCKWAVE, &"center", true],
+		[26, CombatAction.Stage.SHOCKWAVE, &"rim", false]])
+	assert_eq(arena.hp(&"center").native_at_scale(0), 64)
+	assert_eq(arena.hp(&"rim").native_at_scale(0), 92)
+	assert_eq(arena.hp(&"incompatible").native_at_scale(0), 100)
+	assert_eq(arena.hp(&"late").native_at_scale(0), 100)
+	assert_eq(arena.geometry.circle_center(&"center", 0).x, 75.0)
+	assert_eq(arena.geometry.circle_center(&"center", 1).x, 75.0)
+	assert_eq(arena.geometry.circle_center(HERO, 0).y, 45.0)
+	var owner := arena.kernel.actor_snapshot(HERO)
+	assert_eq(owner.resources[MANA].native_at_scale(0), 8)
+	assert_false(owner.cooldown_ready(StarterCombat.WEAPON_COOLDOWN, CombatInstant.at_tick(108)))
+	assert_true(owner.cooldown_ready(StarterCombat.WEAPON_COOLDOWN, CombatInstant.at_tick(109)))
+	assert_true(arena.combat.cues().is_empty())
+
+
+func test_warhammer_force_is_additive_and_cover_blocks_the_traveling_front() -> void:
+	var arena := Arena.new(&"W05", &"H01", false, &"R03", &"", {&"W05": true})
+	assert_true(arena.add(&"center", 55, 0, 100))
+	assert_true(arena.add(&"covered", 105, -40, 100))
+	assert_true(arena.add(&"half", 45, 55, 100, HOSTILE, true, &"", 0.5))
+	assert_true(arena.wall(72, -55, -9))
+	assert_eq(arena.attack(1), Committed)
+	for tick: int in range(1, 33):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, &"W05")
+			if hit.target == &"center" and hit.stage == CombatAction.Stage.PRIMARY:
+				assert_not_null(hit.displacement)
+				assert_eq(arena.geometry.circle_center(&"center", 0).x, 75.0)
+	assert_eq(arena.hp(&"center").native_at_scale(0), 64)
+	assert_eq(arena.geometry.circle_center(&"center", 0).x, 115.0)
+	assert_eq(arena.hp(&"half").native_at_scale(0), 92)
+	assert_eq(arena.geometry.circle_center(&"half", 0).y, 75.0)
+	assert_eq(arena.hp(&"covered").native_at_scale(0), 100)
+	assert_eq(arena.geometry.circle_center(&"covered", 0).x, 105.0)
+
+
+func test_warhammer_valid_miss_keeps_payment_and_a_committed_wave_survives_owner_death() -> void:
+	for sealed: bool in [true, false]:
+		var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+		assert_true(arena.add(&"aim", 55, 0, 100))
+		assert_true(arena.add(&"rim", 105, 0, 100))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+		assert_true(arena.move(&"aim", 190, 0))
+		if sealed:
+			assert_true(arena.wall(30, -30, 30))
+		for tick: int in range(1, 33):
+			if tick == 7:
+				assert_true(arena.swing_from(&"rim", HERO, 200, tick))
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == &"W05":
+					assert_eq(hit.stage, CombatAction.Stage.SHOCKWAVE)
+					assert_eq(hit.target, &"rim")
+		assert_false(arena.kernel.actor_snapshot(HERO).is_alive())
+		assert_eq(arena.hp(&"rim").native_at_scale(0), 100 if sealed else 92)
+		assert_eq(arena.hp(&"aim").native_at_scale(0), 100)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8)
 
 
 func test_chain_whip_pays_once_and_keeps_force_and_mass_sensitive_retraction_distinct() -> void:

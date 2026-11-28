@@ -35,6 +35,7 @@ func prepare(cells: Array[Vector2i], geometry: RealmGeometry, solids: Array[Stri
 func prepare_floor(cells: Array[Vector2i], edges: Array[RealmOutline.Edge], passage: Vector2, goal: Vector2) -> void:
 	_cells = cells.duplicate()
 	_edges = edges.duplicate()
+	_cues.set_terrain(_edges)
 	_solids.clear()
 	_passage = passage
 	_goal = goal
