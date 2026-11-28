@@ -730,7 +730,8 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 
 
 func admit_contact(key: String, part: int, realm: StringName, start_tick: int, contact: RealmGeometry.Contact,
-		target_life: int, hostile: bool, position: RealmSweep.Point = null) -> CombatRootQueue.Result:
+		target_life: int, hostile: bool, position: RealmSweep.Point = null,
+		travel_heading: RealmSweep.Point = null) -> CombatRootQueue.Result:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or part <= 0 or held.realm != realm
 			or contact == null or contact.shape < 0):
@@ -755,6 +756,14 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 	var impact := Impact.new()
 	impact.contact_position = PlayerControlState.copy_point(position) if position != null else null
 	impact.action = held.action
+	if travel_heading != null and held.action.displacement != null:
+		var axis := PlayerControlState.direction(RealmSweep.Point.new(0.0, 0.0), travel_heading, RealmSweep.Point.new(0.0, 0.0))
+		var authored := held.action.displacement
+		var distance := sqrt(authored.x * authored.x + authored.y * authored.y)
+		if (axis.x == 0.0 and axis.y == 0.0) or not is_finite(axis.x) or not is_finite(axis.y) or not is_finite(distance):
+			return CombatRootQueue.Result.INVALID
+		impact.action = held.action.copy()
+		impact.action.displacement = RealmSweep.Point.new(axis.x * distance, axis.y * distance)
 	if held.action.ascending_pierce:
 		impact.lance = held
 	if held.action.resonant_interval > 0:

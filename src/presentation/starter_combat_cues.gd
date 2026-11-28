@@ -8,6 +8,7 @@ const ARROW := Color("#fff0b7")
 const SIGIL := Color("#a9c1ff")
 const SIPHON := Color("#73d9c3")
 const DAGGERS := Color("#d9e5f6")
+const CHAKRAM := Color("#f6cc86")
 const FOCUS := Color("#c0baff")
 
 var _cues: Array[StarterCombat.Cue]
@@ -36,6 +37,11 @@ func _draw() -> void:
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
 			&"W04": _thrust(center, cue)
 			&"W06": _thrust(center, cue, DAGGERS)
+			&"W07":
+				var angle := float(_tick % 28) * TAU / 28.0
+				draw_arc(center, cue.radius, 0.0, TAU, 24, CHAKRAM, 1.75, true)
+				draw_line(center - Vector2.from_angle(angle) * cue.radius,
+					center + Vector2.from_angle(angle) * cue.radius, CHAKRAM, 1.5, true)
 			&"W09":
 				_thrust(center, cue, FOCUS)
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach

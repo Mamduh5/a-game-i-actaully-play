@@ -13,21 +13,26 @@ class Step:
 	var next_phase: Phase
 	var finish: RealmSweep.Point
 	var sweep: CombatDelivery.SweepPlan
+	var heading: RealmSweep.Point
 
 var _delivery: CombatDelivery
 var _position: RealmSweep.Point
 var _outward_end: RealmSweep.Point
+var _heading: RealmSweep.Point
 var _phase: Phase
 var _ordinal: int
 var _max_steps: int
+var _turn_limit: float
 
 var phase: Phase:
 	get: return _phase
 
 
 static func create(kernel: CombatKernel, action: CombatAction, realm: StringName,
-		launch: RealmSweep.Point, outward_end: RealmSweep.Point, max_steps: int) -> CombatReturningFlight:
-	if not _finite(launch) or not _finite(outward_end) or max_steps <= 0:
+		launch: RealmSweep.Point, outward_end: RealmSweep.Point, max_steps: int,
+		turn_limit: float = 0.0) -> CombatReturningFlight:
+	if (not _finite(launch) or not _finite(outward_end) or max_steps <= 0
+			or not is_finite(turn_limit) or turn_limit < 0.0 or turn_limit > PI):
 		return null
 	if launch.x == outward_end.x and launch.y == outward_end.y:
 		return null
@@ -37,14 +42,17 @@ static func create(kernel: CombatKernel, action: CombatAction, realm: StringName
 	var flight := CombatReturningFlight.new()
 	flight._delivery = delivery
 	flight._position = RealmSweep.Point.new(launch.x, launch.y)
-	flight._outward_end = RealmSweep.Point.new(outward_end.x, outward_end.y)
+	flight._outward_end = PlayerControlState.copy_point(outward_end)
+	flight._heading = PlayerControlState.direction(launch, outward_end, RealmSweep.Point.new(1.0, 0.0))
 	flight._max_steps = max_steps
+	flight._turn_limit = turn_limit
 	return flight
 
 
 func plan(geometry: RealmGeometry, return_anchor: RealmSweep.Point, distance: float,
-		radius: float, targets: int, blockers: int) -> Step:
-	if _phase == Phase.FINISHED or not is_finite(distance) or distance <= 0.0:
+		radius: float, targets: int, blockers: int, catch_radius: float = 0.0) -> Step:
+	if (_phase == Phase.FINISHED or not is_finite(distance) or distance <= 0.0
+			or not is_finite(catch_radius) or catch_radius < 0.0):
 		return null
 	var goal := _outward_end if _phase == Phase.OUTWARD else return_anchor
 	if not _finite(goal):
@@ -52,12 +60,22 @@ func plan(geometry: RealmGeometry, return_anchor: RealmSweep.Point, distance: fl
 	var desired := _advance_toward(_position, goal, distance)
 	if desired == null:
 		return null
+	var heading := PlayerControlState.direction(_position, desired, _heading)
+	if _phase == Phase.RETURNING and _turn_limit > 0.0:
+		var cross := _heading.x * heading.y - _heading.y * heading.x
+		var dot := _heading.x * heading.x + _heading.y * heading.y
+		var turn := atan2(cross, dot)
+		if absf(turn) > _turn_limit:
+			var angle := atan2(_heading.y, _heading.x) + clampf(turn, -_turn_limit, _turn_limit)
+			heading = RealmSweep.Point.new(cos(angle), sin(angle))
+			desired = RealmSweep.Point.new(_position.x + heading.x * distance, _position.y + heading.y * distance)
 	var step := Step.new()
 	step._flight = self
 	step._geometry = geometry
 	step._ordinal = _ordinal
 	step.phase = _phase
 	step.next_phase = _phase
+	step.heading = heading
 	step.sweep = _delivery.plan_sweep(geometry, _position, desired, radius, targets, blockers, true)
 	if step.sweep == null:
 		return null
@@ -65,15 +83,43 @@ func plan(geometry: RealmGeometry, return_anchor: RealmSweep.Point, distance: fl
 	var arrived := desired.x == goal.x and desired.y == goal.y
 	if arrived or step.sweep.blocker != null:
 		step.next_phase = Phase.RETURNING if _phase == Phase.OUTWARD else Phase.FINISHED
+	if _phase == Phase.RETURNING and catch_radius > 0.0 and not _clip_catch(step, desired, goal, radius, catch_radius):
+		return null
 	if _ordinal + 1 == _max_steps:
 		step.next_phase = Phase.FINISHED
 	return step
 
 
+func _clip_catch(step: Step, desired: RealmSweep.Point, anchor: RealmSweep.Point, radius: float,
+		catch_radius: float) -> bool:
+	var proof := RealmCircleTime.new().measure(_position, desired, radius, anchor, anchor, catch_radius)
+	if proof == null or proof.outcome == RealmCircleTime.Result.UNRESOLVED:
+		return false
+	if proof.outcome == RealmCircleTime.Result.MISS:
+		return true
+	if step.sweep.blocker != null:
+		match proof.order_against(step.sweep.blocker.proof):
+			RealmCircleTime.Order.SAME, RealmCircleTime.Order.AFTER: return true
+			RealmCircleTime.Order.UNRESOLVED: return false
+	var before: Array[RealmGeometry.Contact] = []
+	for target: RealmGeometry.Contact in step.sweep.contacts:
+		match target.proof.order_against(proof):
+			RealmCircleTime.Order.BEFORE: before.append(target)
+			RealmCircleTime.Order.UNRESOLVED: return false
+	step.finish = RealmSweep.Point.new(lerpf(_position.x, desired.x, proof.earliest),
+		lerpf(_position.y, desired.y, proof.earliest))
+	step.sweep.finish = step.finish
+	step.sweep.contacts = before
+	step.sweep.blocker = null
+	step.next_phase = Phase.FINISHED
+	return true
+
+
 func admit(step: Step, start_tick: int, contact: RealmGeometry.Contact, life: int, hostile: bool) -> CombatDelivery.Result:
 	if not _awaits(step) or contact not in step.sweep.contacts:
 		return CombatDelivery.Result.INVALID
-	return _delivery.admit(start_tick, contact, life, hostile, int(step.phase))
+	return _delivery.admit(start_tick, contact, life, hostile, int(step.phase), null,
+		step.heading if _turn_limit > 0.0 else null)
 
 
 func settle(step: Step) -> bool:
@@ -82,6 +128,9 @@ func settle(step: Step) -> bool:
 	if step.next_phase == Phase.FINISHED and not _delivery.finish():
 		return false
 	_position = RealmSweep.Point.new(step.finish.x, step.finish.y)
+	_heading = PlayerControlState.copy_point(step.heading)
+	if step.phase == Phase.OUTWARD and step.next_phase == Phase.RETURNING:
+		_heading = RealmSweep.Point.new(-_heading.x, -_heading.y)
 	_phase = step.next_phase
 	_ordinal += 1
 	return true
@@ -92,6 +141,14 @@ func cancel() -> bool:
 		return false
 	_phase = Phase.FINISHED
 	return true
+
+
+func position() -> RealmSweep.Point:
+	return PlayerControlState.copy_point(_position)
+
+
+func heading() -> RealmSweep.Point:
+	return PlayerControlState.copy_point(_heading)
 
 
 func _awaits(step: Step) -> bool:

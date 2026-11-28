@@ -23,6 +23,10 @@ class Arrow:
 	var heading: RealmSweep.Point
 	var remaining: float
 
+class Chakram:
+	var flight: CombatReturningFlight
+	var source_life: int
+
 class Sigil:
 	var placed: int
 	var delivery: CombatDelivery
@@ -64,6 +68,7 @@ var _hostiles: int
 var _blockers: int
 var _last_tick := -1
 var _arrows: Array[Arrow] = []
+var _chakrams: Array[Chakram] = []
 var _sigils: Array[Sigil] = []
 var _beams: Array[Beam] = []
 var _fracture: Cue
@@ -134,6 +139,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		return Attempt.FAULT
 	if _weapon_recovery != null or not source.cooldown_ready(WEAPON_COOLDOWN, CombatInstant.at_tick(tick)):
 		return Attempt.REJECTED
+	if _weapon.delivery == StarterWeapon.Delivery.CHAKRAM and _chakrams.size() >= _weapon.blade_limit:
+		return Attempt.REJECTED
 	var id := targeting.attack_target(start, _weapon.reach, _settled_candidates(candidates))
 	if id.is_empty():
 		return Attempt.NO_TARGET
@@ -179,7 +186,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			action.wake_damage = _rules.wake_damage
 		var force := _force_strength(_rules.force_distance)
 		if _weapon.delivery in [StarterWeapon.Delivery.ARROW, StarterWeapon.Delivery.THRUST,
-				StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.BEAM]:
+				StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.BEAM, StarterWeapon.Delivery.CHAKRAM]:
 			action.displacement = RealmSweep.Point.new(heading.x * force, heading.y * force)
 		else:
 			action.push_center = aim if _weapon.delivery == StarterWeapon.Delivery.SIGIL else start
@@ -191,6 +198,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading)
+		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 	if result == Attempt.COMMITTED:
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
@@ -573,7 +581,7 @@ func advance(tick: int) -> bool:
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
-	if not _advance_beams(tick):
+	if not _advance_beams(tick) or not _advance_chakrams(tick):
 		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:
@@ -603,6 +611,11 @@ func cues() -> Array[Cue]:
 		var cue := _beam_cue(beam)
 		if cue != null:
 			visible.append(cue)
+	for blade: Chakram in _chakrams:
+		var cue := _ring(&"W07", blade.flight.position(), 0.0, _last_tick, _last_tick + 1)
+		cue.heading = blade.flight.heading()
+		cue.radius = _weapon.blade_radius
+		visible.append(cue)
 	for arrow: Arrow in _arrows:
 		var cue := _ring(&"W02", PlayerControlState.copy_point(arrow.position), 0.0, _last_tick, _last_tick + 1)
 		cue.heading = PlayerControlState.copy_point(arrow.heading)
@@ -663,6 +676,51 @@ func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: Real
 	arrow.remaining = _weapon.reach
 	_arrows.append(arrow)
 	return Attempt.COMMITTED
+
+
+func _launch_chakram(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
+	var end := _offset(center, heading, _weapon.reach)
+	var flight := CombatReturningFlight.create(_kernel, action, _geometry.realm_id, center, end,
+		_weapon.blade_steps, deg_to_rad(_weapon.return_turn_degrees))
+	if flight == null:
+		return Attempt.REJECTED
+	var blade := Chakram.new()
+	blade.flight = flight
+	blade.source_life = action.source_life
+	_chakrams.append(blade)
+	return Attempt.COMMITTED
+
+
+func _advance_chakrams(tick: int) -> bool:
+	if _chakrams.is_empty():
+		return true
+	var source := _kernel.actor_vitals(_actor)
+	var local := _geometry.circle_center(_actor, 0)
+	var surviving: Array[Chakram] = []
+	for blade: Chakram in _chakrams:
+		var flight := blade.flight
+		var anchor := local if source != null and source.realm == _geometry.realm_id and source.life == blade.source_life else null
+		if anchor == null and flight.phase == CombatReturningFlight.Phase.RETURNING:
+			if not flight.cancel():
+				return false
+			continue
+		var catch_radius := _geometry.circle_radius(_actor, 0) if anchor != null else 0.0
+		var step := flight.plan(_geometry, anchor, _weapon.travel_per_tick, _weapon.blade_radius, _targets, _blockers, catch_radius)
+		if step == null:
+			return false
+		for contact: RealmGeometry.Contact in step.sweep.contacts:
+			var target := _living_target(contact.entity)
+			if target == null:
+				continue
+			var admitted := flight.admit(step, tick, contact, target.life, (contact.category & _hostiles) != 0)
+			if admitted not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
+				return false
+		if not flight.settle(step):
+			return false
+		if flight.phase != CombatReturningFlight.Phase.FINISHED:
+			surviving.append(blade)
+	_chakrams = surviving
+	return true
 
 
 func _begin_beam(action: CombatAction, tick: int, heading: RealmSweep.Point) -> Attempt:

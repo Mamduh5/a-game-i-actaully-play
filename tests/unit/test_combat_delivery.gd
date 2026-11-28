@@ -352,6 +352,37 @@ func test_returning_flight_tracks_live_anchor_and_keeps_one_frozen_hit_per_phase
 	assert_eq(kernel.actor_snapshot(SOURCE).resources[MANA].native_at_scale(0), 0)
 
 
+func test_returning_flight_catch_clips_targets_and_keeps_an_equal_time_wall() -> void:
+	for wall_x: float in [2.0, 3.0]:
+		var kernel := CombatKernel.new()
+		var source := _actor(SOURCE, 20)
+		source.resources[MANA] = Quantity.from_count(3)
+		assert_true(kernel.add_actor(source))
+		var geometry := RealmGeometry.new(REALM)
+		var origin := RealmSweep.Point.new(0, 0)
+		assert_true(geometry.add_circle(&"earlier", 0, RealmSweep.Point.new(8, 0), 0.5, 1))
+		assert_true(geometry.add_circle(&"later", 0, RealmSweep.Point.new(1, 0), 0.5, 1))
+		var flight := CombatReturningFlight.create(kernel, _action(1), REALM, origin,
+			RealmSweep.Point.new(12, 0), 10, deg_to_rad(30.0))
+		assert_not_null(flight)
+		if flight == null:
+			continue
+		assert_true(flight.settle(flight.plan(geometry, null, 12.0, 1.0, 1, 2)))
+		var edge := RealmOutline.Edge.new()
+		edge.first = RealmSweep.Point.new(wall_x, -5)
+		edge.last = RealmSweep.Point.new(wall_x, 5)
+		assert_true(geometry.add_segment(&"wall", 0, edge, 2, false))
+		var returning := flight.plan(geometry, origin, 12.0, 1.0, 1, 2, 3.0)
+		assert_not_null(returning)
+		if returning == null:
+			continue
+		assert_eq(returning.next_phase, CombatReturningFlight.Phase.FINISHED)
+		assert_almost_eq(returning.finish.x, 4.0, 0.000001)
+		assert_eq(returning.sweep.blocker != null, wall_x == 3.0)
+		assert_eq(returning.sweep.contacts.map(func(contact: RealmGeometry.Contact) -> StringName: return contact.entity), [&"earlier"])
+
+
+
 func test_returning_flight_leaves_a_certified_clear_pose_at_large_wall_coordinates() -> void:
 	for wall_slant: float in [0.0, 70.0]:
 		var kernel := CombatKernel.new()

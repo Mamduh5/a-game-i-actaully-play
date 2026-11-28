@@ -49,6 +49,19 @@ reach = 50.0
 thrust_width = 12.0
 hand_offset = 5.0
 
+[sub_resource type="Resource" id="Chakram"]
+script = ExtResource("2_weapon")
+id = &"W07"
+delivery = 6
+damage = 12
+cooldown_ticks = 72
+reach = 260.0
+travel_per_tick = 10.0
+blade_radius = 6.0
+blade_steps = 86
+blade_limit = 3
+return_turn_degrees = 30.0
+
 [sub_resource type="Resource" id="ArcaneFocus"]
 script = ExtResource("2_weapon")
 id = &"W09"
@@ -62,4 +75,4 @@ beam_duration = 60
 
 [resource]
 script = ExtResource("1_rules")
-weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("TwinDaggers"), SubResource("ArcaneFocus")])
+weapons = Array[ExtResource("2_weapon")]([SubResource("Sword"), SubResource("Bow"), SubResource("Staff"), SubResource("Spear"), SubResource("TwinDaggers"), SubResource("Chakram"), SubResource("ArcaneFocus")])

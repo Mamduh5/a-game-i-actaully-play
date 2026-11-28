@@ -643,6 +643,126 @@ func test_arcane_focus_finishes_from_the_same_body_until_the_life_changes() -> v
 	assert_eq(arena.hp(&"target").native_at_scale(0), 88)
 
 
+func test_chakram_pierces_once_per_pass_and_turns_toward_the_moving_owner() -> void:
+	var owns: Dictionary[StringName, bool] = {&"W07": true}
+	var arena := Arena.new(&"W07", &"H01", false, &"", &"", owns)
+	assert_false(&"W07" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.WEAPON, {}))
+	assert_true(&"W07" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.WEAPON, owns))
+	assert_true(arena.add(&"front", 50, 0, 100))
+	assert_true(arena.geometry.add_circle(&"front", 1, RealmSweep.Point.new(60, 0), 3.0, HOSTILE))
+	assert_true(arena.add(&"rear", 115, 0, 100))
+	assert_true(arena.add(&"flank", 84, 20, 100))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(3)}), Committed)
+	var hits: Array[StringName] = []
+	var last: RealmSweep.Point
+	for tick: int in range(1, 71):
+		if tick == 10:
+			assert_true(arena.move(HERO, -15, 0))
+		if tick == 48:
+			assert_true(arena.move(HERO, -15, 38))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, &"W07")
+			assert_eq(hit.origin.activation, 1)
+			assert_eq(hit.components[0].kind, CombatAction.Damage.PHYSICAL)
+			hits.append(hit.target)
+		var cues := arena.combat.cues()
+		if cues.size() == 1:
+			last = cues[0].position
+			if tick == 26:
+				assert_eq(last.x, 260.0)
+				assert_eq(last.y, 0.0)
+			if tick == 48:
+				assert_almost_eq(cues[0].heading.x, -sqrt(3.0) * 0.5, 0.000001)
+				assert_almost_eq(cues[0].heading.y, 0.5, 0.000001)
+				assert_almost_eq(last.y, 5.0, 0.000001)
+	assert_eq(hits, [&"front", &"rear", &"rear", &"front"])
+	assert_eq(arena.hp(&"front").native_at_scale(0), 76)
+	assert_eq(arena.hp(&"rear").native_at_scale(0), 76)
+	assert_eq(arena.hp(&"flank").native_at_scale(0), 100)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 7)
+	assert_true(arena.combat.cues().is_empty())
+	assert_not_null(last)
+	if last != null:
+		assert_lt(Vector2(last.x + 15.0, last.y - 38.0).length(), 20.0)
+
+
+func test_chakram_obstruction_starts_return_and_a_second_wall_can_end_it() -> void:
+	var arena := Arena.new(&"W07", &"H01", false, &"", &"", {&"W07": true})
+	assert_true(arena.add(&"near", 44, 0, 100))
+	assert_true(arena.add(&"covered", 119, 0, 100))
+	assert_true(arena.wall(90.0, -30.0, 30.0))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(3)}), Committed)
+	for tick: int in range(1, 74):
+		if tick == 10:
+			var interruption := RealmOutline.Edge.new()
+			interruption.first = RealmSweep.Point.new(25, -30)
+			interruption.last = RealmSweep.Point.new(25, 30)
+			assert_true(arena.geometry.add_segment(&"return_wall", 0, interruption, BLOCKER, false))
+		if tick == 73:
+			assert_true(arena.geometry.remove_mutable(&"return_wall", 0))
+			assert_eq(arena.attack(tick, {MANA: Quantity.from_count(3)}), Committed)
+		assert_true(arena.combat.advance(tick))
+		arena.settle(tick)
+		if tick == 9:
+			var tip := arena.combat.cues()
+			assert_eq(tip.size(), 1)
+			if tip.size() == 1:
+				assert_almost_eq(tip[0].position.x, 84.0, 0.000001)
+				assert_eq(tip[0].heading.x, -1.0)
+		if tick == 23:
+			assert_true(arena.combat.cues().is_empty())
+	assert_eq(arena.hp(&"near").native_at_scale(0), 76)
+	assert_eq(arena.hp(&"covered").native_at_scale(0), 100)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+
+
+func test_chakram_force_follows_each_certified_pass_direction() -> void:
+	var arena := Arena.new(&"W07", &"H01", false, &"R03", &"", {&"W07": true})
+	assert_true(arena.add(&"target", 50, 0, 100))
+	assert_eq(arena.attack(1), Committed)
+	var displacements: Array[float] = []
+	for tick: int in range(1, 56):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_not_null(hit.displacement)
+			if hit.displacement != null:
+				displacements.append(hit.displacement.finish.x - hit.displacement.start.x)
+	assert_eq(displacements, [20.0, -20.0])
+	assert_eq(arena.hp(&"target").native_at_scale(0), 76)
+	assert_eq(arena.geometry.circle_center(&"target", 0).x, 50.0)
+
+
+func test_chakram_checks_its_active_limit_before_paying_for_a_recast() -> void:
+	for limit: int in [1, 3]:
+		var owns: Dictionary[StringName, bool] = {&"W07": true}
+		var arena := Arena.new(&"W07", &"H01", false, &"", &"", owns)
+		var rules := arena.rules.duplicate(true) as StarterCombatRules
+		rules.weapon_for(&"W07").blade_limit = limit
+		var slots: Array[StringName] = []
+		slots.resize(RunPreparation.CANDIDATE_SLOTS)
+		slots.fill(&"")
+		var prep := RunPreparation.select(arena.catalog, &"H01", &"W07", [&"", &""], slots, owns,
+			{&"automatic_attack_frequency": 2500})
+		arena.combat = StarterCombat.create(rules, arena.catalog, prep, arena.kernel, arena.geometry,
+			HERO, HOSTILE, HOSTILE, BLOCKER)
+		assert_true(arena.add(&"target", 50, 0, 100))
+		var launches: Array[int] = []
+		for tick: int in range(1, 70):
+			if tick == 2:
+				assert_true(arena.move(HERO, -110, 0))
+			if launches.size() < 2 and arena.attack(tick, {MANA: Quantity.from_count(3)}) == Committed:
+				launches.append(tick)
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+			if tick == 59:
+				assert_eq(arena.combat.cues().size(), 1 if limit == 1 else 2)
+				assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 7 if limit == 1 else 4)
+		assert_eq(launches, [1, 63 if limit == 1 else 59])
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+
+
+
 func test_sword_cleaves_each_intersecting_enemy_while_moving_and_pays_once() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(&"aim", 30, 0, 100))
