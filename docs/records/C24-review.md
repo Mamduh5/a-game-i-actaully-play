@@ -146,3 +146,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `550850a6e4a0490289440d890449d8d90e5b028d6ab7ea5d1778a322b273b646` |
 | `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with native preparation
+
+`git merge-tree --write-tree cab42e7d3ec7efd6549a717e0195698c76210ec9 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced tree `dbdceb13a5e0359861bcd25d48b00d30e5e17ce8` without conflict. Pinned cold import, **412/412 GUT with 17,940 assertions**, and the 255-file Windows Player audit and boot passed. The isolated C24 assignment remains at `96fda9b`. [Candidate editor handoff](WP21.md#prepared-power-pool-review-handoff)
+
+| File under `.qa-evidence/C24/composition-cab42e7-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `3f9e1e3a041fe82ec950e5babcf3e949c2906442ee6f5447ea51783ca28c07d9` |
+| `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
