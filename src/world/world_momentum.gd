@@ -10,6 +10,7 @@ class Influence:
 	var y: float
 
 class Impact:
+	var mover_shape: int
 	var approach_speed: float
 	var strength: float
 	var primary: CombatOrigin
@@ -119,21 +120,41 @@ func refresh_contacts(near: RealmGeometry.SweepCandidates) -> void:
 ## The normal points from this body toward the other surface. An absent
 ## other body is immovable. Effects and HP damage are authored separately.
 func contact(entity: StringName, slot: int, normal: RealmSweep.Point, minimum_speed: float, other: WorldMomentum = null) -> Impact:
-	if (entity.is_empty() or slot < 0 or normal == null or other == self
+	return contact_members(entity, slot, {0: normal}, minimum_speed, other)
+
+
+## Compare all simultaneous member normals before recording this contact.
+func contact_members(entity: StringName, slot: int, normals: Dictionary[int, RealmSweep.Point],
+		minimum_speed: float, other: WorldMomentum = null) -> Impact:
+	if (entity.is_empty() or slot < 0 or other == self
 			or not is_finite(minimum_speed) or minimum_speed <= 0.0):
 		return null
 	var key := RealmSpatialIndex.shape_key(entity, slot)
 	if _contacts.has(key):
 		return null
-	var largest := maxf(absf(normal.x), absf(normal.y))
-	if largest == 0.0 or not is_finite(largest) or not is_finite(normal.x) or not is_finite(normal.y):
-		return null
-	var nx := normal.x / largest
-	var ny := normal.y / largest
-	var length := sqrt(nx * nx + ny * ny)
-	nx /= length
-	ny /= length
-	_contacts[key] = true
+	var strongest: Impact
+	var has_normal := false
+	for member: int in normals:
+		var normal := normals[member]
+		if normal == null or not is_finite(normal.x) or not is_finite(normal.y):
+			continue
+		var largest := maxf(absf(normal.x), absf(normal.y))
+		if largest == 0.0:
+			continue
+		has_normal = true
+		var nx := normal.x / largest
+		var ny := normal.y / largest
+		var length := sqrt(nx * nx + ny * ny)
+		var candidate := _evaluate_contact(nx / length, ny / length, minimum_speed, other)
+		if candidate != null and (strongest == null or prefers_impact(candidate, member, strongest, strongest.mover_shape)):
+			candidate.mover_shape = member
+			strongest = candidate
+	if has_normal:
+		_contacts[key] = true
+	return strongest
+
+
+func _evaluate_contact(nx: float, ny: float, minimum_speed: float, other: WorldMomentum) -> Impact:
 	var projected: Dictionary[String, float] = {}
 	var causes: Dictionary[String, Influence] = {}
 	_project(nx, ny, projected, causes)
@@ -171,6 +192,10 @@ func contact(entity: StringName, slot: int, normal: RealmSweep.Point, minimum_sp
 	result._mover_revision = _revision
 	result._receiver_revision = other._revision if other != null else -1
 	return result
+
+
+static func prefers_impact(candidate: Impact, shape: int, prior: Impact, prior_shape: int) -> bool:
+	return candidate.strength > prior.strength or (candidate.strength == prior.strength and shape < prior_shape)
 
 
 ## Apply a passive normal impulse for an isolated pair. Each body uses its
