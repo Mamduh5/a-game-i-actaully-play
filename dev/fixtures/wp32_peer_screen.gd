@@ -29,7 +29,7 @@ func start(role: String, preset: String, python: String, policy: String, directo
 	RenderingServer.set_default_clear_color(Color("#1e2b29"))
 	add_child(stage)
 	var loadouts := {"sword": "The Undying · Sword", "bow": "The Conductor · Bow",
-		"focus": "The Conductor · Arcane Focus"}
+		"focus": "The Conductor · Arcane Focus", "whip": "The Conductor · Chain Whip"}
 	var build: String = loadouts[preset]
 	_make_label(_title, 31, "%s — %s" % [role.capitalize(), build])
 	_make_label(_status, 21, "Connecting")

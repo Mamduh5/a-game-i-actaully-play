@@ -18,8 +18,8 @@ FAMILIES = {"sword": "W01", "bow": "W02"}
 MANUALS = {"sword": "H01.siphon_pulse", "bow": "H03.harmonic_burst"}
 OBSERVABLE = {"player", "radius", "enemies", "warnings", "manual_ready", "goal", "passage"}
 POSITION_TOLERANCE = 1e-9
-POSITION_FIELDS = {"player", "actors", "warnings", "focus"}
-FOCUS_LAST_TICK = 300
+PROJECTED_FIELDS = {"player", "actors", "warnings", "focus", "whip", "cues"}
+WEAPON_LAST_TICK = 300
 
 
 def rendered(exe, log, environment, *args):
@@ -47,9 +47,13 @@ def same_point(source, received):
 def same_projection(source, received):
     if source is None or source.keys() != received.keys():
         return False
-    for field in source.keys() - POSITION_FIELDS:
+    for field in source.keys() - PROJECTED_FIELDS:
         if source[field] != received[field]:
             return False
+    # The wire prioritizes required geometry before optional reactions.
+    # Compare cue membership and multiplicity across that order change.
+    if sorted(source["cues"]) != sorted(received["cues"]):
+        return False
     # The receipt compares decoded double positions with the source before JSON
     # encoding. The payload digest still has to match exactly.
     if not same_point(source["player"], received["player"]):
@@ -73,10 +77,16 @@ def same_projection(source, received):
         if (original[4:] != decoded[4:] or not same_point(original[2:4], decoded[2:4])
                 or not same_point(original[0], decoded[0]) or not same_point(original[1], decoded[1])):
             return False
+    whip, guest_whip = source.get("whip", []), received.get("whip", [])
+    if len(whip) != len(guest_whip):
+        return False
+    for (impact, start, end), (decoded_impact, decoded_start, decoded_end) in zip(whip, guest_whip):
+        if impact != decoded_impact or not same_point(start, decoded_start) or not same_point(end, decoded_end):
+            return False
     return True
 
 
-def measure(evidence, host_facts, guest_facts, focus_pair):
+def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False):
     host = rows(evidence / "host" / "peer.jsonl")
     guest = rows(evidence / "guest" / "peer.jsonl")
     sent = {row["hash"]: row["sent"] for row in host if "sent" in row}
@@ -100,20 +110,25 @@ def measure(evidence, host_facts, guest_facts, focus_pair):
     local = {seat: rows(evidence / seat / "input.jsonl") for seat in ("host", "guest")}
     inputs = {seat: sorted({row["action"] for row in data if "action" in row}) for seat, data in local.items()}
     visible_only = all(set(row["visible"]) == OBSERVABLE for data in local.values() for row in data if "visible" in row)
-    images = ("warning.png", "end.png", "focus.png") if focus_pair else ("warning.png", "end.png")
+    images = ["warning.png", "end.png"]
+    if focus_pair:
+        images.append("focus.png")
+    if whip_pair:
+        images.append("whip.png")
     captures = all((evidence / seat / image).is_file()
                    for seat in ("host", "guest") for image in images)
     presets = {"host": host_facts["preset"], "guest": guest_facts["preset"]}
-    weapons = FAMILIES | {"bow": "W09"} if focus_pair else FAMILIES
+    paired_weapon = "W09" if focus_pair else ("W08" if whip_pair else FAMILIES["bow"])
+    weapons = FAMILIES | {"bow": paired_weapon}
     mechanic_coverage = all(weapons[presets[seat]] in damage[seat] and "move_axes" in inputs[seat] for seat in damage)
-    if not focus_pair:
+    if not (focus_pair or whip_pair):
         mechanic_coverage = mechanic_coverage and all(
             MANUALS[presets[seat]] in damage[seat] and "manual" in inputs[seat] for seat in damage)
     replays = [row["received"] for row in accepted]
     ended_together = bool(replays) and (
         replays[-1]["tick"] == guest_facts["closed_tick"] == host_facts["closed_tick"])
     if ended_together:
-        ended_together = replays[-1]["tick"] == FOCUS_LAST_TICK if focus_pair else replays[-1]["cleared"]
+        ended_together = replays[-1]["tick"] == WEAPON_LAST_TICK if (focus_pair or whip_pair) else replays[-1]["cleared"]
     passed = (matched == len(accepted) and captures and visible_only and ended_together and len(ticks) >= 240
               and len(accepted) >= 75 and guest_facts["last_move_ack"] >= 8
               and mechanic_coverage and bool(avoided) and displacements > 0)
@@ -144,10 +159,43 @@ def measure(evidence, host_facts, guest_facts, focus_pair):
         result["heading_changes"] = heading_changes
         result["displaced_origins"] = displaced_origins
         result["passed"] = result["passed"] and bool(translated) and heading_changes == displaced_origins == 0
+    if whip_pair:
+        owner = "guest" if presets["guest"] == "bow" else "host"
+        result.update(measure_whip(ticks, replays, owner))
+        result["passed"] = (result["passed"] and result["retraction_samples"] > 0
+                            and result["unbacked_or_outward_retractions"] == 0)
     return result
 
 
-def verify(exe, evidence, scratch, preset, focus_pair):
+def measure_whip(ticks, replays, owner):
+    settled_ticks = {
+        event["at"] for row in ticks.values() for event in row["outcomes"]
+        if event.get("family") == "W08.retraction" and event.get("owner") == owner and event.get("pushed")
+    }
+    samples = 0
+    invalid = 0
+    for observation in replays:
+        for impact, start, end in observation["whip"]:
+            samples += 1
+            if impact not in settled_ticks or not impact <= observation["tick"] < impact + 9:
+                invalid += 1
+                continue
+            seat = ticks[impact]["seat_poses"][int(owner == "guest")]
+            if not inward(start, end, seat):
+                invalid += 1
+    return {"retraction_samples": samples, "retraction_ticks": len(settled_ticks),
+            "unbacked_or_outward_retractions": invalid}
+
+
+def inward(start, end, seat):
+    dx, dy = (seat[0] - start[0], seat[1] - start[1])
+    mx, my = (end[0] - start[0], end[1] - start[1])
+    return (dist(end, seat) < dist(start, seat)
+            and abs(dx * my - dy * mx) <= 1e-6
+            and dx * (dx - mx) + dy * (dy - my) >= -1e-6)
+
+
+def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False):
     for seat in ("host", "guest"):
         keygen(exe, scratch / seat, evidence, seat)
         (evidence / seat).mkdir()
@@ -165,7 +213,7 @@ def verify(exe, evidence, scratch, preset, focus_pair):
 
     def options(seat):
         return json.dumps({"python": sys.executable, "policy": str(policy), "output": str(evidence / seat),
-                           "focus_pair": focus_pair})
+                           "focus_pair": focus_pair, "whip_pair": whip_pair})
 
     server = rendered(exe, host_log, host_env, "host", port, host / "host.crt", host / "host.key",
                       host / "guest.pub", offered, ready, "paired", options("host"))
@@ -181,7 +229,7 @@ def verify(exe, evidence, scratch, preset, focus_pair):
             stop(child)
     host_facts, guest_facts = map(facts, (host_log, guest_log))
     host_session, guest_session = map(receipt, (host_log, guest_log))
-    result = measure(evidence, host_facts, guest_facts, focus_pair)
+    result = measure(evidence, host_facts, guest_facts, focus_pair, whip_pair)
     passed = (exits == [0, 0] and result["passed"] and host_facts["passed"] and guest_facts["passed"]
               and host_facts["profile"] != guest_facts["profile"] and host_session["admitted"] == 1
               and host_session["departures"] == 1 and host_session["lost"] == host_session["rejected"] == 0
@@ -196,7 +244,9 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--host", choices=FAMILIES, action="append")
-    parser.add_argument("--arcane-focus", action="store_true", help="Equip Arcane Focus on the ranged seat.")
+    loadout = parser.add_mutually_exclusive_group()
+    loadout.add_argument("--arcane-focus", action="store_true", help="Equip Arcane Focus on the ranged seat.")
+    loadout.add_argument("--chain-whip", action="store_true", help="Equip Chain Whip in place of the Bow.")
     options = parser.parse_args()
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -205,7 +255,8 @@ def main():
         output = evidence / f"host-{preset}"
         output.mkdir()
         with tempfile.TemporaryDirectory(prefix="agip-wp32-peers-") as directory:
-            receipts[preset] = verify(options.exe.resolve(strict=True), output, Path(directory), preset, options.arcane_focus)
+            receipts[preset] = verify(options.exe.resolve(strict=True), output, Path(directory), preset,
+                                      options.arcane_focus, options.chain_whip)
     passed = all(arm["passed"] for arm in receipts.values())
     body = json.dumps({"passed": passed, "arms": receipts}, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
