@@ -136,3 +136,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `b49c47ad5bc8dca0110c6b7e9cb1780d8099928a27dae5af458423c90f56c535` |
 | `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with Warhammer
+
+`git merge-tree --write-tree f230102bccd2e50fc423ee42dd610f6664334559 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced the conflict-free tree `3e3c3e8e05c3a97e9a767a117957147fe1eee216`. Its pinned cold archive passed **412/412 GUT with 17,940 assertions**, the 255-file Windows Player audit and isolated boot. This establishes source coexistence. Warhammer creature delivery and the Fallen Pillar footprint retain their original review assignments. Warhammer-to-object impulses stay open. [Warhammer review handoff](C06.md#warhammer-creature-delivery-review-handoff)
+
+| File under `.qa-evidence/C24/composition-f230102-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `550850a6e4a0490289440d890449d8d90e5b028d6ab7ea5d1778a322b273b646` |
+| `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
