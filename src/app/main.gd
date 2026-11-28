@@ -4,6 +4,7 @@ extends Control
 ## User argument that prints identity and quits with exit code 0 (headless smoke checks).
 const EXIT_AFTER_BOOT_ARG := "--agip-exit-after-boot"
 const ORDINARY_EXPOSURE_TEXT := "Some ordinary earnings from the previous run may be missing.\nThe amount could not be determined."
+const DUPLICATE_RUNES_TEXT := "Choose different runes or leave a slot empty."
 const SOLO_CONTROLS := "W A S D or right-click to move  ·  Left-click to use your ability"
 const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 
@@ -16,6 +17,8 @@ const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 @onready var _preparation: HBoxContainer = %RunChoice
 @onready var _hero_choice: OptionButton = %HeroChoice
 @onready var _weapon_choice: OptionButton = %WeaponChoice
+@onready var _rune_row: HBoxContainer = %RuneChoice
+@onready var _rune_slots: Array[OptionButton] = [%FirstRune, %SecondRune]
 @onready var _start_button: Button = %StartSolo
 @onready var _status: Label = %ProfileStatus
 var _profile: ProfileStore
@@ -45,6 +48,8 @@ func _ready() -> void:
 		_open_profile_button.pressed.connect(_open_local_profile)
 		_profile_name.text_submitted.connect(func(_value: String) -> void: _open_local_profile())
 		_start_button.pressed.connect(_start_solo)
+		for slot: OptionButton in _rune_slots:
+			slot.item_selected.connect(_refresh_rune_limits)
 
 
 func _open_local_profile() -> void:
@@ -78,6 +83,12 @@ func _open_local_profile() -> void:
 	var unlocked := progression.preparation_unlocks()
 	_fill_choice(_hero_choice, RunPreparation.available(catalog, CatalogEntry.Kind.HERO, unlocked))
 	_fill_choice(_weapon_choice, RunPreparation.available(catalog, CatalogEntry.Kind.WEAPON, unlocked))
+	var runes: Array[StringName] = [&""]
+	runes.append_array(RunPreparation.available(catalog, CatalogEntry.Kind.RUNE, unlocked))
+	for slot: OptionButton in _rune_slots:
+		_fill_choice(slot, runes)
+	_refresh_rune_limits()
+	_rune_row.show()
 	_preparation.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
@@ -86,10 +97,22 @@ func _open_local_profile() -> void:
 static func _fill_choice(choice: OptionButton, available: Array[StringName]) -> void:
 	choice.clear()
 	for id: StringName in available:
-		choice.add_item(ROSTER.display_names.get(id, String(id)))
+		choice.add_item("Empty" if id.is_empty() else ROSTER.display_names.get(id, String(id)))
 		choice.set_item_metadata(choice.item_count - 1, id)
 	if not available.is_empty():
 		choice.select(0)
+
+
+func _refresh_rune_limits(_selected: int = 0) -> void:
+	var first: StringName = _rune_slots[0].get_selected_metadata()
+	var second: StringName = _rune_slots[1].get_selected_metadata()
+	for index: int in _rune_slots.size():
+		var slot := _rune_slots[index]
+		var other := second if index == 0 else first
+		for option: int in slot.item_count:
+			slot.set_item_disabled(option, not other.is_empty() and slot.get_item_metadata(option) == other)
+	if _status.text == DUPLICATE_RUNES_TEXT and (first.is_empty() or first != second):
+		_refresh_preparation_status()
 
 
 func _start_solo() -> void:
@@ -101,13 +124,16 @@ func _start_solo() -> void:
 		candidates.fill(&"")
 		var hero: StringName = _hero_choice.get_selected_metadata()
 		var weapon: StringName = _weapon_choice.get_selected_metadata()
-		_starting = SoloStarterRun.assemble(_profile, _progression.prepare(hero, weapon, [&"", &""], candidates))
+		var runes: Array[StringName] = [_rune_slots[0].get_selected_metadata(), _rune_slots[1].get_selected_metadata()]
+		if not runes[0].is_empty() and runes[0] == runes[1]:
+			_status.text = DUPLICATE_RUNES_TEXT
+			return
+		_starting = SoloStarterRun.assemble(_profile, _progression.prepare(hero, weapon, runes, candidates))
 	if _starting == null:
 		_status.text = "The run could not be prepared."
 		return
 	if not bind_run(_starting.authority):
-		_hero_choice.disabled = true
-		_weapon_choice.disabled = true
+		_lock_preparation(true)
 		_status.text = "The run could not be recorded. Select Start solo to retry."
 		return
 	_solo = _starting
@@ -130,12 +156,18 @@ func _return_to_preparation() -> void:
 	_solo = null
 	_authority = null
 	_return_pending = false
-	_hero_choice.disabled = false
-	_weapon_choice.disabled = false
+	_lock_preparation(false)
 	_refresh_preparation_status()
 	_layout.show()
 	_start_button.grab_focus()
 	set_process(false)
+
+
+func _lock_preparation(locked: bool) -> void:
+	_hero_choice.disabled = locked
+	_weapon_choice.disabled = locked
+	for slot: OptionButton in _rune_slots:
+		slot.disabled = locked
 
 
 func _refresh_preparation_status() -> void:

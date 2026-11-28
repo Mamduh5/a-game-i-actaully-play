@@ -99,6 +99,30 @@ custom_minimum_size = Vector2(112, 42)
 layout_mode = 2
 text = "Start solo"
 
+[node name="RuneChoice" type="HBoxContainer" parent="Layout/ProfileEntry"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="RuneLabel" type="Label" parent="Layout/ProfileEntry/RuneChoice"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.25, 0.24, 0.22, 1)
+text = "Runes"
+
+[node name="FirstRune" type="OptionButton" parent="Layout/ProfileEntry/RuneChoice"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 38)
+layout_mode = 2
+tooltip_text = "First rune slot"
+
+[node name="SecondRune" type="OptionButton" parent="Layout/ProfileEntry/RuneChoice"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 38)
+layout_mode = 2
+tooltip_text = "Second rune slot"
+
 [node name="ProfileStatus" type="Label" parent="Layout/ProfileEntry"]
 unique_name_in_owner = true
 layout_mode = 2
