@@ -156,3 +156,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `3f9e1e3a041fe82ec950e5babcf3e949c2906442ee6f5447ea51783ca28c07d9` |
 | `player-manifest.txt` | `491c2232b9a517f38bb4bc023737f2a7b89382885276e2e1d2ffdd1702435d42` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with the stat shop
+
+`git merge-tree --write-tree 360c521ddb2ec5fe4941cadaacf18361d0faf2dd 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced the conflict-free tree `be18b1a46a7abbb83cb1172c1dbd5c57d58c1b93`. Pinned cold import, **413/413 GUT with 17,959 assertions**, and the 263-file Windows Player audit and boot passed. The pack requires the production shop and authored object definitions. The original C24 review assignment at `96fda9b` still applies. [Stat shop handoff](WP21.md#permanent-stat-shop-review-handoff)
+
+| File under `.qa-evidence/C24/composition-360c521-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `e2a95264bcb98ca42506f28bc9161a8055d3fa6dda3cafc312f5f2d1acced423` |
+| `player-manifest.txt` | `abbe128eb1d13e2bc30c6b98b1d73f5af5743eceb64c8bdf19af0ef84f5f167f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
