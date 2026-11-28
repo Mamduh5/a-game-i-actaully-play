@@ -17,7 +17,7 @@ def exchange_receipt(log, prefix="WP23_EXCHANGE "):
     return next(json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix))
 
 
-def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, dispatch):
+def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, dispatch, host_bound=False):
     host, guest = scratch / "host", scratch / "guest"
     host.mkdir(parents=True)
     guest.mkdir()
@@ -33,6 +33,8 @@ def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, 
     if not reverse:
         host_env["AGIP_WP23_ORIGINAL_PEER"] = str(host / "paired-guest.pub")
         guest_env["AGIP_WP23_ORIGINAL_PEER"] = str(guest / "paired-issuer.pub")
+    if host_bound:
+        host_env["AGIP_WP23_HOST_BOUND"] = "1"
     if dispatch and reverse:
         peer_key = guest / "paired-current-host.pub"
         shutil.copyfile(host_identity / "peer.pub", peer_key)
@@ -59,6 +61,9 @@ def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, 
         assert all(side["passed"] and side["rejected"] == side["lost"] == 0 for side in natives)
         assert all(error["host_drain_site"] for error in natives[0]["diagnostics"])
         assert not natives[1]["diagnostics"]
+        if host_bound:
+            binding = exchange_receipt(host_log, "WP23_HOST_BINDING ")
+            assert binding == {"departed_fenced": True, "scheduled_first": not reverse}, binding
         return {"host": exchange_receipt(host_log), "guest": exchange_receipt(guest_log)}
     finally:
         for child in children:
@@ -71,7 +76,10 @@ def main():
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--earned", action="store_true")
     parser.add_argument("--dispatch", action="store_true")
+    parser.add_argument("--host-bound", action="store_true")
     options = parser.parse_args()
+    if options.earned and options.host_bound:
+        parser.error("--host-bound uses the direct award fixture")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="agip-wp23-exchange-") as root:
@@ -83,7 +91,8 @@ def main():
         for label, host, guest, reverse in (("original", alice, bob, False), ("reversed", bob, alice, True)):
             session = evidence / label
             session.mkdir()
-            report[label] = run_session(exe, session, scratch / label, host, guest, reverse, options.dispatch)
+            report[label] = run_session(exe, session, scratch / label, host, guest, reverse,
+                                        options.dispatch, options.host_bound)
     expected = {
         "original": {
             "host": {"reversed": False, "profile": "alice", "balance": 0, "pending": 2,

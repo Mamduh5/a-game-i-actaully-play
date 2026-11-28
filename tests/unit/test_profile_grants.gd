@@ -11,6 +11,16 @@ class UnconfirmedStore extends ProfileStore:
 			super._commit_io()
 		return false
 
+class GrantSession extends NativeSessionHost:
+	func open_attempt(connection: int, deadline: int) -> bool:
+		return _driver.attach(connection, deadline - 50, deadline)
+
+	func admission(connection: int, sequence: int, payload: PackedByteArray, tick: int) -> NativePeerAdmission.Action:
+		var kind := NativeSessionFrame.Kind.ADMISSION
+		var frame := NativeSessionFrame.read(NativeSessionFrame.pack(kind, 3, sequence, payload),
+			NativeSessionFrame.channel(kind))
+		return _driver.receive(connection, frame, tick)
+
 var _issuer: CryptoKey
 var _guest: CryptoKey
 var _outsider: CryptoKey
@@ -363,6 +373,129 @@ func test_background_grant_dispatch_filters_peer_keys_and_retries_the_same_page(
 	assert_true(issuer.close())
 	assert_eq(dispatch.poll(1100, sent), ERR_UNAUTHORIZED)
 	assert_true(guest.close())
+
+
+func test_host_grants_follow_the_local_pair_and_current_acknowledged_controller() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-host-grant-pair")
+	var issuer := ProfileStore.new()
+	var guest := ProfileStore.new()
+	assert_eq(issuer.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var host_id := "host-certificate".sha256_buffer()
+	var run_id := "original-run".sha256_buffer()
+	var owner := NativeAdmission.new(host_id, run_id, 3)
+	var transport := GrantSession.new(owner, 3, 50)
+	var host := ProfileGrantHost.create(transport, issuer, _issuer)
+	assert_not_null(host)
+	assert_true(host.pair_profile("bob", _public(_guest)))
+	assert_true(host.pair_profile("bob", _public(_guest)))
+	assert_false(host.pair_profile("eve", _public(_guest)))
+	assert_false(host.pair_profile("bob", _public(_outsider)))
+	assert_false(host.pair_profile("alice", _public(_outsider)))
+	assert_false(host.pair_profile("eve", _guest))
+	assert_false(host.pair_profile("eve", _public(_issuer)))
+	assert_false(host.attach(1))
+	var invitation := owner.offer(1, _public(_guest), 0, 100)
+	assert_true(transport.open_attempt(1, 50))
+	var reclaim := _grant_peer_proof(transport, 1, 1, invitation, NativeJoinChallenge.Purpose.INITIAL, 1, host_id, run_id, _guest)
+	assert_false(reclaim.is_empty())
+	assert_false(host.attach(1))
+	assert_eq(host.retain_original(1, "original-run", "V42.6/R1", "catalog-1").status, Commit.INVALID)
+	assert_eq(transport.admission(1, 3, NativeAdmissionMessage.acknowledge(), 3).seat, 1)
+	assert_true(host.attach(1))
+	assert_eq(host.paired_profile(1), "bob")
+	var other_invite := owner.offer(2, _public(_outsider), 0, 100)
+	assert_true(transport.open_attempt(7, 50))
+	var other_key := _grant_peer_proof(transport, 7, 2, other_invite, NativeJoinChallenge.Purpose.INITIAL,
+		1, host_id, run_id, _outsider)
+	assert_false(other_key.is_empty())
+	assert_eq(transport.admission(7, 3, NativeAdmissionMessage.acknowledge(), 3).seat, 2)
+	assert_true(transport.controls(7))
+	assert_false(host.attach(7), "An admitted guest also needs a locally paired recipient profile.")
+	assert_eq(host.paired_profile(7), "")
+	assert_eq(host.retain_original(1, "original-run", "V42.6/R1", "catalog-1").status, Commit.COMMITTED)
+	assert_eq(host.retain_original(1, "original-run", "V42.6/R1", "other-catalog").status, Commit.CONFLICT)
+	var binding := issuer.grant_binding("original-run", "bob")
+	assert_eq(binding.fields(), _binding().fields())
+	assert_eq(ProfileGrantSettlement.retain_original_binding(guest, binding, _guest).status, Commit.COMMITTED)
+	var award := _entitlement(binding, "host-pair", 17)
+	assert_eq(ProfileGrantSettlement.issue(issuer, _issuer, [award], _frontier(binding.run, 1)).status, Commit.COMMITTED)
+	var delivered: Array[PackedByteArray] = []
+	var target_connections: Array[int] = []
+	var send := func(connection: int, payload: PackedByteArray) -> Error:
+		target_connections.append(connection)
+		delivered.append(payload)
+		return OK
+	var fail_send := func(connection: int, payload: PackedByteArray) -> Error:
+		target_connections.append(connection)
+		delivered.append(payload)
+		return ERR_CONNECTION_ERROR
+	assert_eq(host.poll(100, fail_send), ERR_CONNECTION_ERROR)
+	assert_eq(host.poll(349, send), OK)
+	assert_eq(delivered.size(), 1)
+	assert_eq(host.poll(350, send), OK)
+	assert_eq(target_connections, [1, 1])
+	if delivered.size() != 2:
+		assert_true(issuer.close())
+		assert_true(guest.close())
+		return
+	assert_eq(delivered[0], delivered[1])
+	var received := ProfileGrantExchange.new(guest, _guest).receive(_grant_frame(delivered[1]))
+	assert_eq(received.receipt.status, Commit.COMMITTED)
+	assert_eq(guest.balance(Currency).native_at_scale(0), 17)
+	var reply := NativeSessionHost.Command.new()
+	reply.connection = 1
+	reply.seat = 2
+	reply.frame = _grant_frame(received.reply)
+	assert_null(host.receive(reply), "A different seat cannot use this admitted connection.")
+	reply.seat = 1
+	reply.frame.generation = 2
+	assert_null(host.receive(reply), "A stale generation cannot acknowledge the award.")
+	reply.frame.generation = 3
+	reply.connection = 7
+	reply.seat = 2
+	assert_null(host.receive(reply), "An unpaired controller cannot route a grant acknowledgement.")
+	reply.connection = 1
+	reply.seat = 1
+	var left := transport.admission(1, 4, NativeAdmissionMessage.leave(), 400)
+	assert_true(left.disconnect and left.voluntary)
+	assert_null(host.receive(reply))
+	assert_eq(host.paired_profile(1), "")
+	assert_eq(host.poll(600, send), OK)
+	assert_eq(target_connections, [1, 1])
+	assert_eq(issuer.pending_grants().size(), 1)
+	assert_true(transport.open_attempt(2, 500))
+	var rotated := _grant_peer_proof(transport, 2, 1, reclaim, NativeJoinChallenge.Purpose.RECLAIM, 451, host_id, run_id, _guest)
+	assert_false(rotated.is_empty())
+	assert_eq(transport.admission(2, 3, NativeAdmissionMessage.acknowledge(), 453).seat, 1)
+	assert_true(host.attach(2))
+	assert_eq(host.paired_profile(2), "bob")
+	assert_eq(host.poll(650, send), OK)
+	assert_eq(target_connections, [1, 1, 2])
+	assert_null(host.receive(reply), "The departed controller cannot compact after reclaim.")
+	reply.connection = 2
+	assert_eq(host.receive(reply).receipt.status, Commit.COMMITTED)
+	assert_eq(host.receive(reply).receipt.status, Commit.DUPLICATE)
+	assert_true(issuer.pending_grants().is_empty())
+	assert_true(issuer.close())
+	assert_eq(host.poll(900, send), ERR_UNAUTHORIZED)
+	assert_true(guest.close())
+
+
+static func _grant_peer_proof(session: GrantSession, connection: int, seat: int, credential: PackedByteArray,
+		purpose: NativeJoinChallenge.Purpose, tick: int, host_id: PackedByteArray,
+		run_id: PackedByteArray, key: CryptoKey) -> PackedByteArray:
+	var opening := NativeAdmissionMessage.open_for(seat, purpose, credential)
+	var challenge := NativeAdmissionMessage.decode(session.admission(connection, 1, opening, tick).reply)
+	if challenge == null:
+		return PackedByteArray()
+	var attempt := challenge.bytes.decode_s64(NativeJoinChallenge.ATTEMPT_OFFSET)
+	var signed := NativeJoinChallenge.sign_challenge(challenge.bytes, purpose, 3, attempt, host_id, run_id, key)
+	var accepted := session.admission(connection, 2, NativeAdmissionMessage.proof(signed), tick + 1)
+	var message := NativeAdmissionMessage.decode(accepted.reply)
+	return message.bytes if message != null and message.operation == NativeAdmissionMessage.Operation.ACCEPT else PackedByteArray()
 
 
 func test_local_and_remote_issue_share_the_same_atomic_frontier_receipt() -> void:

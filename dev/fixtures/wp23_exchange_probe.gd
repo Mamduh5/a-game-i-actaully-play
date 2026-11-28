@@ -20,6 +20,9 @@ var _background: bool
 var _dispatch: ProfileGrantExchange.Dispatch
 var _dispatch_peer: ENetPacketPeer
 var _dropped_ack: bool
+var _host_grants: ProfileGrantHost
+var _grant_connection: int
+var _scheduled_first := false
 
 
 func _ready() -> void:
@@ -37,6 +40,13 @@ func _ready() -> void:
 		_finish(false)
 		return
 	_exchange = ProfileGrantExchange.new(_store, _identity_key)
+	if _role == "host" and OS.get_environment("AGIP_WP23_HOST_BOUND") == "1":
+		var paired := CryptoKey.new()
+		_host_grants = ProfileGrantHost.create(_session, _store, _identity_key)
+		if (_host_grants == null or paired.load(_host_args[4], true) != OK
+				or not _host_grants.pair_profile("alice" if _reverse else "bob", paired)):
+			_finish(false)
+			return
 	if _reverse and _store.grant_binding(Original, "bob") == null:
 		_finish(false)
 
@@ -77,24 +87,25 @@ func _catalog_revision() -> String:
 
 
 func _issue() -> bool:
+	return _issue_number(1) and _issue_number(2)
+
+
+func _issue_number(index: int) -> bool:
 	var binding := _store.grant_binding(Original, "bob")
 	if binding == null:
 		return false
-	for index: int in [1, 2]:
-		var award := ProfileGrantSettlement.Entitlement.new()
-		award.binding = binding
-		award.occurrence = "regional-boss/%d" % index
-		award.kind = ProfileGrant.Kind.CURRENCY
-		award.award = Currency
-		award.amount = Quantity.from_count(17 if index == 1 else 23)
-		var frontier := ProfileMutation.Frontier.new()
-		frontier.run = Original
-		frontier.epoch = EPOCH
-		frontier.tick = index
-		frontier.image = var_to_bytes(["closed", index, award.occurrence])
-		if ProfileGrantSettlement.issue(_store, _identity_key, [award], frontier).status != Commit.COMMITTED:
-			return false
-	return true
+	var award := ProfileGrantSettlement.Entitlement.new()
+	award.binding = binding
+	award.occurrence = "regional-boss/%d" % index
+	award.kind = ProfileGrant.Kind.CURRENCY
+	award.award = Currency
+	award.amount = Quantity.from_count(17 if index == 1 else 23)
+	var frontier := ProfileMutation.Frontier.new()
+	frontier.run = Original
+	frontier.epoch = EPOCH
+	frontier.tick = index
+	frontier.image = var_to_bytes(["closed", index, award.occurrence])
+	return ProfileGrantSettlement.issue(_store, _identity_key, [award], frontier).status == Commit.COMMITTED
 
 
 func _deliveries() -> Array[PackedByteArray]:
@@ -127,8 +138,21 @@ func _run_host() -> void:
 	if batch.failure or _admitted > 1 or _lost != 0 or _rejected != 0:
 		_finish(false)
 		return
+	for connection: int in batch.admitted:
+		if _host_grants != null:
+			if not _host_grants.attach(connection):
+				_finish(false)
+				return
+			_grant_connection = connection
 	for command: NativeSessionHost.Command in batch.commands:
 		if command.seat != 1 or not _host_command(command):
+			_finish(false)
+			return
+	# Send the first durable award via the live host scheduler. The second
+	# becomes pending before the deliberately unacknowledged departure.
+	if _scheduled_first and _sent == 0:
+		if (_host_grants.poll(Time.get_ticks_msec(), _send_host_dispatch) != OK
+				or (_sent == 1 and not _issue_number(2))):
 			_finish(false)
 			return
 	if _departures == 1 and not _closing:
@@ -140,16 +164,31 @@ func _run_host() -> void:
 		_finish(_admitted == 1 and _sent == expected_sends and (not _background or _dropped_ack))
 
 
+func _send_host_dispatch(connection: int, payload: PackedByteArray) -> Error:
+	var code := _session.send(connection, RELIABLE, _sent + 1, payload)
+	if code == OK:
+		_sent += 1
+	return code
+
+
 func _host_command(command: NativeSessionHost.Command) -> bool:
 	if not _reverse:
 		if _sent != 0 or command.frame.kind != RELIABLE or command.frame.payload != PackedByteArray(Start):
 			return false
+		if _host_grants != null:
+			if _scheduled_first or command.connection != _grant_connection:
+				return false
+			var retained := _host_grants.retain_original(command.connection, Original, "V42.6/R1", _catalog_revision())
+			_scheduled_first = retained.status == Commit.COMMITTED and _issue_number(1)
+			return _scheduled_first
 		if not _retain_original(_session.authenticated_public_key(command.connection)) or not _issue():
 			return false
 		var deliveries := _deliveries()
 		_sent += 1
 		return not deliveries.is_empty() and _session.send(command.connection, RELIABLE, _sent, deliveries[0]) == OK
-	var result := _exchange.receive(command.frame)
+	var result := _host_grants.receive(command) if _host_grants != null else _exchange.receive(command.frame)
+	if result == null:
+		return false
 	_received.append(result.receipt.status)
 	if _background:
 		if result.reply.is_empty():
@@ -250,6 +289,10 @@ func _send_dispatch(payload: PackedByteArray) -> Error:
 func _finish(passed: bool) -> void:
 	set_process(false)
 	var state := {}
+	if _host_grants != null:
+		var fenced := _grant_connection > 0 and _host_grants.paired_profile(_grant_connection).is_empty()
+		print("WP23_HOST_BINDING ", JSON.stringify({"departed_fenced": fenced, "scheduled_first": _scheduled_first}))
+		passed = passed and fenced and (_reverse or _scheduled_first)
 	if not _store.identity().is_empty():
 		var pending := _store.pending_grants().size()
 		var balance: Variant = _store.balance(_currency_account()).native_at_scale(0)

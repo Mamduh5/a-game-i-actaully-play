@@ -99,6 +99,15 @@ func authenticated_public_key(connection: int) -> CryptoKey:
 	return _driver.authenticated_public_key(connection)
 
 
+func controls(connection: int) -> bool:
+	return _driver.can_send(connection)
+
+
+func controls_command(command: Command) -> bool:
+	return (command != null and command.frame != null and command.frame.generation == _generation
+		and command.seat > 0 and _driver.controlled_seat(command.connection) == command.seat)
+
+
 func _attach(peer: ENetPacketPeer, now: int) -> bool:
 	if _closing or _next_connection == MAX_CONNECTION_ID or now > MAX_CONNECTION_ID - _admission_timeout:
 		_link.request_peer_close(peer)
