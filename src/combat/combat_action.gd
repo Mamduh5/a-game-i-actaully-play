@@ -128,6 +128,8 @@ var shockwave: Shockwave
 var lightning_reach: float
 var lightning_targets: int
 var lightning_damage: Quantity
+var flashfire_damage: Quantity
+var flashfire_radius: float
 var conductive_rime_damage: Quantity
 var storm_relay: bool
 var rupture_per_stack: int
@@ -170,6 +172,9 @@ func is_valid() -> bool:
 			or (lightning_damage == null) != (lightning_reach == 0.0)
 			or (lightning_damage == null) != (lightning_targets == 0)
 			or (lightning_damage != null and lightning_damage.sign_value <= 0)
+			or not is_finite(flashfire_radius) or flashfire_radius < 0.0
+			or (flashfire_damage == null) != (flashfire_radius == 0.0)
+			or (flashfire_damage != null and (lightning_damage == null or flashfire_damage.sign_value <= 0))
 			or (conductive_rime_damage != null and (lightning_damage == null or conductive_rime_damage.sign_value <= 0))
 			or (storm_relay and lightning_damage == null)
 			or rupture_per_stack < 0
@@ -235,6 +240,8 @@ func copy() -> CombatAction:
 	result.lightning_reach = lightning_reach
 	result.lightning_targets = lightning_targets
 	result.lightning_damage = lightning_damage
+	result.flashfire_damage = flashfire_damage
+	result.flashfire_radius = flashfire_radius
 	result.conductive_rime_damage = conductive_rime_damage
 	result.storm_relay = storm_relay
 	result.rupture_per_stack = rupture_per_stack

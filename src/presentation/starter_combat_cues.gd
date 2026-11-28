@@ -80,6 +80,7 @@ func _draw() -> void:
 				var radius := cue.reach + 5.0
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
 				draw_arc(center, radius, PI / 2.0, 3.0 * PI / 2.0, 20, Color("#9de8ff"), 2.0, true)
+			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			&"RP02.blood_wake":
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var ink := Color("#e78491")

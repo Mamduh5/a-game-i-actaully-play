@@ -194,6 +194,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.lightning_reach = _rules.lightning_reach
 		action.lightning_targets = _hostiles
 		action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
+		if _flame_equipped:
+			action.flashfire_damage = Quantity.from_count(_rules.flashfire_damage)
+			action.flashfire_radius = _rules.flashfire_radius
 		if _frost_equipped:
 			action.conductive_rime_damage = Quantity.from_count(_rules.conductive_rime_damage)
 		action.storm_relay = _force_equipped
@@ -522,6 +525,9 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.flashfire_at != null:
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			_effects.append(_ring(StarterCombatRules.FLASHFIRE, hit.flashfire_at, hit.flashfire_radius, group.due.tick, through))
 		if hit.source == _actor and hit.family == StarterWeapon.WHIP_RETRACTION and hit.displacement != null:
 			var motion := hit.displacement
 			var length := sqrt((motion.finish.x - motion.start.x) ** 2 + (motion.finish.y - motion.start.y) ** 2)

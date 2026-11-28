@@ -1648,6 +1648,96 @@ func test_lightning_refuses_a_secondary_behind_cover_or_outside_reach() -> void:
 	assert_eq(arena.hp(&"distant").native_at_scale(0), 100)
 
 
+func test_flashfire_uses_owned_pre_child_burn_and_posts_once_per_reached_body() -> void:
+	for mode: String in ["owned", "teammate", "absent", "unpaired", "blocked", "immune"]:
+		var flame := &"" if mode == "unpaired" else &"R04"
+		var arena := Arena.new(&"W02", &"H01", false, &"R02", flame, {&"R04": true})
+		assert_true(arena.add(&"primary", 50, 0, 100))
+		assert_true(arena.add(&"first", 50, 20, 100, HOSTILE, false))
+		assert_true(arena.add(&"near", 72, 28, 100, HOSTILE, false))
+		assert_true(arena.geometry.add_circle(&"near", 1, RealmSweep.Point.new(70, 27), 3.0, HOSTILE))
+		if mode != "absent":
+			var source := HERO
+			if mode == "teammate":
+				source = &"partner"
+				assert_true(arena.add(source, 0, 5, 100, FRIEND))
+			var primer := arena.swing_action(source, 1, 1)
+			primer.burn = arena.rules.burn_application([])
+			assert_true(arena.admit_swing(primer, &"first", 1))
+			assert_eq(arena.settle(1).size(), 1)
+		if mode == "blocked":
+			assert_true(arena.wall(60, 21, 50))
+		if mode == "immune":
+			var defense := CombatantState.Defense.new()
+			defense.immune = true
+			assert_true(arena.kernel.set_defense(&"first", 1, CombatAction.Damage.MAGICAL, defense))
+		assert_eq(arena.attack(2), Committed)
+		var sparks: Array[CombatKernel.Hit] = []
+		var arcs: Array[CombatKernel.Hit] = []
+		for tick: int in range(2, 11):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == &"R02.lightning":
+					arcs.append(hit)
+				elif hit.family == StarterCombatRules.FLASHFIRE:
+					sparks.append(hit)
+		assert_eq(arcs.size(), 1)
+		assert_eq(sparks.size(), 3 if mode == "owned" else (2 if mode == "blocked" else 0), mode)
+		assert_eq(arena.hp(&"near").native_at_scale(0), 92 if mode == "owned" else 100)
+		assert_eq(arena.hp(&"primary").native_at_scale(0), 68 if mode in ["owned", "blocked"] else 76)
+		if mode == "owned" and arcs.size() == 1:
+			for hit: CombatKernel.Hit in sparks:
+				assert_eq(hit.parent, arcs[0].event)
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.components[0].kind, CombatAction.Damage.MAGICAL)
+			var burns := arena.settle(61)
+			assert_eq(burns.size(), 1)
+			if burns.size() == 1:
+				assert_eq(burns[0].family, CombatBurn.FAMILY)
+				assert_eq(burns[0].target, &"first")
+				assert_eq(burns[0].origin.committed_at.tick, 1)
+				assert_eq(burns[0].components[0].hp_removed.native_at_scale(0), 7)
+
+
+func test_same_instant_flashfire_competition_uses_the_first_delivery_part() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R02", &"R04", {&"R04": true})
+	assert_true(arena.move(HERO, 0, 40))
+	assert_true(arena.add(&"alpha", 60, 18, 100))
+	assert_true(arena.add(&"beta", 60, 62, 100))
+	assert_eq(arena.attack(1), Committed)
+	var hits := arena.settle(1)
+	assert_eq(hits.size(), 5)
+	var bursts: Array[StringName] = []
+	for hit: CombatKernel.Hit in hits:
+		if hit.family == StarterCombatRules.FLASHFIRE:
+			bursts.append(hit.target)
+			assert_eq(hit.origin.delivery_part, 1)
+	assert_eq(bursts, [&"beta"])
+
+
+func test_flashfire_budget_follows_one_beam_across_pulses() -> void:
+	var arena := Arena.new(&"W09", &"H01", false, &"R02", &"R04", {&"W09": true, &"R04": true})
+	assert_true(arena.add(&"primary", 50, 0, 300))
+	assert_true(arena.add(&"first", 50, 40, 300, HOSTILE, false))
+	var primer := arena.swing_action(HERO, 1, 1)
+	primer.burn = arena.rules.burn_application([])
+	assert_true(arena.admit_swing(primer, &"first", 1))
+	assert_eq(arena.settle(1).size(), 1)
+	assert_eq(arena.attack(2), Committed)
+	var arcs: Array[int] = []
+	var bursts: Array[int] = []
+	for tick: int in range(2, 61):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == &"R02.lightning":
+				arcs.append(tick)
+			elif hit.family == StarterCombatRules.FLASHFIRE:
+				bursts.append(tick)
+	assert_eq(arcs, [2, 17, 32, 47])
+	assert_eq(bursts, [2])
+	assert_eq(arena.hp(&"first").native_at_scale(0), 251)
+
+
 func test_conductive_rime_uses_the_childs_owned_chill_and_stops_after_one_jump() -> void:
 	for mode: String in ["owned", "teammate", "absent", "no_pair", "blocked", "immune"]:
 		var frost := &"" if mode == "no_pair" else &"R05"

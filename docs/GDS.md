@@ -761,6 +761,8 @@ Eligible Bleed ticks gain bounded physical damage amplification while the target
 
 Qualifying lightning damage against an already Burning enemy creates a localized magical explosion. Preserve Burn duration/intensity. Explosion generation is bounded per Lightning activation and does not inherently restart lightning chains. Explicit powers may authorize further secondary effects without removing these activation accounting rules.
 
+**C07 provisional Flashfire under OWNER-T04 and PR10.** With Lightning and Flame equipped, the first eligible normal Lightning arc in a committed weapon activation can explode from a target carrying the trigger owner's active Burn. The explosion reaches compatible living hostiles intersecting a 24-unit disk with a clear path to the burst center. Each reached hostile can take eight base magical damage once. Resolve competing arcs at the same instant by original delivery-part order. Use the pre-parent Burn set and live recheck on the same target life, or pre-child Burn on a different target. The explosion preserves existing status clocks and applies no base rune or built-in continuation. Adjust radius and damage in the starter combat rules after owner playtesting. [C07 record](records/C07.md#flashfire-review-handoff)
+
 #### RP07. Lightning + Frost - Conductive Rime
 
 A qualifying lightning strike against an already Chilled enemy grants an additional eligible chaining opportunity. Real target availability, chain-length bounds and authored repeat-target restrictions still apply. It does not increase range to infinity or guarantee additional targets.

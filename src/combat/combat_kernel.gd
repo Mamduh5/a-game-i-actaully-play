@@ -83,6 +83,8 @@ class ActivationReceipt:
 class Hit:
 	var wake_duration: int
 	var wake_radius: float
+	var flashfire_at: RealmSweep.Point
+	var flashfire_radius: float
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
 	var origin: CombatOrigin
@@ -134,6 +136,7 @@ class WaveResult:
 
 class Commitment:
 	var penetrations: int
+	var flashfire_spent: bool
 	var currents: Dictionary[StringName, Array] = {}
 	var armed_mine: CombatMineCharge
 	var mine_center: RealmSweep.Point
@@ -149,6 +152,8 @@ class Commitment:
 class Impact:
 	var lance: Commitment
 	var tether: Commitment
+	var flashfire: Commitment
+	var pre_parent_burn: bool
 	var contact_position: RealmSweep.Point
 	var pre_parent_bleed: CombatBleedLedger.Prestate
 	var pre_parent_chill: bool
@@ -187,6 +192,7 @@ class Ancestry:
 class Posting:
 	var rupture_stacks: int
 	var rime_chilled: bool
+	var flashfire_burned: bool
 	var before_bleed: CombatBleedLedger.Prestate
 	var burn_before: bool
 	var chill_before: bool
@@ -212,6 +218,7 @@ class ReactionClaim:
 
 class Group:
 	var penetrations: Dictionary[Commitment, int] = {}
+	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
 	var detonations: Array[CombatMineCharge] = []
 	var echoes: Array[Echo] = []
@@ -824,6 +831,8 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		impact.lance = held
 	if held.action.resonant_interval > 0:
 		impact.tether = held
+	if payload.flashfire_damage != null:
+		impact.flashfire = held
 	impact.origin = held.action.origin.copy()
 	impact.origin.delivery_part = part
 	impact.root_occurrence = impact.origin.occurrence_key()
@@ -1357,12 +1366,12 @@ func _resolve_wave(group: Group) -> StringName:
 					posting.before_bleed = group.bleeds[id].capture(group.receipt.due)
 				if impact.action.conductive_rime_damage != null or impact.rime_action != null:
 					posting.rime_chilled = _rime_prestate(group, impact, before)
+				if impact.flashfire != null:
+					posting.flashfire_burned = _flashfire_prestate(group, impact)
 				if impact.action.thermal_shock_damage > 0:
 					var now := group.receipt.due
-					var owner := _burn_owner(hit.origin.provenance, hit.origin.owner)
-					var prior: CombatBurn = group.burns.get(id, {}).get(owner)
-					posting.burn_before = (prior != null and prior.target_life() == hit.target_life
-						and prior.active_for(hit.origin, now, true))
+					var prior := _owned_burn(group, impact)
+					posting.burn_before = prior != null and prior.active_for(hit.origin, now, true)
 					posting.chill_before = before.chill != null and before.chill.owned_at(hit.origin, now, true)
 				posting.hit = hit
 				posting.impact = impact
@@ -1428,6 +1437,23 @@ static func _rime_prestate(group: Group, impact: Impact, target: CombatantState)
 	return target.chill != null and target.chill.owned_at(impact.origin, group.receipt.due)
 
 
+static func _owned_burn(group: Group, impact: Impact) -> CombatBurn:
+	var owner := _burn_owner(impact.origin.provenance, impact.origin.owner)
+	var burn: CombatBurn = group.burns.get(impact.target, {}).get(owner)
+	return burn if burn != null and burn.target_life() == impact.target_life else null
+
+
+static func _flashfire_prestate(group: Group, impact: Impact) -> bool:
+	var burn := _owned_burn(group, impact)
+	if burn == null or not burn.active_for(impact.origin, group.receipt.due):
+		return false
+	if impact.reaction == &"R02.lightning":
+		var parent := group.receipt.hits[impact.parent - 1]
+		if parent.target == impact.target and parent.target_life == impact.target_life:
+			return impact.pre_parent_burn
+	return true
+
+
 static func _apply_chill(group: Group, hit: Hit, application: CombatChillLedger.Application) -> bool:
 	var target := group.actors[hit.target]
 	if target.chill == null:
@@ -1486,6 +1512,8 @@ func _publish_group() -> WaveResult:
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
 		lance.penetrations = group.penetrations[lance]
+	for activation: Commitment in group.spent_flashfire:
+		activation.flashfire_spent = true
 	for tether: Commitment in group.currents:
 		tether.currents.assign(group.currents[tether])
 	for origin: CombatOrigin in group.root.origins:
@@ -1773,6 +1801,7 @@ static func _edit_actor(group: Group, id: StringName) -> CombatantState:
 
 func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 	var claims: Array[ReactionClaim] = []
+	var flashes := _flashfire_winners(group, postings)
 	for posting: Posting in postings:
 		var source: CombatantState = group.actors.get(posting.hit.source)
 		var target := group.actors[posting.hit.target]
@@ -1789,6 +1818,10 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			if posting.thermal_shock and target.is_alive():
 				if not _queue_thermal_shock(group, claims, posting, source, target):
 					return &"thermal_shock_cooldown"
+			var activation := posting.impact.flashfire
+			if activation != null and flashes.get(activation) == posting:
+				if not _queue_flashfire(group, claims, posting, source):
+					return &"flashfire_geometry"
 			if ((posting.hit.hostile and posting.impact.action.lightning_damage != null)
 					or (posting.impact.rime_action != null and posting.rime_chilled and posting.hit.dealt_hostile_damage())):
 				var arc_failure := _queue_lightning(group, claims, posting, source)
@@ -1863,7 +1896,7 @@ static func _queue_thermal_shock(group: Group, claims: Array[ReactionClaim], pos
 
 
 static func _queue_magic_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
-		target: CombatantState, id: StringName, damage: Quantity) -> void:
+		target: CombatantState, id: StringName, damage: Quantity, shape: int = -1) -> void:
 	var rule := CombatFollowUp.new()
 	rule.id = id
 	rule.family = rule.id
@@ -1875,8 +1908,54 @@ static func _queue_magic_reaction(claims: Array[ReactionClaim], posting: Posting
 	claim.posting = posting
 	claim.actor = source
 	claim.target = target
-	claim.shape = posting.hit.shape
+	claim.shape = posting.hit.shape if shape < 0 else shape
 	claims.append(claim)
+
+
+static func _flashfire_winners(group: Group, postings: Array[Posting]) -> Dictionary[Commitment, Posting]:
+	var winners: Dictionary[Commitment, Posting] = {}
+	for posting: Posting in postings:
+		var impact := posting.impact
+		var activation := impact.flashfire
+		if (activation == null or activation.flashfire_spent or group.spent_flashfire.has(activation)
+				or impact.reaction != &"R02.lightning" or not posting.flashfire_burned or not posting.hit.dealt_hostile_damage()):
+			continue
+		var previous: Posting = winners.get(activation)
+		# Claims share a commitment, so the earlier delivery part has PR12 precedence.
+		if previous == null or impact.origin.delivery_part < previous.impact.origin.delivery_part:
+			winners[activation] = posting
+	return winners
+
+
+func _queue_flashfire(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState) -> bool:
+	var activation := posting.impact.flashfire
+	var action := activation.action
+	var hit := posting.hit
+	var geometry: RealmGeometry = group.geometry.get(source.realm, _geometry.get(source.realm))
+	if geometry == null or _geometry[source.realm].revision != group.revisions[source.realm]:
+		return false
+	var center := geometry.circle_center(hit.target, hit.shape)
+	var area := geometry.certify_circle_snapshot(source.realm, center, action.flashfire_radius,
+		action.lightning_targets, source.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if target == null or target.realm != source.realm or not target.is_alive() or reached.has(target.id):
+			continue
+		var at := geometry.circle_center(target.id, contact.shape)
+		var sight := geometry.certify_frozen_path(source.realm, center, at, 0.0, _blocker_masks[source.realm], hit.target)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			reached[target.id] = true
+			_queue_magic_reaction(claims, posting, source, target, StarterCombatRules.FLASHFIRE,
+				action.flashfire_damage, contact.shape)
+	group.spent_flashfire[activation] = true
+	hit.flashfire_at = center
+	hit.flashfire_radius = action.flashfire_radius
+	return true
 
 
 func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState) -> StringName:
@@ -2080,6 +2159,8 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	var child := Impact.new()
 	if rule.id == &"R02.lightning":
 		child.pre_parent_bleed = claim.posting.before_bleed
+		child.flashfire = cause.flashfire
+		child.pre_parent_burn = claim.posting.flashfire_burned
 		if cause.action.conductive_rime_damage != null:
 			child.pre_parent_chill = claim.posting.rime_chilled
 			child.rime_action = cause.action

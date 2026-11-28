@@ -1,5 +1,5 @@
 extends Node2D
-## Two Sword contacts prime different Lightning children in one closed tick.
+## Two Sword contacts prime Lightning children in one closed tick.
 
 const SEAT := &"player"
 const RUN := &"c07-rime"
@@ -13,6 +13,7 @@ var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _equipped: bool
+var _flashfire: bool
 var _capture: String
 var _saved := true
 var _receipt: Dictionary
@@ -20,10 +21,11 @@ var _receipt: Dictionary
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["rime", "lightning"] or not DirAccess.dir_exists_absolute(args[1]):
+	if args.size() != 2 or args[0] not in ["rime", "lightning", "flashfire"] or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false, "arguments")
 		return
 	_equipped = args[0] == "rime"
+	_flashfire = args[0] == "flashfire"
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
@@ -36,7 +38,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 30)
-	title.text = "Conductive Rime" if _equipped else "Lightning without Frost"
+	title.text = {"rime": "Conductive Rime", "lightning": "Lightning without Frost", "flashfire": "Flashfire"}[args[0]]
 	add_child(title)
 
 
@@ -46,8 +48,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	var build := StarterEncounter.Build.new()
-	var frost := &"R05" if _equipped else &""
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"R02", frost], slots, {&"R05": true})
+	var companion := &"R05" if _equipped else (&"R04" if _flashfire else &"")
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"R02", companion], slots, {&"R04": true, &"R05": true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	build.start = RealmSweep.Point.new(62, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -112,14 +114,21 @@ func _observe(tick: int) -> bool:
 	for fighter: StarterEncounter.Fighter in view.others:
 		actors[fighter.id] = [fighter.hp.native_at_scale(0), fighter.chilled]
 	var arcs: Array[Array] = []
+	var bursts: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		if cue.id == StarterCombatRules.CONDUCTIVE_RIME:
 			arcs.append([cue.position.y, roundi(cue.position.x + cue.heading.x * cue.reach),
 				roundi(cue.position.y + cue.heading.y * cue.reach)])
+		if cue.id == StarterCombatRules.FLASHFIRE:
+			bursts.append([cue.position.x, cue.position.y, cue.reach])
 	arcs.sort()
 	_receipt = {"actors": actors, "arcs": arcs}
-	return (actors == {ALPHA: [70, _equipped], BETA: [70, _equipped], THIRD: [88 if _equipped else 100, false]}
-		and arcs == ([[106.0, 173, 128], [150.0, 173, 128]] if _equipped else []))
+	if _flashfire:
+		_receipt["bursts"] = bursts
+	var beta_hp := 62 if _flashfire else 70
+	return (actors == {ALPHA: [70, _equipped], BETA: [beta_hp, _equipped], THIRD: [88 if _equipped else 100, false]}
+		and arcs == ([[106.0, 173, 128], [150.0, 173, 128]] if _equipped else [])
+		and bursts == ([[122.0, 150.0, 24.0]] if _flashfire else []))
 
 
 func _save() -> void:
