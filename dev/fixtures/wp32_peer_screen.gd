@@ -30,7 +30,7 @@ func start(role: String, preset: String, python: String, policy: String, directo
 	add_child(stage)
 	var loadouts := {"sword": "The Undying · Sword", "bow": "The Conductor · Bow",
 		"focus": "The Conductor · Arcane Focus", "whip": "The Conductor · Chain Whip",
-		"chakram": "The Conductor · Chakram"}
+		"chakram": "The Conductor · Chakram", "hammer": "The Conductor · Warhammer"}
 	var build: String = loadouts[preset]
 	_make_label(_title, 31, "%s — %s" % [role.capitalize(), build])
 	_make_label(_status, 21, "Connecting")

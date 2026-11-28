@@ -18,7 +18,7 @@ FAMILIES = {"sword": "W01", "bow": "W02"}
 MANUALS = {"sword": "H01.siphon_pulse", "bow": "H03.harmonic_burst"}
 OBSERVABLE = {"player", "radius", "enemies", "warnings", "manual_ready", "goal", "passage"}
 POSITION_TOLERANCE = 1e-9
-PROJECTED_FIELDS = {"player", "actors", "warnings", "focus", "whip", "chakram", "cues"}
+PROJECTED_FIELDS = {"player", "actors", "warnings", "focus", "whip", "chakram", "hammer", "cues"}
 WEAPON_LAST_TICK = 300
 CHAKRAM_SPEED = 10
 CHAKRAM_RADIUS = 6
@@ -91,10 +91,16 @@ def same_projection(source, received):
     for original, decoded in zip(blades, guest_blades):
         if original[2:] != decoded[2:] or not same_point(original[0], decoded[0]) or not same_point(original[1], decoded[1]):
             return False
+    hammers, guest_hammers = source.get("hammer", []), received.get("hammer", [])
+    if len(hammers) != len(guest_hammers):
+        return False
+    for original, decoded in zip(hammers, guest_hammers):
+        if original[0] != decoded[0] or original[2:] != decoded[2:] or not same_point(original[1], decoded[1]):
+            return False
     return True
 
 
-def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chakram_pair=False):
+def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False):
     host = rows(evidence / "host" / "peer.jsonl")
     guest = rows(evidence / "guest" / "peer.jsonl")
     sent = {row["hash"]: row["sent"] for row in host if "sent" in row}
@@ -125,11 +131,13 @@ def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chak
         images.append("whip.png")
     if chakram_pair:
         images.append("chakram.png")
+    if hammer_pair:
+        images.extend(("hammer.png", "hammer-front.png"))
     captures = all((evidence / seat / image).is_file()
                    for seat in ("host", "guest") for image in images)
     presets = {"host": host_facts["preset"], "guest": guest_facts["preset"]}
     probe = next((weapon for enabled, weapon in ((focus_pair, "W09"), (whip_pair, "W08"),
-                                                   (chakram_pair, "W07")) if enabled), None)
+                                                   (chakram_pair, "W07"), (hammer_pair, "W05")) if enabled), None)
     paired_weapon = probe or FAMILIES["bow"]
     weapons = FAMILIES | {"bow": paired_weapon}
     mechanic_coverage = all(weapons[presets[seat]] in damage[seat] and "move_axes" in inputs[seat] for seat in damage)
@@ -179,6 +187,10 @@ def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chak
     if chakram_pair:
         result.update(measure_chakram(replays, presets["guest"] == "bow"))
         result["passed"] = result["passed"] and result["visible_turns"] > 0 and result["invalid_blade_samples"] == 0
+    if hammer_pair:
+        owner = "guest" if presets["guest"] == "bow" else "host"
+        result.update(measure_hammer(ticks, replays, owner))
+        result["passed"] = result["passed"] and result["hammer_passed"]
     return result
 
 
@@ -244,7 +256,79 @@ def measure_chakram(replays, owner_is_guest):
     return {"blade_samples": samples, "visible_turns": turns, "invalid_blade_samples": invalid}
 
 
-def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_pair=False):
+def measure_hammer(ticks, observations, owner):
+    windup = 18
+    front_step = 10
+    front_ticks = 11
+    impact_radius = 20
+    starts = {tick + windup: tick for tick, row in ticks.items() for event in row["outcomes"]
+              if event.get("weapon") == "W05" and event.get("seat") == owner}
+    fronts = {impact + step: impact for impact in starts for step in range(1, front_ticks + 1)}
+    centers = {}
+    samples = {"windup": 0, "impact": 0, "front": 0}
+    invalid = 0
+    for view in observations:
+        tick = view["tick"]
+        seen = set()
+        for kind, center, radius, at, ends in view["hammer"]:
+            if kind == "W05":
+                impact = at
+                stage = "windup" if tick < impact else "impact"
+                expected_end = impact + (1 if stage == "windup" else 9)
+                valid = (impact in starts and starts[impact] <= tick < expected_end
+                         and radius == impact_radius and ends == expected_end)
+            else:
+                impact = fronts.get(at)
+                stage = "front"
+                valid = (kind == "W05.shockwave" and impact is not None and at == tick and ends == tick + 1
+                         and radius == front_step * (tick - impact))
+            if not valid or kind in seen or not same_point(center, centers.setdefault(impact, center)):
+                invalid += 1
+                continue
+            seen.add(kind)
+            samples[stage] += 1
+
+    hits = {}
+    invalid_hits = 0
+    legal_times = {"impact": {impact: impact for impact in starts}, "shockwave": fronts}
+    for row in ticks.values():
+        for event in row["outcomes"]:
+            if event.get("family") != "W05" or not event.get("damage"):
+                continue
+            stage = event.get("stage")
+            at = event["at"]
+            impact = legal_times.get(stage, {}).get(at)
+            key = (impact, event["target"], stage)
+            if event["owner"] != owner or impact is None or key in hits:
+                invalid_hits += 1
+                continue
+            hits[key] = event
+
+    opening = min(starts, default=None)
+    pinned_center = False
+    if opening in centers:
+        # The controlled anchor starts 48 units ahead and cannot be displaced.
+        # Recompute the compact center from the wielder's pose at the launch.
+        owner_index = 0 if owner == "host" else 1
+        anchor = ((103, 86), (110, 169))[owner_index]
+        origin = ticks[starts[opening]]["seat_poses"][owner_index]
+        distance = dist(origin, anchor)
+        lead = min(45, max(0, distance - impact_radius / 2))
+        expected = origin
+        if distance:
+            expected = [base + (target - base) * lead / distance for base, target in zip(origin, anchor)]
+        pinned_center = same_point(centers[opening], expected)
+    compact = hits.get((opening, "hammer-anchor", "impact"))
+    rim = hits.get((opening, "hammer-rim", "shockwave"))
+    distinct_hits = bool(compact and rim and rim["at"] > compact["at"] and rim["pushed"]
+                         and (opening, "hammer-rim", "impact") not in hits)
+    return {"hammer_passed": bool(all(samples.values()) and invalid == invalid_hits == 0 and pinned_center and distinct_hits),
+            "hammer_samples": samples, "invalid_hammer_samples": invalid, "invalid_hammer_hits": invalid_hits,
+            "hammer_center_locked": pinned_center, "hammer_anchor_tick": compact["at"] if compact else None,
+            "hammer_rim_tick": rim["at"] if rim else None, "hammer_wielder": owner}
+
+
+def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False):
     for seat in ("host", "guest"):
         keygen(exe, scratch / seat, evidence, seat)
         (evidence / seat).mkdir()
@@ -262,7 +346,8 @@ def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_
 
     def options(seat):
         return json.dumps({"python": sys.executable, "policy": str(policy), "output": str(evidence / seat),
-                           "focus_pair": focus_pair, "whip_pair": whip_pair, "chakram_pair": chakram_pair})
+                           "focus_pair": focus_pair, "whip_pair": whip_pair, "chakram_pair": chakram_pair,
+                           "hammer_pair": hammer_pair})
 
     server = rendered(exe, host_log, host_env, "host", port, host / "host.crt", host / "host.key",
                       host / "guest.pub", offered, ready, "paired", options("host"))
@@ -278,7 +363,7 @@ def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_
             stop(child)
     host_facts, guest_facts = map(facts, (host_log, guest_log))
     host_session, guest_session = map(receipt, (host_log, guest_log))
-    result = measure(evidence, host_facts, guest_facts, focus_pair, whip_pair, chakram_pair)
+    result = measure(evidence, host_facts, guest_facts, focus_pair, whip_pair, chakram_pair, hammer_pair)
     passed = (exits == [0, 0] and result["passed"] and host_facts["passed"] and guest_facts["passed"]
               and host_facts["profile"] != guest_facts["profile"] and host_session["admitted"] == 1
               and host_session["departures"] == 1 and host_session["lost"] == host_session["rejected"] == 0
@@ -297,6 +382,7 @@ def main():
     loadout.add_argument("--arcane-focus", action="store_true", help="Equip Arcane Focus on the ranged seat.")
     loadout.add_argument("--chain-whip", action="store_true", help="Equip Chain Whip in place of the Bow.")
     loadout.add_argument("--chakram", action="store_true", help="Equip Chakram in place of the Bow.")
+    loadout.add_argument("--warhammer", action="store_true", help="Equip Warhammer in place of the Bow.")
     options = parser.parse_args()
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -306,7 +392,7 @@ def main():
         output.mkdir()
         with tempfile.TemporaryDirectory(prefix="agip-wp32-peers-") as directory:
             receipts[preset] = verify(options.exe.resolve(strict=True), output, Path(directory), preset,
-                                      options.arcane_focus, options.chain_whip, options.chakram)
+                                      options.arcane_focus, options.chain_whip, options.chakram, options.warhammer)
     passed = all(arm["passed"] for arm in receipts.values())
     body = json.dumps({"passed": passed, "arms": receipts}, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")

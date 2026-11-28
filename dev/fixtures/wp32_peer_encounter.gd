@@ -25,10 +25,11 @@ var _store := ProfileStore.new()
 var _trace: FileAccess
 var _profile_id: String
 var _preset: String
-const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07"}
+const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07", "hammer": &"W05"}
 
 var _weapon_probe := ""
 var _captured_weapon: bool
+var _captured_hammer_front: bool
 var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
@@ -125,6 +126,20 @@ func _assemble() -> bool:
 			or not _encounter.place_enemy(&"far", rules, RealmSweep.Point.new(369, 123))
 			or not _encounter.place_enemy(&"flank", rules, RealmSweep.Point.new(421, 158))):
 		return false
+	if _weapon_probe == "hammer":
+		var wielder := HOST if _preset == "bow" else GUEST
+		var at := builds[wielder].start
+		var witness := rules.copy()
+		witness.foes.clear()
+		witness.stride = 0.0
+		witness.radius = 8.0
+		witness.hp = Quantity.from_count(500)
+		witness.displacement_resistance = 1.0
+		if not _encounter.place_enemy(&"hammer-anchor", witness, RealmSweep.Point.new(at.x + 48, at.y)):
+			return false
+		witness.displacement_resistance = 0.5
+		if not _encounter.place_enemy(&"hammer-rim", witness, RealmSweep.Point.new(at.x + 112, at.y)):
+			return false
 	_screen.stage.prepare_floor(CELLS, StarterEncounterView.section_edges(CELLS, _floor.geometry()), PASSAGE, GOAL)
 	_screen.present(_encounter.view_for(HOST))
 	return true
@@ -396,11 +411,17 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 
 
 func _capture_weapon(view: StarterEncounter.View) -> void:
+	if _weapon_probe == "hammer" and not _captured_hammer_front:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == StarterWeapon.HAMMER_FRONT and cue.reach >= 30.0:
+				_captured_hammer_front = true
+				_screen.capture("hammer-front.png")
+				break
 	if _weapon_probe.is_empty() or _captured_weapon:
 		return
 	var effect: StringName = StarterWeapon.WHIP_RETRACTION if _weapon_probe == "whip" else PROBE_WEAPONS[_weapon_probe]
 	for cue: StarterCombat.Cue in view.cues:
-		if cue.id == effect:
+		if cue.id == effect and (_weapon_probe != "hammer" or view.tick < cue.impact):
 			_captured_weapon = true
 			_screen.capture(_weapon_probe + ".png")
 			return
@@ -481,6 +502,7 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 	var focus: Array[Array] = []
 	var whip: Array[Array] = []
 	var blades: Array[Array] = []
+	var hammer: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		cues.append(cue.id)
 		if _weapon_probe == "focus" and cue.id == &"W09":
@@ -491,6 +513,8 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 			whip.append([cue.impact, _xy(cue.position), _xy(end)])
 		if _weapon_probe == "chakram" and cue.id == &"W07":
 			blades.append([_xy(cue.position), _xy(cue.heading), cue.radius, cue.impact, cue.ends])
+		if _weapon_probe == "hammer" and cue.id in [&"W05", StarterWeapon.HAMMER_FRONT]:
+			hammer.append([cue.id, _xy(cue.position), cue.reach, cue.impact, cue.ends])
 	var result := {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
 		"barrier": QuantityCodec.encode(view.barrier).hex_encode(), "actors": actors, "warnings": warnings,
 		"cues": cues, "manual_ready": view.manual_ready, "cleared": view.cleared,
@@ -501,4 +525,6 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 		result["whip"] = whip
 	if _weapon_probe == "chakram":
 		result["chakram"] = blades
+	if _weapon_probe == "hammer":
+		result["hammer"] = hammer
 	return result
