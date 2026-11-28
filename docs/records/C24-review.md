@@ -244,3 +244,30 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `c24-pillar/impact-rendered/runtime.log` | `6be50427f659c14e1ae9a5915fe72460947704e9f6cf4e9c212fb53bf575a1c5` |
 | `c24-pillar/route-rendered/runtime.log` | `2f18996449b64bf0ac3b469e5ce3ca61da1c8301957deba307cdbeb29a0b2a07` |
 | `c24-object/headless/runtime.log` | `14fb80f6e3feb3782cd39b228ebb15ed2ae7418046e604e1c150b9f123903236` |
+
+## Independent R10 C24-F1 re-review (c97c95c)
+
+- **Target:** Isolated branch `work/c24`, correction commit `c97c95c833574b2df351a9f0370f8a2ce5abbb16` (base `29932d4e8dff8561b1437297c3d185b5e65d2322`), writer handoff `b424c90ca61e49665646ca190b7c5fe3c1223353:docs/records/C24.md#fallen-pillar-oblique-impact-re-review`.
+- **Reviewer / verdict:** Antigravity/Gemini — **CHECKPOINT APPROVED (`C24-F1` CLOSED)**. Package `C24` remains **`IN PROGRESS`** on `work/c24` pending authoritative creature HP/control consumers, finite pickup/shrine consumers, and integration onto `dev` (`C25` and `C26` remain gated; downstream `W05` movable-object integration is unblocked once `work/c24` integrates onto `dev`).
+- **Integration boundary note:** `git merge-tree --write-tree 61472c1 c97c95c` merged cleanly without conflict into tree `f901a38200e1940f01ca2c647ce390660f885897` and passed cold import, **428/428 GUT (18,696 assertions, 0 failures)**, and the 263-file `Windows Player` exclusion audit and isolated boot. Composing `c97c95c` against `368eb65` (after `RP09` Glacial Impact solids `1ef8dd6` extended `RealmGeometry.displace_body()`) produces one expected content conflict in `src/spatial/realm_geometry.gd`. The writer's detached resolution recorded at `b8e17e5` (tree `5b19d5429abab6967577d8ef5dde670a61e499b4`) stays outside R10 scope and requires independent verification at actual integration onto `dev` (R11).
+- **Verified evidence:** Verified **14/14** writer SHA-256 digests under the isolated worktree's `.qa-evidence/C24/C24-F1/` and **9/9** composition digests recorded through `368eb65` in this file. Independent negative counterexample (`29932d4` + `c97c95c:tests/unit/test_world_objects.gd -gunit_test_name=test_oblique_pillar`) reproduced the failure on base (`1/1` failed: `test_oblique_pillar_saddle_transfers_and_settles_mirrored_impacts`). Clean-archive verification of `work/c24` `c97c95c` under pinned Godot `4.7.stable.official.5b4e0cb0f` (`GODOT_MCP_RUNTIME=off`, isolated `APPDATA`/`LOCALAPPDATA`) passed cold import, **390/390 GUT (16,736 assertions, 0 failures)**, clean 251-file `Windows Player` exclusion audit (`fb5ff262...`) and isolated boot, headless and `960×540` rendered `c24_pillar_probe` (`impact` and `route`, byte-identical headless/rendered receipts and byte-identical `stopped.png` captures `ee692fbc...` and `926018f9...`, visually inspected), headless `c24_object_probe` (`warning` tick 2, neutral `collapse_fault` tick 38), and headless `wp17_route_probe` (tick-520 digest `ae536216...`).
+- **Independent adversarial probes (`c24-c97c95c/adversarial-probes.log`, 7/7 checks passed, 0 failures):**
+  - `c24_mirrored_oblique_saddle_field_and_push_route`: Verified symmetric mirrored transfer, equal settled damage, and expected mover slots `[0, 2]` across both `WorldObjectField` and direct `WorldExploration.push_route_solid()`.
+  - `c24_unequal_positive_lobes_stronger_slot_2_wins` and `c24_reversed_dict_insertion_order_invariance`: Verified stronger positive slot `2` beats weaker positive slot `0`, latches the key on second call, and returns identical results across `[0, 1, 2]` and `[2, 1, 0]` dictionary insertion orders.
+  - `c24_vertical_equal_strength_tie_slot_0_wins`, `c24_zero_approach_tangent_does_not_latch_before_hit`, `c24_simultaneous_wall_and_creature_contact`, and `c24_displace_body_retains_all_tied_contacts_sorted`: Verified lower-slot tie-break on equal strength, zero-length/tangent non-latching before head-on slot `2`, isolated-pair suppression on simultaneous wall+creature without wall penetration, and canonical `[0, 2]` ordering in `RealmGeometry.displace_body()`.
+
+| File under `.qa-evidence/r10-review/` | SHA-256 |
+|---|---|
+| `c24-c97c95c/gut.xml` | `db09ee7d1c99de14038581e1128325d5e4b1b830b4a9e1d24b6b08b68f8c4373` |
+| `c24-c97c95c/player-manifest.txt` | `fb5ff2628723af84894a93b80d2edd63120ca2cc26a954f06634692874c987e4` |
+| `c24-c97c95c/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `c24-c97c95c/adversarial-probes.log` | `e16bf459f96271ed59b2b4998ae01d5b5a02af074af33cc22a212c1e3adb210e` |
+| `c24-c97c95c/pillar/impact-rendered/receipt.json` | `50e4b120e30d027e38cca4f34a528eb8d83b5b7fcb1967fac549b2766f3c41e3` |
+| `c24-c97c95c/pillar/impact-rendered/stopped.png` | `ee692fbc97cb2a5803d0d594c1bf758e68cdb565f6131977c0753e6fe5aab536` |
+| `c24-c97c95c/pillar/route-rendered/receipt.json` | `2aeaecd0aec96046913c0fae05f45aeab7abdc6f105de3c3b47d9ed0b106dd37` |
+| `c24-c97c95c/pillar/route-rendered/stopped.png` | `926018f9bf4ca8e23b9c6bae2a6f1fba7814adb429328ecacccf31245e07fb4e` |
+| `c24-c97c95c/collapse/runtime.log` | `f0b1fccf4d44197a0e223c7da92138f0a39297919d5d981ca396a0a4e91b5282` |
+| `c24-c97c95c/wp17_route/runtime.log` | `6300bdba15d8c515a97f3c3f4db37def727a2da5a9e1a262eeb35522d3f701dc` |
+| `composition-61472c1-c97c95c/gut.xml` | `3149b879240401136eb770efbbf04189c8e85651f4b9cd5b3f31584d5d577cce` |
+| `composition-61472c1-c97c95c/player-manifest.txt` | `13b2cf847c8047a30f651c8b6643702a9442fcbf5e74c643e11fe5adfde49a92` |
+| `negative/c24_f1_29932d4/gut.log` | `b6a9f95136951621eae795a823aeca231bc471360a0a7e364b144edfb74dc505` |
