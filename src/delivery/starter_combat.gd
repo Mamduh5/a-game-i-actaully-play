@@ -180,7 +180,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
 	if _bleed_equipped:
-		action.bleed = _rules.bleed_application(bonuses)
+		action.bleed = _rules.bleed_application(bonuses, _frost_equipped)
 	if _flame_equipped:
 		action.burn = _rules.burn_application(bonuses)
 	if _frost_equipped:

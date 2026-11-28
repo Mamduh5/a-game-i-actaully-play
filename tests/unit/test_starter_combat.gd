@@ -54,11 +54,12 @@ class Arena:
 
 	func add(id: StringName, x: float, y: float, hp: int, kind: int = HOSTILE,
 			known: bool = true, controller: StringName = &"", resistance: float = 0.0, mass: float = 1.0,
-			ground_reachable: bool = true) -> bool:
+			ground_reachable: bool = true, slow_resistance: int = 0) -> bool:
 		var actor := make_actor(id, hp, CombatOrigin.Provenance.SEAT if kind == FRIEND else CombatOrigin.Provenance.SPAWN)
 		actor.displacement_resistance = resistance
 		actor.effective_mass = mass
 		actor.ground_reachable = ground_reachable
+		actor.slow_resistance_basis_points = slow_resistance
 		if not controller.is_empty():
 			actor.controller = controller
 			actor.owner = controller
@@ -815,6 +816,48 @@ func test_bleed_refresh_keeps_first_tick_and_new_stack_waits_until_following_tic
 			assert_eq(hit.origin.owner, HERO)
 	assert_null(arena.kernel.next_due())
 	assert_eq(arena.hp(&"aim").native_at_scale(0), 139)
+
+
+func test_frozen_wounds_uses_owned_effective_chill_at_each_existing_bleed_tick() -> void:
+	for arm: Dictionary in [
+		{"frost": &"R05", "resistance": 0, "same_owner": false, "incoming": 390},
+		{"frost": &"R05", "resistance": 5000, "same_owner": false, "incoming": 345},
+		{"frost": &"R05", "resistance": 10000, "same_owner": false, "incoming": 300},
+		{"frost": &"", "resistance": 0, "same_owner": false, "incoming": 300},
+		{"frost": &"", "resistance": 0, "same_owner": true, "incoming": 300},
+		{"frost": &"R05", "resistance": 5000, "same_owner": true, "incoming": 390},
+	]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R01", arm.frost, {&"R05": true})
+		assert_true(arena.add(&"aim", 30, 0, 500, HOSTILE, true, &"", 0.0, 1.0, true, arm.resistance))
+		var controller := HERO if arm.same_owner else &""
+		assert_true(arena.add(&"partner", 0, 2, 100, FRIEND, true, controller))
+		var slots: Array[StringName] = []
+		slots.resize(RunPreparation.CANDIDATE_SLOTS)
+		slots.fill(&"")
+		var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"R05", &""], slots, {&"R05": true})
+		var rules := arena.rules.duplicate() as StarterCombatRules
+		rules.chill_basis_points = 10_000
+		rules.chill_duration = 180
+		var partner := StarterCombat.create(rules, arena.catalog, prep, arena.kernel, arena.geometry,
+			&"partner", HOSTILE, HOSTILE, BLOCKER)
+		assert_eq(arena.attack(1), Committed)
+		var first := arena.settle(1)
+		assert_eq(first.size(), 1)
+		assert_eq(arena.hp(&"aim").native_at_scale(0), 480)
+		assert_eq(partner.try_weapon(11, PlayerTargeting.new(), arena.candidates), Committed)
+		arena.settle(11)
+		for tick: int in [61, 121, 181]:
+			assert_true(arena.kernel.is_chilled(&"aim", tick))
+			var hits := arena.settle(tick)
+			assert_eq(hits.size(), 1)
+			if hits.size() == 1:
+				var hit := hits[0]
+				assert_eq(hit.family, &"R01.bleed")
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.components[0].kind, CombatAction.Damage.PHYSICAL)
+				var expected: int = arm.incoming if tick < 181 or arm.same_owner else 300
+				assert_eq(hit.components[0].incoming.native_at_scale(2), expected)
+		assert_null(arena.kernel.next_due())
 
 
 func test_two_sword_users_bleed_one_target_on_independent_clocks() -> void:

@@ -755,6 +755,8 @@ A qualifying kill of an enemy already carrying both eligible Bleed and Burn leav
 
 Eligible Bleed ticks gain bounded physical damage amplification while the target is also Chilled. Amplification depends on effective Chill movement suppression, with a cap. No extra stacks, added ticks or consumption. The exact cross-owner strongest-slow calculation must honor owner-specific prerequisite permission rather than borrowing an unowned Chill automatically.
 
+**C07 provisional Frozen Wounds under OWNER-T04 (§8.2).** A Bleed stack committed with both runes increases its tick's physical damage by the owner's strongest active Chill after the target's slow resistance, capped at 30%. Sample the Chill at the due instant before that instant's new applications. The tick uses its original offense snapshot and the target's live physical defense. Adjust the cap in the starter combat rules after owner playtesting. [C07 record](records/C07.md#frozen-wounds-review-handoff)
+
 #### RP06. Lightning + Flame - Flashfire
 
 Qualifying lightning damage against an already Burning enemy creates a localized magical explosion. Preserve Burn duration/intensity. Explosion generation is bounded per Lightning activation and does not inherently restart lightning chains. Explicit powers may authorize further secondary effects without removing these activation accounting rules.

@@ -75,6 +75,7 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var burn_cap_basis_points: int = 20000
 @export var chill_basis_points: int = 3000
 @export var chill_duration: int = 120
+@export var frozen_wounds_cap_basis_points: int = 3000
 @export var rupture_per_stack: int = 6
 @export var wake_radius: float = 5.0
 @export var wake_period: int = 15
@@ -108,6 +109,7 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or burn_damage <= 0 or burn_period <= 0 or burn_duration < burn_period
 			or burn_growth_basis_points_per_tick < 0 or burn_cap_basis_points < RunPreparation.BASIS_POINTS
 			or chill_basis_points <= 0 or chill_basis_points > RunPreparation.BASIS_POINTS or chill_duration <= 0
+			or frozen_wounds_cap_basis_points <= 0 or frozen_wounds_cap_basis_points > RunPreparation.BASIS_POINTS
 			or not is_finite(wake_radius) or wake_radius <= 0 or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0
 			or resonance_cap <= 0 or harvest_per_kill <= 0 or harvest_cap < harvest_per_kill
 			or not is_finite(siphon_radius) or siphon_radius <= 0.0 or siphon_damage <= 0
@@ -132,7 +134,7 @@ func weapon_for(id: StringName) -> StarterWeapon:
 	return null
 
 
-func bleed_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatBleedLedger.Application:
+func bleed_application(bonuses: Array[QuantityFormula.BonusCategory], frozen_wounds: bool = false) -> CombatBleedLedger.Application:
 	var application := CombatBleedLedger.Application.new()
 	application.offense = CombatAction.Component.new()
 	application.offense.base = Quantity.from_count(bleed_damage)
@@ -140,6 +142,7 @@ func bleed_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatB
 	application.capacity = bleed_capacity
 	application.duration = bleed_duration
 	application.period = bleed_period
+	application.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points if frozen_wounds else 0
 	return application
 
 

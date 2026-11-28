@@ -1010,6 +1010,15 @@ static func _advance_bleeds(group: Group, expiring: bool) -> bool:
 			if tick == null or (tick.event.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY) != expiring:
 				continue
 			for stack: CombatBleedLedger.Stack in tick.stacks:
+				if target.chill != null and stack.frozen_wounds_cap_basis_points > 0:
+					var resistance := Quantity.from_count(target.slow_resistance_basis_points, 4)
+					var slow := target.chill.strongest_at(tick.event.instant, resistance, stack.origin)
+					if slow == null:
+						return false
+					var cap := Quantity.from_count(stack.frozen_wounds_cap_basis_points, 4)
+					var bonus := slow if slow.compare(cap) <= 0 else cap
+					# The ledger gives this tick a detached copy of the stack.
+					stack.offense.base = stack.offense.base.multiply(Quantity.from_count(1).add(bonus))
 				var impact := Impact.new()
 				impact.action = CombatAction.new()
 				impact.action.source = stack.source

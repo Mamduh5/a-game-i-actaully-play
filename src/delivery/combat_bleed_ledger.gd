@@ -8,6 +8,7 @@ class Stack:
 	var source_life: int
 	var origin: CombatOrigin
 	var offense: CombatAction.Component
+	var frozen_wounds_cap_basis_points: int
 	var id: String
 
 	func copy() -> Stack:
@@ -17,6 +18,7 @@ class Stack:
 		result.source_life = source_life
 		result.origin = origin.copy()
 		result.offense = offense.copy()
+		result.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points
 		return result
 
 class Application:
@@ -24,10 +26,13 @@ class Application:
 	var period: int
 	var capacity: int
 	var offense: CombatAction.Component
+	var frozen_wounds_cap_basis_points: int
 
 	func is_valid() -> bool:
 		return (duration > 0 and period > 0 and capacity > 0 and offense != null
-			and offense.is_valid() and offense.kind == CombatAction.Damage.PHYSICAL)
+			and offense.is_valid() and offense.kind == CombatAction.Damage.PHYSICAL
+			and frozen_wounds_cap_basis_points >= 0
+			and frozen_wounds_cap_basis_points <= 10_000)
 
 	func copy() -> Application:
 		var result := Application.new()
@@ -35,6 +40,7 @@ class Application:
 		result.period = period
 		result.capacity = capacity
 		result.offense = offense.copy()
+		result.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points
 		return result
 
 class Owner:
@@ -134,6 +140,7 @@ func apply(hit: CombatKernel.Hit, now: CombatInstant, definition: Application) -
 		stack.source_life = hit.source_life
 		stack.origin = hit.origin.copy()
 		stack.offense = definition.offense.copy()
+		stack.frozen_wounds_cap_basis_points = definition.frozen_wounds_cap_basis_points
 		entry.stacks.append(stack)
 	if order == RealmCircleTime.Order.BEFORE:
 		_applied_at_instant.clear()

@@ -104,12 +104,18 @@ func is_active(at: CombatInstant) -> bool:
 	return false
 
 
-func strongest_at(at: CombatInstant, resistance: Quantity) -> Quantity:
+func strongest_at(at: CombatInstant, resistance: Quantity, origin: CombatOrigin = null) -> Quantity:
 	var one := Quantity.from_count(1)
 	if at == null or resistance == null or resistance.sign_value < 0 or resistance.compare(one) > 0:
 		return null
 	var strongest := Quantity.from_count(0)
-	for owner: OwnerChill in _owned.values():
+	var owners := _owned.values()
+	if origin != null:
+		var owned: OwnerChill = _owned.get(_key(origin))
+		if owned == null:
+			return strongest
+		owners = [owned]
+	for owner: OwnerChill in owners:
 		for chill: Chill in owner.effects:
 			var begins := chill.begins.order_against(at)
 			var ends := at.order_against(chill.expiry)
