@@ -106,3 +106,13 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `gut.xml` | `4184ae96702dee0393d6ad1bdad9337e3fcd6c499b71e5013430a1ed16195853` |
 | `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## Fallen Pillar coexistence with Frost
+
+`git merge-tree --write-tree 02a2a5e2ac8e9fa92b7f57f829ea427c85f4ef8a 96fda9b96fabf6a01eb9caf1b1c65b8884484ed0` produced the conflict-free tree `f7d659cd822a42be4aa2f5b2895370fae86f796c`. Its pinned cold archive passed **402/402 GUT with 17,506 assertions** and the 251-file Windows Player audit and boot. The independent C24 assignment still targets the isolated Fallen Pillar. [Frost handoff](C07.md#frost-rune-review-handoff)
+
+| File under `.qa-evidence/C24/composition-02a2a5e-96fda9b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `742da9aa6fd1626d5ef7f866918371ab9d47c85845ff60f3a3b1833eabc1bb64` |
+| `player-manifest.txt` | `ba7acc37be870a0673df085e79403aa02e450e43ce72d8e8ecf9cf57f1cb1ef6` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
