@@ -130,6 +130,8 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._bleed_equipped = &"R01" in preparation.runes()
 	result._flame_equipped = &"R04" in preparation.runes()
 	result._frost_equipped = &"R05" in preparation.runes()
+	if result._bleed_equipped and result._flame_equipped and not kernel.equip_bloodfire(actor, rules, hostiles):
+		return null
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor
@@ -650,6 +652,9 @@ func cues() -> Array[Cue]:
 	if _hero == StarterCombatRules.CHRONOMANCER:
 		for echo: CombatKernel.EchoCue in _kernel.echo_cues(_actor, _geometry.realm_id):
 			visible.append(_ring(StarterCombatRules.TEMPORAL_ECHO, echo.center, echo.radius, echo.due, echo.due))
+	if _bleed_equipped and _flame_equipped:
+		for field: CombatKernel.BloodfireCue in _kernel.bloodfire_cues(_actor, _geometry.realm_id):
+			visible.append(_ring(StarterCombatRules.BLOODFIRE, field.center, field.radius, field.began, field.ends))
 	for effect: Cue in _effects:
 		visible.append(_copy_cue(effect))
 	for sigil: Sigil in _sigils:

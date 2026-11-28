@@ -10,7 +10,7 @@ const CUES := [&"W01", &"W02", &"W03", &"W04", &"W05", StarterWeapon.HAMMER_FRON
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
 	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION,
-	StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE]
+	StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE]
 const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.CONDUCTIVE_RIME]
@@ -41,7 +41,7 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 		var row := [String(cue.id), _coordinates(cue.position), _coordinates(cue.heading),
 			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)]
 		if cue.id in [StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
-				StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE]:
+				StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE]:
 			optional_effects.append(row)
 		else:
 			effects.append(row)

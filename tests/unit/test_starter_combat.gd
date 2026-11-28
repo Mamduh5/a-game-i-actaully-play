@@ -1648,6 +1648,80 @@ func test_lightning_refuses_a_secondary_behind_cover_or_outside_reach() -> void:
 	assert_eq(arena.hp(&"distant").native_at_scale(0), 100)
 
 
+func test_bloodfire_pulses_recheck_ground_contact_and_a_field_kill_cannot_create_another() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R01", &"R04", {&"R04": true})
+	assert_not_null(arena.combat)
+	assert_true(arena.add(&"first", 30, 0, 30))
+	assert_true(arena.add(&"second", 45, 0, 24))
+	assert_eq(arena.attack(1), Committed)
+	assert_eq(arena.settle(1).size(), 2)
+	assert_true(arena.swing_from(HERO, &"first", 20, 2))
+	var started := arena.settle(2)
+	assert_eq(started.size(), 1)
+	var fields := arena.kernel.bloodfire_cues(HERO, REALM)
+	assert_eq(fields.size(), 1)
+	if fields.size() != 1:
+		return
+	assert_eq(fields[0].center.x, 30.0)
+	assert_eq([fields[0].began, fields[0].ends], [2, 92])
+	assert_true(arena.add(&"visitor", 45, -12, 100))
+	assert_true(arena.geometry.add_circle(&"visitor", 1, RealmSweep.Point.new(48, -12), 2.0, HOSTILE))
+	assert_true(arena.add(&"screened", 30, 22, 100))
+	assert_true(arena.add(&"airborne", 25, -17, 100, HOSTILE, true, &"", 0.0, 1.0, false))
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(21, 11)
+	wall.last = RealmSweep.Point.new(39, 11)
+	assert_true(arena.geometry.add_segment(&"screen", 0, wall, BLOCKER, false))
+	assert_true(arena.settle(31).is_empty())
+	var first_pulse := arena.settle(32)
+	var reached: Array[StringName] = []
+	for hit: CombatKernel.Hit in first_pulse:
+		assert_eq(hit.family, StarterCombatRules.BLOODFIRE)
+		if hit.dealt_hostile_damage():
+			reached.append(hit.target)
+			assert_eq(hit.components[0].kind, CombatAction.Damage.MAGICAL)
+	assert_eq(reached, [&"second", &"visitor"])
+	assert_eq(arena.hp(&"second").native_at_scale(0), 0)
+	assert_eq(arena.kernel.bloodfire_cues(HERO, REALM).size(), 1)
+	assert_true(arena.move(&"visitor", 72, -12))
+	assert_true(arena.geometry.commit_circle_pose(&"visitor", 1, RealmSweep.Point.new(75, -12)))
+	var later := arena.settle(62)
+	for hit: CombatKernel.Hit in later:
+		assert_false(hit.dealt_hostile_damage())
+	assert_true(arena.move(&"visitor", 45, -12))
+	assert_true(arena.geometry.commit_circle_pose(&"visitor", 1, RealmSweep.Point.new(48, -12)))
+	arena.settle(92)
+	assert_eq(arena.hp(&"visitor").native_at_scale(0), 90)
+	assert_eq(arena.hp(&"airborne").native_at_scale(0), 100)
+	assert_eq(arena.hp(&"screened").native_at_scale(0), 100)
+	assert_true(arena.kernel.bloodfire_cues(HERO, REALM).is_empty())
+	assert_null(arena.kernel.next_due())
+
+
+func test_bloodfire_requires_the_pair_and_the_kill_owners_already_active_statuses() -> void:
+	for scenario: String in ["unpaired", "first_hit", "other_owner", "expired"]:
+		var burn := &"" if scenario == "unpaired" else &"R04"
+		var arena := Arena.new(&"W01", &"H01", false, &"R01", burn, {&"R04": true})
+		assert_true(arena.add(&"first", 30, 0, 12 if scenario == "first_hit" else 100))
+		assert_true(arena.add(&"other", 0, -50, 100, FRIEND))
+		if scenario == "other_owner":
+			var primer := arena.swing_action(&"other", 20, 1)
+			primer.burn = arena.rules.burn_application([])
+			primer.bleed = arena.rules.bleed_application([])
+			assert_true(arena.admit_swing(primer, &"first", 1))
+		else:
+			assert_eq(arena.attack(1), Committed)
+		assert_eq(arena.settle(1).size(), 1)
+		if scenario == "expired":
+			arena.settle(182)
+		if scenario != "first_hit":
+			var tick := 183 if scenario == "expired" else 2
+			assert_true(arena.swing_from(HERO, &"first", 150, tick))
+			assert_eq(arena.settle(tick).size(), 1)
+		assert_eq(arena.hp(&"first").native_at_scale(0), 0)
+		assert_true(arena.kernel.bloodfire_cues(HERO, REALM).is_empty(), scenario)
+
+
 func test_flashfire_uses_owned_pre_child_burn_and_posts_once_per_reached_body() -> void:
 	for mode: String in ["owned", "teammate", "absent", "unpaired", "blocked", "immune"]:
 		var flame := &"" if mode == "unpaired" else &"R04"

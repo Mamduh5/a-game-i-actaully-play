@@ -223,6 +223,7 @@ class Group:
 	var detonations: Array[CombatMineCharge] = []
 	var echoes: Array[Echo] = []
 	var wakes: Array[Wake] = []
+	var bloodfire: Array[BloodfireField] = []
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 	var burns: Dictionary[StringName, Dictionary] = {}
 	var root: CombatRootQueue.Wave
@@ -251,6 +252,43 @@ class EchoCue:
 	var radius: float
 	var due: int
 
+class BloodfireRule:
+	var damage: Quantity
+	var radius: float
+	var duration: int
+	var period: int
+	var hostile_mask: int
+
+class BloodfireCue:
+	var center: RealmSweep.Point
+	var radius: float
+	var began: int
+	var ends: int
+
+class BloodfireField:
+	var rule: BloodfireRule
+	var source: StringName
+	var source_life: int
+	var realm: StringName
+	var center: RealmSweep.Point
+	var origin: CombatOrigin
+	var cadence: CombatDeliverySchedule
+	var began: int
+	var ends: int
+
+	func copy() -> BloodfireField:
+		var result := BloodfireField.new()
+		result.rule = rule
+		result.source = source
+		result.source_life = source_life
+		result.realm = realm
+		result.center = center
+		result.origin = origin
+		result.cadence = cadence.copy()
+		result.began = began
+		result.ends = ends
+		return result
+
 class Wake:
 	var realm: StringName
 	var start: RealmSweep.Point
@@ -270,6 +308,8 @@ class Wake:
 		return result
 
 var _wakes: Array[Wake] = []
+var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
+var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
 var _actors: Dictionary[StringName, CombatantState] = {}
 var _bleeds: Dictionary[StringName, CombatBleedLedger] = {}
@@ -309,6 +349,38 @@ func add_actor(actor: CombatantState) -> bool:
 func actor_snapshot(id: StringName) -> CombatantState:
 	var actor: CombatantState = _actors.get(id)
 	return actor.copy() if actor != null else null
+
+
+func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT:
+		return false
+	if _bloodfire_rules.has(source.owner):
+		return false
+	var rule := BloodfireRule.new()
+	rule.damage = Quantity.from_count(tuning.bloodfire_damage)
+	rule.radius = tuning.bloodfire_radius
+	rule.duration = tuning.bloodfire_duration
+	rule.period = tuning.bloodfire_period
+	rule.hostile_mask = hostiles
+	_bloodfire_rules[source.owner] = rule
+	return true
+
+
+func bloodfire_cues(actor: StringName, realm: StringName) -> Array[BloodfireCue]:
+	var result: Array[BloodfireCue] = []
+	var source: CombatantState = _actors.get(actor)
+	if source == null or not _bloodfire_rules.has(source.owner):
+		return result
+	for field: BloodfireField in _bloodfire:
+		if field.realm == realm and field.origin.owner == source.owner:
+			var cue := BloodfireCue.new()
+			cue.center = PlayerControlState.copy_point(field.center)
+			cue.radius = field.rule.radius
+			cue.began = field.began
+			cue.ends = field.ends
+			result.append(cue)
+	return result
 
 
 ## Sample the published life and health for spatial decisions and readback.
@@ -851,7 +923,7 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 
 
 func pending_count() -> int:
-	return _queue.pending_count() + _bleeds.size() + _burns.size() + _wakes.size() + _echoes.size()
+	return _queue.pending_count() + _bleeds.size() + _burns.size() + _wakes.size() + _echoes.size() + _bloodfire.size()
 
 
 ## The fixed-step owner can drain older sub-tick impacts before it admits
@@ -865,7 +937,7 @@ func next_due() -> CombatInstant:
 
 func _next_wave() -> CombatRootQueue.Wave:
 	var roots := _queue.earliest_wave()
-	if ((_bleeds.is_empty() and _burns.is_empty() and _wakes.is_empty() and _echoes.is_empty())
+	if ((_bleeds.is_empty() and _burns.is_empty() and _wakes.is_empty() and _echoes.is_empty() and _bloodfire.is_empty())
 			or (roots == null and _queue.pending_count() > 0)):
 		return roots
 	var times: Array[CombatInstant] = []
@@ -880,6 +952,9 @@ func _next_wave() -> CombatRootQueue.Wave:
 			times.append(burn.deadline())
 	for wake: Wake in _wakes:
 		var next := wake.cadence.next_event()
+		times.append(next.instant if next != null else null)
+	for field: BloodfireField in _bloodfire:
+		var next := field.cadence.next_event()
 		times.append(next.instant if next != null else null)
 	var first: CombatInstant
 	for due: CombatInstant in times:
@@ -971,6 +1046,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		_group.burns[id] = owners
 	for wake: Wake in _wakes:
 		_group.wakes.append(wake.copy())
+	for field: BloodfireField in _bloodfire:
+		_group.bloodfire.append(field.copy())
 	_group.echoes = _echoes.duplicate()
 	if not _expire_barriers(_group, false):
 		return _interrupt(&"barrier_time")
@@ -1010,6 +1087,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		return _interrupt(&"burn_cadence")
 	if not _advance_wakes(_group):
 		return _interrupt(&"wake_geometry_or_cadence")
+	if not _group.bloodfire.is_empty() and not _advance_bloodfire(_group):
+		return _interrupt(&"bloodfire_geometry_or_cadence")
 	if not _deliver_echoes(_group):
 		return _interrupt(&"echo_geometry")
 	return null
@@ -1152,6 +1231,66 @@ func _advance_wakes(group: Group) -> bool:
 			return false
 		if wake.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
 			group.wakes.remove_at(index)
+	return true
+
+
+func _advance_bloodfire(group: Group) -> bool:
+	for index: int in range(group.bloodfire.size() - 1, -1, -1):
+		var field := group.bloodfire[index]
+		var due := field.cadence.due_through(group.receipt.due)
+		if due == null:
+			continue
+		if due.kind == CombatDeliverySchedule.Kind.TICK and not _pulse_bloodfire(group, field):
+			return false
+		if not field.cadence.settle(due):
+			return false
+		var expiry := field.cadence.due_through(group.receipt.due)
+		if expiry != null and not field.cadence.settle(expiry):
+			return false
+		if field.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
+			group.bloodfire.remove_at(index)
+	return true
+
+
+func _pulse_bloodfire(group: Group, field: BloodfireField) -> bool:
+	var geometry := _geometry[field.realm]
+	var coverage := geometry.certify_circle_snapshot(field.realm, field.center, field.rule.radius,
+		field.rule.hostile_mask, field.source)
+	if coverage == null or not coverage.unresolved.is_empty():
+		return false
+	var reached: Dictionary[StringName, bool] = {}
+	var action := CombatAction.new()
+	action.family = StarterCombatRules.BLOODFIRE
+	action.source = field.source
+	action.source_life = field.source_life
+	action.ground_only = true
+	var damage := CombatAction.Component.new()
+	damage.kind = CombatAction.Damage.MAGICAL
+	damage.base = field.rule.damage
+	action.components = [damage]
+	for contact: RealmGeometry.Contact in coverage.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if target == null or not target.is_alive() or target.realm != field.realm or reached.has(target.id):
+			continue
+		var at := geometry.circle_center(target.id, contact.shape)
+		var sight := geometry.certify_frozen_path(field.realm, field.center, at, 0.0,
+			_blocker_masks[field.realm], field.source)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if not sight.contacts.is_empty():
+			continue
+		reached[target.id] = true
+		var impact := Impact.new()
+		impact.action = action
+		impact.origin = field.origin
+		impact.root_occurrence = field.origin.occurrence_key()
+		impact.reaction = action.family
+		impact.target = target.id
+		impact.target_life = target.life
+		impact.target_visit = target.realm_visit
+		impact.shape = contact.shape
+		impact.hostile = true
+		group.pending.append(impact)
 	return true
 
 
@@ -1423,6 +1562,8 @@ func _resolve_wave(group: Group) -> StringName:
 			if group.bleeds.has(posting.hit.target):
 				posting.hit.death_statuses[&"R01"] = group.bleeds[posting.hit.target].stack_count()
 			group.receipt.eliminations.append(posting.hit)
+			if not _bloodfire_rules.is_empty() and not _schedule_bloodfire(group, posting):
+				return &"bloodfire_schedule"
 			if not _earn_elimination_barrier(group, posting.hit):
 				return &"elimination_barrier"
 	group.pending.clear()
@@ -1441,6 +1582,42 @@ static func _owned_burn(group: Group, impact: Impact) -> CombatBurn:
 	var owner := _burn_owner(impact.origin.provenance, impact.origin.owner)
 	var burn: CombatBurn = group.burns.get(impact.target, {}).get(owner)
 	return burn if burn != null and burn.target_life() == impact.target_life else null
+
+
+func _schedule_bloodfire(group: Group, posting: Posting) -> bool:
+	var hit := posting.hit
+	if not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.family == StarterCombatRules.BLOODFIRE:
+		return true
+	var rule: BloodfireRule = _bloodfire_rules.get(hit.origin.owner)
+	if rule == null or posting.before_bleed == null or not posting.before_bleed.has_owner(hit.origin):
+		return true
+	var now := group.receipt.due
+	var duration := mini(rule.duration, RunAuthority.MAX_TICK - now.tick)
+	if duration <= 0:
+		return true
+	var bleed: CombatBleedLedger = group.bleeds.get(hit.target)
+	var burn := _owned_burn(group, posting.impact)
+	if bleed == null or not bleed.capture(now).has_owner(hit.origin) or burn == null or not burn.active_for(hit.origin, now, true):
+		return true
+	var target := group.actors[hit.target]
+	var geometry: RealmGeometry = group.geometry.get(target.realm, _geometry.get(target.realm))
+	var center := geometry.circle_center(target.id, 0) if geometry != null else null
+	if center == null:
+		return false
+	var field := BloodfireField.new()
+	field.rule = rule
+	field.source = hit.source
+	field.source_life = hit.source_life
+	field.realm = target.realm
+	field.center = PlayerControlState.copy_point(center)
+	field.origin = hit.origin.copy()
+	field.cadence = CombatDeliverySchedule.create(now, duration, rule.period)
+	if field.cadence == null:
+		return false
+	field.began = now.tick
+	field.ends = now.tick + duration
+	group.bloodfire.append(field)
+	return true
 
 
 static func _flashfire_prestate(group: Group, impact: Impact) -> bool:
@@ -1509,6 +1686,7 @@ func _publish_group() -> WaveResult:
 	_bleeds = group.bleeds
 	_burns = group.burns
 	_wakes = group.wakes
+	_bloodfire = group.bloodfire
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
 		lance.penetrations = group.penetrations[lance]
@@ -1541,6 +1719,7 @@ func _retire_combat_work() -> void:
 	_bleeds.clear()
 	_burns.clear()
 	_wakes.clear()
+	_bloodfire.clear()
 	_echoes.clear()
 	_queue = CombatRootQueue.new()
 	_impacts.clear()
@@ -2104,7 +2283,8 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 	if not defending:
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
-				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.TEMPORAL_ECHO, StarterWeapon.WHIP_RETRACTION]
+				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
+				StarterCombatRules.TEMPORAL_ECHO, StarterWeapon.WHIP_RETRACTION]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()

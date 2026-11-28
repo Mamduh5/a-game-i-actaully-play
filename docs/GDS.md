@@ -751,6 +751,8 @@ A qualifying Lightning-plus-Force hit that physically moves an enemy creates add
 
 A qualifying kill of an enemy already carrying both eligible Bleed and Burn leaves temporary burning ground at the death location. It deals magical damage at contact intervals, does not inherently apply either source status, and cannot generate further Bloodfire fields by itself. Other explicitly eligible kill/field interactions remain possible. Real active status at death matters, not historical application alone.
 
+**C07 provisional Bloodfire under OWNER-T04 (§8.2).** With Bleed and Flame equipped, an attributed hostile elimination opens a field at the defeated body's center if the owner already had active Bleed and Burn on that life. Recheck Bleed after same-instant consumption. The field deals five base magical damage once to each ground-reachable hostile that intersects its 28-unit radius with a clear path to the center, sampled 30, 60 and 90 logical ticks after the kill. The field expires after the last pulse and retains the original owner if that owner goes down. Deaths caused by the field do not open another field. Adjust the four field values in the starter combat rules after owner playtesting. [C07 record](records/C07.md)
+
 #### RP05. Bleed + Frost - Frozen Wounds
 
 Eligible Bleed ticks gain bounded physical damage amplification while the target is also Chilled. Amplification depends on effective Chill movement suppression, with a cap. No extra stacks, added ticks or consumption. The exact cross-owner strongest-slow calculation must honor owner-specific prerequisite permission rather than borrowing an unowned Chill automatically.

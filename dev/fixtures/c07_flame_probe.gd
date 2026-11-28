@@ -3,6 +3,7 @@ extends Node2D
 
 const SEAT := &"player"
 const TARGET := &"target"
+const WITNESS := &"witness"
 const RUN := &"c07-flame"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
@@ -14,23 +15,28 @@ var _display := StarterEncounterView.new()
 var _equipped: bool
 var _sustained: bool
 var _paired: bool
+var _ground_probe: bool
+var _bloodfire: bool
 var _capture: String
 var _captured := true
 var _strikes: Array[int] = []
 var _burn_ticks: Array[int] = []
 var _shocks: Array[int] = []
+var _field_ticks: Array[int] = []
 var _observations: Array[Array] = []
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if (args.size() != 2 or args[0] not in ["flame", "plain", "shock", "flame-cadence"]
+	if (args.size() != 2 or args[0] not in ["flame", "plain", "shock", "flame-cadence", "bloodfire", "field-control"]
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false)
 		return
 	_equipped = args[0] != "plain"
 	_sustained = args[0] in ["shock", "flame-cadence"]
 	_paired = args[0] == "shock"
+	_ground_probe = args[0] in ["bloodfire", "field-control"]
+	_bloodfire = args[0] == "bloodfire"
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
@@ -46,6 +52,8 @@ func _ready() -> void:
 	title.text = "Sword with Flame" if _equipped else "Sword with empty rune slots"
 	if _paired:
 		title.text = "Thermal Shock"
+	elif _ground_probe:
+		title.text = "Bloodfire" if _bloodfire else "Flame alone"
 	add_child(title)
 
 
@@ -57,8 +65,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	var build := StarterEncounter.Build.new()
 	var rune: StringName = &"R04" if _equipped else &""
-	var frost: StringName = &"R05" if _paired else &""
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, frost], slots, {&"R04": true, &"R05": true})
+	var second: StringName = &"R05" if _paired else (&"R01" if _bloodfire else &"")
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, second], slots, {&"R04": true, &"R05": true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	build.start = RealmSweep.Point.new(62, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -76,7 +84,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	var target := WorldEnemy.Rules.new()
 	target.faction = &"fixture"
 	target.family = &"fixture/target"
-	target.hp = Quantity.from_count(300 if _sustained else 100)
+	target.hp = Quantity.from_count(40 if _ground_probe else (300 if _sustained else 100))
 	target.damage = Quantity.from_count(1)
 	target.radius = 8.0
 	target.sight = 10.0
@@ -84,13 +92,19 @@ func _assemble(floor: WorldExploration) -> bool:
 	target.attack_radius = 8.0
 	target.windup_ticks = 1
 	target.recovery_ticks = 1
-	return _encounter != null and _encounter.place_enemy(TARGET, target, RealmSweep.Point.new(120, 128))
+	if _encounter == null or not _encounter.place_enemy(TARGET, target, RealmSweep.Point.new(120, 128)):
+		return false
+	if not _ground_probe:
+		return true
+	target.hp = Quantity.from_count(100)
+	return _encounter.place_enemy(WITNESS, target, RealmSweep.Point.new(146, 128))
 
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
-	if tick == (182 if _sustained else 2):
-		var move := PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 215)
+	var move_tick := 62 if _ground_probe else (182 if _sustained else 2)
+	if tick == move_tick:
+		var move := PlayerCommand.new(PlayerCommand.MOVE_TO, 46 if _ground_probe else 62, 128 if _ground_probe else 215)
 		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, move.action, move)
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
 			_finish(false)
@@ -99,6 +113,9 @@ func _physics_process(_delta: float) -> void:
 		_finish(false)
 		return
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
+		if (outcome.get("target") == WITNESS and outcome.get("damage") and outcome.get("owner") == SEAT
+				and outcome.get("family") == StarterCombatRules.BLOODFIRE):
+			_field_ticks.append(outcome.at)
 		if outcome.get("target") == TARGET and outcome.get("damage") and outcome.get("owner") == SEAT:
 			if outcome.get("family") == &"W01":
 				_strikes.append(outcome.at)
@@ -111,6 +128,13 @@ func _physics_process(_delta: float) -> void:
 		_finish(false)
 		return
 	_display.display(view)
+	if _ground_probe:
+		if tick in [61, 90, 91, 121, 151, 152] and not _observe_field(tick, view):
+			_finish(false)
+		elif tick == 153:
+			_finish(_captured and _strikes == [1, 61] and _field_ticks == ([91, 121, 151] if _bloodfire else [])
+				and _encounter.movement_acknowledgement(SEAT) == 1)
+		return
 	if tick in SAMPLES and not _observe(tick, view):
 		_finish(false)
 		return
@@ -161,6 +185,22 @@ func _observe(tick: int, view: StarterEncounter.View) -> bool:
 	return hp == (expected_hp.get(tick, 80) if _equipped else 80) and burning == (_equipped and tick in [61, 121, 181])
 
 
+func _observe_field(tick: int, view: StarterEncounter.View) -> bool:
+	if view.others.size() != 1 or view.others[0].id != WITNESS:
+		return false
+	var hp: int = view.others[0].hp.native_at_scale(0)
+	var fields: Array[Array] = []
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombatRules.BLOODFIRE:
+			fields.append([cue.position.x, cue.position.y, cue.reach, cue.impact, cue.ends])
+	_observations.append([tick, hp, fields])
+	if tick in [91, 152] and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
+	var expected_hp := {91: 95, 121: 90, 151: 85, 152: 85}
+	var expected_fields := [[120.0, 128.0, 28.0, 61, 151]] if _bloodfire and tick < 151 else []
+	return hp == (expected_hp.get(tick, 100) if _bloodfire else 100) and fields == expected_fields
+
+
 func _save(tick: int) -> void:
 	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("flame-%d.png" % tick)) == OK and _captured
 
@@ -172,5 +212,7 @@ func _finish(passed: bool) -> void:
 	if _sustained:
 		receipt["shocks"] = _shocks
 		receipt["paired"] = _paired
+	if _ground_probe:
+		receipt["field_ticks"] = _field_ticks
 	print("C07_FLAME ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
