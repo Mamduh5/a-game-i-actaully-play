@@ -9,6 +9,7 @@ const CONDUCTIVE_RIME := &"RP07.conductive_rime"
 const FLASHFIRE := &"RP06.flashfire"
 const BLOODFIRE := &"RP04.bloodfire"
 const GLACIAL_IMPACT := &"RP09.glacial_impact"
+const VITAL_EXCHANGE := &"P07"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -67,6 +68,9 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var harmonic_cooldown: int = 240
 @export var resonance_cap: int = 5
 @export var force_distance: float = 20.0
+@export var vital_exchange_rank_one_basis_points: int = 1000
+@export var vital_exchange_rank_two_basis_points: int = 1500
+@export var vital_exchange_hit_limit: int = 12
 @export var glacial_max_damage: int = 12
 @export var glacial_full_strength: float = 400.0
 @export var glacial_min_approach_distance: float = 0.015625
@@ -121,6 +125,9 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or crimson_cap_basis_points <= 0 or crimson_cap_basis_points > RunPreparation.BASIS_POINTS
 			or crimson_hp_for_cap <= 0 or crimson_duration <= 0 or crimson_cooldown < crimson_duration
 			or not is_finite(force_distance) or force_distance <= 0.0
+			or vital_exchange_rank_one_basis_points <= 0
+			or vital_exchange_rank_two_basis_points < vital_exchange_rank_one_basis_points
+			or vital_exchange_rank_two_basis_points > RunPreparation.BASIS_POINTS or vital_exchange_hit_limit <= 0
 			or glacial_max_damage <= 0 or not is_finite(glacial_full_strength) or glacial_full_strength <= 0.0
 			or not is_finite(glacial_min_approach_distance) or glacial_min_approach_distance <= 0.0
 			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0 or conductive_rime_damage <= 0
@@ -188,6 +195,16 @@ func chill_application() -> CombatChillLedger.Application:
 	application.basis_points = chill_basis_points
 	application.duration = chill_duration
 	return application
+
+
+func vital_exchange(rank: int) -> CombatAction.DamageRecovery:
+	var result := CombatAction.DamageRecovery.new()
+	result.id = VITAL_EXCHANGE
+	var basis_points := vital_exchange_rank_one_basis_points if rank == 1 else vital_exchange_rank_two_basis_points
+	result.rate = QuantityFraction.from_amount(Quantity.from_count(basis_points, 4))
+	result.limit = Quantity.from_count(vital_exchange_hit_limit)
+	result.amplification = QuantityFraction.from_amount(Quantity.from_count(1))
+	return result
 
 
 func prepare_hero(actor: CombatantState, preparation: RunPreparation) -> bool:

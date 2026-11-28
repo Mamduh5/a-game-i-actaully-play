@@ -945,6 +945,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 
 Survival Instinct weakens as HP recovers. Recovery Surge is not automatic healing or lethal prevention; eligible offense must still occur. Exact threshold/rearm behavior remains authored.
 
+**C09 provisional base Vital Exchange under OWNER-T04 (§§4.4, 9).** After acquiring P07, recover 10% of actual attributed hostile HP damage at rank one and 15% at rank two. Apply a maximum of 12 HP per posted hit before compatible amplification, then restore only missing HP to the living owner. Recovery uses the learned rank at the start of the settling causal group. The base effect discards excess. Adjust both conversion rates and the limit in the starter combat rules after owner playtesting. [C09 record](records/C09.md#vital-exchange-writer-claim)
+
 <a id="evolution-e07a"></a>
 **E07A - Crimson Reservoir. Recipe: Vital Exchange 5 + Reprisal Pulse.** Store eligible excess offensive healing in a capped reserve for later HP restoration. The reserve is not a damage-absorbing barrier, does not directly pay HP costs and does not automatically save a lethal hit. Preserve baseline healing and rank milestones. PR08 supplies the provisional release conditions, rate and barrier replacement test. [Provisional rules](#gds-rules)
 

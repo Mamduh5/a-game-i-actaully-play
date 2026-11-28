@@ -219,6 +219,7 @@ class ReactionClaim:
 	var pull_distance: float
 
 class Group:
+	var vital_exchange: Dictionary[StringName, CombatAction.DamageRecovery] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -314,8 +315,14 @@ class GlacialImpactRule:
 	var full_strength: float
 	var min_approach_distance: float
 
+class VitalExchangeBinding:
+	var rewards: RunRewardQueue
+	var first: CombatAction.DamageRecovery
+	var second: CombatAction.DamageRecovery
+
 var _wakes: Array[Wake] = []
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
+var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -357,6 +364,22 @@ func add_actor(actor: CombatantState) -> bool:
 func actor_snapshot(id: StringName) -> CombatantState:
 	var actor: CombatantState = _actors.get(id)
 	return actor.copy() if actor != null else null
+
+
+func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: StarterCombatRules) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or tuning == null or _vital_exchange.has(source.owner)):
+		return false
+	var binding := VitalExchangeBinding.new()
+	binding.rewards = rewards
+	binding.first = tuning.vital_exchange(1)
+	binding.second = tuning.vital_exchange(2)
+	if not binding.first.is_valid() or not binding.second.is_valid():
+		return false
+	_vital_exchange[source.owner] = binding
+	return true
 
 
 func equip_glacial_impact(actor: StringName, tuning: StarterCombatRules) -> bool:
@@ -1058,6 +1081,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 	_group.actors = _actors.duplicate()
 	_group.receipt = _result(Result.CLOSED)
 	_group.receipt.due = wave.due
+	for owner: StringName in _vital_exchange:
+		var binding := _vital_exchange[owner]
+		var rank := binding.rewards.rank(StarterCombatRules.VITAL_EXCHANGE)
+		if rank > 0:
+			_group.vital_exchange[owner] = binding.first if rank == 1 else binding.second
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -1890,13 +1918,19 @@ static func _recover(group: Group, postings: Array[Posting]) -> bool:
 	var converted: Dictionary[String, BarrierCredit] = {}
 	for posting: Posting in postings:
 		var action := posting.impact.action
-		var source: CombatantState = group.actors.get(posting.hit.source)
-		if source == null or source.life != posting.hit.source_life:
+		var hit := posting.hit
+		var source: CombatantState = group.actors.get(hit.source)
+		if source == null or source.life != hit.source_life:
 			continue
-		if not action.damage_recovery.is_empty():
+		var passive: CombatAction.DamageRecovery
+		if hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT:
+			passive = group.vital_exchange.get(hit.origin.owner)
+		if not action.damage_recovery.is_empty() or passive != null:
 			var owner := _controller(group.actors, source)
 			if owner != null and owner.is_alive() and owner.max_hp != null:
-				if not _recover_from_damage(_edit_actor(group, owner.id), posting):
+				if owner.owner != hit.origin.owner:
+					passive = null
+				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive):
 					return false
 		if not source.is_alive():
 			continue
@@ -1949,7 +1983,7 @@ static func _earn_elimination_barrier(group: Group, hit: Hit) -> bool:
 	return _grant_barrier(group, _edit_actor(group, owner.id), hit, owner.barrier_on_elimination)
 
 
-static func _recover_from_damage(actor: CombatantState, posting: Posting) -> bool:
+static func _recover_from_damage(actor: CombatantState, posting: Posting, passive: CombatAction.DamageRecovery) -> bool:
 	var hit := posting.hit
 	var action := posting.impact.action
 	var eligible := Quantity.from_count(0)
@@ -1958,24 +1992,30 @@ static func _recover_from_damage(actor: CombatantState, posting: Posting) -> boo
 		if eligible == null:
 			return false
 	for rule: CombatAction.DamageRecovery in action.damage_recovery:
-		var raw := QuantityFormula.source_limited_recovery(eligible, rule.rate, rule.limit, rule.amplification)
-		if raw == null:
+		if not _post_recovery(actor, hit, eligible, rule):
 			return false
-		var nominal := Quantity.quantize_ratio(raw.numerator, raw.divisor)
-		var draft := QuantityLayerLedger.recovery(raw, nominal, actor.hp, actor.max_hp, rule.admits_excess)
-		if draft == null:
-			return false
-		actor.hp = draft.hp
-		var receipt := RecoveryReceipt.new()
-		receipt.id = rule.id
-		receipt.recipient = actor.id
-		receipt.life = actor.life
-		receipt.eligible_hp_removed = eligible
-		receipt.offered = draft.offered
-		receipt.restored = draft.hp_restored
-		receipt.eligible_excess = draft.eligible_excess
-		receipt.discarded = draft.discarded
-		hit.damage_recovery.append(receipt)
+	return passive == null or eligible.sign_value == 0 or _post_recovery(actor, hit, eligible, passive)
+
+
+static func _post_recovery(actor: CombatantState, hit: Hit, eligible: Quantity, rule: CombatAction.DamageRecovery) -> bool:
+	var raw := QuantityFormula.source_limited_recovery(eligible, rule.rate, rule.limit, rule.amplification)
+	if raw == null:
+		return false
+	var nominal := Quantity.quantize_ratio(raw.numerator, raw.divisor)
+	var draft := QuantityLayerLedger.recovery(raw, nominal, actor.hp, actor.max_hp, rule.admits_excess)
+	if draft == null:
+		return false
+	actor.hp = draft.hp
+	var receipt := RecoveryReceipt.new()
+	receipt.id = rule.id
+	receipt.recipient = actor.id
+	receipt.life = actor.life
+	receipt.eligible_hp_removed = eligible
+	receipt.offered = draft.offered
+	receipt.restored = draft.hp_restored
+	receipt.eligible_excess = draft.eligible_excess
+	receipt.discarded = draft.discarded
+	hit.damage_recovery.append(receipt)
 	return true
 
 
