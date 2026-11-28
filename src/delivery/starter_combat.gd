@@ -135,6 +135,9 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._frost_equipped = &"R05" in preparation.runes()
 	if result._bleed_equipped and result._flame_equipped and not kernel.equip_bloodfire(actor, rules, hostiles):
 		return null
+	if (result._force_equipped and (result._flame_equipped or result._frost_equipped)
+			and not kernel.equip_forced_creature_contacts(actor, hostiles)):
+		return null
 	if result._force_equipped and result._frost_equipped and not kernel.equip_glacial_impact(actor, rules):
 		return null
 	result._kernel = kernel

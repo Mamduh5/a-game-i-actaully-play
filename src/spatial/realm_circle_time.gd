@@ -111,6 +111,24 @@ func measure(start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
 	return contact
 
 
+## Certify minimum travel projected onto the normal at a new contact with a
+## frozen circle. The contact proof must describe these same circle paths.
+func certifies_circle_approach(contact: Contact, start: RealmSweep.Point, finish: RealmSweep.Point,
+		radius: float, center: RealmSweep.Point, target_radius: float, minimum_distance: float) -> bool:
+	if contact == null or contact.outcome != Result.HIT or contact.earliest <= 0.0:
+		return false
+	var elapsed := Interval.new(contact.earliest, contact.latest)
+	var dx := _difference(finish.x, start.x)
+	var dy := _difference(finish.y, start.y)
+	var nx := _subtract(_difference(center.x, start.x), _multiply(dx, elapsed))
+	var ny := _subtract(_difference(center.y, start.y), _multiply(dy, elapsed))
+	var projected := _add(_multiply(dx, nx), _multiply(dy, ny))
+	var travel := _multiply(projected, elapsed)
+	# At the exact first contact the unnormalized normal has length r1 + r2.
+	var required := _multiply(_add(_point(radius), _point(target_radius)), _point(minimum_distance))
+	return required.lower > 0.0 and is_finite(travel.lower) and travel.lower >= required.upper
+
+
 func _measure_intervals(start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
 		target_start: RealmSweep.Point, target_finish: RealmSweep.Point, target_radius: float) -> Contact:
 	var x := _difference(start.x, target_start.x)

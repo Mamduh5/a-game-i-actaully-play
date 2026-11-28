@@ -1562,6 +1562,173 @@ func test_glacial_impact_uses_the_normal_of_the_compound_member_that_contacts_th
 	assert_almost_eq(arena.geometry.circle_center(target, 1).x, 23.0, 0.000001)
 
 
+func test_force_elemental_pairs_certify_the_creature_contact_from_an_ordinary_sword_attack() -> void:
+	for element: StringName in [&"R04", &"R05"]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", element, {element: true})
+		assert_true(arena.add(&"mover", 70, 0, 100))
+		assert_true(arena.add(&"receiver", 90, 0, 100))
+		assert_eq(arena.attack(1), Committed)
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 1)
+		if hits.size() != 1:
+			continue
+		var evidence := hits[0].creature_contacts
+		assert_not_null(evidence)
+		if evidence == null:
+			continue
+		assert_true(evidence.certified)
+		assert_eq(evidence.first.size(), 1)
+		if evidence.first.size() != 1:
+			continue
+		var contact := evidence.first[0]
+		assert_eq(contact.creature, &"receiver")
+		assert_eq(contact.life, 1)
+		assert_almost_eq(contact.time.earliest, 0.7, 0.000001)
+		assert_almost_eq(contact.approach_distance, 14.0, 0.000001)
+		assert_almost_eq(contact.normal.x, 1.0, 0.000001)
+		assert_eq(contact.normal.y, 0.0)
+		assert_eq(arena.geometry.circle_center(&"mover", 0).x, 90.0)
+		assert_eq(arena.geometry.circle_center(&"receiver", 0).x, 90.0)
+		assert_eq(arena.hp(&"receiver").native_at_scale(0), 100)
+		assert_false(arena.kernel.is_chilled(&"receiver", 1))
+
+
+func test_settled_creature_contact_rejects_overlap_tangency_ineligible_targets_and_unreached_paths() -> void:
+	var blank: Array[String] = ["full-resistance", "force-only", "other-owner", "nonhostile"]
+	for control: String in ["standing", "touching", "blocked", "wall-tie", "full-resistance", "half", "tangent",
+			"tiny", "other-owner", "force-only", "friendly", "nonhostile", "incompatible", "dead"]:
+		var frost := &"" if control == "force-only" else &"R05"
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", frost, {&"R05": true})
+		var resistance := 1.0 if control == "full-resistance" else (0.5 if control == "half" else 0.0)
+		assert_true(arena.add(&"mover", 15, 0, 100, HOSTILE, true, &"", resistance))
+		var position := Vector2(33, 0)
+		match control:
+			"standing": position.x = 20.0
+			"touching": position.x = 21.0
+			"tangent": position.y = 6.0
+			"tiny": position.x = 21.00390625
+		var kind := FRIEND if control == "friendly" else (OBJECT if control == "incompatible" else HOSTILE)
+		assert_true(arena.add(&"receiver", position.x, position.y, 100, kind))
+		if control == "friendly":
+			assert_true(arena.geometry.change_category(&"receiver", 0, HOSTILE))
+		if control in ["blocked", "wall-tie"]:
+			assert_true(arena.wall(29.0 if control == "blocked" else 30.0, -20, 20))
+		if control == "dead":
+			assert_true(arena.swing_from(HERO, &"receiver", 100, 1))
+			assert_eq(arena.settle(1).size(), 1)
+		if control == "other-owner":
+			assert_true(arena.add(&"partner", 0, 10, 100, FRIEND))
+		var action := arena.swing_action(&"partner" if control == "other-owner" else HERO, 1, 2)
+		action.displacement = RealmSweep.Point.new(20, 0)
+		assert_true(arena.admit_swing(action, &"mover", 2, control != "nonhostile"))
+		var hits := arena.settle(2)
+		assert_eq(hits.size(), 1, control)
+		if hits.size() != 1:
+			continue
+		if control in blank:
+			assert_null(hits[0].creature_contacts, control)
+		else:
+			var evidence := hits[0].creature_contacts
+			assert_not_null(evidence, control)
+			if evidence != null:
+				assert_true(evidence.certified, control)
+				assert_true(evidence.first.is_empty(), control)
+
+
+func test_settled_creature_contact_orders_compound_hits_and_suppresses_standing_members() -> void:
+	for standing: bool in [false, true]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true})
+		assert_true(arena.add(&"mover", 15, 0, 100))
+		assert_true(arena.geometry.add_circle(&"mover", 2, RealmSweep.Point.new(15, 40), 3, HOSTILE))
+		assert_true(arena.geometry.add_circle(&"mover", 1, RealmSweep.Point.new(15, 20), 3, HOSTILE))
+		assert_true(arena.add(&"zeta", 30, 0, 100))
+		assert_true(arena.add(&"later", 34, 0, 100))
+		assert_true(arena.add(&"alpha", 30, 20, 100))
+		assert_true(arena.geometry.add_circle(&"alpha", 1, RealmSweep.Point.new(20 if standing else 30, 40), 3, HOSTILE))
+		var action := arena.swing_action(HERO, 1, 1)
+		action.displacement = RealmSweep.Point.new(20, 0)
+		assert_true(arena.admit_swing(action, &"mover", 1))
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 1)
+		if hits.size() != 1:
+			continue
+		var evidence := hits[0].creature_contacts
+		assert_not_null(evidence)
+		if evidence == null:
+			continue
+		assert_true(evidence.certified)
+		var actual: Array[Array] = []
+		for contact: CombatCreatureContact.Contact in evidence.first:
+			actual.append([contact.creature, contact.mover_shape, contact.creature_shape])
+			assert_almost_eq(contact.time.earliest, 0.45, 0.000001)
+		assert_eq(actual, [[&"zeta", 0, 0]] if standing else [[&"alpha", 1, 0], [&"zeta", 0, 0]])
+
+
+func test_tangency_cannot_certify_inward_travel_when_a_rounded_time_lies_before_contact() -> void:
+	var certifier := RealmCircleTime.new()
+	var start := RealmSweep.Point.new(0, 0)
+	var finish := RealmSweep.Point.new(10_000_000_000_000_000.0, 0)
+	var center := RealmSweep.Point.new(1_000_000_000_000_001.0, 6)
+	var tangent := certifier.measure(start, finish, 3, center, center, 3)
+	assert_eq(tangent.outcome, RealmCircleTime.Result.HIT)
+	assert_true(tangent.earliest < tangent.latest)
+	assert_false(certifier.certifies_circle_approach(tangent, start, finish, 3, center, 3,
+		CombatCreatureContact.MIN_NORMAL_APPROACH))
+
+
+func test_forced_creature_contact_reopens_after_real_separation() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R04", {&"R04": true})
+	assert_true(arena.add(&"mover", 70, 0, 100))
+	assert_true(arena.add(&"receiver", 90, 0, 100))
+	for tick: int in [1, 2, 3]:
+		var action := arena.swing_action(HERO, 1, tick)
+		action.displacement = RealmSweep.Point.new(-20 if tick == 2 else 20, 0)
+		assert_true(arena.admit_swing(action, &"mover", tick))
+		var hits := arena.settle(tick)
+		assert_eq(hits.size(), 1)
+		if hits.size() != 1:
+			continue
+		var evidence := hits[0].creature_contacts
+		assert_not_null(evidence)
+		if evidence != null:
+			assert_true(evidence.certified)
+			assert_eq(evidence.first.size(), 0 if tick == 2 else 1)
+		assert_eq(arena.geometry.circle_center(&"mover", 0).x, 70.0 if tick == 2 else 90.0)
+
+
+func test_settled_creature_contact_survives_publication_after_a_later_solid_stop() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true})
+	assert_true(arena.add(&"mover", 15, 0, 100))
+	assert_true(arena.add(&"receiver", 30, 0, 100))
+	assert_true(arena.wall(32, -20, 20))
+	assert_true(_elemental_hit(arena, HERO, &"mover", 1, false, 0))
+	assert_eq(arena.settle(1).size(), 1)
+	var action := arena.swing_action(HERO, 1, 2)
+	action.displacement = RealmSweep.Point.new(20, 0)
+	assert_true(arena.admit_swing(action, &"mover", 2))
+	var yielded := arena.kernel.resolve_next(CombatInstant.at_tick(2), 1)
+	assert_eq(yielded.result, CombatKernel.Result.YIELDED)
+	assert_true(yielded.hits.is_empty())
+	assert_eq(arena.geometry.circle_center(&"mover", 0).x, 15.0)
+	var hits := arena.settle(2)
+	assert_eq(hits.size(), 2)
+	if hits.size() != 2:
+		return
+	assert_eq(hits[1].family, &"RP09.glacial_impact")
+	assert_eq(hits[0].displacement.stopped_by.size(), 1)
+	assert_almost_eq(arena.geometry.circle_center(&"mover", 0).x, 29.0, 0.000001)
+	var evidence := hits[0].creature_contacts
+	assert_not_null(evidence)
+	if evidence == null:
+		return
+	assert_true(evidence.certified)
+	assert_eq(evidence.first.size(), 1)
+	if evidence.first.size() == 1:
+		assert_eq(evidence.first[0].creature, &"receiver")
+		assert_almost_eq(evidence.first[0].approach_distance, 9.0, 0.000001)
+	assert_eq(arena.hp(&"receiver").native_at_scale(0), 100)
+
+
 func test_force_translates_all_body_circles_and_clips_at_an_unstruck_members_wall() -> void:
 	var arena := Arena.new(&"W01", &"H01", false, &"R03")
 	assert_true(arena.add(&"aim", 30, 0, 100))

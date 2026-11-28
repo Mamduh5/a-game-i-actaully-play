@@ -105,6 +105,7 @@ class Hit:
 	var reaction: StringName
 	var status_consumed: bool
 	var displacement: RealmGeometry.Displacement
+	var creature_contacts: CombatCreatureContact
 	var hp_restored: Quantity
 	var damage_recovery: Array[RecoveryReceipt] = []
 	var granted_barrier: StringName
@@ -321,6 +322,7 @@ class VitalExchangeBinding:
 	var second: CombatAction.DamageRecovery
 
 var _wakes: Array[Wake] = []
+var _forced_creature_masks: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
@@ -379,6 +381,15 @@ func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: Sta
 	if not binding.first.is_valid() or not binding.second.is_valid():
 		return false
 	_vital_exchange[source.owner] = binding
+	return true
+
+
+func equip_forced_creature_contacts(actor: StringName, hostile_mask: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or hostile_mask <= 0 or _forced_creature_masks.has(source.owner)):
+		return false
+	_forced_creature_masks[source.owner] = hostile_mask
 	return true
 
 
@@ -1873,9 +1884,18 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			finish = RealmSweep.Point.new(start.x + offset.x * scale, start.y + offset.y * scale)
 		var glacial := _glacial_rule(hit, target, group.receipt.due) if not _glacial_rules.is_empty() else null
 		var minimum_approach := glacial.min_approach_distance if glacial != null else 0.0
+		var creature_mask := 0
+		if (not _forced_creature_masks.is_empty() and hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
+				and target.provenance == CombatOrigin.Provenance.SPAWN):
+			creature_mask = _forced_creature_masks.get(hit.origin.owner, 0)
+		var member_starts: Dictionary[int, RealmSweep.Point] = {}
+		if creature_mask != 0:
+			member_starts = CombatCreatureContact.capture(geometry, target.id, creature_mask)
 		hit.displacement = geometry.displace_body(target.id, hit.shape, finish, _blocker_masks[realm], minimum_approach)
 		if hit.displacement == null:
 			return false
+		if not member_starts.is_empty():
+			hit.creature_contacts = CombatCreatureContact.certify(geometry, target.id, member_starts, creature_mask, group.actors)
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
 			if hit.displacement.solid_approach > 0.0:
