@@ -775,6 +775,8 @@ A qualifying lightning strike against an already Chilled enemy grants an additio
 
 When a displaced Burning enemy genuinely collides with another compatible enemy, transfer a bounded portion of Burn intensity and remaining duration to the struck enemy. Preserve the original Burn. Another transfer requires a new qualifying displacement/collision; propagation alone is not self-replicating force or a fresh full-duration Burn.
 
+**C07 provisional Cinder Transfer under OWNER-T04 and PR10.** Capture the force owner's active Burn on the displaced creature before that instant's new applications and refreshes. The first certified contact can offer the Burn to each distinct compatible creature reached at that time. Copy 50% of the donor's current intensity-adjusted unmitigated tick and 50% of its remaining whole ticks, rounded down. A new Burn needs enough time for its first regular tick and uses the copied potency at that tick. An existing Burn from the same owner accepts only a stronger offer at its next cadence, using PR10. Preserve the receiver's cadence and other owners' effects. The transfer adds no direct damage or movement and keeps the originating seat. Adjust the share in the starter combat rules after owner playtesting.
+
 #### RP09. Force + Frost - Glacial Impact
 
 A displaced Chilled enemy takes additional concentrated physical damage on a genuine collision with a compatible creature or solid obstacle. Scale with actual impact strength within bounds. It is not Collision Burst's area shockwave and does not inherently add an explosion. Resistance matters through real movement/impact.

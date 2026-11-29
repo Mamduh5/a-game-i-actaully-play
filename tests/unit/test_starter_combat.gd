@@ -1474,6 +1474,92 @@ func test_blood_wake_samples_real_motion_only_after_owned_bleed_exists() -> void
 		assert_eq(arena.kernel.next_due().tick, 121)
 
 
+func test_cinder_transfer_copies_pre_refresh_potency_and_duration_from_a_sword_collision() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R04", {&"R04": true})
+	assert_true(arena.add(&"donor", 45, 0, 100))
+	assert_true(arena.add(&"receiver", 88, 0, 100))
+	assert_eq(arena.attack(1), Committed)
+	assert_eq(arena.settle(1).size(), 1)
+	assert_eq(arena.attack(61), Committed)
+	assert_eq(arena.settle(61).size(), 2)
+	assert_eq(arena.hp(&"receiver").native_at_scale(0), 100)
+	assert_eq(arena.geometry.circle_center(&"donor", 0).x, 85.0)
+	assert_eq(arena.geometry.circle_center(&"receiver", 0).x, 88.0)
+	var copied_ticks: Array[int] = []
+	for hit: CombatKernel.Hit in arena.settle(121):
+		if hit.target == &"receiver":
+			assert_eq(hit.family, CombatBurn.FAMILY)
+			assert_eq(hit.origin.owner, HERO)
+			copied_ticks.append(hit.components[0].hp_removed.native_at_scale(2))
+	assert_eq(copied_ticks, [350])
+	for hit: CombatKernel.Hit in arena.settle(241):
+		assert_ne(hit.target, &"receiver", "The donor's same-instant refresh cannot extend the copy.")
+	assert_eq(arena.hp(&"donor").native_at_scale(0), 29)
+	assert_eq(arena.hp(&"receiver").native_at_scale(2), 9650)
+
+
+func test_cinder_transfer_requires_owned_prior_burn_a_pair_and_a_qualifying_collision() -> void:
+	var donor := &"donor"
+	var receiver := &"receiver"
+	for control: String in ["first-hit", "same-instant", "teammate", "cover", "tangent", "full", "no-pair", "too-late"]:
+		var flame := &"" if control == "no-pair" else &"R04"
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", flame, {&"R04": true})
+		assert_true(arena.add(donor, 15, 0, 250, HOSTILE, true, &"", 1.0 if control == "full" else 0.0))
+		assert_true(arena.add(receiver, 33, 6 if control == "tangent" else 0, 100))
+		if control == "cover":
+			assert_true(arena.wall(29.0, -20, 20))
+		if control == "teammate":
+			assert_true(arena.add(&"partner", 0, 10, 100, FRIEND))
+		if control != "first-hit":
+			var source := &"partner" if control == "teammate" else HERO
+			var burn_tick := 2 if control == "same-instant" else 1
+			assert_true(_elemental_hit(arena, source, donor, burn_tick, true, burn_tick - 1), control)
+			if burn_tick == 1:
+				assert_eq(arena.settle(1).size(), 1, control)
+		var force_tick := 122 if control == "too-late" else 2
+		var action := arena.swing_action(HERO, 1, force_tick)
+		action.displacement = RealmSweep.Point.new(20, 0)
+		action.burn = arena.rules.burn_application([])
+		assert_true(arena.admit_swing(action, donor, force_tick), control)
+		var hits := arena.settle(310)
+		assert_gt(hits.size(), 1, control)
+		for hit: CombatKernel.Hit in hits:
+			assert_ne(hit.target, receiver, control)
+		assert_eq(arena.hp(receiver).native_at_scale(0), 100, control)
+
+
+func test_cinder_transfer_compares_the_owned_next_tick_and_preserves_its_phase() -> void:
+	for base: int in [2, 4, 6]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R04", {&"R04": true})
+		assert_true(arena.add(&"donor", 15, 0, 250))
+		assert_true(arena.add(&"receiver", 33, 0, 100))
+		var donor := arena.swing_action(HERO, 1, 1)
+		donor.burn = arena.rules.burn_application([])
+		donor.burn.offense.base = Quantity.from_count(8)
+		assert_true(arena.admit_swing(donor, &"donor", 1))
+		assert_eq(arena.settle(1).size(), 1)
+		var prior := arena.swing_action(HERO, 1, 30)
+		prior.burn = arena.rules.burn_application([])
+		prior.burn.offense.base = Quantity.from_count(base)
+		assert_true(arena.admit_swing(prior, &"receiver", 30))
+		assert_eq(arena.settle(30).size(), 1)
+		var force := arena.swing_action(HERO, 1, 61)
+		force.displacement = RealmSweep.Point.new(20, 0)
+		assert_true(arena.admit_swing(force, &"donor", 61))
+		assert_eq(arena.settle(61).size(), 2)
+		assert_eq(arena.hp(&"receiver").native_at_scale(0), 99)
+		var during := arena.settle(90)
+		assert_eq(during.size(), 1)
+		if during.size() == 1:
+			assert_eq(during[0].target, &"receiver")
+			assert_eq(during[0].components[0].hp_removed.native_at_scale(2), maxi(700, base * 175))
+		var further_ticks := 0
+		for hit: CombatKernel.Hit in arena.settle(210):
+			if hit.target == &"receiver":
+				further_ticks += 1
+		assert_eq(further_ticks, 0 if base == 2 else 2)
+
+
 func test_glacial_impact_scales_with_resisted_motion_and_caps_one_physical_hit() -> void:
 	var target := &"aim"
 	var owner := &"force-owner"
