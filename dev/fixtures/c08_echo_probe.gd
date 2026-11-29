@@ -152,7 +152,7 @@ func _physics_process(_delta: float) -> void:
 		var cues: Array = [] if _mode in ["covered", "plain"] else [due]
 		var first_hp := 400 if _mode == "covered" else (370 if _mode in ["sword", "pair", "compressed"] else 380)
 		var second_hp := 370 if _mode == "pair" else 390
-		var damage_ok := _samples[1][1] == first_hp and (_mode not in ["pair","newcomer"] or _samples[1][2] == second_hp)
+		var damage_ok: bool = _samples[1][1] == first_hp and (_mode not in ["pair","newcomer"] or _samples[1][2] == second_hp)
 		_finish(_hits == expected and _cue_ticks == cues and damage_ok and (_capture.is_empty() or _captured), "complete")
 
 
