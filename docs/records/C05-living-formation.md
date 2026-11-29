@@ -1,6 +1,6 @@
 # C05 Architect Living Formation
 
-**REVIEW REQUIRED.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) ? [C05](../IMPLEMENTATION_PLAN.md#c05)
+**REVIEW REQUIRED.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) and [C05](../IMPLEMENTATION_PLAN.md#c05)
 
 ## Independent review handoff
 

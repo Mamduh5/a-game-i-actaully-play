@@ -1,12 +1,12 @@
 # C08 Battle Tempo
 
-Codex implemented P05 ranks one and two on `work/c08-battle-tempo` from the independently approved R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Scope covers personal confirmed attack contacts and the main weapon, Familiar, mines and Lance clocks. H06 retains its separate exact Familiar candidate. Antigravity/Gemini reviews the resulting combat checkpoint. [P05](../GDS.md#catalog-p05) ? [C08](../IMPLEMENTATION_PLAN.md#c08)
+Codex implemented P05 ranks one and two on `work/c08-battle-tempo` from the independently approved R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Scope covers personal confirmed attack contacts and the main weapon, Familiar, mines and Lance clocks. H06 retains its separate exact Familiar candidate. Antigravity/Gemini reviews the resulting combat checkpoint. [P05](../GDS.md#catalog-p05) and [C08](../IMPLEMENTATION_PLAN.md#c08)
 
 Test personal ownership, full rejection and absorption, simultaneous contacts, expiration, repeated paid activations, retained fractional progress and ordinary fixed projectile travel. Check a manual cooldown and a prepared baseline. The Spinning Blade consumer, higher-rank milestones, evolutions, separate peers and sustained acquisition remain open.
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..55a0438b7b295e79d4656a424dcb464ab52c7fb1`. C08 remains in progress. Confirm that another owner's hit, a descendant reaction, a miss and a subsequent life cannot earn or inherit a beat. Challenge two same-step contacts, a barrier-only debit, the final active step and partial cooldown credit. Check actual activation costs, independent mine arming, fixed projectile flight and the additive prepared-frequency rule in GDS ?3.7.
+**REVIEW REQUIRED.** Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..55a0438b7b295e79d4656a424dcb464ab52c7fb1`. C08 remains in progress. Confirm that another owner's hit, a descendant reaction, a miss and a subsequent life cannot earn or inherit a beat. Challenge two same-step contacts, a barrier-only debit, the final active step and partial cooldown credit. Check actual activation costs, independent mine arming, fixed projectile flight and the additive prepared-frequency rule in GDS section 3.7.
 
 The exact archive passed Godot 4.7 cold import, **491/491 GUT tests with 21,766 assertions**, the 283-file Windows Player pack audit and Player boot. Five focused tests exercised the capped personal pool, 90-step expiry, manual exclusion, prepared-period rounding, paid Acrobat swings and mine placement versus arming. The GUT script-load correction at `24053b6` was active. Its negative control caught an earlier test fixture that GUT silently skipped.
 
