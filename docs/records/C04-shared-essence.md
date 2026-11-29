@@ -1,6 +1,6 @@
 # C04 Summoner Shared Essence
 
-Codex claims H06 passive stock, compatible Sketch Familiar delivery, the locked hero catalog entry and targeted witnesses on `work/c04-shared-essence` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. Use approved WP32, C01 and C03, actual weapon hit receipts and personal P02 selection. Compare a different hero, open and obstructed deliveries, expiry, retained frequency progress and an already launched dart. Guardian, manual input, discovery and peer qualification remain open. [H06](../GDS.md#catalog-h06) ? [C04](../IMPLEMENTATION_PLAN.md#c04)
+Codex claims H06 passive stock, compatible Sketch Familiar delivery, the locked hero catalog entry and targeted witnesses on `work/c04-shared-essence` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. Use approved WP32, C01 and C03, actual weapon hit receipts and personal P02 selection. Compare a different hero, open and obstructed deliveries, expiry, retained frequency progress and an already launched dart. Guardian, manual input, discovery and peer qualification remain open. [H06](../GDS.md#catalog-h06) and [C04](../IMPLEMENTATION_PLAN.md#c04)
 
 ## Writer verification queue
 

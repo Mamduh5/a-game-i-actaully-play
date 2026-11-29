@@ -1,6 +1,6 @@
 # C24 fixed-step object contact ordering
 
-Codex claims the movement/delivery contact ordering cursor, field settlement integration and native pillar witness on `work/c24-contact-order` from approved integration descendant `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. The R11 object field and WP07 contact comparator are approved. Verify unordered deliveries, equal instants across collision and direct contact, ambiguous ordering, tick endpoints and single consumption. Host motion generation and creature HP/control retain separate obligations. [C24](../IMPLEMENTATION_PLAN.md#c24) ? [Object qualification](C24-review.md)
+Codex claims the movement/delivery contact ordering cursor, field settlement integration and native pillar witness on `work/c24-contact-order` from approved integration descendant `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. The R11 object field and WP07 contact comparator are approved. Verify unordered deliveries, equal instants across collision and direct contact, ambiguous ordering, tick endpoints and single consumption. Host motion generation and creature HP/control retain separate obligations. [C24](../IMPLEMENTATION_PLAN.md#c24) and [Object qualification](C24-review.md)
 
 ## Writer verification queue
 
