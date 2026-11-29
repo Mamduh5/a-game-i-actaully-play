@@ -632,6 +632,8 @@ Force can add compatible displacement; it does not erase stage identity. Ground 
 
 **C06 provisional impact geometry under OWNER-T04 and O23–O27.** Acquire a grounded target within 65 units, lock the ground point on the committed aim, and release a 20-unit-radius impact 18 ticks after payment. Place the center half an impact radius short of the target, clamped to keep the forward edge within 65 units. The following tick begins the radial front from that point. It expands at 10 units per tick to radius 110, with ordered contact times against each interval's settled footprints. A compatible obstruction can deny the committed strike path or intercept the line to a reached body. Each stage can hit a life once with the same paid source. The front pushes up to 20 units away from the center through real displacement. Equipped Force adds displacement on the wave and can push on the impact. Tune the placement, windup, speed and push in the starter combat resource after owner playtesting. [C06 record](records/C06.md#warhammer-creature-delivery-review-handoff)
 
+**C06 provisional object impulse under OWNER-T04 and §16.3.** The first exposed member reached on a movable placement supplies the outward direction once per paid wave. Convert the committed push distance to impulse using the C24 fixed step and retention so an unobstructed unit-mass body with zero resistance travels the authored distance as it slows. Each placement applies its own mass, resistance and collision limits. Tune the wave distance and object profiles after owner playtesting. [Object contact record](records/C06-hammer-objects.md)
+
 ### W06. Twin Daggers - unlockable
 <a id="catalog-w06"></a>
 

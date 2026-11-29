@@ -80,6 +80,7 @@ class View:
 	var cleared: bool
 
 var _floor: WorldExploration
+var _objects: WorldObjectField
 var _geometry: RealmGeometry
 var _kernel := CombatKernel.new()
 var _activity: WorldActivity
@@ -102,6 +103,10 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	var encounter := StarterEncounter.new()
 	encounter._floor = floor
 	encounter._geometry = floor.geometry()
+	encounter._objects = WorldObjectField.create(floor, preload("res://src/world/objects/world_objects.tres"),
+		WorldActivity.ACTORS | PLAYER_BODY)
+	if encounter._objects == null:
+		return null
 	encounter._activity = WorldActivity.new(encounter._kernel, setup.seed)
 	if not encounter._activity.register_realm(floor):
 		return null
@@ -172,7 +177,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
 	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
-		_kernel, _geometry, id, foes, foes, walls, build.powers)
+		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
@@ -212,6 +217,11 @@ func bind_enemy_currency(accounts: Dictionary[StringName, OrdinaryCurrency]) -> 
 		return false
 	_earning_accounts = accounts.duplicate()
 	return true
+
+
+func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
+	return (_party != null and next_tick() == 1 and not has_unpublished_tick()
+		and _objects.place(id, profile, at))
 
 
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point, common_reward: int = 0) -> bool:
@@ -321,6 +331,9 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 
 
 func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
+	var now := CombatInstant.at_tick(tick)
+	if not _objects.settle_wave_impulses(now):
+		return false
 	for intent: RunIntent in accepted:
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)
@@ -364,7 +377,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
 				or not seat.tether.advance(tick, targets[id])):
 			return false
-	return true
+	return _objects.settle_wave_impulses(now)
 
 
 func _movement_speed(id: StringName, tick: int) -> float:

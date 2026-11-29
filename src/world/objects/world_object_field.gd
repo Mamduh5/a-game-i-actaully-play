@@ -17,6 +17,12 @@ class Placement:
 	var contents_taken: bool
 	var debits: Dictionary[String, bool] = {}
 
+class WaveImpulse:
+	var object: StringName
+	var at: CombatInstant
+	var force: RealmSweep.Point
+	var origin: CombatOrigin
+
 class ContactDamage:
 	var contact: RealmGeometry.Contact
 	var kind: CombatAction.Damage
@@ -83,6 +89,8 @@ var _pending: Dictionary[StringName, Reaction] = {}
 var _latest: CombatInstant
 var _delivery_at: CombatInstant
 var _reaction_at: CombatInstant
+var _wave_impulses: Array[WaveImpulse] = []
+var _has_movable := false
 
 
 static func create(world: WorldExploration, catalog: WorldObjectCatalog,
@@ -123,8 +131,17 @@ func place(id: StringName, profile_id: StringName, center: RealmSweep.Point) -> 
 	placement.known = profile.kind != WorldObjectProfile.Kind.SEALED_CACHE
 	if profile.movable():
 		placement.momentum = WorldMomentum.create(profile.mass, profile.resistance)
+		_has_movable = true
 	_placed[id] = placement
 	return true
+
+
+func uses_geometry(geometry: RealmGeometry) -> bool:
+	return _world != null and _world.geometry() == geometry
+
+
+func has_movable_placements() -> bool:
+	return _has_movable
 
 
 ## The clue owner calls this after satisfying the authored discovery condition.
@@ -262,6 +279,72 @@ func apply_impulse(id: StringName, force: RealmSweep.Point, at: CombatInstant,
 			or not placement.momentum.apply_impulse(force, origin, neutral_cause)):
 		return false
 	_latest = at
+	return true
+
+
+## All seats sample the same settled footprints. Only the first exposed
+## member of each movable placement consumes this activation's contact.
+func sample_wave(center: RealmSweep.Point, contacts: RealmGeometry.SweepCandidates, tick: int,
+		distance: float, origin: CombatOrigin, reached: Dictionary[StringName, bool]) -> bool:
+	var geometry := _world.geometry()
+	if (center == null or origin == null or not is_finite(distance) or distance <= 0.0 or contacts == null
+			or contacts.revision != geometry.revision or not contacts.unresolved.is_empty()):
+		return false
+	for contact: RealmGeometry.Contact in contacts.contacts:
+		var placement := _live(contact.entity)
+		if placement == null or placement.momentum == null or reached.has(contact.entity):
+			continue
+		var member := geometry.circle_center(contact.entity, contact.shape)
+		var sight := geometry.certify_frozen_path(geometry.realm_id, center, member, 0.0,
+			WorldExploration.BLOCKER, contact.entity)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if not sight.contacts.is_empty():
+			continue
+		var at := CombatInstant.at_contact(tick, contact.proof)
+		if at == null or not origin.valid_for(at):
+			return false
+		var dx := member.x - center.x
+		var dy := member.y - center.y
+		var length := sqrt(dx * dx + dy * dy)
+		if length == 0.0:
+			continue
+		# The sum of the attenuated free steps gives the authored distance
+		# for unit mass and zero resistance.
+		var speed := distance * (1.0 - TICK_RETENTION) / SECONDS_PER_TICK
+		var pulse := WaveImpulse.new()
+		pulse.object = contact.entity
+		pulse.at = at
+		pulse.force = RealmSweep.Point.new(speed * dx / length, speed * dy / length)
+		pulse.origin = origin
+		_wave_impulses.append(pulse)
+		reached[contact.entity] = true
+	return true
+
+
+func settle_wave_impulses(through: CombatInstant) -> bool:
+	if _wave_impulses.is_empty():
+		return true
+	_wave_impulses.sort_custom(func(a: WaveImpulse, b: WaveImpulse) -> bool:
+		var order := a.at.order_against(b.at)
+		if order == RealmCircleTime.Order.SAME:
+			return a.origin.canonical_before(b.origin) if a.object == b.object else String(a.object) < String(b.object)
+		return order == RealmCircleTime.Order.BEFORE)
+	# An incomparable pair cannot be ordered by the sort predicate.
+	for index: int in range(1, _wave_impulses.size()):
+		if _wave_impulses[index - 1].at.order_against(_wave_impulses[index].at) not in [
+				RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
+			return false
+	var posted := 0
+	for pulse: WaveImpulse in _wave_impulses:
+		match pulse.at.order_against(through):
+			RealmCircleTime.Order.AFTER: break
+			RealmCircleTime.Order.UNRESOLVED: return false
+		if _live(pulse.object) != null and not apply_impulse(pulse.object, pulse.force, pulse.at, pulse.origin):
+			return false
+		posted += 1
+	if posted > 0:
+		_wave_impulses = _wave_impulses.slice(posted)
 	return true
 
 

@@ -42,6 +42,9 @@ class Beam:
 
 class Hammer:
 	var delivery: CombatDelivery
+	var origin: CombatOrigin
+	var push_distance: float
+	var reached_objects: Dictionary[StringName, bool] = {}
 	var source: RealmSweep.Point
 	var center: RealmSweep.Point
 	var impact: int
@@ -71,6 +74,7 @@ var _flame_equipped: bool
 var _frost_equipped: bool
 var _kernel: CombatKernel
 var _geometry: RealmGeometry
+var _objects: WorldObjectField
 var _actor: StringName
 var _targets: int
 var _hostiles: int
@@ -95,11 +99,12 @@ var resonance: int:
 
 static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, preparation: RunPreparation,
 		kernel: CombatKernel, geometry: RealmGeometry, actor: StringName, targets: int, hostiles: int,
-		blockers: int, rewards: RunRewardQueue = null) -> StarterCombat:
+		blockers: int, rewards: RunRewardQueue = null, objects: WorldObjectField = null) -> StarterCombat:
 	if (rules == null or not rules.is_valid_for(catalog) or preparation == null
 			or preparation.catalog_revision != catalog.revision or kernel == null or geometry == null
 			or hostiles <= 0 or (hostiles & targets) != hostiles or blockers <= 0 or (blockers & targets) != 0
-			or (rewards != null and rewards.bound_seat != actor)):
+			or (rewards != null and rewards.bound_seat != actor)
+			or (objects != null and not objects.uses_geometry(geometry))):
 		return null
 	var weapon := rules.weapon_for(preparation.weapon)
 	var source := kernel.actor_snapshot(actor)
@@ -142,6 +147,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 		return null
 	result._kernel = kernel
 	result._geometry = geometry
+	result._objects = objects
 	result._actor = actor
 	result._targets = targets
 	result._hostiles = hostiles
@@ -936,6 +942,8 @@ func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim
 	hammer.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
 	if hammer.delivery == null:
 		return Attempt.REJECTED
+	hammer.origin = action.origin.copy()
+	hammer.push_distance = action.shockwave.distance
 	_hammers.append(hammer)
 	return Attempt.COMMITTED
 
@@ -961,9 +969,15 @@ func _advance_hammers(tick: int) -> bool:
 			_effects.append(_ring(&"W05", hammer.center, _weapon.area_radius, tick, tick + 9))
 			continue
 		var radius := minf(_weapon.wave_radius, hammer.front_radius + _weapon.travel_per_tick)
+		var mask := _hostiles
+		if _objects != null and _objects.has_movable_placements():
+			mask |= WorldExploration.BLOCKER
 		var contacts := _geometry.certify_expanding_front(_geometry.realm_id, hammer.center,
-			hammer.front_radius, radius, _hostiles, _actor)
+			hammer.front_radius, radius, mask, _actor)
 		if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.SHOCKWAVE):
+			return false
+		if mask != _hostiles and not _objects.sample_wave(hammer.center, contacts, tick,
+				hammer.push_distance, hammer.origin, hammer.reached_objects):
 			return false
 		hammer.front_radius = radius
 		_effects.append(_ring(StarterWeapon.HAMMER_FRONT, hammer.center, radius, tick, tick + 1))

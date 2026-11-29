@@ -18,11 +18,14 @@ var _saved := true
 var _launches: Array[int] = []
 var _hits: Array[Array] = []
 var _radii: Array[float] = []
+var _object_steps: Array[Array] = []
+var _pillar_overlay: Node2D
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["plain", "force", "screen", "miss"] or not DirAccess.dir_exists_absolute(args[1]):
+	if args.size() != 2 or args[0] not in ["plain", "force", "screen", "miss",
+			"pillar", "pillar-cover", "pillar-tip-cover", "pillar-force"] or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
@@ -35,11 +38,17 @@ func _ready() -> void:
 	_stage.scale = Vector2(2, 2)
 	add_child(_stage)
 	_stage.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
+	if _mode.begins_with("pillar"):
+		_pillar_overlay = Node2D.new()
+		_stage.add_child(_pillar_overlay)
+		_pillar_overlay.draw.connect(_draw_pillar)
 	var title := Label.new()
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 30)
 	title.text = {"plain": "Warhammer / Crushing Shockwave", "force": "Warhammer / Equipped Force",
-		"screen": "Warhammer / Stone screen", "miss": "Warhammer / Committed miss"}[_mode]
+		"screen": "Warhammer / Stone screen", "miss": "Warhammer / Committed miss",
+		"pillar": "Warhammer / Fallen Pillar", "pillar-cover": "Fallen Pillar / Cover",
+		"pillar-tip-cover": "Fallen Pillar / Covered tip", "pillar-force": "Fallen Pillar / Equipped Force"}[_mode]
 	add_child(title)
 
 
@@ -50,13 +59,19 @@ func _assemble(floor: WorldExploration) -> bool:
 		wall.last = RealmSweep.Point.new(155, 182)
 		if not floor.geometry().add_segment(&"screen", 0, wall, WorldExploration.BLOCKER, false):
 			return false
+	if _mode in ["pillar-cover", "pillar-tip-cover"]:
+		var wall := RealmOutline.Edge.new()
+		wall.first = RealmSweep.Point.new(110, 156)
+		wall.last = RealmSweep.Point.new(122 if _mode == "pillar-tip-cover" else 193, 156)
+		if not floor.geometry().add_segment(&"screen", 0, wall, WorldExploration.BLOCKER, false):
+			return false
 	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 	var catalog := roster.compile()
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	var build := StarterEncounter.Build.new()
-	var rune := &"R03" if _mode == "force" else &""
+	var rune := &"R03" if _mode in ["force", "pillar-force"] else &""
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W05", [rune, &""], slots, {&"W05": true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	build.start = RealmSweep.Point.new(62, 128)
@@ -87,7 +102,9 @@ func _assemble(floor: WorldExploration) -> bool:
 	above.ground_reachable = false
 	return (_encounter != null and _encounter.place_enemy(FRONT, target, RealmSweep.Point.new(117, 128))
 		and _encounter.place_enemy(RIM, target, RealmSweep.Point.new(185, 128))
-		and _encounter.place_enemy(ABOVE, above, RealmSweep.Point.new(111, 112)))
+		and _encounter.place_enemy(ABOVE, above, RealmSweep.Point.new(111, 112))
+		and (not _mode.begins_with("pillar") or _encounter.place_object(&"pillar", &"fallen_pillar",
+			RealmSweep.Point.new(150, 185))))
 
 
 func _physics_process(_delta: float) -> void:
@@ -109,6 +126,15 @@ func _physics_process(_delta: float) -> void:
 			_launches.append(tick)
 		if outcome.get("family") == &"W05":
 			_hits.append([tick, outcome.stage, outcome.target, outcome.damage, outcome.pushed])
+	if _mode.begins_with("pillar"):
+		# Exercise the C24 movement consumer after the encounter publishes.
+		var movement := _encounter._objects.advance_movable(&"pillar", tick)
+		if movement == null:
+			_finish(false, "object motion")
+			return
+		var at := movement.route.motion.finish
+		_object_steps.append([tick, at.x, at.y])
+		_pillar_overlay.queue_redraw()
 	var view := _scoped_view(tick)
 	if view == null:
 		_finish(false, "scope")
@@ -140,7 +166,7 @@ func _scoped_view(tick: int) -> StarterEncounter.View:
 
 
 func _verify(view: StarterEncounter.View) -> bool:
-	var forced := _mode == "force"
+	var forced := _mode in ["force", "pillar-force"]
 	var missed := _mode == "miss"
 	var screened := _mode == "screen"
 	var expected: Array[Array] = []
@@ -149,12 +175,40 @@ func _verify(view: StarterEncounter.View) -> bool:
 		expected.append([23 if forced else 21, "shockwave", FRONT, true, true])
 	if not screened:
 		expected.append([27, "shockwave", RIM, true, true])
-	return (_saved and _launches == [1] and _hits == expected
+	return (_saved and _verify_object() and _launches == [1] and _hits == expected
 		and _sample(FRONT) == ([235.0, 100] if missed else [177.0 if forced else 137.0, 64])
 		and _sample(RIM) == ([185.0, 100] if screened else [225.0 if forced else 205.0, 92])
 		and _sample(ABOVE) == [111.0, 100] and view.player.at.y > 177.0
 		and _encounter.movement_acknowledgement(SEAT) == 1 and view.cues.is_empty()
 		and _radii == [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0])
+
+
+func _verify_object() -> bool:
+	if _object_steps.is_empty():
+		return not _mode.begins_with("pillar")
+	var body := _encounter._objects._placed[&"pillar"].momentum
+	if _mode == "pillar-cover":
+		return body._influences.is_empty() and _object_steps.back() == [33, 150.0, 185.0]
+	var dx := 43.0 if _mode == "pillar-tip-cover" else 21.0
+	var first_step := 25 if _mode == "pillar-tip-cover" else 24
+	if body._influences.size() != 1 or _object_steps[first_step - 2] != [first_step - 1, 150.0, 185.0]:
+		return false
+	var entry: WorldMomentum.Influence = body._influences.values()[0]
+	var speed := (40.0 if _mode == "pillar-force" else 20.0) * (1.0 - WorldObjectField.TICK_RETENTION)
+	var scale := speed * 0.48 / (9.5 * sqrt(dx * dx + 57.0 * 57.0))
+	var first := _object_steps[first_step - 1]
+	return (entry.origin.owner == SEAT and entry.origin.activation == 1 and
+		absf(first[1] - (150.0 + scale * dx)) < 0.000001 and
+		absf(first[2] - (185.0 + scale * 57.0)) < 0.000001 and _object_steps.back()[1] > first[1])
+
+
+func _draw_pillar() -> void:
+	if not _object_steps.is_empty():
+		var sample := _object_steps.back() as Array
+		var at := Vector2(sample[1], sample[2])
+		_pillar_overlay.draw_line(at + Vector2(-22, 0), at + Vector2(22, 0), Color("#877a69"), 44.0)
+		for x: float in [-22.0, 22.0]:
+			_pillar_overlay.draw_circle(at + Vector2(x, 0), 22.0, Color("#877a69"))
 
 
 func _sample(id: StringName) -> Array:
@@ -173,6 +227,8 @@ func _finish(passed: bool, step: String) -> void:
 	var samples := {}
 	if _encounter != null and step == "settlement":
 		samples = {FRONT: _sample(FRONT), RIM: _sample(RIM), ABOVE: _sample(ABOVE)}
+	if not _object_steps.is_empty():
+		samples["pillar_steps"] = _object_steps
 	print("C06_HAMMER ", JSON.stringify({"passed": passed, "step": step, "mode": _mode,
 		"launches": _launches, "hits": _hits, "radii": _radii, "samples": samples}))
 	get_tree().quit(0 if passed else 1)

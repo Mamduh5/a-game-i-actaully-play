@@ -27,6 +27,82 @@ class EarningClock:
 		return now
 
 
+func test_two_paid_hammers_settle_each_exposed_pillar_tip_once_in_contact_order() -> void:
+	# The guest is processed first and reaches the pillar later in the same interval.
+	var encounter := _assemble({SEAT: 137.0, &"guest": 70.0}, &"H01", &"W05")
+	var foe := _foe()
+	foe.sight = 8.0
+	foe.attack_range = 8.0
+	assert_true(encounter.place_enemy(&"bait", foe, RealmSweep.Point.new(104, 128)))
+	assert_true(encounter.place_object(&"pillar", &"fallen_pillar", RealmSweep.Point.new(132, 190)))
+	for tick: int in range(1, 34):
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.fault(), &"")
+	var body := encounter._objects._placed[&"pillar"].momentum
+	assert_eq(body._influences.size(), 2)
+	var centers := {SEAT: 114.0, &"guest": 94.0}
+	var speed := 20.0 * (1.0 - WorldObjectField.TICK_RETENTION) / WorldObjectField.SECONDS_PER_TICK
+	for entry: WorldMomentum.Influence in body._influences.values():
+		var dx: float = 110.0 - centers[entry.origin.owner]
+		var norm := sqrt(dx * dx + 62.0 * 62.0)
+		assert_eq(entry.origin.activation, 1)
+		assert_eq(entry.origin.committed_at.tick, 1)
+		assert_almost_eq(entry.x, speed * dx / norm / 9.5 * 0.48, 0.000001)
+		assert_almost_eq(entry.y, speed * 62.0 / norm / 9.5 * 0.48, 0.000001)
+	var moved := encounter._objects.advance_movable(&"pillar", 33)
+	assert_not_null(moved)
+	if moved != null:
+		assert_gt(moved.route.motion.finish.x, 132.0)
+		assert_gt(moved.route.motion.finish.y, 190.0)
+
+
+func test_storage_wait_holds_hammer_impulse_at_one_paid_occurrence() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
+	var foe := _foe()
+	foe.sight = 8.0
+	foe.attack_range = 8.0
+	assert_true(encounter.place_enemy(&"bait", foe, RealmSweep.Point.new(117, 128)))
+	assert_true(encounter.place_object(&"pillar", &"fallen_pillar", RealmSweep.Point.new(150, 185)))
+	var body := encounter._objects._placed[&"pillar"].momentum
+	var scratch := DirAccess.create_temp("agip-hammer-wait")
+	var store := TerminalWriteStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var clock := EarningClock.new()
+	var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY, clock.sample)
+	assert_true(encounter.attach_ordinary_currency(ordinary))
+	assert_true(encounter.begin_ordinary_session(store))
+	for tick: int in range(1, 24):
+		assert_true(encounter.close_tick())
+	assert_true(body._influences.is_empty())
+	assert_eq(ordinary.accrue("fixture/earlier", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 137, 128)), RunAuthority.Admission.QUEUED)
+	var previous := encounter.closed_result()
+	clock.reads_before_deadline = 4
+	store.commits_before_refusal = 0
+	assert_false(encounter.close_tick())
+	assert_true(encounter.has_unpublished_tick())
+	assert_null(encounter.view_for(SEAT))
+	assert_eq(encounter.closed_result(), previous)
+	assert_eq(body._influences.size(), 1)
+	var speed := body.velocity()
+	encounter.service_ordinary_currency()
+	assert_false(encounter.close_tick())
+	store.commits_before_refusal = -1
+	encounter.service_ordinary_currency()
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
+	assert_eq(body._influences.size(), 1)
+	assert_eq(body.velocity().x, speed.x)
+	assert_eq(body.velocity().y, speed.y)
+	assert_eq(encounter.next_tick(), 25)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
 func test_chain_whip_retraction_cues_use_only_the_remaining_view_budget() -> void:
 	var encounter := _encounter(62.0)
 	assert_true(encounter.close_tick())
