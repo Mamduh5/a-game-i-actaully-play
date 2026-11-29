@@ -10,7 +10,7 @@ Review `8c690f79beed63ec735a208b1c2ce61250eb35fc..b4f4f7ba42e6d4899fe9867ab75143
 
 The initial Sword witness at `415cd6a` showed six genuine hits in two activations and zero discoveries. Each target has a different delivery part. The correction groups those parts by seat, source life, family and activation within a single closed combat instant. P15 eligibility uses settled enemy damage. A second qualifying swing in the same run produced zero new facts.
 
-Cold import on Godot 4.7, **489/489 GUT tests with 21,364 assertions**, the 283-file Windows Player export audit and an isolated Player boot passed. Set the Windows Dev main scene to `res://dev/fixtures/wp21_boundary_probe.tscn`, then run each arm with `--fixed-fps 60 -- <arm> <existing-directory>` in headless and rendered 960?540 Compatibility. The six pairs matched byte for byte.
+Cold import on Godot 4.7, **489/489 GUT tests with 21,364 assertions**, the 283-file Windows Player export audit and an isolated Player boot passed. Set the Windows Dev main scene to `res://dev/fixtures/wp21_boundary_probe.tscn`, then run each arm with `--fixed-fps 60 -- <arm> <existing-directory>` in headless and rendered 960x540 Compatibility. The six pairs matched byte for byte.
 
 | Arms | Observed result |
 |---|---|
