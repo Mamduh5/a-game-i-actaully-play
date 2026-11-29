@@ -34,6 +34,7 @@ class Seat:
 	var mines: RunicMines
 	var lance: SpectralLance
 	var tether: ArcaneTether
+	var piercing_mastery: PiercingMastery
 
 class EnemyEarning:
 	var amount: Quantity
@@ -177,6 +178,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.piercing_mastery = PiercingMastery.new(id)
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
 			or seat.lance == null or seat.tether == null):
 		return false
@@ -305,6 +307,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					"pushed": hit.displacement != null}
 				if hit.family == &"W05":
 					outcome["stage"] = "shockwave" if hit.stage == CombatAction.Stage.SHOCKWAVE else "impact"
+				if hit.family == SpectralLance.FAMILY and _seats.has(hit.origin.owner):
+					var discovery := _seats[hit.origin.owner].piercing_mastery.observe(hit, closed.due.tick)
+					if not discovery.is_empty():
+						outcome["discovery"] = discovery
 				outcomes.append(outcome)
 	for id: StringName in frame.near_misses:
 		if not _party.can_control(id):
