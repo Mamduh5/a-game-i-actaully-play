@@ -2,6 +2,18 @@
 
 Codex owns the W06 personal discovery predicate, closed encounter consumption and native witnesses on `work/wp21-relentless-rhythm` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini independently reviews the exact candidate. WP19, WP20, WP32 and the baseline weapon/Familiar deliveries are approved. GDS W06 delegates the hit count and window. Use a starter loadout, successful personal activations, the exact inclusive deadline and a second source life. Observe the closed eligibility fact. Durable award, purchase and ownership are separate steps. WP21 stays in progress.
 
+## Independent review handoff
+
+**REVIEW REQUIRED.** Codex completed writer verification. Antigravity/Gemini independently reviews `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97` on the branch named above. The package remains in progress.
+
+A fresh archive of the exact candidate passed pinned Godot 4.7 import and 463/463 GUT tests. The 279-file Windows Player pack passed the exclusion audit and booted the normal entry. The Windows Dev fixture passed the headless and rendered controls described below with matching paired receipts.
+
+Sword and Familiar contacts landed at ticks 1, 5, 61 and 66 for one owner and source life. They released one W06 eligibility fact. Sword alone landed at 1, 61, 121 and 181 with zero facts. Cover prevented every hit. The paired tick-62 frame shows the dart between the player and the target inside the Sword cone.
+
+Repeat the candidate-specific commands below using new profiles and capture directories. Challenge the inclusive 90-tick boundary, life reset, barrier absorption and duplicate commitments. Durable award, purchase and profile ownership remain open.
+
+Evidence directory `.qa-evidence/WP21/rhythm-cffbfa0-r13/`. The 36-file `evidence.sha256` manifest includes the import and test logs, JUnit, Player audit, native logs, receipts and captures. Manifest SHA-256 `35dfa9cbe65d99f6ebeea4d8f6b979b5ab1670fe91bb1e7679db01cb59f8012a`.
+
 ## Writer verification queue
 
 **IN PROGRESS. Writer verification pending.** Codex retains the W06 source and witness claim on `work/wp21-relentless-rhythm`. The exact range is `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97`. The source stays isolated from the WP21 Piercing Mastery and recipe reader candidates. Antigravity/Gemini takes the W06 review after writer verification.

@@ -2,6 +2,18 @@
 
 Codex claims H06 passive stock, compatible Sketch Familiar delivery, the locked hero catalog entry and targeted witnesses on `work/c04-shared-essence` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. Use approved WP32, C01 and C03, actual weapon hit receipts and personal P02 selection. Compare a different hero, open and obstructed deliveries, expiry, retained frequency progress and an already launched dart. Guardian, manual input, discovery and peer qualification remain open. [H06](../GDS.md#catalog-h06) and [C04](../IMPLEMENTATION_PLAN.md#c04)
 
+## Independent review handoff
+
+**REVIEW REQUIRED.** Codex completed writer verification. Antigravity/Gemini independently reviews `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..ce4c39971a615a0cbc65d53d8f4d44ea74d27c25` on the branch named above. The package remains in progress.
+
+A fresh archive of the exact candidate passed pinned Godot 4.7 import and 463/463 GUT tests. The 279-file Windows Player pack passed the exclusion audit and booted the normal entry. The Windows Dev fixture passed the headless and rendered controls described below with matching paired receipts.
+
+H06 launched at 1, 59 and 114. The first two darts hit at 5 and 65 for 8 and 8.4 damage. The second dart retained its launch damage across the Sword hit at 61. H01 launched at 1 and 61 for two 8-damage hits. Cover prevented launches and hits. The H06 tick-62 frame shows the dart in flight between the player and target.
+
+Repeat the candidate-specific commands below using new profiles and capture directories. Challenge expiry, ownership, stack cap, retained rate progress and launch-time damage. Guardian, manual action, discovery and peer qualification remain open.
+
+Evidence directory `.qa-evidence/C04/essence-ce4c399-r13/`. The 36-file `evidence.sha256` manifest includes the import and test logs, JUnit, Player audit, native logs, receipts and captures. Manifest SHA-256 `09731348adf21342eb274779ad45dd2f1ad1108cf4c85b8d7a78b17f871ee33c`.
+
 ## Writer verification queue
 
 **IN PROGRESS. Writer verification pending.** Codex retains the source claim. Exact source `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..ce4c39971a615a0cbc65d53d8f4d44ea74d27c25`. The locked H06 selects the ordinary main weapon and can earn P02 through a normal offer. Successful direct weapon hits grant at most five independently expiring stacks. Familiar damage freezes at launch and its rate clock retains accrued progress as stacks change. H06 manual and Guardian remain open.

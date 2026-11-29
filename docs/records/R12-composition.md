@@ -42,3 +42,19 @@ The only manual source merge was at `09064eab3bd0e9d078db6e63a61264ac253a2746`. 
 | `composition-5fa6837-probes/cinder/clear-headless/receipt.json` | `1cf739a93f669be6e3723546319e9215f27eb99e31058a15cb38a4f690937932` |
 | `composition-5fa6837-probes/adaptive/adaptive-headless/receipt.json` | `08a8078c77365c3f6d5f947d4911fd17914064f44c61e7b27b883e8a64c99feb` |
 | `adversarial-probes/composition-5fa6837.log` | `3169cf5a7fe4c60ca3d06d9edc2ba759da273aa8814fda5636d259e78cb4231c` |
+
+## Integration on dev
+
+Codex integrated the eight approved R12 candidates at `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Its parents are the independent review record `932c9f1c19fa8a3dae1a3064f744c14e5e14b9fb` and the reviewed composition `5fa6837660e98f5f57cbaec7fc82abaead63491e`. Git ancestry includes each reviewed source in the R12 queue. The sole conflict in `src/combat/combat_kernel.gd` retained the composition's creature impact measurement and the current instance method for rank-dependent recovery.
+
+A cold archive of the merge on pinned Godot 4.7 passed **486/486 GUT tests, 21,313 assertions**. Windows Player exported, passed the seven-pattern exclusion audit across 281 files and booted its normal entry in an isolated profile. The serial Windows Dev runs used the fixture as the archive's temporary entry and fixed 60 FPS. Each headless and 960×540 rendered receipt matched its R12 independent control by JSON value.
+
+| Fixture | Repeated arms |
+|---|---|
+| Glacial Impact and Cinder Transfer | creature, solid / clear, tangent |
+| Sharpsight | adaptive, adaptive-dodge |
+| Vital Exchange, Reprisal Pulse and Fracture | critical, four / mixed, four / four |
+| Death Bloom and Lingering Essence | two / 2 |
+| Piercing Mastery | aligned |
+
+The native gateway and local identity drivers also reproduced their R12 two-process receipts, including role reversal and the recorded host drain diagnostic. Repeat with `verify_wp25_native_passage.py <dev-exe> <directory> --gateway` and `verify_wp23_local_identity.py <dev-exe> <directory>` on their respective fixture exports. Raw captures, receipts, logs, JUnit and Player audit are in `.qa-evidence/R12-integration/dev-integration-8c690f7-r13/`. The 146-file manifest `evidence.sha256` has SHA-256 `01651bbd41f77acdf60627bce85e090d3d06389350d2e1831e0a6ed301688921`. This internal integration retains the individual package gates and outstanding R13 assignments.
