@@ -7,7 +7,7 @@ const RUN := &"c08-echo-strike"
 const REALM := WorldTopology.OVERWORLD
 const P10 := StarterCombat.ECHO_STRIKE
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2}
+const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
