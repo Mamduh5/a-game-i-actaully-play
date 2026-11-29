@@ -31,9 +31,11 @@ var _admission_matched := false
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() == 7 and args[0] == "pair-profile":
+		set_process(false)
 		var key := CryptoKey.new()
 		var paired := (key.load(args[6], true) == OK
 			and ProfilePeerPin.enroll(args[1], args[2], args[3], args[4], args[5], key) == OK)
+		print("WP23_PROFILE_ENROLL ", JSON.stringify({"paired": paired}))
 		get_tree().quit(0 if paired else 1)
 		return
 	_reverse = OS.get_environment("AGIP_WP23_REVERSED") == "1"

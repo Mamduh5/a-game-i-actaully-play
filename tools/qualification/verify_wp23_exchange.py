@@ -31,6 +31,7 @@ def enroll_profile_pins(exe, evidence, alice, bob):
                             fingerprints[local.name], peer.name, fingerprint, peer / "peer.pub")
             try:
                 assert worker.wait(timeout=10) == expected, log
+                assert exchange_receipt(log, "WP23_PROFILE_ENROLL ") == {"paired": expected == 0}, log
             finally:
                 stop(worker)
             assert len(list(root.iterdir())) == (0 if expected else 1), (local.name, label)
