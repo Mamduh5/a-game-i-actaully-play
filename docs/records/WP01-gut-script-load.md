@@ -17,3 +17,9 @@ Use the pinned Godot 4.7 console binary, isolated profiles and `GODOT_MCP_RUNTIM
 The matcher checks Godot script load and compilation diagnostics. Expected SQLite fault-injection output remains compatible with the full suite. The regular suite also returns failure if JUnit records failures despite a successful underlying process exit. Challenge both output paths and a clean suite. Native Player exports contain neither wrapper.
 
 Seven log and JUnit files are covered by `.qa-evidence/WP01/gut-load-6be7f1f/evidence.sha256`, SHA-256 `dc651a92882fd7addecca3aec04528983d9f75f51d513efe2b1d4e3b7de300ea`. The original false success is in `.qa-evidence/C08/tempo-6be7f1f-r14/gut-command.log` and `gut.log`. Positive-run evidence is under `.qa-evidence/C08/tempo-e900cf3-r14/`.
+
+## Pending-candidate discovery audit
+
+The writer compared every top-level `test_*` function in the exact Git revision's `tests/unit/test_*.gd` files against the archived JUnit suite, method and status and scanned the matching Godot log for the observed discovery diagnostics. All **14 pending gameplay candidates with a GUT run** matched their declared test inventory exactly. Each case passed, with no omitted, extra or duplicate executions. These were the ten applicable R13 candidates and four R14 gameplay candidates. WP18's Python trace verifier and the GUT wrapper have their own verification paths. The deliberately broken `6be7f1f` archive independently yielded the four missing Battle Tempo test names and the script-load diagnostics.
+
+The per-candidate source IDs, counts, JUnit/log digests and negative comparison are in `.qa-evidence/WP01/gut-discovery-audit/audit.json`, SHA-256 `ff655ca9c61b0ba9b13b9aa497ccc2301daf459f1bdf1fd223f53f1baff87b7d`. Run `python -B .qa-evidence/WP01/gut-discovery-audit/audit.py` against this review queue to repeat the local audit. Existing independent assignments retain their recorded status.
