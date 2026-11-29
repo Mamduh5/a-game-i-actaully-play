@@ -56,3 +56,19 @@ func test_bind_filter_keeps_wildcards_public_endpoints_and_dns_outside_the_adapt
 	assert_eq(link.listen("0.0.0.0", 9100, null, null), ERR_INVALID_PARAMETER)
 	assert_eq(link.dial("127.0.0.1", 9100, "paired.example", null), ERR_INVALID_PARAMETER)
 	assert_false(link.is_open())
+
+
+func test_guest_without_admission_exposes_no_traffic_or_credential() -> void:
+	var guest := NativeSessionGuest.new()
+	var batch := guest.pump()
+	assert_false(batch.ended or batch.failure or batch.proposal or batch.admitted)
+	assert_true(batch.frames.is_empty())
+	assert_false(guest.ready() or guest.is_open())
+	assert_eq(guest.send(NativeSessionFrame.Kind.RELIABLE, 1, PackedByteArray([7])), ERR_UNAUTHORIZED)
+	assert_eq(guest.acknowledge(), ERR_UNAUTHORIZED)
+	assert_eq(guest.leave(), ERR_UNAUTHORIZED)
+	assert_false(guest.cancel_admission())
+	assert_true(guest.proposed_credential().is_empty())
+	assert_eq(guest.dial("127.0.0.1", 9000, null, 1, PackedByteArray(), 1,
+		NativeJoinChallenge.Purpose.INITIAL, PackedByteArray(), null, 10), ERR_INVALID_PARAMETER)
+	assert_false(guest.is_open())

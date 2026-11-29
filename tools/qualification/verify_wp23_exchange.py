@@ -98,6 +98,8 @@ def run_session(exe, evidence, scratch, host_identity, guest_identity, reverse, 
         if guest_owned:
             admission = exchange_receipt(guest_log, "WP23_GUEST_ADMISSION ")
             assert admission == {"admitted": True, "orderly": True}, admission
+            socket = exchange_receipt(guest_log, "WP23_GUEST_SOCKET ")
+            assert socket == {"before_ack_fenced": True, "after_leave_fenced": True, "link_closed": True}, socket
         if profile_pins:
             admission = exchange_receipt(host_log, "WP23_PROFILE_ADMISSION ")
             assert admission == {"matched": True}, admission
