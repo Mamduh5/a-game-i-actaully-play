@@ -22,14 +22,6 @@ const ECHO_SWORD := &"P10.sword"
 const ECHO_SLOT := 8
 const ECHO_DELAY := 24
 
-class SwordEcho:
-	var action: CombatAction
-	var center: RealmSweep.Point
-	var heading: RealmSweep.Point
-	var parent_tick: int
-	var due: int
-
-
 class Arrow:
 	var delivery: CombatDelivery
 	var position: RealmSweep.Point
@@ -93,8 +85,8 @@ var _targets: int
 var _hostiles: int
 var _blockers: int
 var _last_tick := -1
-var _possible_echo: SwordEcho
-var _sword_echoes: Array[SwordEcho] = []
+var _possible_echo: SwordEchoStrike
+var _sword_echoes: Array[SwordEchoStrike] = []
 var _last_echo_activation := 0
 var _arrows: Array[Arrow] = []
 var _chakrams: Array[Chakram] = []
@@ -266,8 +258,10 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading)
 	if result == Attempt.COMMITTED:
-		if _weapon.id == &"W01" and _rewards != null and _rewards.rank(ECHO_STRIKE) > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
-			_possible_echo = _capture_sword_echo(action, tick, start, heading)
+		if _weapon.id == &"W01" and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
+			var rank := _rewards.rank(ECHO_STRIKE)
+			if rank > 0:
+				_possible_echo = SwordEchoStrike.capture(action, tick, start, heading, rank)
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
@@ -275,37 +269,14 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	return result
 
 
-func _capture_sword_echo(parent: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point) -> SwordEcho:
-	var echo := SwordEcho.new()
-	echo.parent_tick = tick
-	echo.due = tick + ECHO_DELAY
-	echo.center = PlayerControlState.copy_point(center)
-	echo.heading = PlayerControlState.copy_point(heading)
-	# A spectral Sword keeps its physical damage inputs and source family.
-	# The ordinary swing alone owns its rune applications, cooldown and proc triggers.
-	var action := CombatAction.new()
-	action.source = parent.source
-	action.source_life = parent.source_life
-	action.family = parent.family
-	action.origin = parent.origin.copy()
-	action.origin.source_slot = ECHO_SLOT
-	action.activation_costs = parent.activation_costs.duplicate()
-	for original: CombatAction.Component in parent.components:
-		var component := original.copy()
-		component.base = component.base.multiply(Quantity.from_count(5, 1))
-		action.components.append(component)
-	echo.action = action
-	return echo
-
-
-func _advance_sword_echoes(tick: int) -> bool:
+func _advance_sword_echoes(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 	if _possible_echo != null and _possible_echo.parent_tick < tick:
 		_possible_echo = null
 	if _sword_echoes.is_empty():
 		return true
 	var actor := _kernel.actor_snapshot(_actor)
-	var remaining: Array[SwordEcho] = []
-	for echo: SwordEcho in _sword_echoes:
+	var remaining: Array[SwordEchoStrike] = []
+	for echo: SwordEchoStrike in _sword_echoes:
 		if actor == null or not actor.is_alive() or actor.life != echo.action.source_life:
 			continue
 		if echo.due > tick and compresses_at(_actor, _geometry.realm_id, tick, echo.center):
@@ -316,7 +287,19 @@ func _advance_sword_echoes(tick: int) -> bool:
 		_last_echo_activation += 1
 		echo.action.origin.activation = _last_echo_activation
 		echo.action.origin.committed_at = CombatInstant.at_tick(tick)
-		if _cleave(echo.action, tick, echo.center, echo.heading, ECHO_SWORD) == Attempt.FAULT:
+		var heading := echo.heading
+		if echo.rank == 5:
+			var exposed: Array[PlayerTargeting.Candidate] = []
+			for candidate: PlayerTargeting.Candidate in _settled_candidates(candidates):
+				var sight := _blockers_between(echo.center, candidate.position)
+				if not _certified(sight):
+					return false
+				if sight.contacts.is_empty():
+					exposed.append(candidate)
+			var target := PlayerTargeting.new().attack_target(echo.center, _weapon.reach, exposed)
+			if not target.is_empty():
+				heading = PlayerControlState.direction(echo.center, _geometry.circle_center(target, 0), heading)
+		if _cleave(echo.action, tick, echo.center, heading, ECHO_SWORD) == Attempt.FAULT:
 			return false
 	_sword_echoes = remaining
 	return true
@@ -612,12 +595,10 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 		return
 	_last_observed_group = group.due
 	_observe_offering(group)
+	if _possible_echo != null and _possible_echo.qualify(group):
+		_sword_echoes.append(_possible_echo)
+		_possible_echo = null
 	for hit: CombatKernel.Hit in group.hits:
-		if (_possible_echo != null and hit.family == &"W01" and hit.parent == 0 and hit.source == _actor
-				and hit.source_life == _possible_echo.action.source_life and hit.origin.source_slot == 0
-				and hit.origin.activation == _possible_echo.parent_tick and hit.dealt_hostile_damage()):
-			_sword_echoes.append(_possible_echo)
-			_possible_echo = null
 		if hit.bloom_at != null and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, CombatDeathBloom.RADIUS, group.due.tick, through))
@@ -685,7 +666,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 
 ## A run supplies the settled poses and planned obstacle motion at this
 ## boundary. An arrow can admit a hit within the following sub-tick interval.
-func advance(tick: int) -> bool:
+func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bool:
 	if _offering_fault or not _open_tick(tick) or not _advance_weapon_rate(tick) or not _decay(tick):
 		return false
 	if _fracture != null and _fracture.ends <= tick:
@@ -739,7 +720,7 @@ func advance(tick: int) -> bool:
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
-	if not _advance_sword_echoes(tick) or not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
+	if not _advance_sword_echoes(tick, candidates) or not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
 		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:

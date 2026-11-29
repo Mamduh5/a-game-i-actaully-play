@@ -7,7 +7,8 @@ const RUN := &"c08-echo-strike"
 const REALM := WorldTopology.OVERWORLD
 const P10 := StarterCombat.ECHO_STRIKE
 const SEED := 3207
-const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1}
+const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1,
+	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -18,6 +19,7 @@ var _capture: String
 var _captured: bool
 var _hits: Array = []
 var _cue_ticks: Array[int] = []
+var _headings: Array = []
 var _floor: WorldExploration
 var _samples: Array[Array] = []
 
@@ -92,8 +94,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 300
 	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128)):
 		return false
-	if _mode in ["pair", "newcomer"]:
-		var y := 150 if _mode == "pair" else 213
+	if _mode in ["pair", "fidelity", "newcomer", "fixed", "adaptive", "hidden"]:
+		var y := 150 if _mode in ["pair", "fidelity"] else 213
 		if not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, y)):
 			return false
 	return _mode != "covered" or _add_wall()
@@ -118,6 +120,17 @@ func _physics_process(_delta: float) -> void:
 		if _mode == "late-wall" and not _add_wall():
 			_finish(false, "wall")
 			return
+		if _mode in ["fixed", "adaptive", "hidden"]:
+			if not _move(TARGET, 120, 210) or not _move(&"second", 33, 128):
+				_finish(false, "adaptive motion")
+				return
+			if _mode == "hidden":
+				var edge := RealmOutline.Edge.new()
+				edge.first = RealmSweep.Point.new(51, 107)
+				edge.last = RealmSweep.Point.new(51, 149)
+				if not _floor.geometry().add_segment(&"screen", 0, edge, WorldExploration.SEALED_BLOCKER, true):
+					_finish(false, "adaptive screen")
+					return
 		if _mode in ["moved", "newcomer"]:
 			if not _move(TARGET, 120, 213) or (_mode == "newcomer" and not _move(&"second", 118, 144)):
 				_finish(false, "motion")
@@ -136,24 +149,28 @@ func _physics_process(_delta: float) -> void:
 	for cue: StarterCombat.Cue in view.cues:
 		if cue.id == StarterCombat.ECHO_SWORD and cue.impact == tick:
 			_cue_ticks.append(tick)
+			_headings.append([cue.heading.x, cue.heading.y])
 	var due := 13 if _mode == "compressed" else 25
 	if tick in [1, due]:
-		_samples.append([tick, _hp(TARGET), _hp(&"second") if _mode in ["pair","newcomer"] else -1])
+		_samples.append([tick, _hp(TARGET), _hp(&"second") if _encounter._kernel.actor_snapshot(&"second") != null else -1])
 	if tick == due + 1 and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if tick == 28:
 		var expected: Array = [] if _mode == "covered" else [[1, "first"]]
-		if _mode == "pair":
+		if _mode in ["pair", "fidelity"]:
 			expected.append([1, "second"])
-		if _mode in ["sword", "pair", "compressed"]:
+		if _mode in ["sword", "pair", "compressed", "two", "four", "fidelity"]:
 			expected.append([due, "first"])
-		if _mode in ["pair", "newcomer"]:
+		if _mode in ["pair", "fidelity", "newcomer", "adaptive"]:
 			expected.append([due, "second"])
 		var cues: Array = [] if _mode in ["covered", "plain"] else [due]
-		var first_hp := 400 if _mode == "covered" else (370 if _mode in ["sword", "pair", "compressed"] else 380)
-		var second_hp := 370 if _mode == "pair" else 390
-		var damage_ok: bool = _samples[1][1] == first_hp and (_mode not in ["pair","newcomer"] or _samples[1][2] == second_hp)
-		_finish(_hits == expected and _cue_ticks == cues and damage_ok and (_capture.is_empty() or _captured), "complete")
+		var expected_hp := {"plain": [380,-1], "sword": [370,-1], "pair": [370,370],
+			"moved": [380,-1], "newcomer": [380,390], "late-wall": [380,-1], "covered": [400,-1],
+			"compressed": [370,-1], "two": [369,-1], "fidelity": [367,367], "four": [367,-1],
+			"fixed": [380,400], "adaptive": [380,387], "hidden": [380,400]}
+		var expected_axis: Array = [] if cues.is_empty() else [[-1.0,0.0] if _mode == "adaptive" else [1.0,0.0]]
+		_finish(_hits == expected and _cue_ticks == cues and _samples[1].slice(1) == expected_hp[_mode]
+			and _headings == expected_axis and (_capture.is_empty() or _captured), "complete")
 
 
 func _hp(id: StringName) -> int:
@@ -185,5 +202,5 @@ func _save() -> void:
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
 	print("C08_ECHO ", JSON.stringify({"passed": passed, "stage": stage, "arm": _mode,
-		"hits": _hits, "cue_ticks": _cue_ticks, "hp": _samples}))
+		"hits": _hits, "cue_ticks": _cue_ticks, "headings": _headings, "hp": _samples}))
 	get_tree().quit(0 if passed else 1)

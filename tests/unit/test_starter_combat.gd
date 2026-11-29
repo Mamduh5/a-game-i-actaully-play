@@ -774,7 +774,7 @@ func test_chakram_checks_its_active_limit_before_paying_for_a_recast() -> void:
 
 
 
-func _echo_arena() -> Arena:
+func _echo_arena(rank: int = 1) -> Arena:
 	var arena := Arena.new(&"W01")
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
@@ -786,8 +786,9 @@ func _echo_arena() -> Arena:
 		var offer := rewards.read_offer(rewards.earn(tick))
 		if offer.options.has(StarterCombat.ECHO_STRIKE):
 			assert_eq(rewards.select(offer.ordinal, StarterCombat.ECHO_STRIKE), RunRewardQueue.Selection.APPLIED)
-			break
-	assert_eq(rewards.rank(StarterCombat.ECHO_STRIKE), 1)
+			if rewards.rank(StarterCombat.ECHO_STRIKE) == rank:
+				break
+	assert_eq(rewards.rank(StarterCombat.ECHO_STRIKE), rank)
 	arena.combat = StarterCombat.create(arena.rules, arena.catalog, preparation, arena.kernel, arena.geometry,
 		HERO, HOSTILE | OBJECT, HOSTILE, BLOCKER, rewards)
 	return arena
@@ -820,6 +821,22 @@ func test_echo_sword_captures_payment_and_source_then_charges_once_for_multiple_
 	assert_eq(arena.hp(&"front").native_at_scale(0), 70)
 	assert_eq(arena.hp(&"edge").native_at_scale(0), 70)
 	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6)
+
+
+func test_resonant_fidelity_counts_creatures_once_and_caps_four_parent_hits_at_three() -> void:
+	for count: int in [1, 2, 3, 4]:
+		var arena := _echo_arena(3)
+		for slot: int in count:
+			var id := StringName("target_%d" % slot)
+			assert_true(arena.add(id, 30 + slot * 5, slot - 1, 100))
+		assert_true(arena.geometry.add_circle(&"target_0", 1, RealmSweep.Point.new(32, 0), 3, HOSTILE))
+		assert_eq(arena.attack(1), Committed)
+		for tick: int in range(1, 26):
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+		var damage := 11 + mini(3, count)
+		for slot: int in count:
+			assert_eq(arena.hp(StringName("target_%d" % slot)).native_at_scale(0), 80 - damage)
 
 
 func test_echo_sword_requires_payment_again_and_a_solid_object_cannot_earn_a_wave() -> void:

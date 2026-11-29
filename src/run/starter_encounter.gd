@@ -381,7 +381,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				return false
 			if weapon == StarterCombat.Attempt.COMMITTED:
 				outcomes.append({"seat": id, "weapon": seat.weapon.id})
-		if (not seat.combat.advance(tick) or not seat.familiar.advance(tick, targets[id])
+		if (not seat.combat.advance(tick, targets[id]) or not seat.familiar.advance(tick, targets[id])
 				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
 				or not seat.tether.advance(tick, targets[id])):
 			return false
