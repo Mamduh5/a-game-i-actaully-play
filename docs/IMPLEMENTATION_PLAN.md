@@ -442,6 +442,8 @@ R13 and R14 each retain eleven exact assignments. This batch groups new C10 dura
 | C10 Lingering Essence on Time Fracture and Crimson Empowerment | `5cc5e2e821948832fe2cefcb86928eae71357a7f` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-manual.md#independent-review-handoff) |
 | C10 Lingering Essence on Runic Mine and Arcane Tether | `e9f6f4ed1dce50e5f988497bab90bef45d79cbdd` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-deployments.md#independent-review-handoff) |
 
+The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. The next disjoint WP21 discovery checkpoint can qualify Beyond the Boundary using original Sword and Staff area attacks on the approved R12 base.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

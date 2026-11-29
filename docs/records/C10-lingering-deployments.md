@@ -16,3 +16,17 @@ Export Windows Dev with `res://dev/fixtures/c10_deployed_duration_probe.tscn`. F
 | Arcane Tether | Each pulse dealt 8. At rank one the first link gained a pulse at 106 and expired at 113. At rank two it also pulsed at 121 and 136, expired at 136, and started a fresh link at 137. The first pulse of the fresh link arrived at 152. |
 
 The 78-file manifest under `.qa-evidence/C10/deployed-e9f6f4e-r14/evidence.sha256` has SHA-256 `3e96d496a746fa56438c0d9f19f66c5b8e884f52f7eefc90c6cd83145133f016`. The rendered frames show the original mine and the tether next to its target one step before their respective expiries. The fixtures use controlled reward queues, staged enemy arrivals and one recipient codec loop. Separate peers, ordinary power discovery, later P16 milestones, and the remaining status, structure and summon coverage remain open.
+
+## Time Fracture with a freshly acquired mine
+
+Antigravity/Gemini can challenge both R15 assignments together on `work/r15-lingering-composition`. Merge `c363835d61cb831c8b734818992f42c7eeb32153` combines the exact candidates above and in the [hero handoff](C10-lingering-manual.md). The merge preserves both duration rules in GDS and both unit-test groups in the shared Lingering Essence suite. Test source `1804de592aa53180e5d120602414055a1157ae77` adds the cross-effect fixture. Both parent reviews remain pending.
+
+From a cold archive of the test source, 489/489 GUT tests passed with 23,874 assertions. The 281-file Windows Player passed audit and boot. Run the deployment fixture in headless and rendered Windows Dev at fixed 60 FPS with `chrono-<rank>-at` and `chrono-<rank>-after` for ranks 0, 1 and 2. Cast the field at tick 1, acquire Runic Mine at 117, and inspect the original placement. At ranks zero and one, the field had expired and the mine hit at 129. At rank two the field remained visible at 118 and the mine hit at 123. With the owner moved away and enemy entry delayed, the original mines hit at 267, 301 and 336 respectively, after the field ended. All six new pairs matched. All 24 parent receipts also reproduced byte for byte across both modes.
+
+| Evidence manifest under `.qa-evidence/C10/` | Files | SHA-256 |
+|---|---:|---|
+| `deployed-1804de5-r15/evidence.sha256` | 120 | `2f121182e267408e81f030e2bafd06692b6ad30ebba1ccf390bfbe5fb6dd7d39` |
+| `manual-1804de5-r15/evidence.sha256` | 85 | `61620bedf79131033f9f3227dac157bb5fb6d6d8b98dc06b999c2b9fe3c6f71e` |
+| `status-1804de5-r15/evidence.sha256` | 25 | `5d851ea5395bf5ef3e336b21f0e4f836cb7f6cf005a0e4adf505a4827bbb7b99` |
+
+These controlled runs cover acquisition timing, arming and expiry. Ordinary discovery, real peer replication and the remaining P16 effects still need qualification.
