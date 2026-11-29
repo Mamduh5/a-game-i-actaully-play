@@ -495,6 +495,12 @@ func test_profile_codex_discloses_only_personal_recipe_knowledge() -> void:
 	assert_eq(panel._title.text, "Sanguine Aegis")
 	assert_eq(panel._status.text, "Recipe identified")
 	assert_eq(panel._requirements.text, "Components · Crimson Reservoir + Mirror Guard")
+	panel.configure_recipe_sidebar()
+	assert_true(panel.show_profile(journal, _catalog, names))
+	assert_false(panel._tabs.visible)
+	assert_true(panel._entries.visible)
+	assert_eq(panel._title.text, "Sanguine Aegis")
+	assert_eq(panel._requirements.text, "Components · Crimson Reservoir + Mirror Guard")
 	var evolution := journal.recipe_claim(&"E12A", ProfileProgression.Knowledge.VERIFIED)
 	assert_eq(_claim(_alice, "codex-verified", evolution), STATUS.COMMITTED)
 	assert_true(panel.show_profile(journal, _catalog, names))
@@ -506,6 +512,31 @@ func test_profile_codex_discloses_only_personal_recipe_knowledge() -> void:
 	assert_true(panel.show_profile(ProfileProgression.open(_alice, _catalog), _catalog, names))
 	assert_eq(panel._entries.item_count, 0)
 	assert_eq(panel._requirements.text, "")
+
+
+func test_live_recipe_reader_uses_the_prepared_catalog_and_the_current_profile() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var journal := ProfileProgression.open(_alice, _catalog)
+	var verified := journal.recipe_claim(&"E12A", ProfileProgression.Knowledge.VERIFIED)
+	assert_eq(_claim(_alice, "verified-reprisal", verified), STATUS.COMMITTED)
+	var prep := journal.prepare(&"H01", &"W01", [&"", &""], _empty_candidates())
+	var run := SoloStarterRun.assemble(_alice, prep)
+	assert_not_null(run)
+	if run == null:
+		return
+	add_child_autofree(run)
+	run._inspect_recipes()
+	var panel := run._recipes
+	assert_true(panel.visible)
+	assert_eq(panel._entries.item_count, 1)
+	assert_eq(panel._entries.get_item_metadata(0), &"E12A")
+	assert_eq(panel._status.text, "Personally verified")
+	assert_eq(panel._requirements.text, "Rank 5 · Reprisal Pulse\nCatalyst · Vital Exchange")
+	assert_null(journal.recipe(&"F06"))
+	run._close_recipes()
+	assert_false(panel.visible)
+	assert_true(run._recipes_button.visible)
 
 
 static func _definition(id: StringName, kind: CatalogEntry.Kind, eligibility: CatalogEntry.Eligibility) -> CatalogEntry:

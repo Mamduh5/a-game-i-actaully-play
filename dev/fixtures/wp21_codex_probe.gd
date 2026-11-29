@@ -6,6 +6,9 @@ const ESTABLISHED := "wp21-codex-established"
 
 
 func _exercise() -> void:
+	if "live-recipes" in OS.get_cmdline_user_args():
+		await _live_recipes()
+		return
 	var fresh := SHELL.instantiate()
 	get_tree().root.add_child(fresh)
 	await get_tree().process_frame
@@ -76,6 +79,65 @@ func _exercise() -> void:
 	print("WP21_CODEX ", JSON.stringify({"passed": passed, "unknown_recipes": 0,
 		"fresh_runes": 3, "established_runes": 5, "discovered_flame": true, "owned_frost": true,
 		"prepared_options": available, "generation_unchanged": saved.generation == generation}))
+	get_tree().quit(0 if passed else 1)
+
+
+func _live_recipes() -> void:
+	var shell := SHELL.instantiate()
+	get_tree().root.add_child(shell)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var profile_name := shell.get_node("%ProfileName") as LineEdit
+	profile_name.text = "wp21-live-recipes"
+	_click((shell.get_node("%OpenProfile") as Button).get_global_rect().get_center())
+	await get_tree().process_frame
+	_click((shell.get_node("%StartSolo") as Button).get_global_rect().get_center())
+	var run := shell._solo as SoloStarterRun
+	if run == null:
+		_fail("solo preparation")
+		return
+	var generation: int = shell._profile.checkpoint().generation
+	var tick := run.authority.next_tick()
+	_click(run._recipes_button.get_global_rect().get_center())
+	await get_tree().process_frame
+	var panel := run._recipes
+	if (panel == null or not panel.is_visible_in_tree() or panel._entries.visible or panel._tabs.visible
+			or panel._title.text != "No recipes discovered." or panel._requirements.text != ""):
+		_fail("personal recipe visibility")
+		return
+	var seat := SoloStarterRun.SEAT
+	var serial := run._sequence
+	var inside := panel.get_global_rect().get_center()
+	_click(inside)
+	_click(inside, MOUSE_BUTTON_RIGHT)
+	for frame: int in 3:
+		await get_tree().physics_frame
+	if run._sequence != serial or run.authority.next_tick() <= tick or not run.authority.view_for(seat).manual_ready:
+		_fail("panel clicks or clock")
+		return
+	await _capture("live-recipes.png")
+	var from := run.authority.view_for(seat).player.at
+	var ground := run._stage.to_global(Vector2(from.x - 50.0, from.y))
+	if panel.get_global_rect().has_point(ground):
+		_fail("ground covered")
+		return
+	_click(ground, MOUSE_BUTTON_RIGHT)
+	for frame: int in 8:
+		await get_tree().physics_frame
+	if (run.authority.movement_acknowledgement(seat) <= 0 or run.authority.view_for(seat).player.at.x >= from.x
+			or not panel.visible or shell._profile.checkpoint().generation != generation):
+		_fail("ground movement or stored knowledge")
+		return
+	_click(panel._back.get_global_rect().get_center())
+	await get_tree().process_frame
+	if panel.visible or not run._recipes_button.has_focus():
+		_fail("return to run")
+		return
+	_click(run._end.get_global_rect().get_center())
+	await get_tree().process_frame
+	var passed: bool = shell._solo == null and _captures_ok and (shell.get_node("%StartSolo") as Button).is_visible_in_tree()
+	print("WP21_LIVE_RECIPES ", JSON.stringify({"passed": passed, "unknown_recipes": 0,
+		"clock_advanced": true, "panel_commands": 0, "ground_moved": true, "inspection_writes": 0}))
 	get_tree().quit(0 if passed else 1)
 
 

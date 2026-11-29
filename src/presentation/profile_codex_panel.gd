@@ -28,6 +28,19 @@ func _ready() -> void:
 	_back.pressed.connect(back_requested.emit)
 
 
+## A separate instance serves the live encounter and leaves the ground visible.
+func configure_recipe_sidebar() -> void:
+	set_anchor_and_offset(SIDE_LEFT, 0.56, 0)
+	set_anchor_and_offset(SIDE_RIGHT, 0.97, 0)
+	set_anchor_and_offset(SIDE_TOP, 0.14, 0)
+	set_anchor_and_offset(SIDE_BOTTOM, 0.76, 0)
+	$Content/Header/Title.text = "Known recipes"
+	_back.text = "Close"
+	_tabs.current_tab = EQUIPMENT_TABS.size()
+	_tabs.hide()
+	_entries.custom_minimum_size.x = 165
+
+
 func show_profile(progression: ProfileProgression, catalog: DefinitionCatalog,
 		display_names: Dictionary[StringName, String]) -> bool:
 	if progression == null or not progression.ready() or catalog == null or not catalog.is_valid():
@@ -37,7 +50,15 @@ func show_profile(progression: ProfileProgression, catalog: DefinitionCatalog,
 	_names = display_names
 	_populate(_tabs.current_tab)
 	show()
-	_tabs.grab_focus()
+	if _tabs.visible:
+		_tabs.grab_focus()
+	else:
+		_entries.visible = _entries.item_count > 0
+		set_anchor_and_offset(SIDE_BOTTOM, 0.76 if _entries.visible else 0.36, 0)
+		if _entries.visible:
+			_entries.grab_focus()
+		else:
+			_back.grab_focus()
 	return true
 
 

@@ -17,6 +17,10 @@ var _stage: StarterEncounterView
 var _router: PlayerInputRouter
 var _status: Label
 var _end: Button
+var _recipes_button: Button
+var _recipes: ProfileCodexPanel
+var _progression: ProfileProgression
+var _catalog: DefinitionCatalog
 var _cells: Array[Vector2i] = []
 var _sequence: int
 var _retry_at: int
@@ -60,6 +64,8 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	run._setup = setup
 	run._floor = floor
 	run._profile = profile
+	run._catalog = preparation.catalog
+	run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
 	return run
 
@@ -100,7 +106,31 @@ func _ready() -> void:
 	_end.size = Vector2(210, 44)
 	_end.pressed.connect(func() -> void: end_requested.emit())
 	add_child(_end)
+	_recipes_button = Button.new()
+	_recipes_button.text = "Recipes"
+	_recipes_button.position = Vector2(870, 30)
+	_recipes_button.size = Vector2(142, 44)
+	_recipes_button.pressed.connect(_inspect_recipes)
+	add_child(_recipes_button)
 	_present()
+
+
+func _inspect_recipes() -> void:
+	if _recipes == null:
+		var hud := CanvasLayer.new()
+		add_child(hud)
+		_recipes = preload("res://src/presentation/profile_codex_panel.tscn").instantiate()
+		hud.add_child(_recipes)
+		_recipes.configure_recipe_sidebar()
+		_recipes.back_requested.connect(_close_recipes)
+	if _recipes.show_profile(_progression, _catalog, preload("res://src/catalog/starter_roster.tres").display_names):
+		_recipes_button.hide()
+
+
+func _close_recipes() -> void:
+	_recipes.hide()
+	_recipes_button.show()
+	_recipes_button.grab_focus()
 
 
 func _draw() -> void:
@@ -111,6 +141,9 @@ func freeze_for_exit() -> void:
 	set_physics_process(false)
 	_router.clear_focus()
 	_end.disabled = true
+	_recipes_button.disabled = true
+	if _recipes != null:
+		_recipes.hide()
 	_status.text = "Saving earned currency…"
 
 
