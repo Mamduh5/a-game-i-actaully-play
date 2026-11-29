@@ -422,7 +422,7 @@ C05 Architect, C08 Battle Tempo and WP23 cooperative entry remain eligible on re
 
 The [combat composition record](records/R14-combat-composition.md) identifies the isolated writer builds, the R13 Expanding Wrath conflict, and the one-owner native loadout that exercises both powers. Review each exact source above. After disposition, carry the approved snapshot fields and revival resets through integration and repeat the paired loadout against the resulting source.
 
-Next disjoint development can start C08 Battle Tempo on the approved R12 interfaces. Reserve the automatic attack clocks and coordinate the Familiar firing code with the pending H06 Shared Essence candidate. C05 Architect and WP23 cooperative entry also remain eligible. WP18 dense-host qualification needs an uncontested runtime window.
+Codex owns [C08 Battle Tempo ranks one and two](records/C08-battle-tempo.md) on isolated `work/c08-battle-tempo` from approved R12. It reserves the automatic attack clocks. Preserve the pending H06 Shared Essence candidate. C05 Architect and WP23 cooperative entry also remain eligible. WP18 dense-host qualification needs an uncontested runtime window.
 
 ### R12 review queue
 
