@@ -1,0 +1,3 @@
+# C10 Lingering Essence on mines and tethers
+
+**IN PROGRESS.** Codex owns P16 rank-one and rank-two lifetime for P03 Runic Mine and P14 Arcane Tether on `work/c10-lingering-deployments` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini reviews after qualification. Check acquired-rank snapshots, true last-tick mine entry, charge and arming, tether pulse timing, reconnection and the single active link. Reuse the duration formula from the approved P16 source. Coordinate the mine placement clock with the isolated P05 candidate. [P16](../GDS.md#catalog-p16) and [C10](../IMPLEMENTATION_PLAN.md#c10).
