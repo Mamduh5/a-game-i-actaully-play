@@ -97,7 +97,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(100, 128)):
 		return false
 	return _mode not in RECEIVER_MODES or _encounter.place_enemy(RECEIVER, enemy,
-		RealmSweep.Point.new(152, 144 if _mode == "tangent" else 128))
+		RealmSweep.Point.new(155, 144 if _mode == "tangent" else 128))
 
 
 func _physics_process(_delta: float) -> void:
@@ -118,7 +118,7 @@ func _physics_process(_delta: float) -> void:
 	if has_receiver:
 		var receiver := view.others[1]
 		var y := 144.0 if _mode == "tangent" else 128.0
-		if (receiver.id != RECEIVER or receiver.at.x != 152.0 or receiver.at.y != y
+		if (receiver.id != RECEIVER or receiver.at.x != 155.0 or receiver.at.y != y
 				or receiver.hp.native_at_scale(0) != 100 or receiver.chilled):
 			_finish(false, "receiver changed")
 			return
@@ -154,7 +154,7 @@ func _observe(tick: int, view: StarterEncounter.View) -> bool:
 		if cue.id == REACTION:
 			cues.append(snappedf(cue.position.x, 0.000001))
 	var damage: int = IMPACT_DAMAGE.get(_mode, 0) if index > 0 else 0
-	var impact_x := 136.0 if _mode == "creature" else x
+	var impact_x := 139.0 if _mode == "creature" else x
 	var expected_cues := [impact_x] if index == 1 and damage > 0 else []
 	_samples.append([tick, x, hp, enemy.chilled, cues])
 	if not _capture.is_empty() and tick == 61:
