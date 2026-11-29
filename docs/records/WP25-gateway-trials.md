@@ -26,3 +26,9 @@ Evidence is under `.qa-evidence/WP25/gateway-trials-c1885d1/`. The 26-file `evid
 | `player-manifest.txt` | `84b2c3a206d7029ad6f3741fdefb02dbe40d8d00e10d070ee74221d777042a2e` |
 | Both native `receipt.json` files | `0b46c7d512d653d0d83c250048719aa0f55c34a3502c2126d8f29f226d42072c` |
 | Both `trial-receipt.json` files | `7069d04fa9ae8ea02ac1c3d31ea8cb18b247c5191eed577a99bb40bf8fcef1fb` |
+
+## WP21 and WP25 composition rehearsal
+
+Codex merged the exact starter reward and trial candidates in isolation at `43f367d01def4e11fca899e64113b42083151d82`. Cold import, **490/490 GUT** and the **281-file** Player exclusion audit and boot passed. A headless Windows Dev run earned, selected and landed Spectral Lance, then cold-reopened at six common currency. The two native gateway peers again matched the approved normal-gateway receipt and the host reconstructed the trial reset at tick 90,000. This is writer compatibility evidence. Both original independent assignments remain pending.
+
+Use the same import, export and native steps from each record on that combined archive. The 15-file manifest under `.qa-evidence/R15-reward-gateway/rehearsal-43f367d/` hashes to `f68de1a1a413bc0f529376251eafdbe0b41deaed2fce0e9d7fd8e44d94582414`. `gut.xml` hashes to `06683e2f964291dec3d22a10bfb080353b89323fba018a7f6d4666b4b63a0f79`. [WP21 exact source](WP21-starter-rewards.md#independent-review-handoff)

@@ -448,6 +448,8 @@ R13 and R14 each retain eleven exact assignments. This batch groups C10 duration
 
 The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. R15 now has six pending assignments. Durable settlement of the approved Piercing Mastery fact can proceed on the approved eligibility and grant interfaces. Preserve the personal binding and the replayable run frontier across failed storage and cold reopen. An authored event with additional gateway consequences needs its own disclosed rule and owner. The [WP18 dense phase capture](records/WP18-dense-resolution.md) found excessive p95 on the controlled workload and located the highest cost in combat resolution and strike release. NF-04 remains open.
 
+The [WP21 and WP25 rehearsal](records/WP25-gateway-trials.md#wp21-and-wp25-composition-rehearsal) at `43f367d` passed 490 GUT cases, the Player audit and both native probes on the joint source. The two source assignments retain their review boundaries.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

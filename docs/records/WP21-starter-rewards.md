@@ -16,7 +16,7 @@ Four headless and three rendered Windows Dev runs through the actual solo shell 
 
 Repeat on a clean exact archive with the pinned import and GUT scripts, isolated profile directories and `GODOT_MCP_RUNTIME=off`. Export `res://dev/fixtures/wp21_starter_rewards_probe.tscn` as a disposable Windows Dev entry. Launch with `--headless --fixed-fps 60 -- --profile-root=<fresh-dir> --capture=<capture-dir>`, and repeat rendered at `--resolution 960x540 --max-fps 60` with a separate root. The fixture selects an offered P04 or P02 when present. The regular application's other unseeded offers remain valid. Repeat with `--headless -- read-solo --profile-root=<same-dir>` to check saved currency. Reproduce the unchanged `wp23_solo_entry_probe.tscn` in its own export and profile.
 
-WP21 stays in progress. The short encounter has one enemy left after the first reward. An earned Piercing Mastery profile receipt, a legal multi-target career route, cooperative reward selection and the full authored XP economy remain open. Provisional starter XP tuning awaits owner playtesting.
+WP21 stays in progress. The short encounter has one enemy left after the first reward. An earned Piercing Mastery profile receipt, a legal multi-target career route, cooperative reward selection and the full authored XP economy remain open. The candidate uses the existing starter catalog. Some offered powers still have delivery work in C08–C10. The native behavior witnesses cover P02 and P04. Provisional starter XP tuning awaits owner playtesting.
 
 Evidence is under `.qa-evidence/WP21/starter-rewards-37a92a6/`. The 45-file `evidence.sha256` manifest hashes to `7c447bbd7d68e710c48962dfac2161da5dc5dad736d46c2024c90e18364214d5`.
 
