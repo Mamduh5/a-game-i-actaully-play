@@ -36,6 +36,34 @@ func test_linear_lead_respects_settled_position_visibility_and_rank_horizon() ->
 	assert_eq(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 1), target)
 
 
+func test_adaptive_lead_uses_recent_acceleration_and_retains_rank_two_fallback() -> void:
+	var origin := RealmSweep.Point.new(0, 0)
+	var target := RealmSweep.Point.new(100, 0)
+	var candidate := PlayerTargeting.Candidate.new()
+	candidate.id = TARGET
+	candidate.kind = PlayerTargeting.Kind.HOSTILE
+	candidate.position = target
+	candidate.known = true
+	candidate.compatible = true
+	candidate.velocity = RealmSweep.Point.new(0, 1)
+	var candidates: Array[PlayerTargeting.Candidate] = [candidate]
+	var linear := Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 2)
+	var missing := Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3)
+	assert_eq(missing.y, linear.y)
+	candidate.previous_velocity = RealmSweep.Point.new(0, 0.5)
+	var accelerating := Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3)
+	assert_eq(accelerating.x, 100.0)
+	assert_gt(accelerating.y, linear.y + 18.0)
+	candidate.previous_velocity = RealmSweep.Point.new(0, -20)
+	var capped := Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3)
+	assert_almost_eq(capped.y, accelerating.y, 0.000001)
+	assert_eq(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 2).y, linear.y)
+	candidate.previous_velocity = RealmSweep.Point.new(0, 1.25)
+	assert_lt(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3).y, linear.y)
+	candidate.velocity = RealmSweep.Point.new(0, -1)
+	assert_lt(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3).y, -linear.y)
+
+
 func test_learned_sharpsight_changes_launches_for_all_three_sources_and_preserves_cover_and_dodge() -> void:
 	for family: StringName in [&"W02", &"P02", &"P04"]:
 		for scenario: String in ["plain", "moving", "wall", "dodge"]:

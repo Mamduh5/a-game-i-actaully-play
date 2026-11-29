@@ -7,6 +7,7 @@ const LURE := &"lure"
 const RUN := &"c08-sharpsight"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
+const ADAPTIVE_MODES := ["adaptive", "rank-two", "adaptive-dodge"]
 
 var _floor: WorldExploration
 var _encounter: StarterEncounter
@@ -24,7 +25,8 @@ var _samples: Array[Array] = []
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["lead", "plain", "dodge"] or not DirAccess.dir_exists_absolute(args[1]):
+	if (args.size() != 2 or (args[0] not in ["lead", "plain", "dodge"] and args[0] not in ADAPTIVE_MODES)
+			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
@@ -54,9 +56,15 @@ func _assemble() -> bool:
 	var build := StarterEncounter.Build.new()
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W02", [&"", &""], slots, {})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
-	if _mode != "plain" and build.powers.select(build.powers.earn(0), Sharpsight.ID) != RunRewardQueue.Selection.APPLIED:
-		return false
+	var wanted := 0 if _mode == "plain" else 1
+	if _mode in ADAPTIVE_MODES:
+		wanted = 2 if _mode == "rank-two" else 3
+	for level: int in range(wanted):
+		if build.powers.select(build.powers.earn(level), Sharpsight.ID) != RunRewardQueue.Selection.APPLIED:
+			return false
 	_rank = build.powers.rank(Sharpsight.ID)
+	if _rank != wanted:
+		return false
 	build.start = RealmSweep.Point.new(72, 128)
 	build.maximum_hp = Quantity.from_count(100)
 	var setup := RunSetup.new()
@@ -75,7 +83,8 @@ func _assemble() -> bool:
 	var lure := _rules(LURE)
 	var pursuer := _rules(TARGET)
 	pursuer.foes = [LURE]
-	pursuer.stride = 1.4
+	if _mode not in ADAPTIVE_MODES:
+		pursuer.stride = 1.4
 	return (_encounter.place_enemy(TARGET, pursuer, RealmSweep.Point.new(196, 40))
 		and _encounter.place_enemy(LURE, lure, RealmSweep.Point.new(196, 232)))
 
@@ -107,6 +116,9 @@ func _physics_process(_delta: float) -> void:
 		if not _floor.geometry().commit_circle_pose(LURE, 0, RealmSweep.Point.new(196, 22)):
 			_finish(false, "turn")
 			return
+	if _mode in ADAPTIVE_MODES and tick >= 59 and not _place_accelerating_target(tick):
+		_finish(false, "controlled movement")
+		return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "tick")
 		return
@@ -124,9 +136,27 @@ func _physics_process(_delta: float) -> void:
 		_finish(false, "sample")
 		return
 	if tick == 83:
+		if _mode in ADAPTIVE_MODES:
+			var late_hits := _hits.filter(func(at: int) -> bool: return at > 61)
+			var expected_late := 1 if _mode == "adaptive" else 0
+			_finish(_launches == [1, 61] and late_hits.size() == expected_late
+				and (_capture.is_empty() or _captured), "complete")
+			return
 		var expected_hits := 1 if _mode == "lead" else 0
 		_finish(_launches == [1, 61] and _hits.size() == expected_hits
 			and (_hits.is_empty() or _hits[0] > 61) and (_capture.is_empty() or _captured), "complete")
+
+
+func _place_accelerating_target(tick: int) -> bool:
+	var y := 128.0
+	match tick:
+		59: y = 126.5
+		60: y = 127.0
+		_:
+			var elapsed := tick - 61
+			var span := mini(elapsed, 8)
+			y += -3.0 * elapsed if _mode == "adaptive-dodge" else elapsed + 0.25 * span * (span + 1)
+	return _floor.geometry().commit_circle_pose(TARGET, 0, RealmSweep.Point.new(196, y))
 
 
 func _read_view(tick: int) -> StarterEncounter.View:

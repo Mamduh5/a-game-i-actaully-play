@@ -17,6 +17,7 @@ class Build:
 
 class TargetSample:
 	var at: RealmSweep.Point
+	var velocity: RealmSweep.Point
 	var life: int
 	var tick: int
 
@@ -497,7 +498,9 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 				seat.aim_samples[id] = sample
 			elif sample.life == actor.life and sample.tick == tick - 1:
 				candidate.velocity = RealmSweep.Point.new(at.x - sample.at.x, at.y - sample.at.y)
+				candidate.previous_velocity = sample.velocity
 			sample.at = at
+			sample.velocity = candidate.velocity
 			sample.life = actor.life
 			sample.tick = tick
 		result.append(candidate)
