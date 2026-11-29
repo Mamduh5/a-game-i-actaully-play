@@ -151,8 +151,11 @@ func _physics_process(_delta: float) -> void:
 	if _actor.realm == ARENA:
 		set_physics_process(false)
 		await _capture("arena.png")
+		var preparation := _gate.preparation()
 		_finish(_crossed and _has_clue and _seen_open and _turns == 4 and not _capture_fault
-			and _driver.checkpoint().get("early_gateway_tick") == tick)
+			and _driver.checkpoint().get("early_gateway_tick") == tick
+			and preparation != null and preparation.entered_at == tick
+			and preparation.ready_at == tick + 600 and preparation.remaining_ticks == 600)
 
 
 func _drive() -> void:

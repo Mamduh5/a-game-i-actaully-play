@@ -65,6 +65,10 @@ func enter_gateway(tick: int, early: bool = false) -> void:
 	_early_gateway = early
 
 
+func gateway_tick_for(identity: Dictionary, epoch: int) -> int:
+	return _gateway_tick if identity == _identity and epoch == _epoch else 0
+
+
 func grant_xp(entitlement: StringName, amount: Quantity, tick: int) -> Award:
 	if (_queues.is_empty() or entitlement.is_empty() or amount == null or amount.sign_value <= 0
 			or tick < 0 or tick > RunAuthority.MAX_TICK):

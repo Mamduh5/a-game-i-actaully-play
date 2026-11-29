@@ -59,6 +59,7 @@ func test_pr04_requires_local_alignment_and_carries_a_remote_body_after_settleme
 	assert_not_null(gate)
 	if gate == null:
 		return
+	assert_null(gate.preparation())
 	assert_null(Observatory.register(route.authority, route.party, route.outer, arena, arrivals, progression))
 	assert_true(gate.view_for(Host).is_empty())
 	var center := route.outer.module_center(WorldTopology.OBSERVATORY)
@@ -131,12 +132,19 @@ func test_pr04_requires_local_alignment_and_carries_a_remote_body_after_settleme
 	var now := CombatInstant.at_tick(click.tick)
 	assert_eq(route.kernel.advance_survival(now).result, CombatKernel.Result.CLOSED)
 	assert_eq(gate.enter(click), Transfer.SETTLEMENT_WAIT)
+	assert_null(gate.preparation())
 	assert_eq(store.balance(Currency).sign_value, 0)
 	assert_false(route.authority.close_tick())
 	assert_eq(route.party.view(Guest, now).realm, Garden)
 	assert_null(arena.circle_center(Host, 0))
 	store.refuse = false
 	assert_eq(route.authority.retry_gateway(), Transfer.ENTERED)
+	var preparation := gate.preparation()
+	assert_not_null(preparation)
+	if preparation != null:
+		assert_eq(preparation.entered_at, click.tick)
+		assert_eq(preparation.ready_at, click.tick + 600)
+		assert_eq(preparation.remaining_ticks, 600)
 	assert_eq(gate.enter(click), Transfer.REFUSED)
 	assert_eq(route.authority.retry_gateway(), Transfer.REFUSED)
 	assert_eq(store.balance(Currency).native_at_scale(0), 17)
@@ -164,7 +172,18 @@ func test_pr04_requires_local_alignment_and_carries_a_remote_body_after_settleme
 	var recovered := PartyProgression.reopen(route.setup, catalog, saved_frontier)
 	assert_not_null(recovered)
 	assert_eq(recovered.frontier(click.tick).image, frontier.image)
+	var recovered_preparation := reopened.arena_preparation(recovered)
+	assert_not_null(recovered_preparation)
+	if recovered_preparation != null:
+		assert_eq(recovered_preparation.ready_at, click.tick + 600)
+		assert_eq(recovered_preparation.remaining_ticks, 600)
 	var image: Dictionary = bytes_to_var(frontier.image)
+	image["early_gateway_tick"] = click.tick - 1
+	image["gateway_tick"] = click.tick - 1
+	saved_frontier["image"] = var_to_bytes(image)
+	var mismatched := PartyProgression.reopen(route.setup, catalog, saved_frontier)
+	assert_not_null(mismatched)
+	assert_null(reopened.arena_preparation(mismatched))
 	image.erase("early_gateway_tick")
 	saved_frontier["image"] = var_to_bytes(image)
 	assert_null(PartyProgression.reopen(route.setup, catalog, saved_frontier))
@@ -300,6 +319,7 @@ func test_normal_gateway_checks_the_clock_and_waits_for_durable_settlement_befor
 	var old_move := route.input(Host, PlayerCommand.MOVE_TO, handle)
 	assert_eq(route.authority.submit(Host, old_move), RunAuthority.Admission.QUEUED)
 	assert_eq(gateway.interact(click), Transfer.SETTLEMENT_WAIT)
+	assert_null(gateway.preparation())
 	assert_eq(store.lookup(operation).status, ProfileStore.CommitResult.MISSING)
 	assert_eq(earnings.pending_amount().native_at_scale(0), 17)
 	assert_false(route.authority.close_tick())
@@ -316,6 +336,11 @@ func test_normal_gateway_checks_the_clock_and_waits_for_durable_settlement_befor
 
 	store.refuse = false
 	assert_eq(route.authority.retry_gateway(), Transfer.ENTERED)
+	var preparation := gateway.preparation()
+	assert_not_null(preparation)
+	if preparation != null:
+		assert_eq(preparation.entered_at, Collapse)
+		assert_eq(preparation.remaining_ticks, 600)
 	assert_eq(route.authority.retry_gateway(), Transfer.REFUSED)
 	assert_eq(gateway.interact(click), Transfer.REFUSED)
 	assert_null(gateway.revealed_location())
@@ -382,6 +407,69 @@ func test_normal_gateway_checks_the_clock_and_waits_for_durable_settlement_befor
 	assert_eq(recovered.frontier(Collapse).image, arena_frontier.image)
 	assert_eq(recovered.offer(Guest, 1).options, frozen.options)
 	assert_true(store.close())
+
+
+func test_late_gateway_preparation_uses_the_settled_entry_and_inclusive_deadline() -> void:
+	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
+	var catalog := bundle.compile()
+	var route := Route.new(Garden)
+	assert_true(route.begin(catalog.revision))
+	var progression := _progression(route.setup, catalog)
+	var handle := route.outer.module_center(WorldTopology.GATEWAY)
+	var arena := RealmGeometry.new(Arena)
+	var gateway := RunFinalGateway.register(route.authority, route.party, route.outer, arena,
+		_arrivals(), 36.0, 10.0, progression)
+	assert_not_null(gateway)
+	if gateway == null:
+		return
+	assert_null(gateway.preparation())
+	assert_true(route.outer.geometry().commit_circle_pose(Host, 0, Route.offset(handle, -14, 0)))
+	var entry := Collapse + 73
+	var deadline := entry + 600
+	# A controlled late arrival still uses an admitted click and the real transfer.
+	route.authority._closed_tick = entry - 1
+	route.party._tick = entry - 1
+	var click := route.input(Host, PlayerCommand.INTERACT, handle)
+	assert_true(route.submit(click))
+	assert_eq(route.kernel.advance_survival(CombatInstant.at_tick(entry)).result, CombatKernel.Result.CLOSED)
+	assert_eq(gateway.interact(click), Transfer.ENTERED)
+	assert_null(route.authority.arena_preparation(_progression(route.setup, catalog)))
+	var initial := gateway.preparation()
+	assert_not_null(initial)
+	if initial == null:
+		return
+	assert_eq(initial.entered_at, entry)
+	assert_eq(initial.ready_at, deadline)
+	assert_eq(initial.remaining_ticks, 600)
+	initial.ready_at = -1
+	var before := deadline - 1
+	assert_true(_step_to(route, before))
+	var final_tick := gateway.preparation()
+	assert_not_null(final_tick)
+	if final_tick == null:
+		return
+	assert_eq(final_tick.ready_at, deadline)
+	assert_eq(final_tick.remaining_ticks, 1)
+	var saved := route.authority.checkpoint()
+	var frontier := progression.frontier(before)
+	var rebuilt := PartyProgression.reopen(route.setup, catalog,
+		{"epoch": frontier.epoch, "tick": frontier.tick, "image": frontier.image})
+	var reopened := RunAuthority.new()
+	assert_true(reopened.restore(route.setup, Host, saved))
+	assert_eq(reopened.checkpoint(), saved)
+	var resume_view := reopened.arena_preparation(rebuilt)
+	assert_not_null(resume_view)
+	if resume_view == null:
+		return
+	assert_eq(resume_view.ready_at, deadline)
+	assert_eq(resume_view.remaining_ticks, 1)
+	assert_true(_step_to(route, deadline))
+	assert_true(reopened.close_tick())
+	assert_eq(gateway.preparation().remaining_ticks, 0)
+	assert_eq(reopened.arena_preparation(rebuilt).remaining_ticks, 0)
+	assert_true(_step_to(route, deadline + 1))
+	assert_eq(gateway.preparation().remaining_ticks, 0)
+	assert_eq(gateway.preparation().ready_at, deadline)
 
 
 static func _arrivals() -> Dictionary[StringName, RealmSweep.Point]:

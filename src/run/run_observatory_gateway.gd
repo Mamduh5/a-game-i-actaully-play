@@ -114,6 +114,10 @@ func enter(intent: RunIntent) -> RunAuthority.GatewayResult:
 	return _authority.request_gateway(intent, _party, _arena, _arrivals, _progression, self)
 
 
+func preparation() -> RunAuthority.ArenaPreparation:
+	return _authority.arena_preparation(_progression) if _authority != null else null
+
+
 ## The authority checks the admitted receipt and run epoch separately.
 func permits_entry(authority: RunAuthority, party: RunParty, intent: RunIntent) -> bool:
 	return (_authority != null and authority == _authority and party == _party and intent != null
