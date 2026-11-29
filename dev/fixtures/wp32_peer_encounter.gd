@@ -25,11 +25,13 @@ var _store := ProfileStore.new()
 var _trace: FileAccess
 var _profile_id: String
 var _preset: String
-const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07", "hammer": &"W05"}
+const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07", "hammer": &"W05", "daggers": &"W06"}
 
 var _weapon_probe := ""
 var _captured_weapon: bool
 var _captured_hammer_front: bool
+var _first_dagger_impact: int
+var _captured_other_hand: bool
 var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
@@ -43,6 +45,8 @@ var _passed := false
 var _failure: String
 var _last_view_tick := -1
 var _last_move_ack: int
+var _unissued_motion: PlayerCommand
+var _resync_requested := false
 var _sent_views: int
 var _manuals: Dictionary[StringName, int] = {}
 var _finishing := false
@@ -140,9 +144,28 @@ func _assemble() -> bool:
 		witness.displacement_resistance = 0.5
 		if not _encounter.place_enemy(&"hammer-rim", witness, RealmSweep.Point.new(at.x + 112, at.y)):
 			return false
+	if _weapon_probe == "daggers":
+		var wielder := HOST if _preset == "bow" else GUEST
+		if not _place_dagger_witness(builds[wielder].start, rules):
+			return false
 	_screen.stage.prepare_floor(CELLS, StarterEncounterView.section_edges(CELLS, _floor.geometry()), PASSAGE, GOAL)
 	_screen.present(_encounter.view_for(HOST))
 	return true
+
+
+func _place_dagger_witness(at: RealmSweep.Point, rules: WorldEnemy.Rules) -> bool:
+	var witness := rules.copy()
+	witness.foes.clear()
+	witness.stride = 0.0
+	witness.radius = 5.0
+	witness.hp = Quantity.from_count(180)
+	witness.displacement_resistance = 1.0
+	var screen := RealmOutline.Edge.new()
+	screen.first = RealmSweep.Point.new(at.x + 22, at.y - 13)
+	screen.last = RealmSweep.Point.new(at.x + 22, at.y - 9)
+	return (_floor.geometry().add_segment(&"dagger-screen", 0, screen, WorldExploration.SEALED_BLOCKER, true)
+		and _encounter.place_enemy(&"dagger-front", witness, RealmSweep.Point.new(at.x + 48, at.y))
+		and _encounter.place_enemy(&"dagger-rear", witness, RealmSweep.Point.new(at.x + 60, at.y)))
 
 
 static func _build(catalog: DefinitionCatalog, seat: StringName, preset: String,
@@ -223,9 +246,17 @@ func _admit(command: NativeSessionHost.Command) -> bool:
 		Kinds.MOVEMENT:
 			var result := _bridge.submit(_encounter, command)
 			_started = _started or result == RunAuthority.Admission.QUEUED
+			if result == RunAuthority.Admission.WRONG_REALM:
+				var motion := MovementFrame.read(wire.body)
+				# Resync can arrive before sequenced motion from the retired baseline.
+				return motion != null and motion.epoch == EPOCH and motion.baseline < _baseline
 			return result in [RunAuthority.Admission.QUEUED, RunAuthority.Admission.DUPLICATE, RunAuthority.Admission.STALE_SEQUENCE]
 		Kinds.INTERACTION:
-			return _bridge.submit_interaction(command) == RunAuthority.Admission.QUEUED
+			var result := _bridge.submit_interaction(command)
+			if result == RunAuthority.Admission.UNSUPPORTED_ACTION:
+				var click := RealmInteractionFrame.read(wire.body)
+				return click != null and click.epoch == EPOCH and click.baseline < _baseline
+			return result == RunAuthority.Admission.QUEUED
 		Kinds.RESYNC:
 			if wire.body.size() != 16 or wire.body.decode_s64(0) != EPOCH:
 				return false
@@ -288,20 +319,27 @@ func _host_step() -> void:
 func _guest_step() -> void:
 	for command: PlayerCommand in _screen.commands(_last_view_tick):
 		if MovementFrame.is_voluntary(command):
-			if _movement.issue(command).is_empty():
-				_fail("guest voluntary prediction")
-				return
+			_unissued_motion = command
 		elif command.action in PlayerCommand.RELIABLE_ACTIONS:
+			if _movement.needs_baseline():
+				continue
 			var packet := _movement.interaction_packet(command)
 			if not _send_guest(packet, RELIABLE):
 				_fail("guest bound click")
 				return
+	if _movement.needs_baseline():
+		if not _request_resync():
+			_fail("guest baseline request")
+		return
+	if _unissued_motion != null and not _movement.issue(_unissued_motion).is_empty():
+		_unissued_motion = null
 	var repeat := _movement.latest_packet()
 	if not repeat.is_empty() and not _send_guest(repeat, SEQUENCED):
 		_fail("guest motion send")
 		return
 	if not _movement.advance() and _movement.needs_baseline():
-		_request_resync()
+		if not _request_resync():
+			_fail("guest baseline request")
 		return
 	var pose := _movement.draw_position(0.50)
 	var view := _replica.encounter_view(GUEST, _last_view_tick - 2, pose)
@@ -361,6 +399,7 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 				return true
 			if accepted != GuestMovement.Acceptance.APPLIED or not _replica.install_scope(reset.realm, reset.state):
 				return false
+			_resync_requested = false
 			var edges: Array[RealmOutline.Edge] = []
 			for disclosed: GuestMovement.Blocker in reset.blockers:
 				var edge := RealmOutline.Edge.new()
@@ -411,6 +450,17 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 
 
 func _capture_weapon(view: StarterEncounter.View) -> void:
+	if _weapon_probe == "daggers":
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id != &"W06":
+				continue
+			if _first_dagger_impact == 0:
+				_first_dagger_impact = cue.impact
+				_screen.capture("daggers.png")
+			elif not _captured_other_hand and cue.impact > _first_dagger_impact:
+				_captured_other_hand = true
+				_screen.capture("daggers-other-hand.png")
+		return
 	if _weapon_probe == "hammer" and not _captured_hammer_front:
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == StarterWeapon.HAMMER_FRONT and cue.reach >= 30.0:
@@ -436,8 +486,11 @@ func _end_guest(passed: bool) -> void:
 
 
 func _request_resync() -> bool:
+	if _resync_requested:
+		return true
 	var request := _movement.resync_request()
-	return not request.is_empty() and _send_guest(request, RELIABLE)
+	_resync_requested = not request.is_empty() and _send_guest(request, RELIABLE)
+	return _resync_requested
 
 
 func _send_guest(payload: PackedByteArray, lane: NativeSessionFrame.Kind) -> bool:
@@ -503,6 +556,7 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 	var whip: Array[Array] = []
 	var blades: Array[Array] = []
 	var hammer: Array[Array] = []
+	var daggers: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		cues.append(cue.id)
 		if _weapon_probe == "focus" and cue.id == &"W09":
@@ -515,6 +569,8 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 			blades.append([_xy(cue.position), _xy(cue.heading), cue.radius, cue.impact, cue.ends])
 		if _weapon_probe == "hammer" and cue.id in [&"W05", StarterWeapon.HAMMER_FRONT]:
 			hammer.append([cue.id, _xy(cue.position), cue.reach, cue.impact, cue.ends])
+		if _weapon_probe == "daggers" and cue.id == &"W06":
+			daggers.append([_xy(cue.position), _xy(cue.heading), cue.reach, cue.radius, cue.impact, cue.ends])
 	var result := {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
 		"barrier": QuantityCodec.encode(view.barrier).hex_encode(), "actors": actors, "warnings": warnings,
 		"cues": cues, "manual_ready": view.manual_ready, "cleared": view.cleared,
@@ -527,4 +583,6 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 		result["chakram"] = blades
 	if _weapon_probe == "hammer":
 		result["hammer"] = hammer
+	if _weapon_probe == "daggers":
+		result["daggers"] = daggers
 	return result

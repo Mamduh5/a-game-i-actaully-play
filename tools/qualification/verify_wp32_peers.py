@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from math import dist
+from math import dist, hypot
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,7 +18,7 @@ FAMILIES = {"sword": "W01", "bow": "W02"}
 MANUALS = {"sword": "H01.siphon_pulse", "bow": "H03.harmonic_burst"}
 OBSERVABLE = {"player", "radius", "enemies", "warnings", "manual_ready", "goal", "passage"}
 POSITION_TOLERANCE = 1e-9
-PROJECTED_FIELDS = {"player", "actors", "warnings", "focus", "whip", "chakram", "hammer", "cues"}
+PROJECTED_FIELDS = {"player", "actors", "warnings", "focus", "whip", "chakram", "hammer", "daggers", "cues"}
 WEAPON_LAST_TICK = 300
 CHAKRAM_SPEED = 10
 CHAKRAM_RADIUS = 6
@@ -72,13 +72,14 @@ def same_projection(source, received):
         if (warning[:2] != guest_warning[:2] or warning[3] != guest_warning[3]
                 or not same_point(warning[2], guest_warning[2])):
             return False
-    focus, guest_focus = source.get("focus", []), received.get("focus", [])
-    if len(focus) != len(guest_focus):
-        return False
-    for original, decoded in zip(focus, guest_focus):
-        if (original[4:] != decoded[4:] or not same_point(original[2:4], decoded[2:4])
-                or not same_point(original[0], decoded[0]) or not same_point(original[1], decoded[1])):
+    for field in ("focus", "daggers"):
+        authored, guest_cues = source.get(field, []), received.get(field, [])
+        if len(authored) != len(guest_cues):
             return False
+        for original, decoded in zip(authored, guest_cues):
+            if (original[4:] != decoded[4:] or not same_point(original[2:4], decoded[2:4])
+                    or not same_point(original[0], decoded[0]) or not same_point(original[1], decoded[1])):
+                return False
     whip, guest_whip = source.get("whip", []), received.get("whip", [])
     if len(whip) != len(guest_whip):
         return False
@@ -100,7 +101,8 @@ def same_projection(source, received):
     return True
 
 
-def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False):
+def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False,
+            daggers_pair=False):
     host = rows(evidence / "host" / "peer.jsonl")
     guest = rows(evidence / "guest" / "peer.jsonl")
     sent = {row["hash"]: row["sent"] for row in host if "sent" in row}
@@ -133,11 +135,14 @@ def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chak
         images.append("chakram.png")
     if hammer_pair:
         images.extend(("hammer.png", "hammer-front.png"))
+    if daggers_pair:
+        images.extend(("daggers.png", "daggers-other-hand.png"))
     captures = all((evidence / seat / image).is_file()
                    for seat in ("host", "guest") for image in images)
     presets = {"host": host_facts["preset"], "guest": guest_facts["preset"]}
     probe = next((weapon for enabled, weapon in ((focus_pair, "W09"), (whip_pair, "W08"),
-                                                   (chakram_pair, "W07"), (hammer_pair, "W05")) if enabled), None)
+                                                   (chakram_pair, "W07"), (hammer_pair, "W05"),
+                                                   (daggers_pair, "W06")) if enabled), None)
     paired_weapon = probe or FAMILIES["bow"]
     weapons = FAMILIES | {"bow": paired_weapon}
     mechanic_coverage = all(weapons[presets[seat]] in damage[seat] and "move_axes" in inputs[seat] for seat in damage)
@@ -149,9 +154,14 @@ def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chak
         replays[-1]["tick"] == guest_facts["closed_tick"] == host_facts["closed_tick"])
     if ended_together:
         ended_together = replays[-1]["tick"] == WEAPON_LAST_TICK if probe else replays[-1]["cleared"]
+    if daggers_pair:
+        poses = [row["seat_poses"] for row in ticks.values()]
+        motion = bool(poses) and all(any(dist(pose[seat], poses[0][seat]) > 0.25 for pose in poses) for seat in (0, 1))
+        scenario = motion and guest_facts["last_move_ack"] > 0
+    else:
+        scenario = guest_facts["last_move_ack"] >= 8 and bool(avoided) and displacements > 0
     passed = (matched == len(accepted) and captures and visible_only and ended_together and len(ticks) >= 240
-              and len(accepted) >= 75 and guest_facts["last_move_ack"] >= 8
-              and mechanic_coverage and bool(avoided) and displacements > 0)
+              and len(accepted) >= 75 and mechanic_coverage and scenario)
     result = {"passed": passed, "projected_matches": matched, "visible_only": visible_only,
             "source_ticks": len(ticks), "captures": captures, "ended_together": ended_together,
             "families": {seat: sorted(families) for seat, families in damage.items()}, "inputs": inputs,
@@ -191,6 +201,10 @@ def measure(evidence, host_facts, guest_facts, focus_pair, whip_pair=False, chak
         owner = "guest" if presets["guest"] == "bow" else "host"
         result.update(measure_hammer(ticks, replays, owner))
         result["passed"] = result["passed"] and result["hammer_passed"]
+    if daggers_pair:
+        owner = "guest" if presets["guest"] == "bow" else "host"
+        result.update(measure_daggers(ticks, replays, owner))
+        result["passed"] = result["passed"] and result["daggers_passed"]
     return result
 
 
@@ -328,7 +342,65 @@ def measure_hammer(ticks, observations, owner):
             "hammer_rim_tick": rim["at"] if rim else None, "hammer_wielder": owner}
 
 
-def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False):
+def measure_daggers(ticks, observations, owner):
+    activations = sorted(tick for tick, row in ticks.items() for event in row["outcomes"]
+                         if event.get("weapon") == "W06" and event.get("seat") == owner)
+    expected_offsets = {tick: -5.0 if index % 2 == 0 else 5.0 for index, tick in enumerate(activations)}
+    valid_cadence = all(right - left >= 24 for left, right in zip(activations, activations[1:]))
+    hits = {tick: [event["target"] for event in row["outcomes"] if event.get("damage")
+                   and event.get("family") == "W06" and event.get("owner") == owner]
+            for tick, row in ticks.items()}
+    staged_hits = sum(len(targets) for tick, targets in hits.items()
+                      if targets and (tick not in expected_offsets or len(targets) > 1))
+    cues = {}
+    invalid = 0
+    owner_index = 1 if owner == "guest" else 0
+    for view in observations:
+        if len(view["daggers"]) > 1:
+            invalid += 1
+        for cue in view["daggers"]:
+            start, heading, reach, radius, impact, ends = cue
+            if (impact not in expected_offsets or not impact <= view["tick"] < ends or ends != impact + 9
+                    or not 12.0 <= reach <= 50.0 or radius != 6.0
+                    or abs(hypot(*heading) - 1.0) > POSITION_TOLERANCE):
+                invalid += 1
+                continue
+            owner_x, owner_y = ticks[impact]["seat_poses"][owner_index]
+            dx, dy = start[0] - owner_x, start[1] - owner_y
+            side = heading[0] * dy - heading[1] * dx
+            along = heading[0] * dx + heading[1] * dy
+            if (abs(side - expected_offsets[impact]) > POSITION_TOLERANCE
+                    or abs(along) > POSITION_TOLERANCE):
+                invalid += 1
+            previous = cues.setdefault(impact, cue)
+            if previous[2:] != cue[2:] or not same_point(previous[0], start) or not same_point(previous[1], heading):
+                invalid += 1
+    opening = activations[:2]
+    opening_miss = bool(opening) and opening[0] in cues and cues[opening[0]][2] < 50.0 and not hits[opening[0]]
+    next_hand_hit = (len(opening) == 2 and opening[1] in cues and cues[opening[1]][2] == 50.0
+                     and hits[opening[1]] == ["dagger-front"])
+    both_in_path = (next_hand_hit and any(
+        any(cue[4] == opening[1] for cue in view["daggers"])
+        and all(witness in view["actors"] and dagger_reaches(cues[opening[1]], view["actors"][witness][0])
+                for witness in ("dagger-front", "dagger-rear")) for view in observations))
+    return {"daggers_passed": (len(cues) >= 4 and valid_cadence and invalid == staged_hits == 0
+                               and opening_miss and both_in_path),
+            "dagger_wielder": owner, "dagger_commits": len(activations), "dagger_views": len(cues),
+            "dagger_opening_ticks": opening, "dagger_opening_clipped_miss": opening_miss,
+            "dagger_next_hand_hit": next_hand_hit, "dagger_both_in_path": both_in_path,
+            "invalid_dagger_cues": invalid,
+            "unbacked_or_multi_target_dagger_hits": staged_hits}
+
+
+def dagger_reaches(cue, center):
+    start, heading, reach, radius, _, _ = cue
+    x, y = center[0] - start[0], center[1] - start[1]
+    along = min(reach - radius, max(radius, heading[0] * x + heading[1] * y))
+    return hypot(x - heading[0] * along, y - heading[1] * along) <= radius + 5.0
+
+
+def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_pair=False, hammer_pair=False,
+           daggers_pair=False):
     for seat in ("host", "guest"):
         keygen(exe, scratch / seat, evidence, seat)
         (evidence / seat).mkdir()
@@ -347,7 +419,7 @@ def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_
     def options(seat):
         return json.dumps({"python": sys.executable, "policy": str(policy), "output": str(evidence / seat),
                            "focus_pair": focus_pair, "whip_pair": whip_pair, "chakram_pair": chakram_pair,
-                           "hammer_pair": hammer_pair})
+                           "hammer_pair": hammer_pair, "daggers_pair": daggers_pair})
 
     server = rendered(exe, host_log, host_env, "host", port, host / "host.crt", host / "host.key",
                       host / "guest.pub", offered, ready, "paired", options("host"))
@@ -363,7 +435,7 @@ def verify(exe, evidence, scratch, preset, focus_pair, whip_pair=False, chakram_
             stop(child)
     host_facts, guest_facts = map(facts, (host_log, guest_log))
     host_session, guest_session = map(receipt, (host_log, guest_log))
-    result = measure(evidence, host_facts, guest_facts, focus_pair, whip_pair, chakram_pair, hammer_pair)
+    result = measure(evidence, host_facts, guest_facts, focus_pair, whip_pair, chakram_pair, hammer_pair, daggers_pair)
     passed = (exits == [0, 0] and result["passed"] and host_facts["passed"] and guest_facts["passed"]
               and host_facts["profile"] != guest_facts["profile"] and host_session["admitted"] == 1
               and host_session["departures"] == 1 and host_session["lost"] == host_session["rejected"] == 0
@@ -383,6 +455,7 @@ def main():
     loadout.add_argument("--chain-whip", action="store_true", help="Equip Chain Whip in place of the Bow.")
     loadout.add_argument("--chakram", action="store_true", help="Equip Chakram in place of the Bow.")
     loadout.add_argument("--warhammer", action="store_true", help="Equip Warhammer in place of the Bow.")
+    loadout.add_argument("--twin-daggers", action="store_true", help="Equip Twin Daggers in place of the Bow.")
     options = parser.parse_args()
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -392,7 +465,8 @@ def main():
         output.mkdir()
         with tempfile.TemporaryDirectory(prefix="agip-wp32-peers-") as directory:
             receipts[preset] = verify(options.exe.resolve(strict=True), output, Path(directory), preset,
-                                      options.arcane_focus, options.chain_whip, options.chakram, options.warhammer)
+                                      options.arcane_focus, options.chain_whip, options.chakram, options.warhammer,
+                                      options.twin_daggers)
     passed = all(arm["passed"] for arm in receipts.values())
     body = json.dumps({"passed": passed, "arms": receipts}, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
