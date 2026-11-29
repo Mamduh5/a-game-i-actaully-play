@@ -380,6 +380,8 @@ All **14** handed-off R11 checkpoints through `dev` `e794e36` and `work/c24-r11-
 
 While R12 review is pending, continue **C24 motion scheduling** on its approved integration, **WP23 cooperative entry and grant scheduling** on the approved admission and pairing scopes, `C04` H06 Summoner, `C05` Alchemist and Architect, `C08` P01/P05/P10, `C09` P11, `WP21` discovery producers, and `WP25` playable composition. Coordinate `NF-04` authored-world and dense host qualification with the independent reviewer before shared-machine runtime work. `WP27` and `C27` await `WP18` qualification. `WP24` and `WP26` await `WP23`. `WP26`, `WP29`, `WP33` and `C43` await `WP21`. `C25` and `C26` await `C24`, and `WP28` awaits `WP24`, `WP25` and `WP27`.
 
+The shared-runtime writer queue starts with [WP21 Relentless Rhythm](records/WP21-relentless-rhythm.md#writer-verification-queue), followed by [C04 Shared Essence](records/C04-shared-essence.md#writer-verification-queue), [C24 contact ordering](records/C24-contact-order.md#writer-verification-queue) and the [WP18 interrupted rescue](records/WP18-interrupted-rescue.md#writer-verification-queue). The exact W06 import yielded when R12 native testing resumed. Recheck the review dispositions and use fresh archives and isolated profiles for the writer runs.
+
 ### Additional independent review assignments
 
 Antigravity/Gemini reviews these checkpoints on their exact ranges while the existing R12 queue remains pending.
