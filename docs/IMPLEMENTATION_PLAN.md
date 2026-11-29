@@ -419,6 +419,7 @@ C05 Architect, C08 Battle Tempo and WP23 cooperative entry remain eligible on re
 |---|---|---|
 | C09 Collision Burst ranks one through five | `887eac7ddf037b03d598819e55f131dae22c2058` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-collision-burst.md#independent-review-handoff) |
 | C09 Recovery Surge | `cf5cafd84569e5be88ab1e420b58aa665ac88426` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-recovery-surge.md#independent-review-handoff) |
+| GUT script discovery qualification | `24053b6415249ac05e56a26bd8cf436ec42a8f1c` | **REVIEW REQUIRED.** Antigravity/Gemini. [Reproduction and acceptance](records/WP01-gut-script-load.md) |
 
 The [combat composition record](records/R14-combat-composition.md) identifies the isolated writer builds, the R13 Expanding Wrath conflict, and the one-owner native loadout that exercises both powers. Review each exact source above. After disposition, carry the approved snapshot fields and revival resets through integration and repeat the paired loadout against the resulting source.
 

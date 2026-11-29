@@ -1,0 +1,19 @@
+# GUT script discovery failure
+
+**REVIEW REQUIRED.** Codex wrote the verification wrapper change at `fcae6776d5a70b318e517e6e014759a42fda48ef..24053b6415249ac05e56a26bd8cf436ec42a8f1c` on `dev`. Antigravity/Gemini reviews this correction to the existing WP01 tool. The approved WP01 foundation and downstream package dispositions stand.
+
+## Reproduction and acceptance
+
+Use the pinned Godot 4.7 console binary, isolated profiles and `GODOT_MCP_RUNTIME=off`. Cold-import an archive of `6be7f1fd8bb90736a346e90a03e82ff942905029` from `work/c08-battle-tempo`. Its intentionally retained historical test script refers to an unavailable constant. Run the base and candidate copies of `tools/run_gut.ps1` against that imported project, supplying `-Project` and a fresh `-JUnit`. Repeat the corrected wrapper with and without `-Log`. Use `-Probe` for the existing intentional assertion failure.
+
+| Case | Observed verdict |
+|---|---|
+| Original wrapper with broken test script | Godot reported the parse error. GUT skipped the script, ran 486 other tests and reported zero failures. Wrapper exited 0. |
+| Corrected wrapper, log file | Same engine diagnostic and 486 tests. Wrapper exited 5. |
+| Corrected wrapper, console output | Same diagnostic and exit 5. |
+| Existing deliberate failure probe | GUT exited 1, JUnit recorded one failing test and the wrapper returned probe success. |
+| Corrected script archive `e900cf31e853ee876929b4fd6c8b112343afe9a0` | All 490 tests ran, including four Battle Tempo tests. Wrapper exited 0. |
+
+The matcher checks Godot script load and compilation diagnostics. Expected SQLite fault-injection output remains compatible with the full suite. The regular suite also returns failure if JUnit records failures despite a successful underlying process exit. Challenge both output paths and a clean suite. Native Player exports contain neither wrapper.
+
+Seven log and JUnit files are covered by `.qa-evidence/WP01/gut-load-6be7f1f/evidence.sha256`, SHA-256 `dc651a92882fd7addecca3aec04528983d9f75f51d513efe2b1d4e3b7de300ea`. The original false success is in `.qa-evidence/C08/tempo-6be7f1f-r14/gut-command.log` and `gut.log`. Positive-run evidence is under `.qa-evidence/C08/tempo-e900cf3-r14/`.
