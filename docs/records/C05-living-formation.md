@@ -1,3 +1,19 @@
 # C05 Architect Living Formation
 
-**IN PROGRESS.** Codex owns the H09 manual formation, world placement and encounter presentation on `work/c05-living-formation` from the reviewed R12 base `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The scope includes three distinct destructible solids, atomic placement and replacement, route and occupancy checks, expiration and native recipient presentation. Structural Resonance, hostile damage producers, Foundry discovery and independent peers remain open. Preserve pending H06/H08 roster edits on their exact candidates. [The Architect](../GDS.md#catalog-h09) ? [C05](../IMPLEMENTATION_PLAN.md#c05)
+**REVIEW REQUIRED.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) ? [C05](../IMPLEMENTATION_PLAN.md#c05)
+
+## Independent review handoff
+
+Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..2965728439c22119dacc4ca2d1d0009262d3e6b6`. Inspect the candidate GDS entry for the OWNER-T04 placement dimensions, range, durability, cooldown and lifetime. The H09 seat activates Living Formation through normal manual input. The floor owns three destructible colliders and their expiry. Validate all three on draft geometry, preserve protected routes, and commit once. A rejected cast must preserve geometry, durability and readiness. Check that a second seat cannot replace the first seat's formation, that a rejected replacement preserves the original expiry, and that a broken member remains absent after reopening the floor.
+
+Cold-import an archive of the candidate with Godot 4.7 and run the full GUT suite. Writer result **488/488 tests and 21,359 assertions**. The two formation tests cover passage between members, a blocked sweep into a member, independent damage and destruction, checkpoint restore and expiry, invalid markers, a route-sealing placement, rejected payment and a reserved rescue approach. The route-sealing center (150,128) on seed 3207 has clear sight but fails placement. The legal center (190,133) on the same floor preserves the route.
+
+The 283-file Windows Player passed the pack audit and booted. Export Windows Dev with `res://dev/fixtures/c05_formation_probe.tscn`. Run `--fixed-fps 60 -- <arm> <capture-directory>` with fresh profiles in both headless and rendered modes. All six pairs produced matching receipts.
+
+| Arm | Observed result |
+|---|---|
+| `formation` | Three physical members at tick 1. The recipient saw two unobstructed discs at tick 8. Readiness returned at tick 120. All members expired at tick 181. |
+| `occupied`, `occluded`, `far`, `rescue` | Input closed at tick 1. Placement was rejected and the recipient saw zero structures. |
+| `recast` | Tick 2 cooldown and tick 121 occupied placement preserved the three originals. Tick 122 replaced them at (85,76). All three replacement discs reached the recipient. Three members survived tick 301 and expired at tick 302. |
+
+The 57-file manifest in `.qa-evidence/C05/formation-2965728-r14/evidence.sha256` has SHA-256 `23d3de81427c8d42265448d074a9fb6a7a61e7e693680e8fca221c3c97f759b0`. The rendered formation capture has SHA-256 `feeadb40be4f8b06d9924e15de91734ee8e0f0f3a3ae2478c570cb0bf0accf69`. The fixture uses prepared H09 and one native process with a serialized recipient view. Structural Resonance, hostile damage producers, Foundry discovery, multi-owner peer evidence and ordinary acquisition remain open. During later integration preserve the pending H06/H08 roster entries and replay each candidate's native controls.
