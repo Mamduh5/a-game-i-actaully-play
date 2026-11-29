@@ -20,6 +20,63 @@ def passage_facts(path, marker="WP25_NATIVE "):
     raise RuntimeError(f"Missing {marker.strip()} receipt in {path.name}")
 
 
+# Entry and the three walked module centers of the native seed-2507 fixture.
+RETURN_ROUTE = {
+    "silent_garden": [(128, 384), (128, 128), (384, 128), (640, 128)],
+    "inverted_archive": [(128, 384), (128, 128), (384, 128), (640, 128)],
+    "hall_of_echoes": [(384, 384), (128, 384), (128, 128), (384, 128)],
+    "fractured_beyond": [(128, 128), (384, 128), (640, 128), (640, 384)],
+}
+
+
+def valid_walk_return(evidence, host, guest, realm, rendered):
+    """Cross-check both observed roles against the archived authoritative return."""
+    try:
+        raw = (evidence / "host-scope" / "return.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != host["world_digest"]:
+            return False
+        saved = json.loads(raw)
+        if saved["return"] != {key: value for key, value in host.items() if key != "world_digest"}:
+            return False
+        for key in ("exit_tick", "final_ack", "final_tick", "reentry_tick", "reentry_hp", "legs"):
+            if host[key] != guest[key]:
+                return False
+        end = host["exit_tick"]
+        legs = host["legs"]
+        if type(end) is not int or end < 760 or not isinstance(legs, list) or len(legs) != 3:
+            return False
+        previous_tick = 2
+        for sequence, (leg, goal) in enumerate(zip(legs, RETURN_ROUTE[realm][1:]), start=3):
+            if not isinstance(leg, list) or len(leg) != 4:
+                return False
+            tick, ack, x, y = leg
+            if type(tick) is not int or not previous_tick < tick < end or ack != sequence or (x, y) != goal:
+                return False
+            previous_tick = tick
+        # The return interaction closes on the next simulation tick after the final movement.
+        if end != previous_tick + 1 or host["final_ack"] != 5 or host["final_tick"] != end + 60:
+            return False
+        spawned = end + 30
+        later = f"spawn/10:after_exit/{spawned}"
+        hp = {"spawn/7:arrival/1": 20, later: 14}
+        world = saved["state"]
+        actors = world["actors"]
+        if (host["spawned_while_empty"] != spawned or host["reentry_tick"] != end + 61
+                or world["tick"] != host["reentry_tick"] or world["opportunities"]["after_exit"] != spawned + 60
+                or host["reentry_hp"] != hp or actors["host"][0] != "overworld" or actors["guest"][0] != realm
+                or actors["guest"][4:7] != [*RETURN_ROUTE[realm][0], "entry"]):
+            return False
+        for actor, amount in hp.items():
+            if actors[actor][:4] != [realm, 1, str(amount), 0]:
+                return False
+        return (host["stale_exit_refused"] is True and host["resident_retained"] is True
+                and host["later_resident"] is True and guest["returned"] is True
+                and guest["exit_cell_retained"] is True
+                and (not rendered or (evidence / "guest-scope" / "overworld-return.png").is_file()))
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return False
+
+
 def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
@@ -90,20 +147,7 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
     if walk_return:
         host_return, guest_return = (passage_facts(path, "WP18_EXIT ") for path in (host_log, guest_log))
         result["return"] = {"host": host_return, "guest": guest_return}
-        end = host_return.get("exit_tick", 0)
-        trace = evidence / "host-scope" / "return.json"
-        result["passed"] = (result["passed"] and guest_return.get("returned", False)
-                            and end >= 760 and guest_return["exit_tick"] == end
-                            and len(host_return["legs"]) == 3 and host_return["legs"] == guest_return["legs"]
-                            and host_return["final_ack"] == guest_return["final_ack"] == 5
-                            and host_return["final_tick"] == guest_return["final_tick"] == end + 60
-                            and host_return["spawned_while_empty"] == end + 30
-                            and host_return["reentry_tick"] == guest_return["reentry_tick"] == end + 61
-                            and host_return["reentry_hp"] == guest_return["reentry_hp"]
-                            and host_return["stale_exit_refused"] and guest_return["exit_cell_retained"]
-                            and host_return["resident_retained"] and host_return["later_resident"]
-                            and hashlib.sha256(trace.read_bytes()).hexdigest() == host_return["world_digest"]
-                            and (not rendered or (evidence / "guest-scope" / "overworld-return.png").is_file()))
+        result["passed"] = result["passed"] and valid_walk_return(evidence, host_return, guest_return, realm, rendered)
     if rescue:
         host_rescue, guest_rescue = (passage_facts(path, "WP18_RESCUE ") for path in (host_log, guest_log))
         result["rescue"] = {"host": host_rescue, "guest": guest_rescue}
@@ -126,16 +170,29 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("exe", type=Path)
+    parser.add_argument("exe", type=Path, nargs="?", help="Exported Windows Dev executable for a new run")
     parser.add_argument("evidence", type=Path)
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--gateway", action="store_true")
     target.add_argument("--world", action="store_true")
     target.add_argument("--walk-return", action="store_true")
     target.add_argument("--rescue", action="store_true")
+    target.add_argument("--replay-return", action="store_true", help="Check the saved walk-return logs and trace in evidence")
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond", "hall_of_echoes", "inverted_archive"), default="silent_garden")
     options = parser.parse_args()
+    if options.replay_return:
+        if options.exe is not None:
+            parser.error("--replay-return takes only the evidence directory")
+        try:
+            host, guest = (passage_facts(options.evidence / f"{role}.log", "WP18_EXIT ") for role in ("host", "guest"))
+            passed = valid_walk_return(options.evidence, host, guest, options.realm, options.rendered)
+        except (OSError, ValueError, RuntimeError):
+            passed = False
+        print(json.dumps({"scope": "walk_return_trace", "realm": options.realm, "passed": passed}))
+        return 0 if passed else 1
+    if options.exe is None:
+        parser.error("a new run requires the executable and evidence directory")
     if options.rendered and not (options.world or options.walk_return or options.rescue):
         parser.error("--rendered requires --world, --walk-return or --rescue")
     if options.realm != "silent_garden" and not options.walk_return:
