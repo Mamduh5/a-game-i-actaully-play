@@ -86,6 +86,7 @@ class Hit:
 	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
+	var bloom_at: RealmSweep.Point
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -158,6 +159,7 @@ class Commitment:
 class Impact:
 	var lance: Commitment
 	var tether: Commitment
+	var bloom_step := -1
 	var flashfire: Commitment
 	var pre_parent_burn: bool
 	var contact_position: RealmSweep.Point
@@ -216,6 +218,7 @@ class BarrierCredit:
 class ReactionClaim:
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
+	var bloom_step := -1
 	var rule: CombatFollowUp
 	var posting: Posting
 	var actor: CombatantState
@@ -228,6 +231,7 @@ class Group:
 	var vital_exchange: Dictionary[StringName, CombatAction.DamageRecovery] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
+	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -342,6 +346,7 @@ var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -408,6 +413,19 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 			or _fracture_queues.has(source.owner)):
 		return false
 	_fracture_queues[source.owner] = rewards
+	return true
+
+
+func bind_death_bloom(actor: StringName, rewards: RunRewardQueue, hostiles: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or hostiles <= 0 or _death_bloom_rules.has(source.owner)):
+		return false
+	var rule := CombatDeathBloom.create(actor, rewards, hostiles)
+	if rule == null:
+		return false
+	_death_bloom_rules[source.owner] = rule
 	return true
 
 
@@ -1155,6 +1173,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
+	for owner: StringName in _death_bloom_rules:
+		var rule := _death_bloom_rules[owner]
+		var actor: CombatantState = _actors.get(rule.actor)
+		if actor != null:
+			_group.death_bloom_ranks[owner] = rule.sample_rank(actor.is_alive())
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -1825,6 +1848,8 @@ func _publish_group() -> WaveResult:
 	for realm: StringName in group.geometry:
 		_geometry[realm].adopt(group.geometry[realm])
 	_actors = group.actors
+	for owner: StringName in group.death_bloom_ranks:
+		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner])
 	_bleeds = group.bleeds
 	_burns = group.burns
 	_wakes = group.wakes
@@ -2195,6 +2220,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 				return attacker_failure
 		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
 			return &"reprisal"
+		if posting.hit.eliminated and not _queue_death_bloom(group, claims, posting, target):
+			return &"death_bloom_geometry"
 		var failure := _gather_claims(group, claims, target, source, posting, true)
 		if not failure.is_empty():
 			return failure
@@ -2303,9 +2330,50 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	return true
 
 
+func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Posting, victim: CombatantState) -> bool:
+	var hit := posting.hit
+	if not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or victim.provenance != CombatOrigin.Provenance.SPAWN:
+		return true
+	var rank: int = group.death_bloom_ranks.get(hit.origin.owner, 0)
+	if rank <= 0:
+		return true
+	var rule := _death_bloom_rules[hit.origin.owner]
+	var realm := victim.realm
+	var floor: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+	if floor == null or _geometry[realm].revision != group.revisions[realm]:
+		return false
+	if (floor.circle_category(victim.id, 0) & rule.hostiles) == 0:
+		return true
+	var center := floor.circle_center(victim.id, 0)
+	var area := floor.certify_circle_snapshot(realm, center, CombatDeathBloom.RADIUS, rule.hostiles, victim.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var step := mini(posting.impact.bloom_step + 1, CombatDeathBloom.MAX_CASCADE_STEP)
+	var damage := rule.damage_at(rank, step)
+	if damage == null:
+		return false
+	var source := group.actors[rule.actor]
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or not target.is_alive() or target.realm != realm
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(realm, center, at, 0.0, _blocker_masks[realm], victim.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			var claim := _queue_damage_reaction(claims, posting, source, target, CombatDeathBloom.ID, damage, contact.shape)
+			claim.bloom_step = step
+			reached[target.id] = true
+	hit.bloom_at = center
+	return true
+
+
 static func _queue_damage_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
 		target: CombatantState, id: StringName, damage: Quantity, shape: int = -1,
-		kind: CombatAction.Damage = CombatAction.Damage.MAGICAL) -> void:
+		kind: CombatAction.Damage = CombatAction.Damage.MAGICAL) -> ReactionClaim:
 	var rule := CombatFollowUp.new()
 	rule.id = id
 	rule.family = rule.id
@@ -2319,6 +2387,7 @@ static func _queue_damage_reaction(claims: Array[ReactionClaim], posting: Postin
 	claim.target = target
 	claim.shape = posting.hit.shape if shape < 0 else shape
 	claims.append(claim)
+	return claim
 
 
 static func _flashfire_winners(group: Group, postings: Array[Posting]) -> Dictionary[Commitment, Posting]:
@@ -2548,8 +2617,11 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 			return &"reaction_payment"
 		_edit_actor(group, claim.actor.id).resources[rule.resource] = remainder
 	var action := CombatAction.new()
-	action.source = claim.actor.id
-	action.source_life = claim.actor.life
+	# An explosion credits the commitment that caused the defeat. Its
+	# bound seat may be dead, revived or currently in a different realm.
+	var carries_bloom := claim.bloom_step >= 0
+	action.source = receipt.source if carries_bloom else claim.actor.id
+	action.source_life = receipt.source_life if carries_bloom else claim.actor.life
 	action.family = rule.family
 	if rule.id == &"R02.lightning":
 		action.rupture_per_stack = cause.action.rupture_per_stack
@@ -2567,6 +2639,7 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	action.damage_recovery = rule.damage_recovery
 	action.consume_status = rule.consume_status
 	var child := Impact.new()
+	child.bloom_step = claim.bloom_step
 	if rule.id == StarterCombatRules.GLACIAL_IMPACT:
 		child.contact_position = receipt.displacement.finish
 	if rule.id == &"R02.lightning":

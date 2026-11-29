@@ -991,6 +991,8 @@ Owners track stacks independently; combined defense reduction has a shared limit
 
 Visual particle overlap is not enough for Bloom Convergence. Original explosions retain damage; eligible convergence kills can continue the cascade. Multi-explosion pair accounting and overlap timing remain authored details. No universal maximum chain length is imposed.
 
+**C09 provisional base Death Bloom under OWNER-T04.** On a qualifying creature defeat, start a magical burst centered on its primary body within a radius of 40 units. Solid cover stops the burst along each blocked path. Rank one starts at 12 base damage and rank two at 16. Each successive explosion down a kill branch adds 25% of the starting damage, up to a 75% bonus. Later qualifying defeats on the branch can still trigger another explosion. The immediate descendants settle before the combat group closes. A living owner's rank is sampled at group opening. An original eligible committed source can still trigger a bloom while that owner is down, using their last active rank. Adjust the radius, damage and amplification in `CombatDeathBloom` after owner playtesting. [C09](IMPLEMENTATION_PLAN.md#c09)
+
 <a id="evolution-e09a"></a>
 **E09A - Bloom Reserve. Recipe: Death Bloom 5 + Battle Tempo.** Qualifying kills generate limited stored Bloom charges while normal explosions/cascades remain. A subsequent successful eligible automatic attack can spend a charge to explode against a living enemy at its actual impact; the enemy need not die first. This carries crowd-earned offense into an isolated boss fight. Stored capacity and charge spending per event are bounded. Misses do not supply the successful-hit trigger or generate charges.
 
