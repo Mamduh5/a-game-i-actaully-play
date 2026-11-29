@@ -17,7 +17,7 @@ const SEAL_AUTHENTICATION := "AGIP/local-profile-identity/authentication/v1"
 
 var _profile: String
 var _key: CryptoKey
-var _certificate: X509Certificate
+var _certificate_text: String
 
 
 static func generate(profile: String, not_before_utc: int, not_after_utc: int) -> ProfileLocalIdentity:
@@ -31,9 +31,11 @@ static func generate(profile: String, not_before_utc: int, not_after_utc: int) -
 		return null
 	var certificate := crypto.generate_self_signed_certificate(key, "CN=%s,O=AGIP" % _paired_name(fingerprint),
 		_certificate_time(not_before_utc), _certificate_time(not_after_utc))
-	if certificate == null or NativeHostPin.fingerprint(certificate.save_to_string().to_ascii_buffer()).is_empty():
+	var pem := _export_public_certificate(certificate)
+	var pin := NativeHostPin.fingerprint(pem)
+	if NativeHostPin._parse_certificate(pem, pin) == null:
 		return null
-	return _capture(profile, key, certificate)
+	return _capture(profile, key, pem.get_string_from_ascii())
 
 
 func profile_id() -> String:
@@ -54,14 +56,12 @@ func certificate_fingerprint() -> PackedByteArray:
 
 
 func certificate_pem() -> PackedByteArray:
-	return PackedByteArray() if _certificate == null else _certificate.save_to_string().to_ascii_buffer()
+	return _certificate_text.to_ascii_buffer()
 
 
 func certificate() -> X509Certificate:
-	if _certificate == null:
-		return null
-	var detached := X509Certificate.new()
-	return detached if detached.load_from_string(_certificate.save_to_string()) == OK else null
+	var pem := certificate_pem()
+	return NativeHostPin._parse_certificate(pem, NativeHostPin.fingerprint(pem))
 
 
 ## Only the local signing and host-transport owners receive private copies.
@@ -76,9 +76,9 @@ func signing_key() -> CryptoKey:
 ## No paths or passwords are accepted here. The wrapping key is a secret
 ## held separately from the stored image by the local application.
 func seal(wrapping_key: PackedByteArray) -> PackedByteArray:
-	if wrapping_key.size() != WRAPPING_KEY_BYTES or _key == null or _certificate == null:
+	if wrapping_key.size() != WRAPPING_KEY_BYTES or _key == null or _certificate_text.is_empty():
 		return PackedByteArray()
-	var payload := JSON.stringify([_profile, _key.save_to_string(), _certificate.save_to_string()]).to_ascii_buffer()
+	var payload := JSON.stringify([_profile, _key.save_to_string(), _certificate_text]).to_ascii_buffer()
 	var padded := _pad(payload)
 	if padded.is_empty():
 		return PackedByteArray()
@@ -132,22 +132,39 @@ static func _restore(padded: PackedByteArray, expected_profile: String, expected
 			or not saved[1] is String or not saved[2] is String or JSON.stringify(saved).to_ascii_buffer() != payload):
 		return null
 	var key := CryptoKey.new()
-	var certificate := X509Certificate.new()
-	var certificate_pem: String = saved[2]
+	var certificate_text: String = saved[2]
 	if (key.load_from_string(saved[1]) != OK or key.is_public_only() or key.save_to_string() != saved[1]
 			or ProfileGrant.fingerprint(key) != expected_signer
-			or NativeHostPin.fingerprint(certificate_pem.to_ascii_buffer()) != expected_certificate
-			or certificate.load_from_string(certificate_pem) != OK or certificate.save_to_string() != certificate_pem):
+			or NativeHostPin._parse_certificate(certificate_text.to_ascii_buffer(), expected_certificate) == null):
 		return null
-	return _capture(expected_profile, key, certificate)
+	return _capture(expected_profile, key, certificate_text)
 
 
-static func _capture(profile: String, key: CryptoKey, cert: X509Certificate) -> ProfileLocalIdentity:
+static func _capture(profile: String, key: CryptoKey, certificate_text: String) -> ProfileLocalIdentity:
 	var identity := ProfileLocalIdentity.new()
 	identity._profile = profile
 	identity._key = key
-	identity._certificate = cert
+	identity._certificate_text = certificate_text
 	return identity
+
+
+## The pinned engine's string export includes the PEM terminator. Its file
+## export omits it. Only the public certificate enters this disposable directory.
+static func _export_public_certificate(certificate: X509Certificate) -> PackedByteArray:
+	if certificate == null:
+		return PackedByteArray()
+	var scratch := DirAccess.create_temp("agip-public-certificate")
+	if scratch == null:
+		return PackedByteArray()
+	var path := scratch.get_current_dir().path_join("host.crt")
+	if certificate.save(path) != OK:
+		return PackedByteArray()
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > NativeHostPin.MAX_CERTIFICATE:
+		return PackedByteArray()
+	var pem := file.get_buffer(file.get_length())
+	file.close()
+	return pem
 
 
 static func _pad(payload: PackedByteArray) -> PackedByteArray:

@@ -27,6 +27,11 @@ func test_cold_image_reopens_both_original_fingerprints_and_signs() -> void:
 		return
 	assert_eq(reopened.profile_id(), "original")
 	assert_eq(reopened.paired_name(), _identity.paired_name())
+	var certificate := reopened.certificate_pem()
+	assert_false(certificate.has(0))
+	assert_true(certificate.get_string_from_ascii().ends_with(NativeHostPin.END + "\n"))
+	assert_eq(certificate, _identity.certificate_pem())
+	certificate[0] ^= 1
 	assert_eq(reopened.certificate_pem(), _identity.certificate_pem())
 	assert_eq(reopened.certificate_fingerprint(), _identity.certificate_fingerprint())
 	assert_eq(reopened.signing_fingerprint(), _identity.signing_fingerprint())
