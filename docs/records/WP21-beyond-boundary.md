@@ -1,0 +1,5 @@
+# WP21 Beyond the Boundary discovery
+
+**IN PROGRESS.** Codex owns the original W01 Sword and W03 Staff damage predicate, closed encounter outcome, controlled native witness and tests on `work/wp21-beyond-boundary` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews the eventual exact candidate. Shared edits to the encounter and GDS stay in this isolated branch during the R13 through R15 reviews. [Spatial Reach](../GDS.md#catalog-p15) and [WP21](../IMPLEMENTATION_PLAN.md#wp21).
+
+The provisional OWNER-T04 threshold is three different enemies damaged by one starter area attack. This allows both starter sources to demonstrate the geometry, with two genuine hits serving as a near miss. Confirm original source, seat, life, occurrence, positive hostile damage, distinct targets and single issuance. Check later activations and other seats independently. Durable career settlement, purchase, ordinary acquisition and any later eligible source require separate qualification.
