@@ -19,3 +19,11 @@ Export Windows Dev with `res://dev/fixtures/c08_echo_probe.tscn`. Use fresh prof
 | compressed | H04 activated Time Fracture at tick 2. The P10 copy struck on tick 13 and dealt 10. |
 
 The 113-file manifest at `.qa-evidence/C08/echo-feeaf5a-r14/evidence.sha256` has SHA-256 `d65f131fa865bdf94b7836230bd804b926179bcbf35ca912636e542e80486593`. The fixture selects P10 through a prepared reward queue and serializes one native recipient view. Other main-weapon and independent-power deliveries, evolutions, ordinary acquisition, separate peers and owner balance evaluation remain open.
+
+## Echo Strike with Battle Tempo and Shared Essence
+
+The isolated rehearsal at `8c1c289` combined the Sword candidate with the R14 combat and discovery composition. A real rank-one P10 hit at tick 25 incorrectly raised P05 Tempo from 5% to 10% and moved the next Sword attack from tick 59 to tick 57. H06 Shared Essence correctly stayed at 5%. The unlearned-P10 control kept the tick-59 attack. The failing receipt is in `.qa-evidence/R14/echo-8c1c289-r14/duo-headless/runtime.log`.
+
+Corrected writer composition `bef796700ffa2da46ee78e5db110d4ddd80efcd6` on `work/r14-echo-tempo` keeps the adaptive target list and Familiar cadence input at encounter assembly. It requires the original weapon slot for the main-weapon path in both Battle Tempo and W06 Relentless Rhythm. The copied W01 still dealt 10 at tick 25, and both loadouts earned their second 5% increment only after the ordinary tick-59 swing. A separate W06 test confirmed that a spectral fourth event cannot qualify the discovery and that a real fourth attack still can. Preserve these checks when integrating accepted candidates.
+
+The 293-file Player pack passed audit and boot. Full GUT passed 513/513 with 22,899 assertions. Run the original fourteen Sword cases plus `duo` and `tempo-only` on the rehearsal. All sixteen native headless/rendered pairs passed. The original fourteen reproduced every individual receipt field with an empty additional bonus trace. The 127-file manifest at `.qa-evidence/R14/echo-bef7967-r14/evidence.sha256` has SHA-256 `70a295b5781634aa1a274729c5fa8b8460132dcb6a3daf22b4a0fb455c6ced97`. Antigravity/Gemini retains the exact independent source assignments.
