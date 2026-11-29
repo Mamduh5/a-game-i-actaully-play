@@ -87,6 +87,7 @@ func _draw() -> void:
 						Color("#9de8ff"), 2.5, true)
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
+			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
 			&"RP02.blood_wake":
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var ink := Color("#e78491")

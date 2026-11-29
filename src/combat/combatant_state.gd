@@ -60,6 +60,7 @@ var revival_protected_until: CombatInstant
 var statuses: Dictionary[StringName, int] = {}
 var chill: CombatChillLedger
 var thermal_shock_ready: Dictionary[String, CombatInstant] = {}
+var last_reprisal: CombatInstant
 var resources: Dictionary[StringName, Quantity] = {}
 var follow_ups: Array[CombatFollowUp] = []
 var _rates: Dictionary[int, QuantityRateCursor] = {}
@@ -135,6 +136,7 @@ func copy() -> CombatantState:
 	result.chill = chill.copy() if chill != null else null
 	if not thermal_shock_ready.is_empty():
 		result.thermal_shock_ready = thermal_shock_ready.duplicate()
+	result.last_reprisal = last_reprisal
 	result.resources = resources.duplicate()
 	for follow_up: CombatFollowUp in follow_ups:
 		result.follow_ups.append(follow_up.copy())

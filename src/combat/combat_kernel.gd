@@ -86,6 +86,8 @@ class Hit:
 	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
+	var reprisal_at: RealmSweep.Point
+	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
 	var origin: CombatOrigin
@@ -221,6 +223,7 @@ class ReactionClaim:
 
 class Group:
 	var vital_exchange: Dictionary[StringName, CombatAction.DamageRecovery] = {}
+	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -321,10 +324,19 @@ class VitalExchangeBinding:
 	var first: CombatAction.DamageRecovery
 	var second: CombatAction.DamageRecovery
 
+class ReprisalRule:
+	var rewards: RunRewardQueue
+	var first: Quantity
+	var second: Quantity
+	var radius: float
+	var cooldown: int
+	var hostiles: int
+
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
+var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -381,6 +393,28 @@ func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: Sta
 	if not binding.first.is_valid() or not binding.second.is_valid():
 		return false
 	_vital_exchange[source.owner] = binding
+	return true
+
+
+func bind_reprisal(actor: StringName, rewards: RunRewardQueue, tuning: StarterCombatRules, hostiles: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or tuning == null or _reprisal_rules.has(source.owner) or hostiles <= 0
+			or tuning.reprisal_rank_one_damage <= 0 or tuning.reprisal_rank_two_damage < tuning.reprisal_rank_one_damage
+			or not is_finite(tuning.reprisal_radius) or tuning.reprisal_radius <= 0.0
+			or tuning.reprisal_cooldown <= 0 or tuning.reprisal_cooldown > RunAuthority.MAX_TICK):
+		return false
+	var rule := ReprisalRule.new()
+	rule.rewards = rewards
+	rule.first = rewards.prepared_base_damage(tuning.reprisal_rank_one_damage)
+	rule.second = rewards.prepared_base_damage(tuning.reprisal_rank_two_damage)
+	if rule.first == null or rule.second == null:
+		return false
+	rule.radius = tuning.reprisal_radius
+	rule.cooldown = tuning.reprisal_cooldown
+	rule.hostiles = hostiles
+	_reprisal_rules[source.owner] = rule
 	return true
 
 
@@ -1097,6 +1131,10 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := binding.rewards.rank(StarterCombatRules.VITAL_EXCHANGE)
 		if rank > 0:
 			_group.vital_exchange[owner] = binding.first if rank == 1 else binding.second
+	for owner: StringName in _reprisal_rules:
+		var rank := _reprisal_rules[owner].rewards.rank(StarterCombatRules.REPRISAL_PULSE)
+		if rank > 0:
+			_group.reprisal_ranks[owner] = rank
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -2111,6 +2149,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			var attacker_failure := _gather_claims(group, claims, source, target, posting, false)
 			if not attacker_failure.is_empty():
 				return attacker_failure
+		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
+			return &"reprisal"
 		var failure := _gather_claims(group, claims, target, source, posting, true)
 		if not failure.is_empty():
 			return failure
@@ -2173,6 +2213,49 @@ static func _queue_thermal_shock(group: Group, claims: Array[ReactionClaim], pos
 	target.thermal_shock_ready[owner] = next_ready
 	_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.THERMAL_SHOCK,
 		Quantity.from_count(action.thermal_shock_damage))
+	return true
+
+
+func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Posting, owner: CombatantState) -> bool:
+	var hit := posting.hit
+	if (owner.provenance != CombatOrigin.Provenance.SEAT or not owner.controller.is_empty()
+			or hit.source == owner.id or hit.origin.provenance != CombatOrigin.Provenance.SPAWN
+			or not hit.dealt_hostile_damage() or hit.family in [&"R01.bleed", CombatBurn.FAMILY,
+				&"RP02.blood_wake", StarterCombatRules.BLOODFIRE]):
+		return true
+	var rule := _reprisal_rules[owner.owner]
+	var due := group.receipt.due
+	if owner.last_reprisal != null:
+		var elapsed := due.completed_ticks_since(owner.last_reprisal)
+		if elapsed < 0:
+			return false
+		if elapsed < rule.cooldown:
+			return true
+	var realm := owner.realm
+	var geometry: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+	if geometry == null or _geometry[realm].revision != group.revisions[realm]:
+		return false
+	var center := geometry.circle_center(owner.id, 0)
+	var area := geometry.certify_circle_snapshot(realm, center, rule.radius, rule.hostiles, owner.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var damage := rule.first if group.reprisal_ranks[owner.owner] == 1 else rule.second
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or target.realm != realm or not target.is_alive()
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := geometry.circle_center(target.id, contact.shape)
+		var sight := geometry.certify_frozen_path(realm, center, at, 0.0, _blocker_masks[realm], owner.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			reached[target.id] = true
+			_queue_damage_reaction(claims, posting, owner, target, StarterCombatRules.REPRISAL_PULSE, damage, contact.shape)
+	owner.last_reprisal = due
+	hit.reprisal_at = center
+	hit.reprisal_radius = rule.radius
 	return true
 
 

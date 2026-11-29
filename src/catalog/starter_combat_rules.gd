@@ -10,6 +10,7 @@ const FLASHFIRE := &"RP06.flashfire"
 const BLOODFIRE := &"RP04.bloodfire"
 const GLACIAL_IMPACT := &"RP09.glacial_impact"
 const VITAL_EXCHANGE := &"P07"
+const REPRISAL_PULSE := &"P12"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -71,6 +72,10 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var vital_exchange_rank_one_basis_points: int = 1000
 @export var vital_exchange_rank_two_basis_points: int = 1500
 @export var vital_exchange_hit_limit: int = 12
+@export var reprisal_rank_one_damage: int = 8
+@export var reprisal_rank_two_damage: int = 12
+@export var reprisal_radius: float = 48.0
+@export var reprisal_cooldown: int = 60
 @export var glacial_max_damage: int = 12
 @export var glacial_full_strength: float = 400.0
 @export var glacial_min_approach_distance: float = 0.015625
@@ -128,6 +133,9 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or vital_exchange_rank_one_basis_points <= 0
 			or vital_exchange_rank_two_basis_points < vital_exchange_rank_one_basis_points
 			or vital_exchange_rank_two_basis_points > RunPreparation.BASIS_POINTS or vital_exchange_hit_limit <= 0
+			or reprisal_rank_one_damage <= 0 or reprisal_rank_two_damage < reprisal_rank_one_damage
+			or not is_finite(reprisal_radius) or reprisal_radius <= 0.0
+			or reprisal_cooldown <= 0 or reprisal_cooldown > RunAuthority.MAX_TICK
 			or glacial_max_damage <= 0 or not is_finite(glacial_full_strength) or glacial_full_strength <= 0.0
 			or not is_finite(glacial_min_approach_distance) or glacial_min_approach_distance <= 0.0
 			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0 or conductive_rime_damage <= 0

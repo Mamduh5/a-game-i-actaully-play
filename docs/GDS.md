@@ -1052,6 +1052,8 @@ The base shockwave does not inherently displace surrounding creatures. Force is 
 
 The same enemy hit's HP/barrier outcomes are not automatically separate retaliation activations. Retaliation limits are authored; no assumption of every simulation frame. Expanding Wrath does not automatically enlarge summoned blade orbit radius.
 
+**C09 provisional Reprisal Pulse tuning under OWNER-T04.** The initial pulse reaches 48 units from the hero's settled position and deals 8 base magical damage at rank one or 12 at rank two. It can post once per eligible target, with solid cover checked against each reached shape. A genuine hostile creature strike that posts HP or personal barrier damage can trigger it, including the lethal hit. Each hero has one 60-tick cooldown. A competing hit on the same instant follows settled claim order. Normal damage mitigation and terminal arbitration apply. Adjust the values in `StarterCombatRules` after owner playtesting. [P12 record](records/C09.md#reprisal-pulse-writer-claim)
+
 <a id="evolution-e12a"></a>
 **E12A - Mirror Guard. Recipe: Reprisal Pulse 5 + Vital Exchange.** Qualifying retaliation damage generates capped temporary barrier protection. Original pulse remains. Creating a barrier is not receiving a hit and cannot by itself trigger another pulse. A new real hostile hit can damage that barrier and qualify. Vital Exchange separately heals eligible actual enemy HP damage. Barriers cannot pay self-HP costs.
 
