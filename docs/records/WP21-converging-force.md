@@ -1,0 +1,3 @@
+# WP21 Converging Force
+
+**IN PROGRESS.** Codex owns the ability path to W08 discovery eligibility on `work/wp21-converging-force` from approved R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. Exercise one personal H05 Singularity that actually pulls two distinct hostile creatures, a blocked or wholly resisted target, radial reversal alone, different owners and separate activations. WP21 owns the occurrence. The C46 content gate, environmental Gravity Wells, durable awards and purchase remain open. [Chain Whip](../GDS.md#catalog-w08) ? [WP21](../IMPLEMENTATION_PLAN.md#wp21)
