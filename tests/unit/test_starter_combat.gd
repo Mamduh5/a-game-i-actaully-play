@@ -774,6 +774,69 @@ func test_chakram_checks_its_active_limit_before_paying_for_a_recast() -> void:
 
 
 
+func _echo_arena() -> Arena:
+	var arena := Arena.new(&"W01")
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = StarterCombat.ECHO_STRIKE
+	var preparation := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var rewards := RunRewardQueue.begin(preparation, RunRandom.new(3207), HERO)
+	for tick: int in range(20):
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(StarterCombat.ECHO_STRIKE):
+			assert_eq(rewards.select(offer.ordinal, StarterCombat.ECHO_STRIKE), RunRewardQueue.Selection.APPLIED)
+			break
+	assert_eq(rewards.rank(StarterCombat.ECHO_STRIKE), 1)
+	arena.combat = StarterCombat.create(arena.rules, arena.catalog, preparation, arena.kernel, arena.geometry,
+		HERO, HOSTILE | OBJECT, HOSTILE, BLOCKER, rewards)
+	return arena
+
+
+func test_echo_sword_captures_payment_and_source_then_charges_once_for_multiple_bodies() -> void:
+	var arena := _echo_arena()
+	assert_true(arena.add(&"front", 30, 0, 100))
+	assert_true(arena.add(&"edge", 36, 8, 100))
+	var prices: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(2)}
+	assert_eq(arena.attack(1, prices), Committed)
+	prices[MANA] = Quantity.from_count(9)
+	var echoed: Array[CombatKernel.Hit] = []
+	for tick: int in range(1, 53):
+		assert_true(arena.combat.advance(tick))
+		var hits := arena.settle(tick)
+		if tick == 1:
+			assert_eq(hits.size(), 2)
+		elif tick == 25:
+			echoed = hits
+		else:
+			assert_true(hits.is_empty())
+	assert_eq(echoed.size(), 2)
+	for hit: CombatKernel.Hit in echoed:
+		assert_eq(hit.family, &"W01")
+		assert_eq(hit.origin.owner, HERO)
+		assert_eq(hit.origin.source_slot, StarterCombat.ECHO_SLOT)
+		assert_eq(hit.origin.committed_at.tick, 25)
+		assert_true(hit.dealt_hostile_damage())
+	assert_eq(arena.hp(&"front").native_at_scale(0), 70)
+	assert_eq(arena.hp(&"edge").native_at_scale(0), 70)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6)
+
+
+func test_echo_sword_requires_payment_again_and_a_solid_object_cannot_earn_a_wave() -> void:
+	for target_mask: int in [HOSTILE, OBJECT]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"target", 26, 0, 100, target_mask))
+		var cost := 6 if target_mask == HOSTILE else 2
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(cost)}), Committed)
+		for tick: int in range(1, 27):
+			assert_true(arena.combat.advance(tick))
+			var hits := arena.settle(tick)
+			if tick > 1:
+				assert_true(hits.is_empty())
+		assert_false(arena.combat.cues().any(func(cue: StarterCombat.Cue) -> bool: return cue.id == StarterCombat.ECHO_SWORD))
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 10 - cost)
+
+
 func test_sword_cleaves_each_intersecting_enemy_while_moving_and_pays_once() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(&"aim", 30, 0, 100))
