@@ -420,6 +420,10 @@ C05 Architect, C08 Battle Tempo and WP23 cooperative entry remain eligible on re
 | C09 Collision Burst ranks one through five | `887eac7ddf037b03d598819e55f131dae22c2058` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-collision-burst.md#independent-review-handoff) |
 | C09 Recovery Surge | `cf5cafd84569e5be88ab1e420b58aa665ac88426` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-recovery-surge.md#independent-review-handoff) |
 
+The [combat composition record](records/R14-combat-composition.md) identifies the isolated writer builds, the R13 Expanding Wrath conflict, and the one-owner native loadout that exercises both powers. Review each exact source above. After disposition, carry the approved snapshot fields and revival resets through integration and repeat the paired loadout against the resulting source.
+
+Next disjoint development can start C08 Battle Tempo on the approved R12 interfaces. Reserve the automatic attack clocks and coordinate the Familiar firing code with the pending H06 Shared Essence candidate. C05 Architect and WP23 cooperative entry also remain eligible. WP18 dense-host qualification needs an uncontested runtime window.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
