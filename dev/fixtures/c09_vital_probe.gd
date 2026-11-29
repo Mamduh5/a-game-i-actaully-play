@@ -7,7 +7,7 @@ const RUN := &"c09-vital-exchange"
 const REALM := WorldTopology.OVERWORLD
 const P07 := &"P07"
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "critical": 3}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -80,7 +80,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.foes = [WorldEnemy.PARTY]
 	enemy.family = &"fixture/duelist"
 	enemy.hp = Quantity.from_count(400)
-	enemy.damage = Quantity.from_count(20)
+	enemy.damage = Quantity.from_count(70 if _mode == "critical" else 20)
 	enemy.radius = 8.0
 	enemy.sight = 240.0
 	enemy.attack_range = 45.0
@@ -106,12 +106,17 @@ func _physics_process(_delta: float) -> void:
 		_finish(false, "view")
 		return
 	_display.display(view)
-	var hp: Variant = view.player.hp.native_at_scale(2)
-	_title.text = "Vital Exchange  /  Rank %d  ·  HP %.2f" % [_rank, float(hp) / 100.0]
+	var scale := 4 if _rank >= 3 else 2
+	var hp: Variant = view.player.hp.native_at_scale(scale)
+	_title.text = "Vital Exchange  /  Rank %d  ·  HP %.2f" % [_rank, float(hp) / pow(10, scale)]
 	if tick in [1, 7, 60, 61, 70]:
 		_samples.append([tick, hp, view.others[0].hp.native_at_scale(0)])
 		var expected := 10000 if tick < 7 else 8000
-		if tick >= 61:
+		if _rank >= 3:
+			expected = 1000000 if tick < 7 else (300000 if _mode == "critical" else 800000)
+			if tick >= 61:
+				expected = {"three": 847922, "four": 852348, "critical": 369000}[_mode]
+		elif tick >= 61:
 			expected += 23 * [0, 10, 15][_rank]
 		if hp != expected:
 			_finish(false, "hp")

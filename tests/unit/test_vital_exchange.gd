@@ -54,6 +54,72 @@ func test_vital_exchange_posts_capped_actual_damage_recovery_to_missing_hp() -> 
 			assert_eq(arena.hp(HERO).native_at_scale(0), 100 - injury + restoration)
 
 
+func test_survival_instinct_uses_owner_hp_after_independent_recovery_and_ignores_barriers() -> void:
+	for rank: int in [3, 4]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(FOE, 40, 0, 300))
+		assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.PHYSICAL, CombatantState.Defense.new()))
+		assert_true(arena.kernel.bind_vital_exchange(HERO, PowerRanks._earn(arena, rank, P07), arena.rules))
+		assert_true(arena.swing_from(FOE, HERO, 62, 1))
+		arena.settle(1)
+		var ward := CombatAction.BarrierGrant.new()
+		ward.id = &"fixture"
+		ward.mask = CombatAction.Damage.PHYSICAL
+		ward.capacity = Quantity.from_count(100)
+		assert_true(arena.swing_from(HERO, FOE, 0, 2, true, ward))
+		arena.settle(2)
+		# The source cap takes 38 HP to exactly half health for both ranks.
+		assert_true(arena.swing_from(HERO, FOE, 100, 3))
+		var hits := arena.settle(3)
+		assert_eq(hits[0].damage_recovery[0].offered.native_at_scale(0), 12)
+		assert_eq(arena.hp(HERO).native_at_scale(0), 50)
+		assert_true(arena.swing_from(HERO, FOE, 10, 4))
+		hits = arena.settle(4)
+		assert_eq(hits[0].damage_recovery[0].restored.native_at_scale(1), 30 if rank == 3 else 35)
+		var attack := arena.swing_action(HERO, 20, 5)
+		var separate := arena.rules.vital_exchange(1)
+		separate.id = &"independent"
+		separate.rate = QuantityFraction.from_amount(Quantity.from_count(5, 1))
+		attack.damage_recovery = [separate]
+		assert_true(arena.admit_swing(attack, FOE, 5))
+		hits = arena.settle(5)
+		assert_eq(hits[0].damage_recovery.size(), 2)
+		assert_eq(hits[0].damage_recovery[0].restored.native_at_scale(0), 10)
+		# At 63 or 63.5 HP the missing fraction is 37% or 36.5%.
+		assert_eq(hits[0].damage_recovery[1].restored.native_at_scale(2), 522 if rank == 3 else 592)
+		assert_eq(arena.layer(&"fixture").pool.amount.native_at_scale(0), 100)
+
+
+func test_reward_upgrade_during_private_lightning_wave_waits_for_the_next_group() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R02")
+	assert_true(arena.add(FOE, 30, 0, 200))
+	assert_true(arena.add(&"secondary", 85, 0, 200))
+	assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.PHYSICAL, CombatantState.Defense.new()))
+	var rewards := PowerRanks._earn(arena, 2, P07)
+	assert_true(arena.kernel.bind_vital_exchange(HERO, rewards, arena.rules))
+	assert_true(arena.swing_from(FOE, HERO, 55, 1))
+	arena.settle(1)
+	assert_eq(arena.attack(2), StarterCombat.Attempt.COMMITTED)
+	var at := CombatInstant.at_tick(2)
+	assert_eq(arena.kernel.resolve_next(at, 1).result, CombatKernel.Result.YIELDED)
+	assert_eq(arena.hp(HERO).native_at_scale(0), 45)
+	for tick: int in range(3, 30):
+		if rewards.rank(P07) == 3:
+			break
+		var offer := rewards.read_offer(rewards.earn(tick))
+		rewards.select(offer.ordinal, P07 if offer.options.has(P07) else offer.options.keys()[0])
+	assert_eq(rewards.rank(P07), 3)
+	var closed := arena.kernel.resolve_next(at)
+	assert_eq(closed.result, CombatKernel.Result.CLOSED)
+	assert_eq(closed.hits.size(), 2)
+	for hit: CombatKernel.Hit in closed.hits:
+		var receipt := hit.damage_recovery[0]
+		assert_eq(receipt.offered.compare(receipt.eligible_hp_removed.multiply(Quantity.from_count(15, 2))), 0)
+	assert_true(arena.swing_from(HERO, FOE, 10, 3))
+	var later := arena.settle(3)
+	assert_eq(later[0].damage_recovery[0].offered.native_at_scale(0), 3)
+
+
 func test_vital_exchange_credits_the_original_living_seat_and_preserves_recovery_sources() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(FOE, 40, 0, 200))

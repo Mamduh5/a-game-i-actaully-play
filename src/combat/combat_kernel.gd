@@ -225,7 +225,7 @@ class ReactionClaim:
 	var pull_distance: float
 
 class Group:
-	var vital_exchange: Dictionary[StringName, CombatAction.DamageRecovery] = {}
+	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
@@ -327,6 +327,24 @@ class VitalExchangeBinding:
 	var rewards: RunRewardQueue
 	var first: CombatAction.DamageRecovery
 	var second: CombatAction.DamageRecovery
+
+	func for_health(rank: int, actor: CombatantState) -> CombatAction.DamageRecovery:
+		if rank < 3:
+			return first if rank == 1 else second
+		var missing := actor.max_hp.subtract(actor.hp.amount)
+		if missing == null:
+			return null
+		var extra := QuantityFraction.from_amount(Quantity.from_count(15 if rank == 3 else 20, 2))
+		# At half health and below, the full conversion bonus applies.
+		if missing.compare(actor.hp.amount) < 0:
+			var fraction := QuantityFraction.create(missing, actor.max_hp)
+			if fraction == null:
+				return null
+			var weight := fraction.plus(fraction)
+			extra = extra.times(weight) if weight != null else null
+		var result := second.copy()
+		result.rate = second.rate.plus(extra) if extra != null else null
+		return result if result.rate != null else null
 
 class ReprisalRule:
 	const WRATH_LOSS_LIMIT := 50
@@ -1176,7 +1194,7 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var binding := _vital_exchange[owner]
 		var rank := binding.rewards.rank(StarterCombatRules.VITAL_EXCHANGE)
 		if rank > 0:
-			_group.vital_exchange[owner] = binding.first if rank == 1 else binding.second
+			_group.vital_exchange_ranks[owner] = rank
 	for owner: StringName in _reprisal_rules:
 		var rank := _reprisal_rules[owner].rewards.rank(StarterCombatRules.REPRISAL_PULSE)
 		if rank > 0:
@@ -2046,7 +2064,7 @@ func _glacial_rule(hit: Hit, target: CombatantState, due: CombatInstant) -> Glac
 	return null
 
 
-static func _recover(group: Group, postings: Array[Posting]) -> bool:
+func _recover(group: Group, postings: Array[Posting]) -> bool:
 	var converted: Dictionary[String, BarrierCredit] = {}
 	for posting: Posting in postings:
 		var action := posting.impact.action
@@ -2054,15 +2072,15 @@ static func _recover(group: Group, postings: Array[Posting]) -> bool:
 		var source: CombatantState = group.actors.get(hit.source)
 		if source == null or source.life != hit.source_life:
 			continue
-		var passive: CombatAction.DamageRecovery
+		var passive_rank := 0
 		if hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT:
-			passive = group.vital_exchange.get(hit.origin.owner)
-		if not action.damage_recovery.is_empty() or passive != null:
+			passive_rank = group.vital_exchange_ranks.get(hit.origin.owner, 0)
+		if not action.damage_recovery.is_empty() or passive_rank > 0:
 			var owner := _controller(group.actors, source)
 			if owner != null and owner.is_alive() and owner.max_hp != null:
 				if owner.owner != hit.origin.owner:
-					passive = null
-				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive):
+					passive_rank = 0
+				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive_rank):
 					return false
 		if not source.is_alive():
 			continue
@@ -2115,7 +2133,7 @@ static func _earn_elimination_barrier(group: Group, hit: Hit) -> bool:
 	return _grant_barrier(group, _edit_actor(group, owner.id), hit, owner.barrier_on_elimination)
 
 
-static func _recover_from_damage(actor: CombatantState, posting: Posting, passive: CombatAction.DamageRecovery) -> bool:
+func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank: int) -> bool:
 	var hit := posting.hit
 	var action := posting.impact.action
 	var eligible := Quantity.from_count(0)
@@ -2126,7 +2144,10 @@ static func _recover_from_damage(actor: CombatantState, posting: Posting, passiv
 	for rule: CombatAction.DamageRecovery in action.damage_recovery:
 		if not _post_recovery(actor, hit, eligible, rule):
 			return false
-	return passive == null or eligible.sign_value == 0 or _post_recovery(actor, hit, eligible, passive)
+	if passive_rank == 0 or eligible.sign_value == 0:
+		return true
+	var passive := _vital_exchange[actor.owner].for_health(passive_rank, actor)
+	return passive != null and _post_recovery(actor, hit, eligible, passive)
 
 
 static func _post_recovery(actor: CombatantState, hit: Hit, eligible: Quantity, rule: CombatAction.DamageRecovery) -> bool:
