@@ -9,3 +9,5 @@ Codex claims the movement/delivery contact ordering cursor, field settlement int
 Run the pinned cold import, GUT, Player exclusion audit and boot. Export `res://dev/fixtures/c24_pillar_probe.tscn` in Windows Dev and run `-- <impact|route> <capture-directory>` in headless and rendered modes at fixed 60 FPS. Compare R11 receipts for the real compound tip, 16-unit displacement, 48 damage and no repeat, plus the route control. GUT also covers reversed direct hits, tied parts, a mixed group, a fractional ambiguous order and a refused group retained across a collapse. Git merged this source without textual conflicts against dev and the isolated container-stock candidate.
 
 The R12 native review occupies the shared machine. Cold import, GUT and the candidate-specific native evidence are pending. Record digests and release the claim only after the writer retest.
+
+The R11 headless and rendered comparison files matched in each arm. The impact control records mover shape 2, 48 damage, a 16-unit displacement, and zero repeated impacts. Receipt `.qa-evidence/C24/offline-4360914/checks.json`, SHA-256 `529d24a1aac0cdebdaa1c6cfcee709b9b060c321405f3b5d73947041feb58241`.
