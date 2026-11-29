@@ -390,7 +390,7 @@ The following slices are **IMPLEMENTED — VERIFICATION PENDING**. Keep the exis
 | Scope | Exact source commit | Next witness |
 |---|---|---|
 | WP23 local signing and DTLS identity | `dev` `7dca129ab3a6a27ab579b9422e90d8aeed2d0765` | Reopen sealed credentials across separate native endpoints, include wrong-profile and wrong-pin controls, and audit Player exclusions. [Record](records/WP23-local-identity.md) |
-| WP21 Piercing Mastery eligibility | `work/wp21-piercing` `f3c80b6eb91fb9e59f0f58bb1e00afe7f70d9500` | Verify the closed-tick fact against a blocked second contact, a compound target and an unrelated owner. [Record](records/WP21-piercing.md) |
+| WP21 Piercing Mastery eligibility | `work/wp21-piercing` `498c4a09476c982f179faf09c2039348cf80c54e` | Verify the closed-tick fact in the native clear, screened and off-axis arms. Check compound shapes and owner isolation in GUT. [Record](records/WP21-piercing.md) |
 | WP25 Final-arena preparation clock | `work/wp25-arena-preparation` `9d6565e80dc4db1a2128b0d82c5c1cb688c28535` | Verify early and normal entry, settlement retry, deadline and identical cold frontier read. [Record](records/WP25-arena-preparation.md) |
 | C09 Death Bloom ranks one and two | `work/c09-death-bloom` `69e6473732438e05794da7694d2a4a5687dda230` | Compare chain cap and continuation, slice budgets, post-death attribution, cover and terminal order. [Record](records/C09-death-bloom.md) |
 | C10 Lingering Essence weapon statuses | `work/c10-lingering` `38de4d7a53a35d7f1eff93f004fac0c8df0484b9` | Verify rank zero through two, Burn refresh, the already committed Bow shot and the rendered expiry comparison. [Record](records/C10.md) |
