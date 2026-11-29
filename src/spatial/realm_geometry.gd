@@ -14,6 +14,7 @@ class Shape:
 class Contact:
 	var entity: StringName
 	var shape: int
+	var mover_shape := -1
 	var category: int
 	var time: float
 	var proof: RealmCircleTime.Contact
@@ -418,6 +419,7 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 			return null
 		for contact: Contact in path.contacts:
 			if first.proof.order_against(contact.proof) == RealmCircleTime.Order.SAME or first == contact:
+				contact.mover_shape = slot
 				result.stopped_by.append(contact)
 				if minimum_approach_distance > 0.0:
 					var approach := _solid_approach(contact, start, requested, minimum_approach_distance)
@@ -447,7 +449,6 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 	var dx := requested.x - start.x
 	var dy := requested.y - start.y
 	var contacts: Array[Contact] = []
-	var member_starts: Dictionary[Contact, RealmSweep.Point] = {}
 	var certifier := RealmCircleTime.new()
 	for member: int in slots:
 		var center := circle_center(entity, member)
@@ -455,10 +456,9 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 		var path := _sweep(realm_id, center, finish, circle_radius(entity, member), blockers, entity, certifier, true, true)
 		if path == null or not path.unresolved.is_empty():
 			return null
-		contacts.append_array(path.contacts)
-		if minimum_approach_distance > 0.0:
-			for contact: Contact in path.contacts:
-				member_starts[contact] = center
+		for contact: Contact in path.contacts:
+			contact.mover_shape = member
+			contacts.append(contact)
 	var result := Displacement.new()
 	result.start = start
 	result.finish = start
@@ -468,19 +468,15 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 		var first := _first_contact(contacts)
 		if first == null:
 			return null
-		var recorded: Dictionary[StringName, bool] = {}
 		for contact: Contact in contacts:
 			if first != contact and first.proof.order_against(contact.proof) != RealmCircleTime.Order.SAME:
 				continue
 			if minimum_approach_distance > 0.0:
-				var center := member_starts[contact]
+				var center := circle_center(entity, contact.mover_shape)
 				var finish := RealmSweep.Point.new(center.x + dx, center.y + dy)
 				var approach := _solid_approach(contact, center, finish, minimum_approach_distance)
 				result.solid_approach = maxf(approach, result.solid_approach)
-			var key := RealmSpatialIndex.shape_key(contact.entity, contact.shape)
-			if not recorded.has(key):
-				recorded[key] = true
-				result.stopped_by.append(contact)
+			result.stopped_by.append(contact)
 		result.stopped_by.sort_custom(_compare_shape_ids)
 		limit = first.proof.earliest
 		var scratch := PackedByteArray()
@@ -530,6 +526,8 @@ func _solid_approach(contact: Contact, start: RealmSweep.Point, requested: Realm
 
 static func _compare_shape_ids(left: Contact, right: Contact) -> bool:
 	if left.entity == right.entity:
+		if left.shape == right.shape:
+			return left.mover_shape < right.mover_shape
 		return left.shape < right.shape
 	return String(left.entity) < String(right.entity)
 

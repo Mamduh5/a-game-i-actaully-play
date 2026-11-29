@@ -18,6 +18,10 @@ class SolidImpact:
 	var impact: WorldMomentum.Impact
 	var transferred: bool
 
+class SolidContacts:
+	var hits: Dictionary[int, RealmGeometry.Contact] = {}
+	var normals: Dictionary[int, RealmSweep.Point] = {}
+
 class SolidDamage:
 	var solid: StringName
 	var paid: Quantity
@@ -141,22 +145,25 @@ func can_escape_warning(warning: WorldPressureHazard.Warning, actor: StringName,
 ## A gameplay placement owns its footprint; ordinary actor shapes do not
 ## participate unless included in the realm's navigation blocker mask.
 func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, durability: Quantity = null,
-		vaultable: bool = false) -> bool:
-	if (id.is_empty() or _route_solids.has(id) or center == null or not is_finite(radius) or radius <= 0.0
-			or not is_finite(center.x) or not is_finite(center.y)
-			or absf(center.x) > 1000000.0 or absf(center.y) > 1000000.0
+		vaultable: bool = false, members: Array[RealmSweep.Point] = []) -> bool:
+	if (id.is_empty() or _route_solids.has(id) or not _geometry.circle_slots(id).is_empty()
+			or not is_finite(radius) or radius <= 0.0
 			or (durability != null and durability.sign_value <= 0) or not _ensure_routes()):
 		return false
-	var cell := Vector2i(floori(center.x / WorldTopology.MODULE_SIZE), floori(center.y / WorldTopology.MODULE_SIZE))
-	if not _layout.contains_cell(cell):
-		return false
-	var placement := _geometry.certify_circle_snapshot(_layout.realm, center, radius, BLOCKER)
-	if placement == null or not placement.contacts.is_empty() or not placement.unresolved.is_empty():
-		return false
-	var footprint := RealmBounds.from_sweep(center.x, center.y, center.x, center.y, radius)
+	var centers: Array[RealmSweep.Point] = [center]
+	centers.append_array(members)
 	var draft := _geometry.fork()
 	var category := VAULTABLE_BLOCKER if vaultable else SEALED_BLOCKER
-	if not draft.add_circle(id, 0, center, radius, category) or not _routes.settle(_geometry, draft, footprint):
+	for slot: int in centers.size():
+		var at := centers[slot]
+		if (at == null or not is_finite(at.x) or not is_finite(at.y)
+				or absf(at.x) > 1000000.0 or absf(at.y) > 1000000.0 or _layout.module_at(at).is_empty()):
+			return false
+		var placement := _geometry.certify_circle_snapshot(_layout.realm, at, radius, BLOCKER)
+		if (placement == null or not placement.contacts.is_empty() or not placement.unresolved.is_empty()
+				or not draft.add_circle(id, slot, at, radius, category)):
+			return false
+	if not _routes.settle(_geometry, draft, WorldRouteGraph.footprint_bounds(centers, centers, radius)):
 		return false
 	_route_solids[id] = radius
 	if durability != null:
@@ -167,12 +174,13 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 func remove_route_solid(id: StringName) -> bool:
 	if not _route_solids.has(id) or not _ensure_routes():
 		return false
-	var center := _geometry.circle_center(id, 0)
-	if center == null:
-		return false
-	var footprint := RealmBounds.from_sweep(center.x, center.y, center.x, center.y, _route_solids[id])
+	var centers := _solid_centers(_geometry, id)
+	var footprint := WorldRouteGraph.footprint_bounds(centers, centers, _route_solids[id])
 	var draft := _geometry.fork()
-	if not draft.remove_mutable(id, 0) or not _routes.settle(_geometry, draft, footprint):
+	for slot: int in centers.size():
+		if not draft.remove_mutable(id, slot):
+			return false
+	if not _routes.settle(_geometry, draft, footprint):
 		return false
 	_route_solids.erase(id)
 	_durability.erase(id)
@@ -206,27 +214,33 @@ func damage_route_solid(id: StringName, damage: Quantity, origin: CombatOrigin, 
 	return receipt
 
 
-func move_route_solid(id: StringName, requested: RealmSweep.Point) -> SolidMotion:
-	if not _route_solids.has(id) or requested == null or not _ensure_routes():
+func move_route_solid(id: StringName, requested: RealmSweep.Point, physical_blockers: int = 0) -> SolidMotion:
+	if not _route_solids.has(id) or requested == null or physical_blockers < 0 or not _ensure_routes():
 		return null
+	var starts := _solid_centers(_geometry, id)
 	var draft := _geometry.fork()
-	var displaced := draft.displace_circle(id, 0, requested, BLOCKER)
+	var displaced := draft.displace_body(id, 0, requested, BLOCKER | physical_blockers)
 	if displaced == null:
 		return null
 	var radius := _route_solids[id]
-	var finish := _routes.limit_motion(_geometry, displaced.start, displaced.finish, radius)
-	if finish == null:
+	var finishes := _solid_centers(draft, id)
+	var allowed := _routes.limit_motion(_geometry, starts, finishes, radius)
+	if allowed.is_empty():
 		return null
 	var result := SolidMotion.new()
 	result.motion = displaced
-	if finish.x != displaced.finish.x or finish.y != displaced.finish.y:
-		if not draft.commit_circle_pose(id, 0, finish):
-			return null
+	if allowed != finishes:
+		draft = _geometry.fork()
+		for slot: int in starts.size():
+			if (starts[slot].x != allowed[slot].x or starts[slot].y != allowed[slot].y):
+				var prefix := draft.displace_circle(id, slot, allowed[slot], BLOCKER | physical_blockers)
+				if prefix == null or prefix.finish.x != allowed[slot].x or prefix.finish.y != allowed[slot].y:
+					return null
 		result.route_limited = true
-		displaced.finish = finish
+		displaced.finish = allowed[0]
 		displaced.stopped_by.clear()
-	if displaced.start.x != displaced.finish.x or displaced.start.y != displaced.finish.y:
-		var footprint := RealmBounds.from_sweep(displaced.start.x, displaced.start.y, finish.x, finish.y, radius)
+	if draft.revision != _geometry.revision:
+		var footprint := WorldRouteGraph.footprint_bounds(starts, allowed, radius)
 		if not _routes.settle(_geometry, draft, footprint):
 			return null
 	displaced.revision = _geometry.revision
@@ -237,41 +251,83 @@ func move_route_solid(id: StringName, requested: RealmSweep.Point) -> SolidMotio
 ## collision path. A positive separation distance defines a new episode.
 func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 		minimum_approach: float, separation_distance: float,
-		recipients: Dictionary[StringName, WorldMomentum] = {}, restitution: float = 0.0) -> SolidMotion:
-	if (not _route_solids.has(id) or momentum == null or not is_finite(seconds) or seconds <= 0.0
+		recipients: Dictionary[StringName, WorldMomentum] = {}, restitution: float = 0.0,
+		physical_blockers: int = 0) -> SolidMotion:
+	if (not _route_solids.has(id) or momentum == null or physical_blockers < 0 or not is_finite(seconds) or seconds <= 0.0
 			or not is_finite(minimum_approach) or minimum_approach <= 0.0
 			or not is_finite(separation_distance) or separation_distance <= 0.0
 			or not is_finite(restitution) or restitution < 0.0 or restitution > 1.0):
 		return null
-	var start := _geometry.circle_center(id, 0)
+	var centers := _solid_centers(_geometry, id)
 	var velocity := momentum.velocity()
-	if start == null or velocity == null:
+	if centers.is_empty() or velocity == null:
 		return null
-	var probe := _geometry.certify_circle_snapshot(_layout.realm, start,
-		_route_solids[id] + separation_distance, BLOCKER, id)
-	if probe == null:
-		return null
-	var requested := RealmSweep.Point.new(start.x + velocity.x * seconds, start.y + velocity.y * seconds)
-	var settled := move_route_solid(id, requested)
+	var near := RealmGeometry.SweepCandidates.new()
+	var radius := _route_solids[id] + separation_distance
+	for at: RealmSweep.Point in centers:
+		var probe := _geometry.certify_circle_snapshot(_layout.realm, at, radius, BLOCKER | physical_blockers, id)
+		if probe == null:
+			return null
+		near.contacts.append_array(probe.contacts)
+		near.unresolved.append_array(probe.unresolved)
+	var dx := velocity.x * seconds
+	var dy := velocity.y * seconds
+	var requested := RealmSweep.Point.new(centers[0].x + dx, centers[0].y + dy)
+	var settled := move_route_solid(id, requested, physical_blockers)
 	if settled == null:
 		return null
-	momentum.refresh_contacts(probe)
+	# Use the same representable translation as the certified anchor sweep.
+	dx = requested.x - centers[0].x
+	dy = requested.y - centers[0].y
+	momentum.refresh_contacts(near)
+	var contacts: Dictionary[StringName, SolidContacts] = {}
 	for hit: RealmGeometry.Contact in settled.motion.stopped_by:
 		if hit.proof.latest == 0.0:
 			continue
 		var at := hit.proof.earliest
-		var center := RealmSweep.Point.new(lerpf(start.x, requested.x, at), lerpf(start.y, requested.y, at))
-		var normal := _geometry.blocker_direction(hit.entity, hit.shape, center)
-		var impulse := momentum.contact(hit.entity, hit.shape, normal, minimum_approach, recipients.get(hit.entity))
+		var member := centers[hit.mover_shape]
+		var finish := requested if centers.size() == 1 else RealmSweep.Point.new(member.x + dx, member.y + dy)
+		var center := RealmSweep.Point.new(lerpf(member.x, finish.x, at), lerpf(member.y, finish.y, at))
+		var key := RealmSpatialIndex.shape_key(hit.entity, hit.shape)
+		var group: SolidContacts = contacts.get(key)
+		if group == null:
+			group = SolidContacts.new()
+			contacts[key] = group
+		group.hits[hit.mover_shape] = hit
+		group.normals[hit.mover_shape] = _geometry.blocker_direction(hit.entity, hit.shape, center)
+	for group: SolidContacts in contacts.values():
+		var first: RealmGeometry.Contact = group.hits.values()[0]
+		var impulse := momentum.contact_members(first.entity, first.shape, group.normals, minimum_approach,
+			recipients.get(first.entity))
 		if impulse != null:
 			var impact := SolidImpact.new()
-			impact.contact = hit
+			impact.contact = group.hits[impulse.mover_shape]
 			impact.impact = impulse
 			settled.impacts.append(impact)
-	if settled.impacts.size() == 1 and settled.motion.stopped_by.size() == 1:
-		var impact := settled.impacts[0]
-		impact.transferred = momentum.transfer(impact.impact, id, 0, restitution)
+	var pair := _isolated_impact(settled)
+	if pair != null:
+		pair.transferred = momentum.transfer(pair.impact, id, pair.contact.mover_shape, restitution)
 	return settled
+
+
+static func _solid_centers(geometry: RealmGeometry, id: StringName) -> Array[RealmSweep.Point]:
+	var centers: Array[RealmSweep.Point] = []
+	for slot: int in geometry.circle_slots(id):
+		centers.append(geometry.circle_center(id, slot))
+	return centers
+
+
+static func _isolated_impact(settled: SolidMotion) -> SolidImpact:
+	if settled.impacts.is_empty():
+		return null
+	var strongest := settled.impacts[0]
+	for hit: RealmGeometry.Contact in settled.motion.stopped_by:
+		if hit.entity != strongest.contact.entity:
+			return null
+	for hit: SolidImpact in settled.impacts:
+		if WorldMomentum.prefers_impact(hit.impact, hit.contact.shape, strongest.impact, strongest.contact.shape):
+			strongest = hit
+	return strongest
 
 
 func _ensure_routes() -> bool:
@@ -322,10 +378,16 @@ func checkpoint() -> Dictionary:
 		ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 		var solids: Array[Dictionary] = []
 		for id: StringName in ids:
-			var center := _geometry.circle_center(id, 0)
-			if center == null:
+			var centers := _solid_centers(_geometry, id)
+			if centers.is_empty():
 				return {}
+			var center := centers[0]
 			var solid := {"id": id, "x": center.x, "y": center.y, "radius": _route_solids[id]}
+			if centers.size() > 1:
+				var members: Array[Array] = []
+				for slot: int in range(1, centers.size()):
+					members.append([centers[slot].x, centers[slot].y])
+				solid["members"] = members
 			if _geometry.circle_category(id, 0) == VAULTABLE_BLOCKER:
 				solid["vaultable"] = true
 			if _durability.has(id):
@@ -354,9 +416,14 @@ static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExplora
 	for solid: Variant in solids:
 		if (not solid is Dictionary or not solid.get("id") is StringName or not solid.get("x") is float
 				or not solid.get("y") is float or not solid.get("radius") is float
-				or not solid.get("vaultable", false) is bool):
+				or not solid.get("vaultable", false) is bool or not solid.get("members", []) is Array):
 			return null
 		var center := RealmSweep.Point.new(solid["x"], solid["y"])
+		var members: Array[RealmSweep.Point] = []
+		for pair: Variant in solid.get("members", []):
+			if not pair is Array or pair.size() != 2 or not pair[0] is float or not pair[1] is float:
+				return null
+			members.append(RealmSweep.Point.new(pair[0], pair[1]))
 		var durability: Quantity
 		if solid.has("durability"):
 			if not solid["durability"] is PackedByteArray:
@@ -364,7 +431,7 @@ static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExplora
 			durability = QuantityCodec.decode(solid["durability"])
 			if durability == null:
 				return null
-		if not reopened.place_route_solid(solid["id"], center, solid["radius"], durability, solid.get("vaultable", false)):
+		if not reopened.place_route_solid(solid["id"], center, solid["radius"], durability, solid.get("vaultable", false), members):
 			return null
 	return reopened
 

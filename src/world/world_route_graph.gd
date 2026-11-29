@@ -13,14 +13,17 @@ class Link:
 	var bounds: RealmBounds
 
 class Motion:
-	var start: RealmSweep.Point
-	var finish: RealmSweep.Point
+	var starts: Array[RealmSweep.Point]
+	var finishes: Array[RealmSweep.Point]
 	var combined_radius: float
 	var certifier := RealmCircleTime.new()
 
 	func clears(first: RealmSweep.Point, last: RealmSweep.Point) -> bool:
-		var proof := certifier.measure_segment(start, finish, combined_radius, first, last)
-		return proof != null and proof.outcome == RealmCircleTime.Result.MISS
+		for slot: int in starts.size():
+			var proof := certifier.measure_segment(starts[slot], finishes[slot], combined_radius, first, last)
+			if proof == null or proof.outcome != RealmCircleTime.Result.MISS:
+				return false
+		return true
 
 var _realm: StringName
 var _radius: float
@@ -198,12 +201,13 @@ func release_approach(id: StringName) -> bool:
 
 ## Keep a certified route throughout the swept motion. The swept footprint
 ## grows monotonically with the prefix, so refinement can only shorten it.
-func limit_motion(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmSweep.Point, radius: float) -> RealmSweep.Point:
+func limit_motion(geometry: RealmGeometry, starts: Array[RealmSweep.Point],
+		finishes: Array[RealmSweep.Point], radius: float) -> Array[RealmSweep.Point]:
 	if _revision != geometry.compatible_revision(_mask):
 		_refresh(geometry)
-	var full := RealmBounds.from_sweep(start.x, start.y, finish.x, finish.y, radius)
+	var full := footprint_bounds(starts, finishes, radius)
 	if full == null:
-		return null
+		return []
 	var changed: Array[int] = []
 	for index: int in _links.size():
 		if _clear[index] and _links[index].bounds.overlaps(full):
@@ -211,26 +215,49 @@ func limit_motion(geometry: RealmGeometry, start: RealmSweep.Point, finish: Real
 	var scratch := PackedByteArray()
 	scratch.resize(8)
 	var motion := Motion.new()
-	motion.start = start
-	motion.finish = finish
+	motion.starts = starts
+	motion.finishes = finishes
 	motion.combined_radius = RealmBounds.adjacent(radius + _radius, true, scratch)
 	if _motion_connected(geometry, motion, changed):
-		return finish
-	motion.finish = start
+		return finishes
+	motion.finishes = starts
 	if not _motion_connected(geometry, motion, changed):
-		return null
-	var last := start
+		return []
+	var last := starts
 	var lower := 0.0
 	var upper := 1.0
 	for step: int in 24:
 		var fraction := (lower + upper) * 0.5
-		motion.finish = RealmSweep.Point.new(lerpf(start.x, finish.x, fraction), lerpf(start.y, finish.y, fraction))
+		var prefix: Array[RealmSweep.Point] = []
+		for slot: int in starts.size():
+			prefix.append(RealmSweep.Point.new(lerpf(starts[slot].x, finishes[slot].x, fraction),
+				lerpf(starts[slot].y, finishes[slot].y, fraction)))
+		motion.finishes = prefix
 		if _motion_connected(geometry, motion, changed):
-			last = motion.finish
+			last = prefix
 			lower = fraction
 		else:
 			upper = fraction
 	return last
+
+
+static func footprint_bounds(starts: Array[RealmSweep.Point], finishes: Array[RealmSweep.Point],
+		radius: float) -> RealmBounds:
+	if starts.is_empty() or starts.size() != finishes.size():
+		return null
+	var west := INF
+	var north := INF
+	var east := -INF
+	var south := -INF
+	for slot: int in starts.size():
+		var bounds := RealmBounds.from_sweep(starts[slot].x, starts[slot].y, finishes[slot].x, finishes[slot].y, radius)
+		if bounds == null:
+			return null
+		west = minf(west, bounds.west)
+		north = minf(north, bounds.north)
+		east = maxf(east, bounds.east)
+		south = maxf(south, bounds.south)
+	return RealmBounds.from_edges(west, north, east, south)
 
 
 func _motion_connected(geometry: RealmGeometry, motion: Motion, changed: Array[int]) -> bool:
