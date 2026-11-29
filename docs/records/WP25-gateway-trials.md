@@ -8,7 +8,7 @@ Both gateways use the same commit. Exercise an active resettable trial that stil
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `4f40b2c`…`c1885d15b1f90696a389bfb0b22090e9f24e3cef`. The original authority registers each authored trial by stable ID and closes its outcome only after the party transfer succeeds. Active resettable trials return to Dormant, active non-resettable trials keep their phase, and completed trials keep completion. Dormant trials emit no outcome. The authority records the resulting map in the gateway closure and its checkpoint.
+**REVIEW REQUIRED.** Antigravity/Gemini reviews `4f40b2c6903f96609b8cee3a9038b5e691de08da..c1885d15b1f90696a389bfb0b22090e9f24e3cef`. The original authority registers each authored trial by stable ID and closes its outcome only after the party transfer succeeds. Active resettable trials return to Dormant, active non-resettable trials keep their phase, and completed trials keep completion. Dormant trials emit no outcome. The authority records the resulting map in the gateway closure and its checkpoint.
 
 Pinned Godot 4.7 stable `5b4e0cb0f` passed cold import, **489/489 GUT**, the **281-file Windows Player** exclusion audit and isolated boot. The two gateway cases in `test_run_final_gateway.gd` exercised an occupied Garden trial, a refused SQLite write, repeated retry, and acceptance through the normal and Observatory conditions. A normal-gateway retry with a stale spatial draft confirmed the older 17 common currency but preserved the old trial. The next accepted transfer reset it once. The tests also retained completed and non-resettable phases, handled a dormant trial, rejected an outcome forged into a pre-gateway checkpoint and reopened an older authority image.
 
