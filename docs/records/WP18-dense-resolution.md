@@ -14,4 +14,10 @@ Evidence is under `.qa-evidence/WP18/dense-phase-248cdc6/`. The 72-file manifest
 
 ## Scheduling experiment writer claim
 
-**IN PROGRESS.** Codex owns a disposable earliest-due inspection experiment for WP18 on `work/wp18-root-preview`. The scope is `CombatRootQueue`, the timing reader in `CombatKernel` and the exact-order regressions. Keep the full canonical wave at actual resolution and preserve refusal on an uncertifiable wave. Measure the exact candidate against the uninstrumented control, with no change to the scheduler's authority or eligibility boundaries. Antigravity/Gemini independently reviews any retained production change. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [Numeric and causal verification](../QAS.md#qas-offscreen)
+**EXPERIMENT CLOSED.** Codex measured `work/wp18-root-preview` `4d5efc5..ae237089e5c237de0190f088bb2d9ede0b5fbc8a`. The patch omitted origin copies and sorting when the caller only requested the due instant. Actual resolution retained the canonical wave. The focused checks covered incomplete previews, earlier and tied contacts and an unresolved order. Cold import, **489/489 GUT** and the **281-file** Player audit and isolated boot passed. The candidate repeated the approved dense trace and matched the standard headless, full-view and switched-view traces.
+
+The candidate improved p95 in one of six interleaved base/candidate pairs. The median paired p95 change was **1.171 ms slower** and the same-binary median absolute difference was **0.995 ms**. The scheduler experiment was set aside. The approved implementation remains the runtime baseline.
+
+Repeat via `bench.py <evidence-directory>` under `.qa-evidence/WP18/root-preview-ae23708/`. It uses the uninstrumented `248cdc6` export above and the exact candidate's `dev/RootPreview.console.exe`. The 72-file manifest hashes to `1a1207a115178aa8f48bdac7b66fd9f2ae9bbbbd848f83ccc35f4e279b71fe62`. `summary.json` hashes to `12594b4f84a4e19574167d65b0281f28d5ef232b57959dba0d17c5d9698f8728`.
+
+Next, split the measured combat cost between root admission, wave posting and publication before choosing a production optimization. Full-load host and guest qualification and event-advance equivalence remain open. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [Offscreen equivalence](../QAS.md#qas-offscreen)
