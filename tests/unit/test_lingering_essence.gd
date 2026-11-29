@@ -1,0 +1,114 @@
+extends GutTest
+
+const StarterHarness := preload("res://tests/unit/test_starter_combat.gd")
+const Arena := StarterHarness.Arena
+const P16 := StarterCombatRules.LINGERING_ESSENCE
+const HERO := &"hero"
+const TARGET := &"aim"
+const COMMITTED := StarterCombat.Attempt.COMMITTED
+
+
+func test_two_ranks_extend_owned_bleed_and_chill_from_their_authored_lifetimes() -> void:
+	for rank: int in range(3):
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"R01", &"R05"])
+		_learn(rewards, rank)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_eq(arena.attack(1), COMMITTED)
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 1)
+		var bleed: CombatBleedLedger = arena.kernel._bleeds.get(TARGET)
+		assert_not_null(bleed)
+		if hits.size() != 1 or bleed == null:
+			continue
+		var bleed_last: int = 1 + [180, 225, 270][rank]
+		assert_true(bleed.capture(CombatInstant.at_tick(bleed_last)).has_owner(hits[0].origin))
+		assert_false(bleed.capture(CombatInstant.at_tick(bleed_last + 1)).has_owner(hits[0].origin))
+		var chill_last: int = 1 + [120, 150, 180][rank]
+		assert_true(arena.kernel.is_chilled(TARGET, chill_last))
+		assert_false(arena.kernel.is_chilled(TARGET, chill_last + 1))
+
+
+func test_burn_refresh_extends_lifetime_without_resetting_phase_or_origin() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _equip(arena, &"W01", [&"R04", &""])
+	_learn(rewards, 2)
+	var base := arena.rules.burn_application([])
+	var extended := arena.rules.burn_application([], 2)
+	assert_eq(extended.duration, 270)
+	assert_eq(extended.period, base.period)
+	assert_eq(extended.offense.base.compare(base.offense.base), 0)
+	assert_eq(extended.growth.compare(base.growth), 0)
+	assert_eq(extended.cap.compare(base.cap), 0)
+	assert_true(arena.add(TARGET, 30, 0, 1000))
+	assert_eq(arena.attack(1), COMMITTED)
+	assert_eq(arena.settle(1).size(), 1)
+	_assert_burn_tick(arena, 61)
+	assert_eq(arena.attack(62), COMMITTED)
+	assert_eq(arena.settle(62).size(), 1)
+	for tick: int in [121, 181, 241, 301]:
+		assert_true(arena.settle(tick - 1).is_empty())
+		_assert_burn_tick(arena, tick)
+	assert_true(arena.settle(332).is_empty())
+	assert_null(arena.kernel.next_due())
+
+
+func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> void:
+	var arena := Arena.new(&"W02")
+	var slots := _candidate_slots()
+	assert_null(RunPreparation.select(arena.catalog, &"H01", &"W02", [&"R01", &""], slots, {}))
+	var rewards := _equip(arena, &"W02", [&"R01", &""])
+	assert_eq(rewards.rank(P16), 0, "Permanent ownership does not prelearn the run power.")
+	assert_true(arena.add(TARGET, 80, 0, 1000))
+	assert_eq(arena.attack(1), COMMITTED)
+	_learn(rewards, 1)
+	for tick: int in range(1, 14):
+		assert_true(arena.combat.advance(tick))
+		var due := arena.kernel.next_due()
+		var hits := arena.settle(tick)
+		if hits.is_empty():
+			continue
+		assert_eq(hits[0].family, &"W02")
+		var bleed: CombatBleedLedger = arena.kernel._bleeds.get(TARGET)
+		assert_not_null(bleed)
+		if bleed != null:
+			assert_true(bleed.capture(due.after_ticks(180)).has_owner(hits[0].origin))
+			assert_false(bleed.capture(due.after_ticks(181)).has_owner(hits[0].origin))
+		return
+	fail_test("The committed Bow shot never hit the target.")
+
+
+func _equip(arena: Arena, weapon: StringName, runes: Array[StringName]) -> RunRewardQueue:
+	var ownership: Dictionary[StringName, bool] = {P16: true, &"R04": true, &"R05": true}
+	var prep := RunPreparation.select(arena.catalog, &"H01", weapon, runes, _candidate_slots(), ownership)
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
+	var targets := StarterHarness.HOSTILE | StarterHarness.OBJECT
+	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+		HERO, targets, StarterHarness.HOSTILE, StarterHarness.BLOCKER, rewards)
+	return rewards
+
+
+static func _candidate_slots() -> Array[StringName]:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = P16
+	return slots
+
+
+func _learn(queue: RunRewardQueue, target: int) -> void:
+	for tick: int in range(1, 20):
+		if queue.rank(P16) == target:
+			return
+		var offer := queue.read_offer(queue.earn(tick))
+		if offer.options.has(P16):
+			assert_eq(queue.select(offer.ordinal, P16), RunRewardQueue.Selection.APPLIED)
+	assert_eq(queue.rank(P16), target)
+
+
+func _assert_burn_tick(arena: Arena, tick: int) -> void:
+	var hits := arena.settle(tick)
+	assert_eq(hits.size(), 1)
+	if hits.size() == 1:
+		assert_eq(hits[0].family, CombatBurn.FAMILY)
+		assert_eq(hits[0].origin.committed_at.tick, 1)

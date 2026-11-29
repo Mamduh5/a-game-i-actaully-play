@@ -1150,6 +1150,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 | 4 | Further compatible scaling. |
 | 5 - Final Resonance | Eligible naturally expiring damaging status/field releases one final damage event based on accumulated active duration, with real target eligibility; cannot recreate/refresh itself. |
 
+**C10 provisional weapon-status timing under OWNER-T04.** Rank one adds 25% and rank two adds 50% of the authored lifetime to the main weapon's Bleed, Burn and Chill, rounding the addition down to whole logical ticks. The activation takes the rank snapshot and offers that duration with the status. Its ledger retains ordinary reapplication and expiry. Bleed and Burn increase from 180 ticks to 225/270 ticks. Chill increases from 120 ticks to 150/180 ticks. Use the original cadence, damage, potency, stack cap and cooldown. Adjust the duration ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e16a"></a>
 **E16A - Eternal Ember. Recipe: Lingering Essence 5 + Flame Rune.** Further extend compatible Burn. At maximum intensity, eligible ticks periodically release localized magical heat pulses damaging nearby enemies. Do not consume/reset Burn or inherently apply additional statuses. Pulse timing and eligibility remain bounded.
 

@@ -192,12 +192,13 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
+	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
 	if _bleed_equipped:
-		action.bleed = _rules.bleed_application(bonuses, _frost_equipped)
+		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
 	if _flame_equipped:
-		action.burn = _rules.burn_application(bonuses)
+		action.burn = _rules.burn_application(bonuses, lingering)
 	if _frost_equipped:
-		action.chill = _rules.chill_application()
+		action.chill = _rules.chill_application(lingering)
 		if _flame_equipped:
 			action.thermal_shock_damage = _rules.thermal_shock_damage
 			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
