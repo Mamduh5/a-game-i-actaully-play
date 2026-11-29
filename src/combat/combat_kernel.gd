@@ -329,12 +329,42 @@ class VitalExchangeBinding:
 	var second: CombatAction.DamageRecovery
 
 class ReprisalRule:
+	const WRATH_LOSS_LIMIT := 50
+	const WRATH_RATE_BP := 100
+	const WRATH_RANK_FOUR_RATE_BP := 150
+
 	var rewards: RunRewardQueue
 	var first: Quantity
 	var second: Quantity
 	var radius: float
 	var cooldown: int
 	var hostiles: int
+
+	func damage_for(hit: Hit, rank: int) -> Quantity:
+		if rank < 3:
+			return first if rank == 1 else second
+		var limit := Quantity.from_count(WRATH_LOSS_LIMIT)
+		var loss := Quantity.from_count(0)
+		for component: ComponentReceipt in hit.components:
+			var debits: Array[Quantity] = [component.hostile_hp_removed]
+			for layer: LayerReceipt in component.barriers:
+				debits.append(layer.absorbed)
+			for debit: Quantity in debits:
+				if debit.compare(limit) >= 0:
+					loss = limit
+					break
+				loss = loss.add(debit)
+				if loss == null:
+					return null
+				if loss.compare(limit) >= 0:
+					loss = limit
+					break
+			if loss == limit:
+				break
+		var rate := WRATH_RATE_BP if rank == 3 else WRATH_RANK_FOUR_RATE_BP
+		var bonus := loss.multiply(Quantity.from_count(rate, 4))
+		var multiplier := Quantity.from_count(1).add(bonus) if bonus != null else null
+		return second.multiply(multiplier) if multiplier != null else null
 
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
@@ -2283,7 +2313,9 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	var area := geometry.certify_circle_snapshot(realm, center, rule.radius, rule.hostiles, owner.id)
 	if area == null or not area.unresolved.is_empty():
 		return false
-	var damage := rule.first if group.reprisal_ranks[owner.owner] == 1 else rule.second
+	var damage := rule.damage_for(hit, group.reprisal_ranks[owner.owner])
+	if damage == null:
+		return false
 	var reached: Dictionary[StringName, bool] = {}
 	for contact: RealmGeometry.Contact in area.contacts:
 		var target: CombatantState = group.actors.get(contact.entity)

@@ -56,6 +56,54 @@ func test_reprisal_posts_once_on_full_absorption_and_reaches_clear_creatures() -
 				assert_eq(hit.components[0].kind, CombatAction.Damage.MAGICAL)
 
 
+func test_proportional_wrath_counts_only_settled_loss_on_the_triggering_hit() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 100))
+	var ward := CombatAction.BarrierGrant.new()
+	ward.id = &"wrath-ward"
+	ward.mask = CombatAction.Damage.PHYSICAL
+	ward.capacity = Quantity.from_count(4)
+	assert_true(arena.swing_from(HERO, FOE, 0, 1, true, ward))
+	assert_eq(arena.settle(1).size(), 1)
+	var armor := CombatantState.Defense.new()
+	armor.rating = Quantity.from_count(100)
+	assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.PHYSICAL, armor))
+	var immunity := CombatantState.Defense.new()
+	immunity.immune = true
+	assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.MAGICAL, immunity))
+	var rewards := PowerRanks._earn(arena, 3, P12, {&"base_damage": 2500})
+	assert_true(arena.kernel.bind_reprisal(HERO, rewards, arena.rules, 1))
+	var attack := arena.swing_action(FOE, 19, 2)
+	var magic := CombatAction.Component.new()
+	magic.kind = CombatAction.Damage.MAGICAL
+	magic.base = Quantity.from_count(1000)
+	attack.components.append(magic)
+	assert_true(arena.admit_swing(attack, HERO, 2))
+	var hits := arena.settle(2)
+	assert_eq(hits.size(), 2)
+	if hits.size() == 2:
+		assert_eq(hits[0].components[0].hp_removed.compare(Quantity.from_count(55, 1)), 0)
+		assert_eq(hits[0].components[0].barriers[0].absorbed.native_at_scale(0), 4)
+		assert_eq(hits[1].components[0].incoming.compare(Quantity.from_count(16425, 3)), 0)
+
+
+func test_proportional_wrath_caps_a_large_hit_and_excludes_lethal_overkill() -> void:
+	for remaining: int in [100, 3]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(FOE, 20, 0, 100))
+		assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.PHYSICAL, CombatantState.Defense.new()))
+		if remaining < 100:
+			assert_true(arena.swing_from(FOE, HERO, 100 - remaining, 1))
+			assert_eq(arena.settle(1).size(), 1)
+		assert_true(arena.kernel.bind_reprisal(HERO, PowerRanks._earn(arena, 4, P12), arena.rules, 1))
+		assert_true(arena.swing_from(FOE, HERO, 1000, 2))
+		var hits := arena.settle(2)
+		assert_eq(hits.size(), 2)
+		if hits.size() == 2:
+			assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), remaining)
+			assert_eq(hits[1].components[0].incoming.native_at_scale(2), 2100 if remaining == 100 else 1254)
+
+
 func test_reprisal_cooldown_starts_with_the_first_eligible_posting_in_claim_order() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(&"a", 20, 0, 100))

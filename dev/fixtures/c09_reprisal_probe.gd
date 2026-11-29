@@ -8,7 +8,8 @@ const REALM := WorldTopology.OVERWORLD
 const P12 := StarterCombatRules.REPRISAL_PULSE
 const SEED := 3207
 const IMPACT := 19
-const RANKS := {"plain": 0, "one": 1, "two": 2, "evade": 1}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "evade": 1,
+	"three": 3, "four": 4, "mixed": 3, "capped": 3, "wrath-evade": 3}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -85,6 +86,10 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.family = &"fixture/duelist"
 	enemy.hp = Quantity.from_count(400)
 	enemy.damage = Quantity.from_count(16)
+	if _mode == "mixed":
+		enemy.damage = Quantity.from_count(25)
+	elif _mode == "capped":
+		enemy.damage = Quantity.from_count(80)
 	enemy.radius = 8.0
 	enemy.sight = 240.0
 	enemy.attack_range = 48.0
@@ -99,7 +104,7 @@ func _physics_process(_delta: float) -> void:
 	if tick == 1 and not _submit(tick, PlayerCommand.new(PlayerCommand.MANUAL, 102, 128)):
 		_finish(false, "manual")
 		return
-	if tick == 2 and _mode == "evade" and not _submit(tick, PlayerCommand.new(PlayerCommand.MOVE_AXES, 0, -1)):
+	if tick == 2 and _mode.ends_with("evade") and not _submit(tick, PlayerCommand.new(PlayerCommand.MOVE_AXES, 0, -1)):
 		_finish(false, "evade input")
 		return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
@@ -118,14 +123,20 @@ func _physics_process(_delta: float) -> void:
 	if tick == IMPACT:
 		var pulse := view.cues.any(func(cue: StarterCombat.Cue) -> bool: return cue.id == P12)
 		_sample = [view.player.hp.native_at_scale(0), view.barrier.native_at_scale(0),
-			view.others[0].hp.native_at_scale(0), pulse]
+			view.others[0].hp.native_at_scale(2 if _rank >= 3 else 0), pulse]
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if tick == IMPACT + 2:
-		var eligible := _mode != "evade"
+		var eligible := not _mode.ends_with("evade")
 		var triggers := eligible and _rank > 0
-		var expected_damage: int = [0, 8, 12][_rank] if triggers else 0
+		var expected_damage: int = [0, 8, 12][mini(_rank, 2)] if triggers else 0
 		var expected := [100, 1 if eligible else 17, 356 - expected_damage, triggers]
+		match _mode:
+			"three": expected = [100, 1, 34208, true]
+			"four": expected = [100, 1, 34112, true]
+			"mixed": expected = [92, 0, 34100, true]
+			"capped": expected = [37, 0, 33800, true]
+			"wrath-evade": expected = [100, 17, 35600, false]
 		_finish(_sample == expected and _strikes == ([IMPACT] if eligible else [])
 			and _retaliation == ([IMPACT] if triggers else []) and (_capture.is_empty() or _captured), "complete")
 
