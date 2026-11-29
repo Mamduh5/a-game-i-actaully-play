@@ -22,12 +22,12 @@ func test_solid_contact_uses_actual_surface_cover_speed_cap_and_rank_five_reach(
 			continue
 		if rank == 0:
 			assert_eq(hits.size(), 1)
-			assert_null(hits[0].burst_at)
+			assert_null(hits[0].burst)
 			continue
-		assert_not_null(hits[0].burst_at)
-		if hits[0].burst_at == null:
+		assert_not_null(hits[0].burst)
+		if hits[0].burst == null:
 			continue
-		assert_almost_eq(hits[0].burst_at.x, 34.0, 0.000001)
+		assert_almost_eq(hits[0].burst.at.x, 34.0, 0.000001)
 		assert_eq(hits[0].burst_radius, 44.0 if rank == 5 else 36.0)
 		assert_eq(hits.size(), 3 if rank == 5 else 2)
 		for hit: CombatKernel.Hit in hits.slice(1):
@@ -56,7 +56,7 @@ func test_new_creature_contact_respects_resistance_ownership_and_compound_body()
 		var hits := _push(arena, source, 20)
 		assert_eq(hits.size(), 3 if mode == "approach" else 1)
 		if mode == "approach" and hits.size() == 3:
-			assert_almost_eq(hits[0].burst_at.x, 28.0, 0.000001)
+			assert_almost_eq(hits[0].burst.at.x, 28.0, 0.000001)
 			assert_eq(hits[0].burst_radius, 36.0)
 			assert_eq(hits[1].components[0].incoming.native_at_scale(2), 1920)
 			assert_ne(hits[1].target, hits[2].target)

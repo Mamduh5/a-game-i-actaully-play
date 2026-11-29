@@ -86,7 +86,7 @@ class Hit:
 	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
-	var burst_at: RealmSweep.Point
+	var burst: CombatCollisionBurst.Contact
 	var burst_radius: float
 	var bloom_at: RealmSweep.Point
 	var reprisal_at: RealmSweep.Point
@@ -202,7 +202,6 @@ class Ancestry:
 
 class Posting:
 	var rupture_stacks: int
-	var burst: CombatCollisionBurst.Contact
 	var glacial_damage: Quantity
 	var glacial_position: RealmSweep.Point
 	var cinder_offer: CombatBurn.Transfer
@@ -2153,7 +2152,7 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			if burst:
 				if hit.creature_contacts == null or not hit.creature_contacts.certified:
 					return false
-				posting.burst = CombatCollisionBurst.measure(hit, geometry, finish)
+				hit.burst = CombatCollisionBurst.measure(hit, geometry, finish)
 			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
 				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
@@ -2399,7 +2398,7 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			var attacker_failure := _gather_claims(group, claims, source, target, posting, false)
 			if not attacker_failure.is_empty():
 				return attacker_failure
-		if posting.burst != null and not _queue_collision_burst(group, claims, posting, target.realm):
+		if posting.hit.burst != null and not _queue_collision_burst(group, claims, posting, target.realm):
 			return &"collision_burst_geometry"
 		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
 			return &"reprisal"
@@ -2516,8 +2515,8 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 
 
 func _queue_collision_burst(group: Group, claims: Array[ReactionClaim], posting: Posting, realm: StringName) -> bool:
-	var burst := posting.burst
 	var hit := posting.hit
+	var burst := hit.burst
 	var rule := _burst_rules[hit.origin.owner]
 	var source := group.actors[rule.actor]
 	var rank := group.burst_ranks[hit.origin.owner]
@@ -2543,7 +2542,6 @@ func _queue_collision_burst(group: Group, claims: Array[ReactionClaim], posting:
 			_queue_damage_reaction(claims, posting, source, target, CombatCollisionBurst.ID, damage,
 				contact.shape, CombatAction.Damage.PHYSICAL)
 			reached[target.id] = true
-	hit.burst_at = burst.at
 	hit.burst_radius = radius
 	return true
 

@@ -8,6 +8,7 @@ const WEAPON_COOLDOWN := &"main_weapon"
 const GRAVITY_PULL_SLOT := 2
 
 class Cue:
+	var visibility_sample: RealmSweep.Point
 	var radius: float
 	var id: StringName
 	var position: RealmSweep.Point
@@ -548,9 +549,11 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
-		if hit.burst_at != null and hit.origin.owner == _actor:
+		if hit.burst_radius > 0.0 and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
-			_effects.append(_ring(CombatCollisionBurst.ID, hit.burst_at, hit.burst_radius, group.due.tick, through))
+			var cue := _ring(CombatCollisionBurst.ID, hit.burst.at, hit.burst_radius, group.due.tick, through)
+			cue.visibility_sample = hit.burst.sight_from
+			_effects.append(cue)
 		if hit.bloom_at != null and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, CombatDeathBloom.RADIUS, group.due.tick, through))
@@ -1107,6 +1110,8 @@ static func _ring(id: StringName, at: RealmSweep.Point, radius: float, impact: i
 
 static func _copy_cue(cue: Cue) -> Cue:
 	var result := _ring(cue.id, PlayerControlState.copy_point(cue.position), cue.reach, cue.impact, cue.ends)
+	if cue.visibility_sample != null:
+		result.visibility_sample = PlayerControlState.copy_point(cue.visibility_sample)
 	result.half_angle = cue.half_angle
 	result.radius = cue.radius
 	result.heading = PlayerControlState.copy_point(cue.heading) if cue.heading != null else null

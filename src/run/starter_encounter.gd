@@ -564,7 +564,8 @@ func view_for(id: StringName) -> View:
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
 		for cue: StarterCombat.Cue in other.combat.cues():
-			if _visible(pose, cue.position) and _visible_direction(pose, cue):
+			var sample := cue.visibility_sample if cue.visibility_sample != null else cue.position
+			if _visible(pose, sample) and _visible_direction(pose, cue):
 				view.cues.append(cue)
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
