@@ -24,20 +24,37 @@ var _host_grants: ProfileGrantHost
 var _grant_connection: int
 var _scheduled_first := false
 var _guest_admission: NativeGuestAdmission
+var _paired_public: CryptoKey
+var _admission_matched := false
 
 
 func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 7 and args[0] == "pair-profile":
+		var key := CryptoKey.new()
+		var paired := (key.load(args[6], true) == OK
+			and ProfilePeerPin.enroll(args[1], args[2], args[3], args[4], args[5], key) == OK)
+		get_tree().quit(0 if paired else 1)
+		return
 	_reverse = OS.get_environment("AGIP_WP23_REVERSED") == "1"
 	_background = _reverse and OS.get_environment("AGIP_WP23_DISPATCH") == "1"
 	_run_id = (Reversed if _reverse else Original).sha256_buffer()
+	if args.size() >= 8 and args[0] in ["host", "guest"]:
+		_original_issuer = (args[0] == "host") != _reverse
+		var pairing_root := OS.get_environment("AGIP_WP23_PROFILE_PINS")
+		if not pairing_root.is_empty():
+			if _identity_key.load(args[3 if args[0] == "host" else 4]) == OK:
+				_paired_public = ProfilePeerPin.reopen(pairing_root, _local_profile(),
+					ProfileGrant.fingerprint(_identity_key), _peer_profile(), OS.get_environment("AGIP_WP23_PEER_ID"))
+			if _paired_public == null:
+				_finish(false)
+				return
 	super._ready()
 	if not is_processing():
 		return
-	_original_issuer = (_role == "host") != _reverse
-	var profile := "alice" if _original_issuer else "bob"
-	var key_path := OS.get_cmdline_user_args()[3 if _role == "host" else 4]
-	if (_store.open(profile, OS.get_environment("AGIP_WP23_PROFILES")) != ProfileStore.OpenResult.OPENED
-			or _identity_key.load(key_path) != OK):
+	var key_path := args[3 if _role == "host" else 4]
+	if (_store.open(_local_profile(), OS.get_environment("AGIP_WP23_PROFILES")) != ProfileStore.OpenResult.OPENED
+			or (_paired_public == null and _identity_key.load(key_path) != OK)):
 		_finish(false)
 		return
 	_exchange = ProfileGrantExchange.new(_store, _identity_key)
@@ -47,14 +64,25 @@ func _ready() -> void:
 			_finish(false)
 			return
 	if _role == "host" and OS.get_environment("AGIP_WP23_HOST_BOUND") == "1":
-		var paired := CryptoKey.new()
+		var paired := _load_peer_key(_host_args[4])
 		_host_grants = ProfileGrantHost.create(_session, _store, _identity_key)
-		if (_host_grants == null or paired.load(_host_args[4], true) != OK
-				or not _host_grants.pair_profile("alice" if _reverse else "bob", paired)):
+		if _host_grants == null or paired == null or not _host_grants.pair_profile(_peer_profile(), paired):
 			_finish(false)
 			return
 	if _reverse and _store.grant_binding(Original, "bob") == null:
 		_finish(false)
+
+
+func _load_peer_key(path: String) -> CryptoKey:
+	return _paired_public if _paired_public != null else super._load_peer_key(path)
+
+
+func _local_profile() -> String:
+	return "alice" if _original_issuer else "bob"
+
+
+func _peer_profile() -> String:
+	return "bob" if _original_issuer else "alice"
 
 
 func _keygen(_role_name: String, output: String) -> void:
@@ -75,8 +103,8 @@ func _retain_original(remote: CryptoKey = null) -> bool:
 	if remote == null:
 		if _role == "host":
 			return false
-		remote = CryptoKey.new()
-		if remote.load(OS.get_environment("AGIP_WP23_ORIGINAL_PEER"), true) != OK:
+		remote = _load_peer_key(OS.get_environment("AGIP_WP23_ORIGINAL_PEER"))
+		if remote == null:
 			return false
 	var binding := ProfileGrant.Binding.new()
 	binding.run = Original
@@ -145,6 +173,12 @@ func _run_host() -> void:
 		_finish(false)
 		return
 	for connection: int in batch.admitted:
+		if _paired_public != null:
+			_admission_matched = (ProfileGrant.fingerprint(_session.authenticated_public_key(connection))
+				== ProfileGrant.fingerprint(_paired_public))
+			if not _admission_matched:
+				_finish(false)
+				return
 		if _host_grants != null:
 			if not _host_grants.attach(connection):
 				_finish(false)
@@ -221,8 +255,8 @@ func _guest_ready(peer: ENetPacketPeer) -> bool:
 		return (_retain_original()
 			and _link.send(peer, RELIABLE, EPOCH, 1, PackedByteArray(Start)) == OK)
 	if _background:
-		var key := CryptoKey.new()
-		if key.load(OS.get_environment("AGIP_WP23_DISPATCH_PEER"), true) != OK:
+		var key := _load_peer_key(OS.get_environment("AGIP_WP23_DISPATCH_PEER"))
+		if key == null:
 			return false
 		_dispatch = _exchange.begin_dispatch("bob", key)
 		_dispatch_peer = peer
@@ -312,6 +346,9 @@ func _send_dispatch(payload: PackedByteArray) -> Error:
 func _finish(passed: bool) -> void:
 	set_process(false)
 	var state := {}
+	if _paired_public != null and _role == "host":
+		print("WP23_PROFILE_ADMISSION ", JSON.stringify({"matched": _admission_matched}))
+		passed = passed and _admission_matched
 	if _guest_admission != null:
 		var orderly := _left and _guest_admission.state == NativeGuestAdmission.State.CLOSED
 		var admitted := _guest_stage == 3

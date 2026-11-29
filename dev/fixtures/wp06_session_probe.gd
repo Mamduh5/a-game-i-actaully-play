@@ -92,10 +92,10 @@ func _setup_host() -> void:
 	var args := _host_args
 	var certificate := X509Certificate.new()
 	var key := CryptoKey.new()
-	var guest_public := CryptoKey.new()
+	var guest_public := _load_peer_key(args[4])
 	_host_id = NativeHostPin.fingerprint(FileAccess.get_file_as_bytes(args[2]))
 	if (_host_id.is_empty() or certificate.load(args[2]) != OK
-			or key.load(args[3]) != OK or guest_public.load(args[4], true) != OK):
+			or key.load(args[3]) != OK or guest_public == null):
 		_finish(false)
 		return
 	var owner := NativeAdmission.new(_host_id, _run_id, EPOCH)
@@ -109,6 +109,11 @@ func _setup_host() -> void:
 		_finish(false)
 		return
 	print("WP06_SESSION_PHASE host-ready")
+
+
+func _load_peer_key(path: String) -> CryptoKey:
+	var key := CryptoKey.new()
+	return key if key.load(path, true) == OK else null
 
 
 func _process(_delta: float) -> void:
