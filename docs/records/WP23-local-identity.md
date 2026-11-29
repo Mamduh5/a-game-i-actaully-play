@@ -22,3 +22,26 @@ Use a clean archive with isolated profiles and `GODOT_MCP_RUNTIME=off`. Run `too
 | `player-manifest.txt` | `d2598bbcbfeec4ec47363107265729a1e3e852d556e09c0102d4cb62e86dad18` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `native-first/receipt.json` and `native-repeat/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+
+## Independent R12 local identity review (9fbc9de)
+
+- **Reviewer:** Antigravity/Gemini (independent review under `AGENTS.md`).
+- **Reviewed range:** `dev` `e794e36..9fbc9de` (production commit `9fbc9de11c419768783ab7275cfff135e00c8757`, re-verified at `dev` `f31f4f0`).
+- **Verdict:** **`CHECKPOINT APPROVED`** (no blocking findings).
+- **Writer evidence verification:** All 3 tracked digests under `.qa-evidence/R12-writer/identity-9fbc9de/` matched on disk.
+- **Independent verification performed:**
+  - Clean archive of `dev` `f31f4f0`: cold import passed; full GUT passed **468/468 (20,409 assertions, 0 failures)**; `Windows Player` export + exclusion audit passed (**277** files, forbidden dev/test/MCP/GUT patterns absent, `MCPRuntimeServer` absent from `project.binary`); isolated Player boot exited 0 cleanly.
+  - Negative counterexample: overlaying `9fbc9de:tests/unit/test_profile_local_identity.gd` onto base `e794e36` failed as expected before `ProfileLocalIdentity` existed.
+  - Native `Windows Dev` two-process loopback witness (`verify_wp23_local_identity.py`) executed twice (`native-first` and `native-repeat`) in isolated profiles: both passed role-reversed `alice`/`bob` pairing, wrong-profile refusal before host listen, wrong-pin refusal, and clean authenticated DTLS exchange with byte-identical receipts (`c209f123f999...`).
+  - Independent adversarial probes (`adv_r12_dev.gd`, 3 WP23 checks): confirmed boundary timestamps (`0`..`MAX_CERTIFICATE_TIME`, rejection of negative/equal/reversed/overflow/empty profile), seal/reopen tamper matrix (31/33-byte wrap keys, version/IV/ciphertext/HMAC-tag bitflips, truncation, wrong wrap key, wrong profile, wrong signer fingerprint, wrong certificate fingerprint), and distinct keypair generation with cross-pin refusal.
+- **Scope limits retained:** Covers local key/certificate generation, authenticated wrapping and loopback peer verification; cooperative socket scheduling, live entry and grant dispatch stay in downstream WP23 checkpoints.
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `dev-f31f4f0/gut-unit.xml` | `169bdf2d7e39f00ba0eb771b6b8afc0e7f4a1e8af19c2c77351bf00da3f38315` |
+| `dev-f31f4f0/player-manifest.txt` | `9fec81b83df8d70a58395880bcadfdda4a122f5865776efa22c1467a69b84683` |
+| `dev-f31f4f0/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `wp23-identity/native-first/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+| `wp23-identity/native-repeat/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+| `negative-counterexamples/wp23-local-identity.log` | `89c29aca4933620fcd7bdc3a2b1e61ba3dc2e802ae9ae29c995eb080c14fbb85` |
+| `adversarial-probes/dev-f31f4f0.log` | `07927486899bc3cef838f2467a7ba581858701e4bdcd1e42e02c9255fda7356a` |

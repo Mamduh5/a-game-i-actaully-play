@@ -13,3 +13,16 @@ Codex owns the StarterEncounterView presentation correction on `dev` from `c3fa2
 - Reproduce by exporting the Fracture probe on both exact archives and comparing the four receipt/PNG pairs at 960 by 540 per the Deepening Cracks handoff. The pixel comparison and replay script are retained with the evidence. Export `res://dev/fixtures/wp32_peer_encounter.tscn` as Windows Dev's entry on the corrected archive and run `python -B tools/qualification/verify_wp32_peers.py <exe> <fresh-directory>`.
 
 The relative filenames and SHA-256 digests of the logs, receipts, captures and pack manifest are in `.qa-evidence/WP32/health-bars-092f117/evidence.sha256` (55 files, SHA-256 `2142e7dcd73b93a98d5fa7c897d47af1bf321ffe475136175b4c5e451f1bd0a4`).
+
+## Independent R12 ordinary-enemy health bar confirmation (092f117)
+
+- **Reviewer:** Antigravity/Gemini.
+- **Confirmed revision:** `dev` `c3fa2c6..092f117` (ordinary-risk presentation correction, verified at `dev` `f31f4f0`).
+- **Verdict:** **`ORDINARY-RISK CORRECTION CONFIRMED`** (confirmed `.qa-evidence/WP32/health-bars-092f117/evidence.sha256` and all **55/55** listed artifact digests on disk; independently re-ran `verify_wp32_peers.py` on clean archive `f31f4f0` with both host/guest roles passing and visually inspected `host-sword/host/warning.png`, `host-sword/guest/warning.png`, and `c09-deepening-cracks/four-rendered/fracture-181.png`, confirming player overhead HP bars remain visible while ordinary starter enemies omit overhead HP bars).
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `dev-f31f4f0/gut-unit.xml` | `169bdf2d7e39f00ba0eb771b6b8afc0e7f4a1e8af19c2c77351bf00da3f38315` |
+| `wp32-health-bars/peers-default/receipt.json` | `299bc9f4f8e9fd6a8a20922c1d3be3f3f01a5af0905e4739ef96deb9e8335560` |
+| `wp32-health-bars/peers-default/host-sword/host/warning.png` | `74bd8722d6c20827493a0aa95f06b3b18d4d793d38c563e18b7dcf5b3a67fe44` |
+| `wp32-health-bars/peers-default/host-sword/guest/warning.png` | `bea275e6270b3146df202ceb8db75404aae611837f9fe9348ddf4c8f499dc2fb` |

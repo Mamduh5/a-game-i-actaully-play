@@ -383,3 +383,15 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `composition-e794e36-fffacbb/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
 | `composition-e794e36-fffacbb/adversarial-c24.log` | `a919be11f684e4e62792faffe5618ee5a98af190cbdc875fdc4b2b28d926f41d` |
 | `composition-e794e36-fffacbb/adversarial-composed.log` | `3b2bfe9a196323169c134860dc80b018b210305f290c137ab80037ad44ca5e68` |
+
+## Independent R12 dev integration confirmation (b244745)
+
+- **Reviewer:** Antigravity/Gemini.
+- **Confirmed revision:** `dev` `9fbc9de..b244745` (verified at `dev` `f31f4f0` and as the common verified base of all 8 R12 isolated branches and `5fa6837`).
+- **Verdict:** **`INTEGRATION CONFIRMED`** (all tracked digests under `.qa-evidence/R12-writer/c24-b244745/` verified on disk; integrated `dev` `f31f4f0` passes 468/468 GUT and 277-file Player audit/boot; Warhammer Fallen Pillar integration independently approved at `43c3332`).
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `dev-f31f4f0/gut-unit.xml` | `169bdf2d7e39f00ba0eb771b6b8afc0e7f4a1e8af19c2c77351bf00da3f38315` |
+| `dev-f31f4f0/player-manifest.txt` | `9fec81b83df8d70a58395880bcadfdda4a122f5865776efa22c1467a69b84683` |
+| `dev-f31f4f0/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |

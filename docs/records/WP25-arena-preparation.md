@@ -23,3 +23,28 @@ Use the pinned import and GUT scripts with isolated profiles and `GODOT_MCP_RUNT
 | `native-normal/receipt.json` | `0b46c7d512d653d0d83c250048719aa0f55c34a3502c2126d8f29f226d42072c` |
 | `early-headless/receipt.json` and `early-rendered/receipt.json` | `3169b17037b7fc70dd62d26126b39e5b95bc60d3cb0b40ec47cc44403c9258bc` |
 | `early-rendered/arena.png` | `d684fffb4e3a5e7df5c2bba198fb57dbcc922c25ef6b4467c6dadb55e8d5febe` |
+
+## Independent R12 arena preparation clock review (890ea5b)
+
+- **Reviewer:** Antigravity/Gemini (independent review under `AGENTS.md`).
+- **Reviewed range:** `work/wp25-arena-preparation` `b244745..890ea5b` (`890ea5b2caa49393afa7db19ae4c054b09de891c`).
+- **Verdict:** **`CHECKPOINT APPROVED FOR INTEGRATION`** (no blocking findings).
+- **Writer evidence verification:** All 4 tracked digests under `.qa-evidence/R12-writer/wp25-890ea5b/` matched on disk.
+- **Independent verification performed:**
+  - Clean archive of `890ea5b`: cold import passed; full GUT passed **461/461 (20,220 assertions, 0 failures)**; `Windows Player` export + exclusion audit passed (**277** files); isolated Player boot exited 0 cleanly.
+  - Negative counterexample: overlaying `890ea5b:tests/unit/test_run_final_gateway.gd` onto base `b244745` failed as expected before `RunAuthority.arena_preparation()` and `ARENA_PREPARATION_TICKS` existed.
+  - Native `Windows Dev` two-process regular-gateway witness (`verify_wp25_native_passage.py --gateway`) passed with receipt `0b46c7d512d6...`; early Observatory fixture (`wp25_early_observatory_probe.tscn`) passed both headless and `960x540` rendered runs with byte-identical receipts (`bac4a31ac6c7...`, `seed=3`, `turns=4`, `entry_tick=169`, `crossed=true`). Visually inspected `observatory-rendered/arena.png`, confirming the clean Unfinished Canvas arrival state.
+  - Independent adversarial probes (`adv_r12_wp25_arena.gd`, **4/4** checks, 0 script errors): confirmed `null` before gateway entry and on null/unrelated `PartyProgression`, exact 600-tick countdown (`entered_at + 599 -> 1`, `entered_at + 600 -> 0`, `entered_at + 650 -> 0`), fail-closed `null` on `QUIT`/`SUSPEND` exits, and int64 overflow rejection (`entered_at > MAX_TICK - 600`).
+- **Scope limits retained:** Covers the authoritative 600-tick final-arena preparation clock and both gateway readers; Creator activation, authored arena phases, and playable arena outcomes stay in downstream WP25/C26 checkpoints.
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `wp25-arena-890ea5b/gut-unit.xml` | `e96d1949f19d9a08bdf7f138a11c060eee3ca1abbc699d20dd4e98f9da01fe04` |
+| `wp25-arena-890ea5b/player-manifest.txt` | `9fec81b83df8d70a58395880bcadfdda4a122f5865776efa22c1467a69b84683` |
+| `wp25-arena-890ea5b/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `wp25-arena/gateway/receipt.json` | `0b46c7d512d653d0d83c250048719aa0f55c34a3502c2126d8f29f226d42072c` |
+| `wp25-arena/observatory-headless/receipt.json` | `bac4a31ac6c77d352a05142f733070a947ff504617c30b370bf4d3606b758e20` |
+| `wp25-arena/observatory-rendered/receipt.json` | `bac4a31ac6c77d352a05142f733070a947ff504617c30b370bf4d3606b758e20` |
+| `wp25-arena/observatory-rendered/arena.png` | `d684fffb4e3a5e7df5c2bba198fb57dbcc922c25ef6b4467c6dadb55e8d5febe` |
+| `negative-counterexamples/wp25-arena-preparation.log` | `435c8f816de6523bdad0541e234d241c1fa1679b1d206db00384f490dd62d7c0` |
+| `adversarial-probes/wp25-arena.log` | `7c014cedc846d805008c5c7d34dd974160bb55da39c53831c0b001f5aa2399c0` |

@@ -27,3 +27,30 @@
 | Open `receipt.json` (both modes) | `83e309e6e68f93734ca0b283c521dfa1abf9cf9473997dd4c830dafbb3fec65e` |
 | `creature-rendered/glacial-61.png` | `1be9fa18e600db947f1700e319b79e6ee7ee90b76f4ad543c868d78420713b49` |
 | `tangent-rendered/glacial-61.png` | `5aec37207095efd191bd0ff48ae94211fba5c3de4ae92a7f7364f4487f3eae18` |
+
+## Independent R12 Glacial Impact creature-contact review (1177ee2)
+
+- **Reviewer:** Antigravity/Gemini (independent review under `AGENTS.md`).
+- **Reviewed range:** `work/c07-glacial-creature` `b244745..1177ee2` (`1177ee2cdac6902de25e2491e8c01caa03545fc1`).
+- **Verdict:** **`CHECKPOINT APPROVED FOR INTEGRATION`** (no blocking findings).
+- **Writer evidence verification:** All 4 tracked digests under `.qa-evidence/R12-writer/c07-1177ee2/` matched on disk.
+- **Independent verification performed:**
+  - Clean archive of `1177ee2`: cold import passed; full GUT passed **462/462 (20,277 assertions, 0 failures)**; `Windows Player` export + exclusion audit passed (**277** files); isolated Player boot exited 0 cleanly.
+  - Negative counterexample: overlaying `1177ee2:tests/unit/test_starter_combat.gd` onto base `b244745` failed (`rc=1`) before creature-contact Glacial Impact measurement existed.
+  - Native `Windows Dev` fixture (`c07_glacial_probe.tscn`) executed across all 7 modes (`creature`, `tangent`, `solid` headless + `960x540` rendered; `half`, `force`, `first`, `open` headless): all 10 runs passed with byte-identical headless/rendered receipts (`creature` `4953f4bce628...`, `solid` `1b1a321f53ad...`, `tangent` zero reactions). Visually inspected `creature-rendered/glacial-61.png` and `tangent-rendered/glacial-61.png`, confirming Glacial shatter rays at creature contact and Chill-only cue on grazing tangent motion.
+  - Code audit confirmed mathematical consistency between `CombatCreatureContact` (`certifies_circle_approach` requiring `>= 1/64` normal approach prior separation) and `RealmGeometry._solid_approach()`, and confirmed `_measure_glacial_impact()` uses full resisted one-tick normal speed with overflow-safe reduced mass `lighter / (1 + lighter/heavier)`.
+  - Independent adversarial probes (`adv_r12_c07_glacial.gd`, **4/4** checks, 0 script errors): confirmed exact unequal-mass reduced-mass damage (`m1=2.0, m2=0.5 -> reduced=0.4 -> 2.4` dmg) with Chill preserved, zero damage on standing `t=0` contacts and dead corpses, zero damage on friendly `SEAT` actors in path, and single-strongest impact selection (solid `6.0` dmg, not double-hit) when a displacement strikes both a creature and a wall.
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `c07-glacial-1177ee2/gut-unit.xml` | `3ce0c5e5d5b7b7c945622fa789423e3e8ebbb5b994a778f8aafd5e24f863864e` |
+| `c07-glacial-1177ee2/player-manifest.txt` | `9fec81b83df8d70a58395880bcadfdda4a122f5865776efa22c1467a69b84683` |
+| `c07-glacial-1177ee2/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `c07-glacial-creature/creature-headless/receipt.json` | `4953f4bce628bd4f07c879ce488993a183a11bc7f37e2cabc6f5cfeb08116eb7` |
+| `c07-glacial-creature/creature-rendered/receipt.json` | `4953f4bce628bd4f07c879ce488993a183a11bc7f37e2cabc6f5cfeb08116eb7` |
+| `c07-glacial-creature/creature-rendered/glacial-61.png` | `1be9fa18e600db947f1700e319b79e6ee7ee90b76f4ad543c868d78420713b49` |
+| `c07-glacial-creature/tangent-rendered/receipt.json` | `29df63b7c803ef9f8d95e7c28e12fbac8f45f82edd71c381905bb62fbab7e9c3` |
+| `c07-glacial-creature/tangent-rendered/glacial-61.png` | `5aec37207095efd191bd0ff48ae94211fba5c3de4ae92a7f7364f4487f3eae18` |
+| `c07-glacial-creature/solid-rendered/receipt.json` | `1b1a321f53ad377622c8db43254e2780759e49a21ba876d9692482b0882d2969` |
+| `negative-counterexamples/c07-glacial-creature.log` | `e658a892cfbf9d00c5586ec9dde3819f24d568ac7fe0b12bf12cea13a796f8d4` |
+| `adversarial-probes/c07-glacial.log` | `da930251914e3a5862aa08094126e733d78082e7f45f552a52619905a9fea0f7` |

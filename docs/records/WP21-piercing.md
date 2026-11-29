@@ -31,3 +31,31 @@ Codex owns the base Spectral Lance discovery predicate, its closed-tick encounte
 | Unlearned `receipt.json` (both modes) | `5ee530681d263157779c37e5b2b7d02252da042642211b874285c891c3891e21` |
 | `aligned-rendered/piercing-11.png` | `80fd06c7282190a1e2b172c290e4cbfd5ee8e4c9721e8a89189d6174f790ebb6` |
 | `screened-rendered/piercing-11.png` | `231d11712fb7595111b03f329ab8a7ed71f2850c18e5cb7447a2707ffebbd677` |
+
+## Independent R12 Piercing Mastery review (9e40402)
+
+- **Reviewer:** Antigravity/Gemini (independent review under `AGENTS.md`).
+- **Reviewed range:** `work/wp21-piercing` `b244745..9e40402` (`9e404021db2426c6ee14e89eda26a45b3f7c0cb3`).
+- **Verdict:** **`CHECKPOINT APPROVED FOR INTEGRATION`** (no blocking findings).
+- **Writer evidence verification:** All 4 tracked digests under `.qa-evidence/R12-writer/wp21-9e40402/` matched on disk.
+- **Independent verification performed:**
+  - Clean archive of `9e40402`: cold import passed; full GUT passed **463/463 (20,382 assertions, 0 failures)**; `Windows Player` export + exclusion audit passed (**279** files); isolated Player boot exited 0 cleanly.
+  - Negative counterexample: overlaying `9e40402:tests/unit/test_piercing_mastery.gd` onto base `b244745` failed as expected before `PiercingMastery` existed.
+  - Native `Windows Dev` fixture (`wp21_piercing_mastery_probe.tscn`) executed across all 4 arms (`aligned`, `screened`, `off-axis`, `unlearned`) in both headless and `960x540` rendered modes: all 8 runs passed with byte-identical headless/rendered receipts per arm (`aligned` emitting one closed `W04` fact on `[front@7, rear@9]`; `screened`, `off-axis`, `unlearned` emitting zero facts). Visually inspected `aligned-rendered/piercing-11.png` and `screened-rendered/piercing-11.png`, confirming the Spectral Lance piercing both aligned enemies vs stopping at the solid screen.
+  - Independent adversarial probes (`adv_r12_wp21_piercing.gd`, **4/4** checks, 0 script errors): confirmed one-time qualification (ignoring a 3rd creature on the same activation), rejection of compound/same target IDs (including replacement `target_life`), prevented hits, non-hostile hits, descendant reactions, foreign owners, wrong families, pre-commitment ticks, stale activations, and source-slot/source-life mismatches, plus clean reset and same-tick qualification on a subsequent activation.
+- **Scope limits retained:** Produces closed encounter eligibility facts only; authoritative replay persistence, signed discovery award, and permanent-currency purchase stay in downstream WP21 checkpoints.
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `wp21-piercing-9e40402/gut-unit.xml` | `a52bcc9cfb16c857d717dc478903a04c555d11ddbb428b80bcc1bf49f1fb7227` |
+| `wp21-piercing-9e40402/player-manifest.txt` | `cdf8f20fca7b1d7877ca1160332023354627a06ef631cba74f30a76bae013f36` |
+| `wp21-piercing-9e40402/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `wp21-piercing/aligned-headless/receipt.json` | `859319e8a0d74a35c9458273c72280bc85c9f501db3362e013333fd9caaef79b` |
+| `wp21-piercing/aligned-rendered/receipt.json` | `859319e8a0d74a35c9458273c72280bc85c9f501db3362e013333fd9caaef79b` |
+| `wp21-piercing/aligned-rendered/piercing-11.png` | `80fd06c7282190a1e2b172c290e4cbfd5ee8e4c9721e8a89189d6174f790ebb6` |
+| `wp21-piercing/screened-rendered/receipt.json` | `e48a742cbaed5ef3cd95e58d3d32e5dfe66920ca0f5a7b2ee7a7d7863a0024c7` |
+| `wp21-piercing/screened-rendered/piercing-11.png` | `231d11712fb7595111b03f329ab8a7ed71f2850c18e5cb7447a2707ffebbd677` |
+| `wp21-piercing/off-axis-rendered/receipt.json` | `2afdec54c7b0a1a78ae4819c137f10a0d32c9048c8d7a9b5084f48c40ebf08ba` |
+| `wp21-piercing/unlearned-rendered/receipt.json` | `4771da63d13a548ba13550a130b872620f317a780e683bb6b0ee214d3835f7d5` |
+| `negative-counterexamples/wp21-piercing.log` | `0a4136177596b6d790ad0ff242d4a22eee4c23247c7965a56bad034aa924f766` |
+| `adversarial-probes/wp21-piercing.log` | `6c6f306cb88d0f143d46e47f25b9913cab528e26b07641da8cbe129b2bf5321c` |

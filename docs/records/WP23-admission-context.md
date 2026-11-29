@@ -18,3 +18,24 @@
 | `wp23-admit-0a2a0bf/gut.xml` | `c72abaf2523268361222ea7ed3347159b53a8a918f6ff97c65be4d631f0fd38b` |
 | `wp23-admit-0a2a0bf/player-manifest.txt` | `fd799f479663e1d0fde528b4f38840c9db03a936f2a8294839faa9b7b95e70ee` |
 | `wp23-admit-0a2a0bf/native/receipt.json` and `repeat/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+
+## Independent R12 admission context review (0a2a0bf)
+
+- **Reviewer:** Antigravity/Gemini (independent review under `AGENTS.md`).
+- **Reviewed range:** `work/wp23-admission-context` `b244745..0a2a0bf` (`0a2a0bf6344277adbe74ac8a7a17d0e22b6be436`).
+- **Verdict:** **`CHECKPOINT APPROVED FOR INTEGRATION`** (closes R11 observation **`WP23-O1`**; no new findings).
+- **Writer evidence verification:** All 3 tracked digests under `.qa-evidence/R12-writer/wp23-admit-0a2a0bf/` matched on disk.
+- **Independent verification performed:**
+  - Clean archive of `0a2a0bf`: cold import passed; full GUT passed **461/461 (20,182 assertions, 0 failures)**; `Windows Player` export + exclusion audit passed (**277** files); isolated Player boot exited 0 cleanly.
+  - Negative counterexample: overlaying `0a2a0bf:tests/unit/test_native_admission.gd` onto base `b244745` failed (`rc=1`, `test_admission_keeps_its_original_host_and_run_context` failed before `.duplicate()` defensive copies in `NativeAdmission._init`).
+  - Native `Windows Dev` two-process loopback witness (`verify_wp23_local_identity.py`) passed both role reversals cleanly with receipt `c209f123f999...` byte-identical to `dev` `f31f4f0`.
+  - Independent adversarial probes (`adv_r12_wp23_admit.gd`, **3/3** checks, 0 script errors): confirmed mutating and clearing caller `host_id`/`run_id` byte arrays after `NativeAdmission.new()` leaves initial offer/challenge verification, single-use attempt anti-replay, post-`drop_connection` reclaim verification, and wrong-epoch refusal bound strictly to the original context.
+
+| File under `.qa-evidence/r12-review/` | SHA-256 |
+|---|---|
+| `wp23-admit-0a2a0bf/gut-unit.xml` | `1fb1fb8f10831e41c35867c3dd3ae8e1d27cb651db2814d42fc0f9d42ef48b71` |
+| `wp23-admit-0a2a0bf/player-manifest.txt` | `9fec81b83df8d70a58395880bcadfdda4a122f5865776efa22c1467a69b84683` |
+| `wp23-admit-0a2a0bf/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `wp23-admit/native-admit/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+| `negative-counterexamples/wp23-admission-context.log` | `6a36c85249c9cad8bbffb5ac912c64c4cb0cd8498070ac7273df5a29a1278d69` |
+| `adversarial-probes/wp23-admit.log` | `3c78a8f005abc4ca74a468f8c2cdf1ee5cef3b573e5942a0f2a550ab69806ecf` |
