@@ -28,4 +28,20 @@ From the exact archive apply `instrument_world.py` and then `instrument_combat.p
 
 ## Exact damage posting experiment
 
-**IN PROGRESS.** Codex owns the guarded exact-integer formula and pool-error experiment on `work/wp18-exact-posting`. The scope is the approved WP04 arithmetic helpers and their focused tests. Antigravity/Gemini independently reviews any retained result. Challenge mitigation, vulnerability, fractional error, lethal equality and widened inputs. Match the original native traces and WP04 oracle outputs, then compare exact uninstrumented Windows Dev exports with alternating same-build controls. Full-load host and guest qualification and event-advance equivalence stay open. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP04 adoption](WP04.md#numeric-adoption-disposition-budget-and-risks)
+**REVIEW REQUIRED.** Codex releases `work/wp18-exact-posting` `f441a783d56587246533a4fb37af4659a6c36866..fa1513c4512e0723b065f7aea996c70c4839492c` to Antigravity/Gemini. The guarded damage formula cancels the mitigation constant for native whole damage with neutral defense, reduction, penetration and vulnerability. A zero-error native whole pool can compare its exact debit directly, including lethal equality. An exact represented change reuses the immutable compact error state when the existing scalar guards prove a zero discrepancy. The fractional and widened paths retain their existing computations. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP04 adoption](WP04.md#numeric-adoption-disposition-budget-and-risks)
+
+- Cold import on Godot 4.7 stable `5b4e0cb0f` passed **491/491 GUT** with exact discovery across 52 test scripts. The 281-file Windows Player exclusion audit and isolated boot passed. Focused cases cover a neutral formula with maximum native operands, fractional vulnerability, immunity, survival and lethal equality, corrected overkill and retained fractional error.
+- The approved numeric drivers matched **101 amount pairs**, **432 ledger vectors**, **100,000 compact postings**, **100,035 mixed-layer postings headless** and **16,200 mixed-layer postings rendered**. The WP09 exported combat fixture kept all 99 postings and the approved causal trace at wave budgets 180, 1 and 11. The WP18 standard headless, full-view and switched-view arms retained the approved trace, and all 34 dense measurements including two warmups matched `c862244b…`.
+- Uninstrumented baseline and candidate median run p95 was **19.048 ms → 17.308 ms**. Six of eight alternating pairs improved. Median paired gain was **1.978 ms**, with **1.017 ms** median absolute difference across the eight interleaved same-binary pairs. The candidate exceeded 16.667 ms at p95 in seven of eight runs and its worst step reached **39.749 ms**. This is a measured improvement on the controlled workload. Full-load native qualification, the 60 Hz target and NF-04 remain open.
+
+Reproduce with fresh pinned import, full GUT and isolated profiles with `GODOT_MCP_RUNTIME=off`. Repeat the WP04 `verify_wp04_amounts.py`, `verify_wp04_ledgers.py`, `verify_wp04_workload.py` and `verify_wp04_mixed_layers.py` drivers, with 2,223 headless and 360 rendered histories for mixed layers. Export the disposable Windows Dev world fixture and run `bench.py <evidence-directory>` alongside the saved uninstrumented `248cdc6` export. Repeat the [WP09 group fixture](WP09.md#review-handoff) and challenge a fractional error near lethal equality, a non-neutral coefficient and a widened value on each side of a threshold. Repeat the dense comparison on the resulting integration candidate before applying any performance disposition.
+
+Evidence is under `.qa-evidence/WP18/exact-posting-fa1513c/`. The 121-file `evidence.sha256` hashes to `8427ca5ec5ead560a5ec38f9fcca5e9954b08291a69a37fdbb4f9c46a057294d`.
+
+| File | SHA-256 |
+|---|---|
+| `summary.json` | `f51bb2aff96be4f1886e2b22cac31edcb26d22932dabc7f7d7c13f6cfafafc1f` |
+| `gut.xml` | `4ef34f9305db0af112a17d0f57cd8b638253a67f8e5b25b71b4de0ae64bd6d2f` |
+| `gut-inventory.json` | `213628f53d6d7a39c29659fc2689070415fb1580eefc567f96da7bbfdbbe3bf2` |
+| `mixed-headless/summary.json` | `a38c3be3c75923e4291ba7b86f8f14eb8d307b75e058dcab779d3b9a106aa593` |
+| `mixed-rendered/summary.json` | `8208d57b1145d1ee11994fd9a5dab2f2cb1ce297b763336991e47fbca0e42b83` |
