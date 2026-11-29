@@ -11,6 +11,20 @@ var _key: CryptoKey
 var _public_key: CryptoKey
 
 
+## Pinned socket and codec behavior are also exercised by the two-process witness.
+class EventLink extends NativeDtlsLink:
+	var events: Array[NativeDtlsLink.Event] = []
+	var closing := false
+
+	func pump() -> Array[NativeDtlsLink.Event]:
+		var batch := events
+		events = []
+		return batch
+
+	func request_close() -> void:
+		closing = true
+
+
 func before_all() -> void:
 	_key = Crypto.new().generate_rsa(2048)
 	_public_key = CryptoKey.new()
@@ -145,6 +159,60 @@ func test_guest_admission_validates_the_paired_context_and_waits_for_ready() -> 
 	assert_true(replacement.receive(_wire(ADMISSION, 3, ready.reply)))
 	assert_true(driver.can_send(22))
 	assert_false(driver.can_send(21))
+
+
+func test_guest_socket_loss_discards_earlier_frames_from_same_pump() -> void:
+	var link := EventLink.new()
+	var guest := NativeSessionGuest.new()
+	guest._link = link
+	guest._admission = NativeGuestAdmission.new()
+	guest._admission._state = NativeGuestAdmission.State.READY
+	guest._generation = 2
+	var data := NativeDtlsLink.Event.new()
+	data.kind = NativeDtlsLink.EventKind.FRAME
+	data.frame = _wire(RELIABLE, 1, PackedByteArray([9]))
+	link.events.append(data)
+	assert_eq(guest.pump().frames, [data.frame])
+	assert_false(guest.cancel_admission())
+	var loss := NativeDtlsLink.Event.new()
+	loss.kind = NativeDtlsLink.EventKind.DISCONNECT
+	link.events.append_array([data, loss])
+	var batch := guest.pump()
+	assert_true(batch.failure and batch.ended and link.closing)
+	assert_true(batch.frames.is_empty())
+	assert_false(batch.proposal or batch.admitted or guest.ready())
+	assert_eq(guest.send(RELIABLE, 2, PackedByteArray([1])), ERR_UNAUTHORIZED)
+	assert_false(guest.pump().ended)
+
+
+func test_guest_socket_deadline_withholds_rotation_and_drops_late_ready() -> void:
+	var guest := NativeSessionGuest.new()
+	var link := EventLink.new()
+	guest._link = link
+	guest._admission = NativeGuestAdmission.new()
+	guest._admission._state = NativeGuestAdmission.State.ACCEPTED
+	guest._admission._reclaim = _run.duplicate()
+	guest._deadline = Time.get_ticks_msec() + 5000
+	assert_eq(guest.proposed_credential(), _run)
+	guest._deadline = Time.get_ticks_msec()
+	assert_true(guest.proposed_credential().is_empty())
+	assert_eq(guest.acknowledge(), ERR_TIMEOUT)
+	assert_true(link.closing)
+	assert_true(guest._admission.proposed_credential().is_empty())
+
+	var waiting := NativeSessionGuest.new()
+	waiting._admission = NativeGuestAdmission.new()
+	waiting._admission._state = NativeGuestAdmission.State.WAIT_READY
+	waiting._link = EventLink.new()
+	waiting._generation = 2
+	waiting._deadline = Time.get_ticks_msec()
+	var late := NativeDtlsLink.Event.new()
+	late.kind = NativeDtlsLink.EventKind.FRAME
+	late.frame = _wire(ADMISSION, 3, NativeAdmissionMessage.ready())
+	(waiting._link as EventLink).events.append(late)
+	var batch := waiting.pump()
+	assert_true(batch.ended and batch.failure)
+	assert_false(batch.admitted or waiting.ready())
 
 
 func _admit(driver: NativePeerAdmission, authority: NativeAdmission, connection: int, seat: int) -> bool:

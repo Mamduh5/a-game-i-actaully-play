@@ -44,15 +44,19 @@ func ready() -> bool:
 
 
 func proposed_credential() -> PackedByteArray:
-	if _ended or _admission == null or _admission.state != NativeGuestAdmission.State.ACCEPTED:
+	if (_ended or _admission == null or _admission.state != NativeGuestAdmission.State.ACCEPTED
+			or Time.get_ticks_msec() >= _deadline):
 		return PackedByteArray()
 	return _admission.proposed_credential()
 
 
 ## The connection owner calls this after retaining the proposed reclaim credential.
 func acknowledge() -> Error:
-	if proposed_credential().is_empty():
+	if _ended or _admission == null or _admission.state != NativeGuestAdmission.State.ACCEPTED:
 		return ERR_UNAUTHORIZED
+	if Time.get_ticks_msec() >= _deadline:
+		_abort()
+		return ERR_TIMEOUT
 	return _send_admission(3, _admission.acknowledge())
 
 
