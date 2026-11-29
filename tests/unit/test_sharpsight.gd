@@ -64,6 +64,26 @@ func test_adaptive_lead_uses_recent_acceleration_and_retains_rank_two_fallback()
 	assert_lt(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3).y, -linear.y)
 
 
+func test_fourth_rank_extends_bounded_acceleration_only_with_history_and_flight_time() -> void:
+	var origin := RealmSweep.Point.new(0, 0)
+	var target := RealmSweep.Point.new(200, 0)
+	var candidate := PlayerTargeting.Candidate.new()
+	candidate.id = TARGET
+	candidate.position = target
+	candidate.kind = PlayerTargeting.Kind.HOSTILE
+	candidate.known = true
+	candidate.compatible = true
+	candidate.velocity = RealmSweep.Point.new(0, 0)
+	var candidates: Array[PlayerTargeting.Candidate] = [candidate]
+	assert_eq(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 4).y, 0.0)
+	candidate.previous_velocity = RealmSweep.Point.new(0, -2)
+	assert_eq(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 3).y, 18.0)
+	assert_eq(Sharpsight.aim(origin, target, TARGET, candidates, 10, 450, 4).y, 39.0)
+	candidate.position = RealmSweep.Point.new(60, 0)
+	for rank: int in [3, 4]:
+		assert_eq(Sharpsight.aim(origin, candidate.position, TARGET, candidates, 10, 70, rank).y, 10.5)
+
+
 func test_learned_sharpsight_changes_launches_for_all_three_sources_and_preserves_cover_and_dodge() -> void:
 	for family: StringName in [&"W02", &"P02", &"P04"]:
 		for scenario: String in ["plain", "moving", "wall", "dodge"]:

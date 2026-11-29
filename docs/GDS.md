@@ -932,6 +932,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 
 **C08 provisional Adaptive Prediction under OWNER-T04 (§§2.3, 9).** Rank three can use the change between two consecutive visible velocity samples from the same target life. Limit the change to 0.5 units per tick squared. Add at most eight ticks of acceleration to the initial prediction, then refine the intercept once inside the existing time and flight range limits. Use linear prediction until two valid velocity samples are available. Launch geometry, payment and subsequent flight retain their normal rules. The acceleration limit and window live in the Sharpsight script for owner playtesting.
 
+**C08 provisional fourth-rank scaling under OWNER-T04 (§§2.3, 9).** From rank four, a compatible launch can use up to twelve ticks of observed acceleration. Rank three uses eight. The existing acceleration cap, intercept horizon and flight range still apply. Adjust the fourth-rank window in the Sharpsight script after owner playtesting. [C08 verification](records/C08-rank-four.md)
+
 <a id="evolution-e06a"></a>
 **E06A - Guided Flight. Recipe: Sharpsight 5 + Spectral Lance.** Compatible projectiles gain controlled in-flight steering, with explicit turning/tracking limits and ordinary obstacle collision. Preserve predictive launch aiming and Convergent Aim. Curving a lance does not remove its piercing rules. This is the authored exception to otherwise fixed default flight, not an unconditional guaranteed hit.
 

@@ -6,6 +6,7 @@ const ID := &"P06"
 const RANK_ONE_HORIZON := 18.0
 const RANK_TWO_HORIZON := 36.0
 const ADAPTIVE_ACCELERATION_WINDOW := 8.0
+const RANK_FOUR_ACCELERATION_WINDOW := 12.0
 const ADAPTIVE_ACCELERATION_LIMIT := 0.5
 
 
@@ -21,12 +22,13 @@ static func aim(origin: RealmSweep.Point, target: RealmSweep.Point, id: StringNa
 			continue
 		var horizon := RANK_ONE_HORIZON if rank == 1 else RANK_TWO_HORIZON
 		return _lead(origin, target, candidate.velocity, speed, minf(horizon, reach / speed),
-			candidate.previous_velocity if rank >= 3 else null)
+			candidate.previous_velocity if rank >= 3 else null,
+			RANK_FOUR_ACCELERATION_WINDOW if rank >= 4 else ADAPTIVE_ACCELERATION_WINDOW)
 	return target
 
 
 static func _lead(origin: RealmSweep.Point, target: RealmSweep.Point, velocity: RealmSweep.Point,
-		speed: float, horizon: float, previous_velocity: RealmSweep.Point) -> RealmSweep.Point:
+		speed: float, horizon: float, previous_velocity: RealmSweep.Point, acceleration_window: float) -> RealmSweep.Point:
 	var duration := _intercept_duration(origin, target, velocity, speed, horizon)
 	if duration <= 0.0:
 		return target
@@ -35,7 +37,7 @@ static func _lead(origin: RealmSweep.Point, target: RealmSweep.Point, velocity: 
 		var ay := velocity.y - previous_velocity.y
 		var magnitude := sqrt(ax * ax + ay * ay)
 		if is_finite(magnitude) and magnitude > 0.0:
-			var span := minf(duration, ADAPTIVE_ACCELERATION_WINDOW)
+			var span := minf(duration, acceleration_window)
 			var correction := 0.5 * span * (span + 1.0) * minf(1.0, ADAPTIVE_ACCELERATION_LIMIT / magnitude)
 			var adjusted := RealmSweep.Point.new(target.x + ax * correction, target.y + ay * correction)
 			var refined := _intercept_duration(origin, adjusted, velocity, speed, horizon)

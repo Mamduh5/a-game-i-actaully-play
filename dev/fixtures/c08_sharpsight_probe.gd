@@ -7,7 +7,8 @@ const LURE := &"lure"
 const RUN := &"c08-sharpsight"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
-const ADAPTIVE_MODES := ["adaptive", "rank-two", "adaptive-dodge"]
+const EXTENDED_MODES := ["extended", "short-window", "extended-dodge"]
+const ADAPTIVE_MODES := ["adaptive", "rank-two", "adaptive-dodge"] + EXTENDED_MODES
 
 var _floor: WorldExploration
 var _encounter: StarterEncounter
@@ -59,6 +60,8 @@ func _assemble() -> bool:
 	var wanted := 0 if _mode == "plain" else 1
 	if _mode in ADAPTIVE_MODES:
 		wanted = 2 if _mode == "rank-two" else 3
+	if _mode in ["extended", "extended-dodge"]:
+		wanted = 4
 	for slot: int in range(20):
 		if build.powers.rank(Sharpsight.ID) >= wanted:
 			break
@@ -142,7 +145,7 @@ func _physics_process(_delta: float) -> void:
 	if tick == 83:
 		if _mode in ADAPTIVE_MODES:
 			var late_hits := _hits.filter(func(at: int) -> bool: return at > 61)
-			var expected_late := 1 if _mode == "adaptive" else 0
+			var expected_late := 1 if _mode in ["adaptive", "extended"] else 0
 			_finish(_launches == [1, 61] and late_hits.size() == expected_late
 				and (_capture.is_empty() or _captured), "complete")
 			return
@@ -158,8 +161,8 @@ func _place_accelerating_target(tick: int) -> bool:
 		60: y = 127.0
 		_:
 			var elapsed := tick - 61
-			var span := mini(elapsed, 8)
-			y += -3.0 * elapsed if _mode == "adaptive-dodge" else elapsed + 0.25 * span * (span + 1)
+			var span := mini(elapsed, 12 if _mode in EXTENDED_MODES else 8)
+			y += -3.0 * elapsed if _mode in ["adaptive-dodge", "extended-dodge"] else elapsed + 0.25 * span * (span + 1)
 	return _floor.geometry().commit_circle_pose(TARGET, 0, RealmSweep.Point.new(196, y))
 
 
