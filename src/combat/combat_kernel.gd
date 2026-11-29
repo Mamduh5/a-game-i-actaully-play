@@ -201,6 +201,7 @@ class Ancestry:
 class Posting:
 	var rupture_stacks: int
 	var glacial_damage: Quantity
+	var glacial_position: RealmSweep.Point
 	var rime_chilled: bool
 	var flashfire_burned: bool
 	var before_bleed: CombatBleedLedger.Prestate
@@ -2005,15 +2006,8 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			hit.creature_contacts = CombatCreatureContact.certify(geometry, target.id, member_starts, creature_mask, group.actors)
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
-			if hit.displacement.solid_approach > 0.0:
-				var speed := hit.displacement.solid_approach
-				var strength := (0.5 * target.effective_mass * speed) * speed
-				var fraction := minf(strength / glacial.full_strength, 1.0)
-				var weight := roundi(fraction * RunPreparation.BASIS_POINTS)
-				if weight > 0:
-					posting.glacial_damage = glacial.max_damage.multiply(Quantity.from_count(weight, 4))
-					if posting.glacial_damage == null:
-						return false
+			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
+				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
 				var wake := Wake.new()
 				wake.realm = realm
@@ -2039,6 +2033,39 @@ func _glacial_rule(hit: Hit, target: CombatantState, due: CombatInstant) -> Glac
 			and target.chill != null and target.chill.owned_at(hit.origin, due, true)):
 		return _glacial_rules.get(hit.origin.owner)
 	return null
+
+
+static func _measure_glacial_impact(group: Group, posting: Posting, target: CombatantState,
+		rule: GlacialImpactRule, requested: RealmSweep.Point) -> bool:
+	var hit := posting.hit
+	var solid_speed := hit.displacement.solid_approach
+	var strongest := (0.5 * target.effective_mass * solid_speed) * solid_speed
+	var position := hit.displacement.finish
+	var evidence := hit.creature_contacts
+	if evidence != null and evidence.certified:
+		var step_x := requested.x - hit.displacement.start.x
+		var step_y := requested.y - hit.displacement.start.y
+		for contact: CombatCreatureContact.Contact in evidence.first:
+			if contact.approach_distance < rule.min_approach_distance:
+				continue
+			var receiver := group.actors[contact.creature]
+			var lighter := minf(target.effective_mass, receiver.effective_mass)
+			var heavier := maxf(target.effective_mass, receiver.effective_mass)
+			var reduced_mass := lighter / (1.0 + lighter / heavier)
+			# The settled sweep certifies contact. The normal speed uses the
+			# resisted one-tick motion before clipping, just as for a solid.
+			var speed := step_x * contact.normal.x + step_y * contact.normal.y
+			var strength := (0.5 * reduced_mass * speed) * speed
+			if strength > strongest:
+				strongest = strength
+				position = contact.mover_position
+	var fraction := minf(strongest / rule.full_strength, 1.0)
+	var weight := roundi(fraction * RunPreparation.BASIS_POINTS)
+	if weight == 0:
+		return true
+	posting.glacial_damage = rule.max_damage.multiply(Quantity.from_count(weight, 4))
+	posting.glacial_position = position
+	return posting.glacial_damage != null
 
 
 static func _recover(group: Group, postings: Array[Posting]) -> bool:
@@ -2641,7 +2668,7 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	var child := Impact.new()
 	child.bloom_step = claim.bloom_step
 	if rule.id == StarterCombatRules.GLACIAL_IMPACT:
-		child.contact_position = receipt.displacement.finish
+		child.contact_position = claim.posting.glacial_position
 	if rule.id == &"R02.lightning":
 		child.pre_parent_bleed = claim.posting.before_bleed
 		child.flashfire = cause.flashfire
