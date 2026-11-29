@@ -435,7 +435,7 @@ Battle Tempo ranks one and two passed writer qualification on the approved R12 b
 
 ### R15 review queue
 
-R13 and R14 each retain eleven exact assignments. This batch groups C10 duration and WP21 discovery checkpoints on the approved R12 interfaces.
+R13 and R14 each retain eleven exact assignments. This batch groups C10 duration and WP21 progression checkpoints on the approved R12 interfaces.
 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
@@ -443,8 +443,9 @@ R13 and R14 each retain eleven exact assignments. This batch groups C10 duration
 | C10 Lingering Essence on Runic Mine and Arcane Tether | `e9f6f4ed1dce50e5f988497bab90bef45d79cbdd` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-deployments.md#independent-review-handoff) |
 | WP21 Beyond the Boundary on starter Sword and Staff | `b4f4f7ba42e6d4899fe9867ab7514349b145c4e5` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP21-beyond-boundary.md#independent-review-handoff) |
 | C10 Lingering Essence on Fracture stock | `35585ab9f1bfed24d7aa483eda7eef554e8fccce` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-fracture.md#independent-review-handoff) |
+| WP21 Native starter XP and frozen power rewards | `37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP21-starter-rewards.md#independent-review-handoff) |
 
-The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. R15 now has four pending assignments. Next eligible WP21 work is durable settlement of the approved Piercing Mastery fact. Preserve the personal binding and the replayable run frontier across failed storage and cold reopen. WP25 authored final-arena outcomes are also eligible. WP18 NF-04 still needs a dedicated runtime window.
+The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. R15 now has five pending assignments. Durable settlement of the approved Piercing Mastery fact can proceed on the approved eligibility and grant interfaces. Preserve the personal binding and the replayable run frontier across failed storage and cold reopen. The [WP25 registered trial exit](records/WP25-gateway-trials.md) is in progress. WP18 NF-04 still needs a dedicated runtime window.
 
 ### R12 review queue
 
