@@ -45,6 +45,30 @@ func test_owner_stocks_share_a_cap_and_expire_independently() -> void:
 		assert_lte(incoming.compare(Quantity.from_count(expected + 2, 4)), 0)
 
 
+func test_deepening_cracks_refreshes_only_the_applying_owners_curve() -> void:
+	var stock := CombatFracture.new()
+	var at := CombatInstant.at_tick(1)
+	assert_true(stock.apply(HERO, 2, at))
+	assert_eq(stock.reduction_at(at), 750)
+	var snapshot := stock.copy()
+	at = CombatInstant.at_tick(2)
+	assert_true(stock.apply(HERO, 3, at))
+	assert_eq(stock.reduction_at(at), 1650)
+	assert_eq(snapshot.reduction_at(at), 750)
+	assert_true(stock.apply(ALLY, 1, at))
+	assert_eq(stock.reduction_at(at), 2150)
+	at = CombatInstant.at_tick(3)
+	assert_true(stock.apply(HERO, 3, at))
+	assert_eq(stock.reduction_at(at), 3000)
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(183)), 2700)
+	assert_true(stock.apply(HERO, 4, CombatInstant.at_tick(183)))
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(363)), 3000)
+	assert_true(stock.apply(HERO, 4, CombatInstant.at_tick(364)))
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(364)), 800)
+	assert_true(stock.apply(HERO, 4, CombatInstant.at_tick(365)))
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(365)), 1800)
+
+
 func test_only_qualified_hostile_hits_on_live_creatures_apply_a_stack() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(FOE, 20, 0, 100))

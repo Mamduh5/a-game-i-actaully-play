@@ -6,6 +6,13 @@ const ID := &"P08"
 const MAX_STACKS := 3
 const SHARED_CAP := 3000
 const DURATION := 180
+# Cumulative basis points for one, two and three owned stacks.
+const REDUCTION_BY_RANK := [
+	[500, 1000, 1500],
+	[750, 1500, 2250],
+	[750, 1650, 2700],
+	[800, 1800, 3000],
+]
 const PRIMARY_FAMILIES: Array[StringName] = [
 	&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09",
 	&"P01", &"P02", &"P03", &"P04", &"P14",
@@ -13,7 +20,7 @@ const PRIMARY_FAMILIES: Array[StringName] = [
 
 class Stock:
 	var stacks: int
-	var per_stack: int
+	var reduction: int
 	var expires: CombatInstant
 
 var _owned: Dictionary[StringName, Stock] = {}
@@ -35,7 +42,7 @@ func apply(owner: StringName, rank: int, now: CombatInstant) -> bool:
 		return false
 	var stock := Stock.new()
 	stock.stacks = mini(stacks + 1, MAX_STACKS)
-	stock.per_stack = 500 if rank == 1 else 750
+	stock.reduction = REDUCTION_BY_RANK[mini(rank, REDUCTION_BY_RANK.size()) - 1][stock.stacks - 1]
 	stock.expires = expiry
 	_owned[owner] = stock
 	return true
@@ -57,5 +64,6 @@ func reduction_at(now: CombatInstant) -> int:
 		var stacks := stacks_at(owner, now)
 		if stacks < 0:
 			return -1
-		reduction += stacks * _owned[owner].per_stack
+		if stacks > 0:
+			reduction += _owned[owner].reduction
 	return mini(reduction, SHARED_CAP)

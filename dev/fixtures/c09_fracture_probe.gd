@@ -1,5 +1,5 @@
 extends Node2D
-## Compare two ordinary Sword strikes on a stationary creature with armor.
+## Compare ordinary Sword strikes on a stationary creature with armor.
 
 const SEAT := &"player"
 const TARGET := &"armored"
@@ -7,7 +7,7 @@ const RUN := &"c09-fracture"
 const REALM := WorldTopology.OVERWORLD
 const P08 := CombatFracture.ID
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2, "covered": 2}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -113,13 +113,15 @@ func _physics_process(_delta: float) -> void:
 		_finish(false, "view")
 		return
 	_display.display(view)
-	if tick in [1, 61] and not _sample(tick, view):
+	if tick in [1, 61, 121, 181] and not _sample(tick, view):
 		_finish(false, "settled state")
 		return
-	if tick == 61 and not _capture.is_empty():
-		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
-	if tick == 64:
-		var valid_hits := _hits.is_empty() if _mode == "covered" else _hits == [1, 61]
+	var last_hit := 181 if _rank >= 3 else 61
+	if tick == last_hit and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
+	if tick == last_hit + 3:
+		var expected := [1, 61, 121, 181] if _rank >= 3 else [1, 61]
+		var valid_hits := _hits.is_empty() if _mode == "covered" else _hits == expected
 		_finish(valid_hits and (_capture.is_empty() or _captured), "complete")
 
 
@@ -128,7 +130,7 @@ func _sample(tick: int, view: StarterEncounter.View) -> bool:
 	var hp := target.hp.amount
 	var stacks := target.fracture.stacks_at(SEAT, CombatInstant.at_tick(tick)) if target.fracture != null else 0
 	var marker := view.cues.any(func(cue: StarterCombat.Cue) -> bool: return cue.id == P08)
-	var expected_stacks := 0 if _rank == 0 or _mode == "covered" else (1 if tick == 1 else 2)
+	var expected_stacks := 0 if _rank == 0 or _mode == "covered" else mini(_hits.size(), 3)
 	_samples.append([tick, hp.magnitude_text(), hp.scale, stacks, marker, view.others.size()])
 	if stacks != expected_stacks or marker != (expected_stacks > 0):
 		return false
@@ -139,6 +141,9 @@ func _sample(tick: int, view: StarterEncounter.View) -> bool:
 	if tick == 1 or _rank == 0:
 		return hp.compare(Quantity.from_count(390 if tick == 1 else 380)) == 0
 	var lower: int = 37974 if _rank == 1 else 37961
+	if _rank >= 3:
+		var bounds := [37961, 36871, 35715] if _rank == 3 else [37958, 36859, 35682]
+		lower = bounds[_hits.size() - 2]
 	return hp.compare(Quantity.from_count(lower, 2)) >= 0 and hp.compare(Quantity.from_count(lower + 1, 2)) < 0
 
 
@@ -155,8 +160,8 @@ func _read_view(tick: int) -> StarterEncounter.View:
 	return _replica.encounter_view(SEAT, tick)
 
 
-func _save() -> void:
-	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("fracture-61.png")) == OK
+func _save(tick: int) -> void:
+	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("fracture-%d.png" % tick)) == OK
 
 
 func _finish(passed: bool, stage: String) -> void:
