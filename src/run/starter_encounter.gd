@@ -159,6 +159,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (not TUNING.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
 			or not _kernel.bind_vital_exchange(id, build.powers, TUNING)
 			or not _kernel.bind_fracture(id, build.powers)
+			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_reprisal(id, build.powers, TUNING, WorldActivity.ACTORS)
 			or not _geometry.add_circle(id, 0, build.start, WorldExploration.STARTER_RADIUS, PLAYER_BODY)

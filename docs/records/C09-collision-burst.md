@@ -1,0 +1,5 @@
+# C09 Collision Burst
+
+Codex owns P11 ranks one through five, certified contact sampling, child damage, recipient presentation and focused witnesses on `work/c09-collision-burst` from the R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. Prerequisites include the approved combat, numeric and spatial interfaces, WP19 and WP32. [P11](../GDS.md#catalog-p11) · [C09](../IMPLEMENTATION_PLAN.md#c09) · [QA scenarios](../QAS.md#qas-scenarios)
+
+**IN PROGRESS.** Check that only a new player-owned forced impact produces a shockwave at its surface. Exercise full and partial resistance, tangency, initial contact, a clear lane, blocked recipients, compound bodies, personal ownership, speed saturation, the rank-five solid bonus and the serialized cue. Controlled native trials select the P11 rank from real offers. The GDS records damage classification and tuning under OWNER-T04. Separate native peers, sustained acquisition, evolutions and owner tuning remain open.

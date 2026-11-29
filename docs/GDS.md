@@ -1047,6 +1047,8 @@ The base shockwave does not inherently displace surrounding creatures. Force is 
 | 4 | Further compatible scaling. |
 | 5 - Compression Burst | Solid-environment obstacle impacts gain damage and radius; enemy-to-enemy collisions keep ordinary behavior. |
 
+**C09 provisional Collision Burst under OWNER-T04 (§§3.5, 9).** A qualifying forced step emits one physical shockwave from the surface contact. Ranks one and two use 12 and 16 prepared damage and a 36-unit radius. Rank three adds 1% per unit of resisted incoming speed along the contact normal per logical tick. From rank four the rate is 2%. Both use a 32-unit speed cap. Rank five multiplies solid-impact damage by 1.25 and extends that radius by eight units. Use the first new certified creature contact along the settled path, otherwise the qualifying stopping solid. Among tied contacts select the strongest normal speed with stable shape or creature order. Retain the existing minimum normal approach of 1/64 unit. The shockwave respects solid cover and hits each living enemy body once. Adjust the provisional values in `CombatCollisionBurst` after owner playtesting. [P11 record](records/C09-collision-burst.md)
+
 <a id="evolution-e11a"></a>
 **E11A - Momentum Relay. Recipe: Collision Burst 5 + Force Rune.** Shockwaves gain outward displacement. Each genuinely displaced enemy that subsequently collides can create another valid Collision Burst. Preserve resistance, physical geometry, attenuation and source ownership. No automatic chain length cutoff, but each new impact must actually occur. This is an explicit force-producing mechanic, unlike passive collisions that cannot create energy.
 
