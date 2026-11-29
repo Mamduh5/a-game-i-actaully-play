@@ -135,6 +135,8 @@ func _draw_fighter(unit: StarterEncounter.Fighter, selected: bool) -> void:
 		for direction: int in 3:
 			var tip := Vector2.from_angle(float(direction) * PI / 3.0) * 4.5
 			draw_line(marker - tip, marker + tip, Color("#b0e9ff"), 1.6, true)
+	if unit.enemy:
+		return
 	var fraction := _health_fraction(unit.hp, unit.maximum)
 	var label := Rect2(at - Vector2(unit.radius, unit.radius + 8.0), Vector2(unit.radius * 2.0, 3.0))
 	draw_rect(label, Color("#202d2c"))
