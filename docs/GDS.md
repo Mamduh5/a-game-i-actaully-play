@@ -553,6 +553,8 @@ Summon damage belongs to the player, and only explicitly compatible runes/powers
 
 Propagation respects resistance, ownership, same-hit ordering and stack limits; it cannot manufacture unlimited duration/intensity through repeated transfers. **Discovery:** multiple status interactions plus a relevant combat mastery accomplishment.
 
+**C05 provisional Catalytic Reaction under OWNER-T04/O21.** An Alchemist applying or refreshing Burn on a creature already carrying that Alchemist's Chill, or Chill on one already carrying their Burn, produces one 15-base magical hit per qualifying source hit. Both directions sample the state before the instant. A hit applying both can earn one reaction. Use the prepared base damage bonus and live magical defense. The child carries ownership and applies damage only. Thermal Shock evaluates its own rune requirement and cooldown. Tune the pair and damage after owner playtesting. [C05 record](records/C05-catalytic-reaction.md)
+
 ### H09. The Architect - unlockable
 <a id="catalog-h09"></a>
 

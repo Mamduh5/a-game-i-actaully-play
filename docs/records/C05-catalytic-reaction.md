@@ -1,0 +1,3 @@
+# C05 Alchemist Catalytic Reaction
+
+**IN PROGRESS.** Codex owns H08 passive delivery, the locked hero catalog entry, recipient cue and witnesses on `work/c05-catalytic-reaction` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini independently reviews after verification. WP19 and WP32 are approved. GDS H08, O21 and OWNER-T04 govern the provisional Burn/Chill pair. TDS combat order and QAS QA17, QA19 and QA29 govern pre-existing status, ownership and snapshots. Cover both orders, concurrent siblings, an unrelated owner, the rune-pair cooldown, cue filtering and prepared base damage. The Transmutation manual and discovery predicate remain open. C05 stays in progress.

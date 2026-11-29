@@ -168,6 +168,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		StarterCombatRules.CHRONOMANCER: seat.manual = StarterCombatRules.TIME_FRACTURE
 		StarterCombatRules.GRAVITY_WEAVER: seat.manual = StarterCombatRules.SINGULARITY
 		StarterCombatRules.BLOODBOUND: seat.manual = StarterCombatRules.CRIMSON_OFFERING
+		StarterCombatRules.ALCHEMIST: seat.manual = &""
 		_: return false
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
@@ -516,7 +517,7 @@ func view_for(id: StringName) -> View:
 	view.tick = _party.closed_tick
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
-	view.manual_ready = (_party.can_control(id) and seat.vault == null
+	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
 	view.barrier = Quantity.from_count(0)
 	for barrier: CombatantState.Barrier in actor.barriers:

@@ -12,7 +12,7 @@ const CUES := [&"W01", &"W02", &"W03", &"W04", &"W05", StarterWeapon.HAMMER_FRON
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE,
 	StarterCombatRules.BLOODFIRE, StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE,
-	CombatFracture.ID]
+	CombatFracture.ID, StarterCombatRules.CATALYTIC_REACTION]
 const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.CONDUCTIVE_RIME]
@@ -44,7 +44,8 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)]
 		if cue.id in [StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 				StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
-				StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE, CombatFracture.ID]:
+				StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE, CombatFracture.ID,
+				StarterCombatRules.CATALYTIC_REACTION]:
 			optional_effects.append(row)
 		else:
 			effects.append(row)

@@ -80,6 +80,7 @@ func _draw() -> void:
 				var radius := cue.reach + 5.0
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
 				draw_arc(center, radius, PI / 2.0, 3.0 * PI / 2.0, 20, Color("#9de8ff"), 2.0, true)
+			StarterCombatRules.CATALYTIC_REACTION: _circle(center, cue.reach + 9.0, Color("#b6ed8f"), false)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)

@@ -204,7 +204,8 @@ class Posting:
 	var before_bleed: CombatBleedLedger.Prestate
 	var burn_before: bool
 	var chill_before: bool
-	var thermal_shock: bool
+	var applied_elemental_pair: bool
+	var catalytic_damage: Quantity
 	var impact: Impact
 	var hit: Hit
 
@@ -342,6 +343,7 @@ var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _catalytic_damage: Dictionary[StringName, Quantity] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -452,6 +454,16 @@ func equip_glacial_impact(actor: StringName, tuning: StarterCombatRules) -> bool
 	rule.full_strength = tuning.glacial_full_strength
 	rule.min_approach_distance = tuning.glacial_min_approach_distance
 	_glacial_rules[source.owner] = rule
+	return true
+
+
+func equip_catalytic_reaction(actor: StringName, damage: Quantity) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or damage == null or damage.sign_value <= 0
+			or _catalytic_damage.has(source.owner)):
+		return false
+	_catalytic_damage[source.owner] = damage
 	return true
 
 
@@ -1628,7 +1640,10 @@ func _resolve_wave(group: Group) -> StringName:
 					posting.rime_chilled = _rime_prestate(group, impact, before)
 				if impact.flashfire != null:
 					posting.flashfire_burned = _flashfire_prestate(group, impact)
-				if impact.action.thermal_shock_damage > 0:
+				if (hit.origin.provenance == CombatOrigin.Provenance.SEAT
+						and (impact.action.burn != null or impact.action.chill != null)):
+					posting.catalytic_damage = _catalytic_damage.get(hit.origin.owner)
+				if impact.action.thermal_shock_damage > 0 or posting.catalytic_damage != null:
 					var now := group.receipt.due
 					var prior := _owned_burn(group, impact)
 					posting.burn_before = prior != null and prior.active_for(hit.origin, now, true)
@@ -1663,11 +1678,11 @@ func _resolve_wave(group: Group) -> StringName:
 				var applied := _apply_burn(group, hit, burn)
 				if applied == StatusApplication.FAULT:
 					return &"burn_application"
-				posting.thermal_shock = applied == StatusApplication.APPLIED and posting.chill_before
+				posting.applied_elemental_pair = applied == StatusApplication.APPLIED and posting.chill_before
 			if chill != null:
 				if not _apply_chill(group, hit, chill):
 					return &"chill_application"
-				posting.thermal_shock = posting.thermal_shock or posting.burn_before
+				posting.applied_elemental_pair = posting.applied_elemental_pair or posting.burn_before
 		var application := posting.impact.action.bleed
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
 			continue
@@ -2178,8 +2193,12 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			if posting.glacial_damage != null:
 				_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.GLACIAL_IMPACT,
 					posting.glacial_damage, posting.hit.shape, CombatAction.Damage.PHYSICAL)
-			if posting.thermal_shock and target.is_alive():
-				if not _queue_thermal_shock(group, claims, posting, source, target):
+			if posting.applied_elemental_pair and target.is_alive():
+				if posting.catalytic_damage != null:
+					_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.CATALYTIC_REACTION,
+						posting.catalytic_damage)
+				if (posting.impact.action.thermal_shock_damage > 0
+						and not _queue_thermal_shock(group, claims, posting, source, target)):
 					return &"thermal_shock_cooldown"
 			var activation := posting.impact.flashfire
 			if activation != null and flashes.get(activation) == posting:
@@ -2514,7 +2533,8 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
 				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
-				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION]
+				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION,
+				StarterCombatRules.CATALYTIC_REACTION]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()
