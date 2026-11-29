@@ -2,6 +2,27 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns the final-gateway treatment and retained outcome of registered PR11 realm trials. Work is isolated on `work/wp25-gateway-trials` from `fb8d4842c489066b2ca176ed0fdebd5221216b33`. Antigravity/Gemini independently reviews the authority lifecycle and its native and checkpoint evidence. The scope is the existing RunAuthority and RunRealmTrial transition, gateway regression tests and the normal-gateway native witness. The separately queued two-peer Observatory candidate retains its exact source and review.
+**RELEASED FOR REVIEW.** Codex owned the final-gateway treatment and retained outcome of registered PR11 realm trials on `work/wp25-gateway-trials`. Scope covers the existing RunAuthority and RunRealmTrial transition, gateway regression tests and the normal-gateway native witness. The separately queued two-peer Observatory candidate retains its exact source and review.
 
 Both gateways use the same commit. Exercise an active resettable trial that still has a relevant occupant, retained completed and non-resettable activity, and an unstarted trial. A refused or stalled transfer must preserve old phases and issue no trial exit. On successful transfer the optional spaces are closed, the resettable activity resets once and no trial pays an award. The exact authority checkpoint retains the result across reopening. Rules for other event families, quests and terminal boss integration remain with their governing packages. [WP25](../IMPLEMENTATION_PLAN.md#wp25) · [GDS §11.5](../GDS.md#gds-world) · [PR11](../GDS.md#pr11) · [QA49](../QAS.md#qas-scenarios)
+
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini reviews `4f40b2c`…`c1885d15b1f90696a389bfb0b22090e9f24e3cef`. The original authority registers each authored trial by stable ID and closes its outcome only after the party transfer succeeds. Active resettable trials return to Dormant, active non-resettable trials keep their phase, and completed trials keep completion. Dormant trials emit no outcome. The authority records the resulting map in the gateway closure and its checkpoint.
+
+Pinned Godot 4.7 stable `5b4e0cb0f` passed cold import, **489/489 GUT**, the **281-file Windows Player** exclusion audit and isolated boot. The two gateway cases in `test_run_final_gateway.gd` exercised an occupied Garden trial, a refused SQLite write, repeated retry, and acceptance through the normal and Observatory conditions. A normal-gateway retry with a stale spatial draft confirmed the older 17 common currency but preserved the old trial. The next accepted transfer reset it once. The tests also retained completed and non-resettable phases, handled a dormant trial, rejected an outcome forged into a pre-gateway checkpoint and reopened an older authority image.
+
+Two authenticated Windows Dev peers repeated the normal gateway, once headless and once rendered. At tick 90,000 the waiting host retained its occupied trial and observed no exit. After settlement the host recorded one reset and reconstructed it in a new authority from the saved component. The guest received the established arena scope, with the trial outcome confined to the authority log. Both primary receipts match each other and the approved normal-gateway receipt. The host teardown emitted the existing scoped WP06 diagnostic.
+
+Repeat with pinned clean import, GUT, isolated profiles and `GODOT_MCP_RUNTIME=off`. Export `res://dev/fixtures/wp25_native_gateway_probe.tscn` as a disposable Windows Dev entry and run `python -B tools/qualification/verify_wp25_native_passage.py <exe> <fresh-evidence-dir> --gateway`. For rendered mode call the same driver's `run_peers` with `gateway=True` and `rendered=True` following the existing key generation and enrollment. Check `WP25_GATEWAY_TRIALS` in the host log and compare both peers' ordinary gateway receipt. Challenge a second qualifying registered trial and a stale transfer after the first failed storage attempt.
+
+This checkpoint covers the existing PR11 trial owner. Other event families and earlier disclosed quest-specific gateway outcomes remain open. The authority image is one component of recovery. Full original-host resumption, playable arena composition and boss activation stay at their existing gates.
+
+Evidence is under `.qa-evidence/WP25/gateway-trials-c1885d1/`. The 26-file `evidence.sha256` manifest hashes to `dcde7e69cd73166e072c67d796f232e88677a7b8abe535c5b78f7e4912444672`.
+
+| File | SHA-256 |
+|---|---|
+| `gut.xml` | `ad234a8137aa56a324ea543f046957ed0247afcec66993180911a366a0191faa` |
+| `player-manifest.txt` | `84b2c3a206d7029ad6f3741fdefb02dbe40d8d00e10d070ee74221d777042a2e` |
+| Both native `receipt.json` files | `0b46c7d512d653d0d83c250048719aa0f55c34a3502c2126d8f29f226d42072c` |
+| Both `trial-receipt.json` files | `7069d04fa9ae8ea02ac1c3d31ea8cb18b247c5191eed577a99bb40bf8fcef1fb` |
