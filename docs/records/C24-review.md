@@ -49,6 +49,19 @@ The headless Windows Dev Pillar impact and route and Glacial solid receipts matc
 | `pillar-route/receipt.json` | `0bd7b000df55ac000a2a6217532b367ed43414971734834eb32ca5f8427cbff8` |
 | `glacial/receipt.json` | `680f4f5702c103a61c5067f5eaf84a396bfa6aeab656f16dc173e552584c862b` |
 
+### Coexistence with Fracture
+
+`git merge-tree --write-tree 31743395b98bd84a6b73db6bba5d2f74d9b555cf fffacbb3b08e48b9ab41a1cf0b0129e64a30964c` produced the conflict-free tree `b17c90088c14250610783e6a627931ff59de14d9`. Pinned cold import, **456/456 GUT with 20,147 assertions**, the 275-file Windows Player audit and isolated boot passed. The Player pack contains Fracture, the pairing store and the authored object field. The three native Pillar impact, Pillar route and Glacial solid receipts retain the prior hashes below. This retest leaves the review assignment at `fffacbb` and the integration gate open. [Fracture checkpoint](C09.md#fracture-review-handoff)
+
+| File under `.qa-evidence/dev-composition/3174339-fffacbb/` | SHA-256 |
+|---|---|
+| `gut.xml` | `05ed4a8e4c17b88c05cb809a641e586e833d5ab03823bc17209fe8fb655b8dc7` |
+| `player-manifest.txt` | `0b2bb07cc22d23fd386304cdade3d1f2b8504cf7755ec95bce83071166aaa98c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `pillar-impact/receipt.json` | `56945c02578a61624dfb1b0004c2a6166295425bd2f4e4757ae9e2a85cd36e3b` |
+| `pillar-route/receipt.json` | `0bd7b000df55ac000a2a6217532b367ed43414971734834eb32ca5f8427cbff8` |
+| `glacial/receipt.json` | `680f4f5702c103a61c5067f5eaf84a396bfa6aeab656f16dc173e552584c862b` |
+
 ### Detached composition with Glacial Impact and Vital Exchange
 
 Codex ran `git merge-tree --write-tree 907111684724316205a68fe6b7200b6565574ea7 c97c95c833574b2df351a9f0370f8a2ce5abbb16`. The result had one conflict in the shared `RealmGeometry.displace_body()` tied-contact loop. The detached resolution retains every tied mover slot for C24. Glacial Impact uses that slot to read the original member center and selects the strongest normal approach before adopting the draft. The resolution changed only `src/spatial/realm_geometry.gd` relative to the preliminary merge tree. Resolved tree `5b19d5429abab6967577d8ef5dde670a61e499b4`, geometry blob `ca0c56d402f7def67d31ad1dabca03c5096db7fd`.
