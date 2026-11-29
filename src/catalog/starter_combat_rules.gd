@@ -11,6 +11,7 @@ const BLOODFIRE := &"RP04.bloodfire"
 const GLACIAL_IMPACT := &"RP09.glacial_impact"
 const VITAL_EXCHANGE := &"P07"
 const REPRISAL_PULSE := &"P12"
+const LINGERING_ESSENCE := &"P16"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -173,36 +174,46 @@ func weapon_for(id: StringName) -> StarterWeapon:
 	return null
 
 
-func bleed_application(bonuses: Array[QuantityFormula.BonusCategory], frozen_wounds: bool = false) -> CombatBleedLedger.Application:
+func bleed_application(bonuses: Array[QuantityFormula.BonusCategory], frozen_wounds: bool = false,
+		lingering_rank: int = 0) -> CombatBleedLedger.Application:
 	var application := CombatBleedLedger.Application.new()
 	application.offense = CombatAction.Component.new()
 	application.offense.base = Quantity.from_count(bleed_damage)
 	application.offense.categories = bonuses
 	application.capacity = bleed_capacity
-	application.duration = bleed_duration
+	application.duration = _lingering_duration(bleed_duration, lingering_rank)
 	application.period = bleed_period
 	application.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points if frozen_wounds else 0
 	return application
 
 
-func burn_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatBurn.Application:
+func burn_application(bonuses: Array[QuantityFormula.BonusCategory], lingering_rank: int = 0) -> CombatBurn.Application:
 	var application := CombatBurn.Application.new()
 	application.offense = CombatAction.Component.new()
 	application.offense.kind = CombatAction.Damage.MAGICAL
 	application.offense.base = Quantity.from_count(burn_damage)
 	application.offense.categories = bonuses
-	application.duration = burn_duration
+	application.duration = _lingering_duration(burn_duration, lingering_rank)
 	application.period = burn_period
 	application.growth = Quantity.from_count(burn_growth_basis_points_per_tick, 4)
 	application.cap = Quantity.from_count(burn_cap_basis_points, 4)
 	return application
 
 
-func chill_application() -> CombatChillLedger.Application:
+func chill_application(lingering_rank: int = 0) -> CombatChillLedger.Application:
 	var application := CombatChillLedger.Application.new()
 	application.basis_points = chill_basis_points
-	application.duration = chill_duration
+	application.duration = _lingering_duration(chill_duration, lingering_rank)
 	return application
+
+
+## Scale the authored offer once. The status ledger owns refresh and cadence.
+static func _lingering_duration(authored: int, rank: int) -> int:
+	if rank <= 0 or authored <= 0 or authored > RunAuthority.MAX_TICK:
+		return authored
+	@warning_ignore("integer_division")
+	var added: int = authored / (4 if rank == 1 else 2)
+	return authored + mini(added, RunAuthority.MAX_TICK - authored)
 
 
 func vital_exchange(rank: int) -> CombatAction.DamageRecovery:
