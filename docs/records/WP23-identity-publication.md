@@ -1,3 +1,15 @@
 # WP23 sealed local identity publication
 
-**IN PROGRESS.** Codex owns exact sealed-image publication, cold reopen, profile identity tests and the local identity native fixture on `work/wp23-identity-publication` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The application supplies the wrapping key and independently selected profile, signer and certificate. The existing authenticated image format remains the authority. Separate setup owns key custody and the selected reference. [R12 identity](WP23-local-identity.md) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
+**REVIEW REQUIRED.** Codex wrote the selected-image checkpoint on `work/wp23-identity-publication` from approved R12. WP23 remains in progress. [R12 identity](WP23-local-identity.md) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
+
+## Independent review handoff
+
+Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..d68a235565cc8b1744e0e1a61a3ce311151ca7ee`. ProfileIdentityFile authenticates the existing sealed image against the caller's wrapping key, expected profile, signer and certificate before publication. It stages the verified ciphertext in the destination directory, flushes and reads back the bytes, then publishes under their SHA-256. Reading accepts only the exact lowercase digest, a bounded matching file and the independently supplied identity tuple. A retry with the same bytes must reopen the same file. Resealing the same identity creates a different selection and preserves the earlier image.
+
+Cold-import a Git archive using Godot 4.7. Full GUT **488/488 with 21,333 assertions**. The publication tests cover retry, two selected sealed images for one identity, wrong profile, invalid selection, an abandoned stage and preservation of a damaged destination. The 283-file Windows Player pack passed audit and boot.
+
+Export Windows Dev with `res://dev/fixtures/wp23_local_identity_probe.tscn`. Run `python tools/qualification/verify_wp23_local_identity.py <exe> <fresh-evidence-directory>` twice. The verifier launched two processes to publish the same selected image into one empty directory. Both succeeded, one file remained and its bytes matched the selection. A fresh process reopened it. After one byte was changed, cold reopen and republication both failed and the corrupted bytes remained. Each role then reopened its own intact identity and exchanged both native lanes as host and guest. Wrong-profile and wrong-pin controls passed. The host emitted only the scoped WP06 drain diagnostics. Both guest logs were clean.
+
+The 51-file manifest at `.qa-evidence/WP23/published-d68a235-r14/evidence.sha256` has SHA-256 `0d6bea30a32a6ac1eb58d130785df12400edcbf2eb611b1870f9c0268dacc9aa`. Both native receipts matched the independent R12 identity receipt byte for byte, SHA-256 `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc`.
+
+Challenge a changed signer or certificate, substituted same-identity ciphertext, interrupted staging and two concurrent publishers. The fixture stores its wrapping key and selection in disposable setup files. Application custody of the wrapping key, trusted reference selection, reclaim-token storage, power-loss durability and the player-facing cooperative entry remain open.
