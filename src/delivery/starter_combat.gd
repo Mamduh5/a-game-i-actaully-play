@@ -17,6 +17,19 @@ class Cue:
 	var impact: int
 	var ends: int
 
+const ECHO_STRIKE := &"P10"
+const ECHO_SWORD := &"P10.sword"
+const ECHO_SLOT := 8
+const ECHO_DELAY := 24
+
+class SwordEcho:
+	var action: CombatAction
+	var center: RealmSweep.Point
+	var heading: RealmSweep.Point
+	var parent_tick: int
+	var due: int
+
+
 class Arrow:
 	var delivery: CombatDelivery
 	var position: RealmSweep.Point
@@ -80,6 +93,9 @@ var _targets: int
 var _hostiles: int
 var _blockers: int
 var _last_tick := -1
+var _possible_echo: SwordEcho
+var _sword_echoes: Array[SwordEcho] = []
+var _last_echo_activation := 0
 var _arrows: Array[Arrow] = []
 var _chakrams: Array[Chakram] = []
 var _sigils: Array[Sigil] = []
@@ -250,11 +266,60 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading)
 	if result == Attempt.COMMITTED:
+		if _weapon.id == &"W01" and _rewards != null and _rewards.rank(ECHO_STRIKE) > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
+			_possible_echo = _capture_sword_echo(action, tick, start, heading)
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
 			_weapon_rate_tick = tick
 	return result
+
+
+func _capture_sword_echo(parent: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point) -> SwordEcho:
+	var echo := SwordEcho.new()
+	echo.parent_tick = tick
+	echo.due = tick + ECHO_DELAY
+	echo.center = PlayerControlState.copy_point(center)
+	echo.heading = PlayerControlState.copy_point(heading)
+	# A spectral Sword keeps its physical damage inputs and source family.
+	# The ordinary swing alone owns its rune applications, cooldown and proc triggers.
+	var action := CombatAction.new()
+	action.source = parent.source
+	action.source_life = parent.source_life
+	action.family = parent.family
+	action.origin = parent.origin.copy()
+	action.origin.source_slot = ECHO_SLOT
+	action.activation_costs = parent.activation_costs.duplicate()
+	for original: CombatAction.Component in parent.components:
+		var component := original.copy()
+		component.base = component.base.multiply(Quantity.from_count(5, 1))
+		action.components.append(component)
+	echo.action = action
+	return echo
+
+
+func _advance_sword_echoes(tick: int) -> bool:
+	if _possible_echo != null and _possible_echo.parent_tick < tick:
+		_possible_echo = null
+	if _sword_echoes.is_empty():
+		return true
+	var actor := _kernel.actor_snapshot(_actor)
+	var remaining: Array[SwordEcho] = []
+	for echo: SwordEcho in _sword_echoes:
+		if actor == null or not actor.is_alive() or actor.life != echo.action.source_life:
+			continue
+		if echo.due > tick and compresses_at(_actor, _geometry.realm_id, tick, echo.center):
+			echo.due -= 1
+		if echo.due > tick:
+			remaining.append(echo)
+			continue
+		_last_echo_activation += 1
+		echo.action.origin.activation = _last_echo_activation
+		echo.action.origin.committed_at = CombatInstant.at_tick(tick)
+		if _cleave(echo.action, tick, echo.center, echo.heading, ECHO_SWORD) == Attempt.FAULT:
+			return false
+	_sword_echoes = remaining
+	return true
 
 
 ## Account for each interval at its active rate. Each new paid activation
@@ -548,6 +613,11 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if (_possible_echo != null and hit.family == &"W01" and hit.parent == 0 and hit.source == _actor
+				and hit.source_life == _possible_echo.action.source_life and hit.origin.source_slot == 0
+				and hit.origin.activation == _possible_echo.parent_tick and hit.dealt_hostile_damage()):
+			_sword_echoes.append(_possible_echo)
+			_possible_echo = null
 		if hit.bloom_at != null and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, CombatDeathBloom.RADIUS, group.due.tick, through))
@@ -607,7 +677,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			continue
 		if hit.family == StarterCombatRules.HARMONIC_BURST and not hit.eliminated:
 			fresh[hit.target] = hit.target_life
-		elif hit.family == _weapon.id and _linked_lives.get(hit.target, 0) == hit.target_life:
+		elif hit.family == _weapon.id and hit.origin.source_slot != ECHO_SLOT and _linked_lives.get(hit.target, 0) == hit.target_life:
 			_linked_lives.erase(hit.target)
 			_resonance = mini(_rules.resonance_cap, _resonance + 1)
 	_linked_lives.merge(fresh, true)
@@ -669,7 +739,7 @@ func advance(tick: int) -> bool:
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
-	if not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
+	if not _advance_sword_echoes(tick) or not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
 		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:
@@ -717,7 +787,8 @@ func cues() -> Array[Cue]:
 	return visible
 
 
-func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
+func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
+		cue_id: StringName = &"") -> Attempt:
 	var possible := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _weapon.reach, _targets, _actor)
 	if not _certified(possible):
 		return Attempt.FAULT
@@ -752,7 +823,7 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 				hits.append(candidate)
 	var result := _instant_delivery(action, tick, hits)
 	if result == Attempt.COMMITTED:
-		var cue := _ring(_weapon.id, center, _weapon.reach, tick, tick + 9)
+		var cue := _ring(_weapon.id if cue_id.is_empty() else cue_id, center, _weapon.reach, tick, tick + 9)
 		cue.heading = heading
 		cue.half_angle = angle
 		_effects.append(cue)

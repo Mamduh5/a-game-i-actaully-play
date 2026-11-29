@@ -1026,6 +1026,8 @@ Visual particle overlap is not enough for Bloom Convergence. Original explosions
 
 Adaptive Echo does not relocate a stationary mine explosion across the world or add homing. Sharpsight can improve compatible initial aiming. Activation delay, copy damage, extra cost scopes, per-parent copy multiplicity and the sampling point for a still-traveling parent's distinct-hit count remain authored details.
 
+**OWNER-T04 provisional Sword copy.** A paid W01 sweep with a settled hostile HP or barrier debit schedules one copy per parent at +24 ticks. Rank one copies half of the parent's pre-mitigation physical damage inputs. The copy repeats the original sector, origin and heading against current occupants and blockers. It retains Sword source identity and its own delivery occurrence. It pays the supplied ordinary activation costs again at release. The original attack owns the rune applications and weapon cooldown. An owner's active Time Fracture covering the stored origin advances the countdown by one additional tick per step. Replacement life discards the old pending wave. Tune delay and damage after prototype play. Other source copies and higher ranks remain open.
+
 <a id="evolution-e10a"></a>
 **E10A - Endless Reverberation. Recipe: Echo Strike 5 + Battle Tempo.** An eligible echo that genuinely hits can schedule another delayed echo wave. Each wave must independently qualify; a miss ends its branch without canceling other branches. No arbitrary fixed depth prohibition. Authored damage progression, lifetime/cost/continuation safeguards prevent unintended infinite computation. Resonant Fidelity may use each parent wave's distinct hits; Adaptive Echo may find new valid targets. Echo copies retain associated original source identities by default.
 

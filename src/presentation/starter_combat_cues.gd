@@ -38,6 +38,7 @@ func _draw() -> void:
 		var center := Vector2(cue.position.x, cue.position.y)
 		match cue.id:
 			&"W01": _fan(center, cue)
+			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
 			&"W02":
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				draw_line(center - axis * 17.0, center, ARROW, 2.0, true)
