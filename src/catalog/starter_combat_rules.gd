@@ -79,6 +79,7 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var glacial_max_damage: int = 12
 @export var glacial_full_strength: float = 400.0
 @export var glacial_min_approach_distance: float = 0.015625
+@export var cinder_transfer_basis_points: int = 5000
 @export var lightning_reach: float = 64.0
 @export var lightning_damage: int = 10
 @export var flashfire_damage: int = 8
@@ -138,6 +139,7 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or reprisal_cooldown <= 0 or reprisal_cooldown > RunAuthority.MAX_TICK
 			or glacial_max_damage <= 0 or not is_finite(glacial_full_strength) or glacial_full_strength <= 0.0
 			or not is_finite(glacial_min_approach_distance) or glacial_min_approach_distance <= 0.0
+			or cinder_transfer_basis_points <= 0 or cinder_transfer_basis_points >= RunPreparation.BASIS_POINTS
 			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0 or conductive_rime_damage <= 0
 			or flashfire_damage <= 0 or not is_finite(flashfire_radius) or flashfire_radius <= 0.0
 			or bleed_damage <= 0 or bleed_capacity <= 0 or bleed_period <= 0 or bleed_duration < bleed_period or rupture_per_stack <= 0

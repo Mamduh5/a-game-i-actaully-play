@@ -140,6 +140,9 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 		return null
 	if result._force_equipped and result._frost_equipped and not kernel.equip_glacial_impact(actor, rules):
 		return null
+	if (result._force_equipped and result._flame_equipped
+			and not kernel.equip_cinder_transfer(actor, rules.cinder_transfer_basis_points)):
+		return null
 	result._kernel = kernel
 	result._geometry = geometry
 	result._actor = actor

@@ -199,6 +199,7 @@ class Ancestry:
 class Posting:
 	var rupture_stacks: int
 	var glacial_damage: Quantity
+	var cinder_offer: CombatBurn.Transfer
 	var rime_chilled: bool
 	var flashfire_burned: bool
 	var before_bleed: CombatBleedLedger.Prestate
@@ -338,6 +339,7 @@ class ReprisalRule:
 
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
+var _cinder_transfer_shares: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
@@ -452,6 +454,17 @@ func equip_glacial_impact(actor: StringName, tuning: StarterCombatRules) -> bool
 	rule.full_strength = tuning.glacial_full_strength
 	rule.min_approach_distance = tuning.glacial_min_approach_distance
 	_glacial_rules[source.owner] = rule
+	return true
+
+
+func equip_cinder_transfer(actor: StringName, share_basis_points: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or not _forced_creature_masks.has(source.owner)
+			or _cinder_transfer_shares.has(source.owner) or share_basis_points <= 0
+			or share_basis_points >= RunPreparation.BASIS_POINTS):
+		return false
+	_cinder_transfer_shares[source.owner] = share_basis_points
 	return true
 
 
@@ -1633,6 +1646,14 @@ func _resolve_wave(group: Group) -> StringName:
 					var prior := _owned_burn(group, impact)
 					posting.burn_before = prior != null and prior.active_for(hit.origin, now, true)
 					posting.chill_before = before.chill != null and before.chill.owned_at(hit.origin, now, true)
+				if (not _cinder_transfer_shares.is_empty() and hit.hostile
+						and hit.origin.provenance == CombatOrigin.Provenance.SEAT
+						and (impact.action.displacement != null or impact.action.push_center != null)):
+					var share: int = _cinder_transfer_shares.get(hit.origin.owner, 0)
+					if share > 0:
+						var donor := _owned_burn(group, impact)
+						if donor != null and donor.active_for(hit.origin, group.receipt.due, true):
+							posting.cinder_offer = donor.bounded_transfer(group.receipt.due, share)
 				posting.hit = hit
 				posting.impact = impact
 				postings.append(posting)
@@ -1677,6 +1698,8 @@ func _resolve_wave(group: Group) -> StringName:
 			return &"bleed_application"
 	if not _displace(group, postings):
 		return &"displacement"
+	if not _cinder_transfer_shares.is_empty() and not _apply_cinder_transfers(group, postings):
+		return &"cinder_transfer"
 	if not _recover(group, postings):
 		return &"recovery"
 	for posting: Posting in postings:
@@ -1807,6 +1830,43 @@ static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Applicat
 
 static func _burn_owner(provenance: CombatOrigin.Provenance, owner: StringName) -> String:
 	return "%d/%s" % [provenance, owner]
+
+
+static func _apply_cinder_transfers(group: Group, postings: Array[Posting]) -> bool:
+	var now := group.receipt.due
+	for posting: Posting in postings:
+		var offer := posting.cinder_offer
+		var evidence := posting.hit.creature_contacts
+		if offer == null or evidence == null or not evidence.certified or evidence.first.is_empty():
+			continue
+		if offer.potency == null:
+			return false
+		if offer.potency.sign_value == 0:
+			continue
+		var cause := posting.hit
+		var owner := _burn_owner(cause.origin.provenance, cause.origin.owner)
+		for contact: CombatCreatureContact.Contact in evidence.first:
+			var target := group.actors[contact.creature]
+			var owners: Dictionary = group.burns.get(target.id, {})
+			var prior: CombatBurn = owners.get(owner)
+			if prior != null and prior.target_life() == target.life and prior.active_for(cause.origin, now):
+				prior.transfer(cause.origin, now, offer.duration, offer.potency)
+				continue
+			if offer.duration < offer.period:
+				continue
+			var application := Hit.new()
+			application.accepted = true
+			application.target = target.id
+			application.target_life = target.life
+			application.source = cause.source
+			application.source_life = cause.source_life
+			application.origin = cause.origin
+			var burn := CombatBurn.ignite_transfer(application, now, offer)
+			if burn == null:
+				return false
+			owners[owner] = burn
+			group.burns[target.id] = owners
+	return true
 
 
 func _publish_group() -> WaveResult:
