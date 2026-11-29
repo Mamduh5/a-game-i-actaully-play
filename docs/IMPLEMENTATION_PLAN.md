@@ -453,6 +453,8 @@ The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-
 
 The [WP21 and WP25 rehearsal](records/WP25-gateway-trials.md#wp21-and-wp25-composition-rehearsal) at `43f367d` passed 490 GUT cases, the Player audit and both native probes on the joint source. The two source assignments retain their review boundaries.
 
+The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune-composition) at `73f27a6` passed 491 GUT cases, the Player audit, the established dense trace and five native rune checks. The three exact source assignments remain pending. The next WP21 witness is a signed Piercing Mastery award from a durably replayable input frontier, with storage refusal, cold replay and the existing Spear purchase consumer.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

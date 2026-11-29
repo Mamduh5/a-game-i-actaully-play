@@ -45,3 +45,9 @@ Evidence is under `.qa-evidence/WP18/exact-posting-fa1513c/`. The 121-file `evid
 | `gut-inventory.json` | `213628f53d6d7a39c29659fc2689070415fb1580eefc567f96da7bbfdbbe3bf2` |
 | `mixed-headless/summary.json` | `a38c3be3c75923e4291ba7b86f8f14eb8d307b75e058dcab779d3b9a106aa593` |
 | `mixed-rendered/summary.json` | `8208d57b1145d1ee11994fd9a5dab2f2cb1ce297b763336991e47fbca0e42b83` |
+
+## R15 rune composition
+
+Codex joined the exact Glacial Impact, Cinder Transfer and integral posting candidates in the isolated rehearsal `73f27a6098c266542a2e01855da0fb724ad278a6`. Pinned cold import, **491/491 GUT**, the **281-file Windows Player** audit and isolated boot passed. A headless dense run reproduced `c862244b…`. Five native peer checks matched their source receipts byte for byte. These were the rendered Glacial creature and clear Cinder arms, and the headless Glacial tangent, Glacial Force-only and Cinder Force-only controls. Each original source keeps its independent assignment. [Glacial peers](C07-glacial-peers.md#independent-review-handoff) · [Cinder peers](C07-cinder-peers.md#independent-review-handoff)
+
+Repeat cold import and GUT, export the disposable Windows Dev world and two rune fixture entries, and run the native witness commands in their respective records. The 57-file manifest at `.qa-evidence/R15-rune-posting/rehearsal-73f27a6/` hashes to `6eea141cbe032ff70fdc8b8fc33c0a840422eb741d3dc48381a4feb4f939ffd1`. The JUnit digest is `d2df98fe3cddf3a91aadf67541b75a1be3ed21dab8a2dbb48d328eba6b4cb9ec`.
