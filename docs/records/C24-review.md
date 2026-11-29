@@ -34,6 +34,21 @@ Codex composed `dev` code head `0be59dc20c46883ad70663a495c39781a1def0c1` with t
 | `pillar-route/receipt.json` | `0bd7b000df55ac000a2a6217532b367ed43414971734834eb32ca5f8427cbff8` |
 | `glacial/receipt.json` | `680f4f5702c103a61c5067f5eaf84a396bfa6aeab656f16dc173e552584c862b` |
 
+### Coexistence with durable pairing and Reprisal Pulse
+
+Codex used `git merge-tree --write-tree` on `dev` code head `470e27e4c596b548cd13997e1364eabb27b019bf` and the R11 candidate `fffacbb3b08e48b9ab41a1cf0b0129e64a30964c`. The conflict-free tree `8f1e47635bb73ed6ae850b8eac012f7e5ae153ec` passed cold import and **452/452 GUT with 20,035 assertions** using pinned Godot `4.7.stable.official.5b4e0cb0f` and isolated profiles. The 273-file Windows Player audit and boot passed, including presence of the object field, authored objects and the durable public-pairing store.
+
+The headless Windows Dev Pillar impact and route and Glacial solid receipts matched the prior `0be59dc` composition byte-for-byte. Rebuild from the tree with the same fixtures and commands as above. This writer-side result leaves the review assignment at exact candidate `fffacbb` and the integration gate open.
+
+| File under `.qa-evidence/dev-composition/470e27e-fffacbb/` | SHA-256 |
+|---|---|
+| `gut.xml` | `2c85cf9f831d68850cc691adba7b925c73113345edc3fb63e3a8a13dc5693c02` |
+| `player-manifest.txt` | `21db09a7b9a4a8c565ea2f8500de049d7c596bc173d3d4ce6262e5a27de1489b` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `pillar-impact/receipt.json` | `56945c02578a61624dfb1b0004c2a6166295425bd2f4e4757ae9e2a85cd36e3b` |
+| `pillar-route/receipt.json` | `0bd7b000df55ac000a2a6217532b367ed43414971734834eb32ca5f8427cbff8` |
+| `glacial/receipt.json` | `680f4f5702c103a61c5067f5eaf84a396bfa6aeab656f16dc173e552584c862b` |
+
 ### Detached composition with Glacial Impact and Vital Exchange
 
 Codex ran `git merge-tree --write-tree 907111684724316205a68fe6b7200b6565574ea7 c97c95c833574b2df351a9f0370f8a2ce5abbb16`. The result had one conflict in the shared `RealmGeometry.displace_body()` tied-contact loop. The detached resolution retains every tied mover slot for C24. Glacial Impact uses that slot to read the original member center and selects the strongest normal approach before adopting the draft. The resolution changed only `src/spatial/realm_geometry.gd` relative to the preliminary merge tree. Resolved tree `5b19d5429abab6967577d8ef5dde670a61e499b4`, geometry blob `ca0c56d402f7def67d31ad1dabca03c5096db7fd`.
