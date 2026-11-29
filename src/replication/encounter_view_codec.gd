@@ -42,7 +42,7 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 	for cue: StarterCombat.Cue in view.cues:
 		var row := [String(cue.id), _coordinates(cue.position), _coordinates(cue.heading),
 			cue.reach, cue.radius, cue.half_angle, str(cue.impact), str(cue.ends)]
-		if cue.id in [StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
+		if cue.id in [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 				StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
 				StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE, CombatFracture.ID, CombatDeathBloom.ID]:
 			optional_effects.append(row)

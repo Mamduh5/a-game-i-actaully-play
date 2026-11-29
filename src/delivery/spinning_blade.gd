@@ -74,10 +74,10 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> bool:
 	var actor := _kernel.actor_snapshot(_owner)
 	if actor == null:
 		return false
-	if rank == 0 or not actor.is_alive() or not actor.accepts_new_actions or actor.life != _life:
+	if rank == 0 or not actor.is_alive() or actor.life != _life:
 		if not _restart_life():
 			return false
-		if rank == 0 or not actor.is_alive() or not actor.accepts_new_actions:
+		if rank == 0 or not actor.is_alive():
 			return true
 		_life = actor.life
 	var center := _geometry.circle_center(_owner, 0)
@@ -86,7 +86,10 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> bool:
 	if _start_cycle:
 		if _delivery != null and not _delivery.finish():
 			return false
-		_delivery = CombatDelivery.activate(_kernel, _combat.spinning_blade_action(actor, tick, rank, prices), _geometry.realm_id)
+		_delivery = null
+		if actor.accepts_new_actions:
+			var action := _combat.spinning_blade_action(actor, tick, rank, prices)
+			_delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id)
 		_start_cycle = false
 		_prune(CombatInstant.at_tick(tick))
 	if _stacks > 0 and tick >= _decay_at:
@@ -171,8 +174,7 @@ func _restart_life() -> bool:
 	_last_hit = -1
 	_previous.clear()
 	_visible.clear()
-	_ready_at.clear()
-	_target_lives.clear()
+	# A new owner life cannot bypass a surviving target life's contact interval.
 	return true
 
 

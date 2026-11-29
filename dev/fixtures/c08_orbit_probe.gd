@@ -169,7 +169,7 @@ func _physics_process(_delta: float) -> void:
 		var pays := _mode not in ["empty", "moving", "plain", "covered"]
 		var ok := (_hits.size() >= 2 if pays else _hits.is_empty()) and _second_phase_ok
 		if _mode not in ["empty", "moving"]:
-			var hp := _encounter._kernel.actor_snapshot(TARGET).hp.amount.native_at_scale(0)
+			var hp: Variant = _encounter._kernel.actor_snapshot(TARGET).hp.amount.native_at_scale(0)
 			var power_damage := 10 + (2 if _rank >= 2 else 0) + (2 if _rank >= 4 else 0)
 			ok = ok and hp == 400 - _hits.size() * power_damage - _weapon_hits * 20
 		if _mode == "moving":
