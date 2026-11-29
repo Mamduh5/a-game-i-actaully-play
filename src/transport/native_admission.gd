@@ -42,8 +42,8 @@ var _crypto := Crypto.new()
 
 
 func _init(host: PackedByteArray, run: PackedByteArray, generation: int) -> void:
-	_host = host
-	_run = run
+	_host = host.duplicate()
+	_run = run.duplicate()
 	_generation = generation
 
 
