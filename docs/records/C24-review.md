@@ -331,3 +331,38 @@ The conflict-free composition of `9f5fc7c686b197604ff9c983759f3f57b78cd74b` and 
 | `composition-61472c1-c97c95c/gut.xml` | `3149b879240401136eb770efbbf04189c8e85651f4b9cd5b3f31584d5d577cce` |
 | `composition-61472c1-c97c95c/player-manifest.txt` | `13b2cf847c8047a30f651c8b6643702a9442fcbf5e74c643e11fe5adfde49a92` |
 | `negative/c24_f1_29932d4/gut.log` | `b6a9f95136951621eae795a823aeca231bc471360a0a7e364b144edfb74dc505` |
+
+## Independent R11 integration candidate review (fffacbb)
+
+- **Target:** Isolated integration branch `work/c24-r11-integration` commit `fffacbb3b08e48b9ab41a1cf0b0129e64a30964c` (merge parents: `dev` `68800f8577fb032f5c99a8378475d296e5672913` and R10-approved `work/c24` handoff `b424c90ca61e49665646ca190b7c5fe3c1223353`; resolved `src/spatial/realm_geometry.gd` blob `ca0c56d402f7def67d31ad1dabca03c5096db7fd`; writer handoff `7dadf09:docs/records/C24-review.md#r11-integration-candidate`).
+- **Reviewer / verdict:** Antigravity/Gemini — **CHECKPOINT APPROVED FOR INTEGRATION ONTO `dev`**. Audited the complete diff `68800f8..fffacbb` (strictly the 23 `C24` world-object files plus the single `RealmGeometry.displace_body()` resolution `ca0c56d`) and verified that `work/c24-r11-integration` merges cleanly without conflict onto `dev` `e794e36` (`git merge-tree --write-tree e794e36 fffacbb` -> `67ec4c2b10457cacb973f58e3abef486d37de3b0`). Integrating `fffacbb` onto `dev` unblocks downstream `C06` `W05` Warhammer movable-object impulses. Package `C24` itself remains **`IN PROGRESS`** pending authoritative creature HP/control consumers and finite pickup/shrine consumers (`C25` and `C26` remain gated).
+- **Verified evidence:** Verified **70/70** writer SHA-256 digests on disk across `.qa-evidence/C24/r11-integration/` (6/6), `.qa-evidence/dev-composition/0be59dc-fffacbb/` (6/6), `.qa-evidence/dev-composition/470e27e-fffacbb/` (6/6), `.qa-evidence/dev-composition/3174339-fffacbb/` (6/6), `.qa-evidence/C24/composition-9071116-c97c95c/` (12/12), plus earlier coexistence checks. Independent clean-archive verification under pinned Godot `4.7.stable.official.5b4e0cb0f` (`GODOT_MCP_RUNTIME=off`, isolated `APPDATA`/`LOCALAPPDATA`) passed on both exact targets:
+  - **Clean archive `work/c24-r11-integration` `fffacbb`:** Cold import `rc=0`, **435/435 GUT (19,499 assertions, 0 failures)**, clean 265-file `Windows Player` exclusion audit (`27c5404a...`) and isolated boot (`92fdce1d...`), headless and `960×540` rendered `c24_pillar_probe` (`impact` `50e4b120...` & visually inspected pixel-exact `stopped.png` `ee692fbc...`; `route` `2aeaecd0...` & visually inspected pixel-exact `stopped.png` `926018f9...`), headless `c24_object_probe` (`warning` tick 2, neutral `collapse_fault` tick 38, `f0b1fccf...`), and headless `c07_glacial_probe` (`solid` `1b1a321f...`, `half` `c046820d...`).
+  - **Conflict-free composed tree `git merge-tree --write-tree e794e36 fffacbb` (`67ec4c2b10457cacb973f58e3abef486d37de3b0`):** Cold import `rc=0`, **456/456 GUT (20,145 assertions, 0 failures)**, clean 275-file `Windows Player` exclusion audit (`e85598c7...`, containing Fracture, durable public pairing, and C24 authored world objects) and isolated boot (`92fdce1d...`).
+- **Independent adversarial probes (`c24-fffacbb/adversarial-probes.log` 8/8 + `composition-e794e36-fffacbb/adversarial-c24.log` 8/8 + `composition-e794e36-fffacbb/adversarial-composed.log` 2/2, 0 `SCRIPT ERROR`s):**
+  - `c24_r11_mirrored_oblique_saddle_preserved`: Confirmed `C24-F1` left-right symmetry survives the `RealmGeometry.displace_body()` merge identically on both `fffacbb` and `67ec4c2`.
+  - `c24_r11_displace_body_retains_all_tied_slots_and_max_solid_approach` and `c24_r11_displace_body_two_slots_same_wall_same_shape_retains_both`: Confirmed `displace_body()` retains every tied `(entity, shape, mover_shape)` contact sorted canonically while supplying the strongest qualifying normal approach to `RP09`.
+  - `c24_r11_glacial_impact_with_c24_displace_body_tied_compound_tips` and `c24_r11_simultaneous_wall_and_creature_no_penetration`: Confirmed compound tied-tip `RP09` solid stops select the strongest qualifying normal (`3.84` physical damage) and simultaneous wall + creature contact suppresses transfer cleanly without wall penetration.
+  - `c24_r11_expanding_front_retained_on_merged_geometry`, `c24_r11_sharpsight_and_vital_exchange_on_fffacbb`, and `c24_r11_world_object_reopen_and_tamper_invariance`: Confirmed `W05` expanding front, `P06` Sharpsight, `P07` Vital Exchange, and fractional object checkpoint reopen/tamper rejection remain intact on the merged geometry.
+  - Composed `67ec4c2` checks (`c24_composed_forced_creature_contact_with_c24_and_glacial`, `c24_composed_fracture_reprisal_and_settled_strike_coexist`): Confirmed `C07` settled forced creature contact, `RP09`, `C09` Fracture/Reprisal, `WP18` settled strike, and `C24` world objects compose without regression.
+
+| File under `.qa-evidence/r11-review/` | SHA-256 |
+|---|---|
+| `c24-fffacbb/gut.xml` | `35d148e2068b523638573847bdeb37a8e49b7e45db8f05eb2c35abf18510ce75` |
+| `c24-fffacbb/player-manifest.txt` | `27c5404a32ed33ce831df6ba074638d58605a51ce62b5d26eb47cd1b9cf49740` |
+| `c24-fffacbb/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `c24-fffacbb/adversarial-probes.log` | `a919be11f684e4e62792faffe5618ee5a98af190cbdc875fdc4b2b28d926f41d` |
+| `c24-fffacbb/pillar/impact-headless/receipt.json` | `50e4b120e30d027e38cca4f34a528eb8d83b5b7fcb1967fac549b2766f3c41e3` |
+| `c24-fffacbb/pillar/impact-rendered/receipt.json` | `50e4b120e30d027e38cca4f34a528eb8d83b5b7fcb1967fac549b2766f3c41e3` |
+| `c24-fffacbb/pillar/impact-rendered/stopped.png` | `ee692fbc97cb2a5803d0d594c1bf758e68cdb565f6131977c0753e6fe5aab536` |
+| `c24-fffacbb/pillar/route-headless/receipt.json` | `2aeaecd0aec96046913c0fae05f45aeab7abdc6f105de3c3b47d9ed0b106dd37` |
+| `c24-fffacbb/pillar/route-rendered/receipt.json` | `2aeaecd0aec96046913c0fae05f45aeab7abdc6f105de3c3b47d9ed0b106dd37` |
+| `c24-fffacbb/pillar/route-rendered/stopped.png` | `926018f9bf4ca8e23b9c6bae2a6f1fba7814adb429328ecacccf31245e07fb4e` |
+| `c24-fffacbb/collapse/runtime.log` | `f0b1fccf4d44197a0e223c7da92138f0a39297919d5d981ca396a0a4e91b5282` |
+| `c24-fffacbb/glacial/solid-headless/receipt.json` | `1b1a321f53ad377622c8db43254e2780759e49a21ba876d9692482b0882d2969` |
+| `c24-fffacbb/glacial/half-headless/receipt.json` | `c046820db9035c8a5a9f73df7824fe6aa61878deafc0605824faf5d28864b719` |
+| `composition-e794e36-fffacbb/gut.xml` | `a6bb49c0f5c7c87d59aaa0e01ce820215af5dccb8cfe56d6cc367a18cac4157a` |
+| `composition-e794e36-fffacbb/player-manifest.txt` | `e85598c7b6eaad4de5025c39f68cca4a04d36acc273172261fa5e1190051d6bf` |
+| `composition-e794e36-fffacbb/player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `composition-e794e36-fffacbb/adversarial-c24.log` | `a919be11f684e4e62792faffe5618ee5a98af190cbdc875fdc4b2b28d926f41d` |
+| `composition-e794e36-fffacbb/adversarial-composed.log` | `3b2bfe9a196323169c134860dc80b018b210305f290c137ab80037ad44ca5e68` |
