@@ -1,0 +1,3 @@
+# WP23 sealed local identity publication
+
+**IN PROGRESS.** Codex owns exact sealed-image publication, cold reopen, profile identity tests and the local identity native fixture on `work/wp23-identity-publication` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The application supplies the wrapping key and independently selected profile, signer and certificate. The existing authenticated image format remains the authority. Separate setup owns key custody and the selected reference. [R12 identity](WP23-local-identity.md) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
