@@ -2,6 +2,22 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns the controlled RP09 native peer qualification on `work/c07-glacial-peers`. The approved Glacial Impact creature and solid consumers and the integrated WP32 authority/recipient interfaces are the production baseline. Scope covers the existing Glacial encounter fixture, a native peer witness and its verifier. Antigravity/Gemini independently reviews the exact candidate. [C07](../IMPLEMENTATION_PLAN.md#c07) · [Approved Glacial creature contacts](C07-glacial-creature.md#independent-r12-glacial-impact-creature-contact-review-1177ee2)
+**RELEASED FOR REVIEW.** Codex owned controlled RP09 native peer qualification on `work/c07-glacial-peers`. The approved Glacial Impact consumers and the integrated WP32 authority and recipient interfaces are the production baseline. The change shares the existing solo fixture lane with a separate host and guest development witness and its verifier. [C07](../IMPLEMENTATION_PLAN.md#c07) · [Approved Glacial creature contacts](C07-glacial-creature.md#independent-r12-glacial-impact-creature-contact-review-1177ee2)
 
-Alternate the caster between host and guest. Compare a qualifying creature contact, a tangency, and a Force-only solid stop. Verify the struck creature and untouched receiver, source ownership, damage, exact cue position, and native headless/rendered parity. Repeat the original solo arms after sharing their fixture assembly.
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini reviews `04e1d2bc6c1674d5e991b6541cf31647c64b3be9..f390ec4b50164e855699c818fba47b77fef26713`. The fixed-step host uses the shared Glacial lane and verifies that every damaging hit belongs to the selected caster. The guest submits an authenticated stationary command and compares actual scoped HP, Chill, pose and cue data through the production recipient codec.
+
+The clean archive passed pinned Godot 4.7 stable `5b4e0cb0f` import, **489/489 GUT** and the **281-file Windows Player** exclusion audit and isolated boot. All **16 native peer runs** passed. For either caster, creature contact at tick 61 dealt 3 extra damage to the displaced enemy, leaving it at 57 HP and emitting the cue at (139, 128). The receiver stayed at (155, 128) with 100 HP and no Chill. The solid stop left the displaced enemy at 54 HP with the cue at (131, 128). The tangent and Force-only arms left the displaced enemy at 60 HP and produced no Glacial cue. In all eight pairs the headless and rendered receipts matched byte for byte. The 960×540 creature and tangent captures showed the shatter and Chill effects respectively. All ten repeated solo runs matched the original receipts. Host teardown emitted the previously scoped WP06 diagnostic.
+
+Reproduce from the exact archive with clean import, GUT, isolated profiles and `GODOT_MCP_RUNTIME=off`. Export Windows Dev with `res://dev/fixtures/c07_glacial_peer_probe.tscn` as the entry scene. Run `python -B tools/qualification/verify_c07_glacial_peers.py <exe> <new-dir> --caster guest --arm creature`. Repeat with each caster and arm (`creature`, `tangent`, `solid`, `force`) and add `--rendered` for the rendering arm. Use the solo commands and all seven lane cases from the original RP09 record. Challenge the cue at the contact point, the recipient's untouched body and the opposing Force-only arm on the same wall. This witness uses controlled rune ownership and private native loopback. Legal acquisition and other rune pairs retain their own qualification.
+
+Evidence is under `.qa-evidence/C07/glacial-peers-f390ec4/`. The 173-file `evidence.sha256` manifest hashes to `d22fab64571407e3590d10293620fc3bd5a9bae199efc1cec97f8ff5fd58fcd3`.
+
+| File | SHA-256 |
+|---|---|
+| `matrix.json` | `2e4c26d718643195e8fb107ad2de1316bb2db1c0834d135e0a0ba2459a0f252a` |
+| `gut.xml` | `39cb5a0b515cc0653e0e006de264fa2a6e2c72bd774f39c44c602d26ee72c1ce` |
+| `player-manifest.txt` | `03eb100831e79065a247e7a9d2614c6370a8836021a58c329a15ab37448bae70` |
+| `rendered-guest-creature/glacial-61.png` | `5d0cf71adbcdad7866cc58b6553730dd5769157564db84da660f72356cf1509a` |
+| `rendered-host-tangent/glacial-61.png` | `b1dcca37d81ca44d792ef6ee4159291f94ac763c1996e97ad3d0b361a37a8c29` |
