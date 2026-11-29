@@ -479,6 +479,7 @@ func bind_collision_burst(actor: StringName, rewards: RunRewardQueue, hostiles: 
 			or hostiles <= 0 or _burst_rules.has(source.owner)):
 		return false
 	var rule := CombatCollisionBurst.new()
+	rule.actor = actor
 	rule.rewards = rewards
 	rule.hostiles = hostiles
 	rule.first = rewards.prepared_base_damage(12)
@@ -1258,9 +1259,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
 	for owner: StringName in _burst_rules:
-		var rank := _burst_rules[owner].rewards.rank(CombatCollisionBurst.ID)
-		if rank > 0:
-			_group.burst_ranks[owner] = rank
+		var rule := _burst_rules[owner]
+		_group.burst_ranks[owner] = rule.rewards.rank(CombatCollisionBurst.ID) if _actors[rule.actor].is_alive() else rule.last_active_rank
 	for owner: StringName in _death_bloom_rules:
 		var rule := _death_bloom_rules[owner]
 		var actor: CombatantState = _actors.get(rule.actor)
@@ -1983,6 +1983,8 @@ func _publish_group() -> WaveResult:
 	for realm: StringName in group.geometry:
 		_geometry[realm].adopt(group.geometry[realm])
 	_actors = group.actors
+	for owner: StringName in group.burst_ranks:
+		_burst_rules[owner].last_active_rank = group.burst_ranks[owner]
 	for owner: StringName in group.death_bloom_ranks:
 		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner])
 	_bleeds = group.bleeds
@@ -2131,7 +2133,7 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		if (hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
 				and target.provenance == CombatOrigin.Provenance.SPAWN):
 			creature_mask = _forced_creature_masks.get(hit.origin.owner, 0)
-			if group.burst_ranks.has(hit.origin.owner):
+			if group.burst_ranks.get(hit.origin.owner, 0) > 0:
 				var mask := _burst_rules[hit.origin.owner].hostiles
 				burst = (geometry.circle_category(target.id, hit.shape) & mask) != 0
 				if burst:
@@ -2379,8 +2381,6 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 				var damage := Quantity.from_count(posting.impact.action.rupture_per_stack)
 				_queue_damage_reaction(claims, posting, source, target, &"RP01.thunder_rupture",
 					damage.multiply(Quantity.from_count(posting.rupture_stacks)))
-			if posting.burst != null and not _queue_collision_burst(group, claims, posting, source, target.realm):
-				return &"collision_burst_geometry"
 			if posting.glacial_damage != null:
 				_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.GLACIAL_IMPACT,
 					posting.glacial_damage, posting.hit.shape, CombatAction.Damage.PHYSICAL)
@@ -2399,6 +2399,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			var attacker_failure := _gather_claims(group, claims, source, target, posting, false)
 			if not attacker_failure.is_empty():
 				return attacker_failure
+		if posting.burst != null and not _queue_collision_burst(group, claims, posting, target.realm):
+			return &"collision_burst_geometry"
 		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
 			return &"reprisal"
 		if posting.hit.eliminated and not _queue_death_bloom(group, claims, posting, target):
@@ -2513,11 +2515,11 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	return true
 
 
-func _queue_collision_burst(group: Group, claims: Array[ReactionClaim], posting: Posting,
-		source: CombatantState, realm: StringName) -> bool:
+func _queue_collision_burst(group: Group, claims: Array[ReactionClaim], posting: Posting, realm: StringName) -> bool:
 	var burst := posting.burst
 	var hit := posting.hit
 	var rule := _burst_rules[hit.origin.owner]
+	var source := group.actors[rule.actor]
 	var rank := group.burst_ranks[hit.origin.owner]
 	var radius := CombatCollisionBurst.RADIUS
 	if burst.solid and rank >= 5:
@@ -2834,11 +2836,10 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 			return &"reaction_payment"
 		_edit_actor(group, claim.actor.id).resources[rule.resource] = remainder
 	var action := CombatAction.new()
-	# An explosion credits the commitment that caused the defeat. Its
-	# bound seat may be dead, revived or currently in a different realm.
-	var carries_bloom := claim.bloom_step >= 0
-	action.source = receipt.source if carries_bloom else claim.actor.id
-	action.source_life = receipt.source_life if carries_bloom else claim.actor.life
+	# A credited burst can outlive the attacker's original life or realm visit.
+	var keeps_source := claim.bloom_step >= 0 or rule.id == CombatCollisionBurst.ID
+	action.source = receipt.source if keeps_source else claim.actor.id
+	action.source_life = receipt.source_life if keeps_source else claim.actor.life
 	action.family = rule.family
 	if rule.id == &"R02.lightning":
 		action.rupture_per_stack = cause.action.rupture_per_stack

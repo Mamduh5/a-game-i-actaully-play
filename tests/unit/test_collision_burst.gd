@@ -62,6 +62,37 @@ func test_new_creature_contact_respects_resistance_ownership_and_compound_body()
 			assert_ne(hits[1].target, hits[2].target)
 
 
+func test_committed_push_survives_owner_death_without_adopting_spectator_upgrades() -> void:
+	for revived: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(MOVER, 20, 0, 100))
+		assert_true(arena.wall(34, -50, 50))
+		assert_true(arena.add(&"killer", -60, 0, 100))
+		assert_true(arena.add(&"survivor", -80, 0, 100, Harness.FRIEND))
+		var powers := Ranks._earn(arena, 1, P11)
+		assert_true(arena.kernel.bind_collision_burst(HERO, powers, Harness.HOSTILE))
+		var held := arena.swing_action(HERO, 1, 1)
+		held.displacement = RealmSweep.Point.new(20, 0)
+		assert_true(arena.admit_swing(held, MOVER, 5))
+		assert_true(arena.swing_from(&"killer", HERO, 1000, 2))
+		assert_eq(arena.settle(2).size(), 1)
+		if revived:
+			assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(3), Quantity.from_count(1), 1))
+		else:
+			for tick: int in range(3, 30):
+				var offer := powers.read_offer(powers.earn(tick))
+				if offer.options.has(P11):
+					assert_eq(powers.select(offer.ordinal, P11), RunRewardQueue.Selection.APPLIED)
+					break
+			assert_eq(powers.rank(P11), 2)
+		var hits := arena.settle(5)
+		assert_eq(hits.size(), 2)
+		if hits.size() == 2:
+			assert_eq(hits[1].source_life, 1)
+			assert_eq(hits[1].origin.activation, 1)
+			assert_eq(hits[1].components[0].incoming.native_at_scale(0), 12)
+
+
 static func _push(arena: Arena, source: StringName, dx: float) -> Array[CombatKernel.Hit]:
 	var action := arena.swing_action(source, 1, 1)
 	action.displacement = RealmSweep.Point.new(dx, 0)

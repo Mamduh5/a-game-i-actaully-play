@@ -13,6 +13,8 @@ class Contact:
 	var speed: float
 	var solid: bool
 
+var actor: StringName
+var last_active_rank: int
 var rewards: RunRewardQueue
 var hostiles: int
 var first: Quantity
