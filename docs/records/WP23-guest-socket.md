@@ -1,0 +1,3 @@
+# WP23 guest socket lifecycle
+
+**IN PROGRESS.** Codex owns the guest socket driver, its WP23 loopback fixture and targeted checks on `work/wp23-guest-socket` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. Use NativeHostPin, NativeDtlsLink and NativeGuestAdmission for one private connection. The connection owner must accept the rotated credential before ACK. Fence application traffic until READY and after leave, failure or disconnect. Exercise the two-role WP23 durable grant exchange over the connection. Durable reclaim storage and the player-facing entry flow remain open. [Native transport](../TDS.md#tds-security) ? [WP23](../IMPLEMENTATION_PLAN.md#wp23)
