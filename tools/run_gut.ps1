@@ -35,7 +35,8 @@ if ($Probe) {
     $arguments += @('-gconfig=', '-gdir=res://tests/probes', '-ginclude_subdirs', '-gprefix=test_')
 }
 
-$code = Invoke-AgipGodot -Godot $engine -Arguments $arguments -LogPath $Log
+$scriptLoadFailed = $false
+$code = Invoke-AgipGodot -Godot $engine -Arguments $arguments -LogPath $Log -ScriptLoadFailed ([ref]$scriptLoadFailed)
 
 $tests = 0; $failures = 0
 if (Test-Path $JUnit) {
@@ -46,11 +47,13 @@ if (Test-Path $JUnit) {
     }
 }
 Write-Host ("GUT exit={0} tests={1} failures={2} junit={3}" -f $code, $tests, $failures, $JUnit)
+if ($scriptLoadFailed) { Write-Host 'FAIL: Godot could not load a script during the test run.'; exit 5 }
 
 if ($Probe) {
     if ($code -ne 0 -and $failures -ge 1) { Write-Host 'PROBE PASS: failing test propagated to a nonzero exit.'; exit 0 }
     Write-Host 'PROBE FAIL: an intentionally failing test did not produce a failing exit.'; exit 4
 }
 if ($code -ne 0) { exit $code }
+if ($failures -gt 0) { Write-Host 'FAIL: JUnit reported failing tests.'; exit 1 }
 if ($tests -lt 1) { Write-Host 'FAIL: zero tests discovered.'; exit 3 }
 exit 0

@@ -36,17 +36,25 @@ function Invoke-AgipGodot {
     param(
         [Parameter(Mandatory)][string]$Godot,
         [Parameter(Mandatory)][string[]]$Arguments,
-        [string]$LogPath = ''
+        [string]$LogPath = '',
+        [ref]$ScriptLoadFailed
     )
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
+        $readLine = {
+            $line = "$_"
+            if ($null -ne $ScriptLoadFailed -and $line -match '^\s*(SCRIPT ERROR: (Parse|Compile) Error:|ERROR: Failed to load script )') {
+                $ScriptLoadFailed.Value = $true
+            }
+            $line
+        }
         if ($LogPath) {
             $LogPath = [IO.Path]::GetFullPath($LogPath)
             New-Item -ItemType Directory -Force -Path (Split-Path $LogPath) | Out-Null
-            & $Godot @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $LogPath | Out-Null
+            & $Godot @Arguments 2>&1 | ForEach-Object $readLine | Tee-Object -FilePath $LogPath | Out-Null
         } else {
-            & $Godot @Arguments 2>&1 | ForEach-Object { "$_" } | Out-Host
+            & $Godot @Arguments 2>&1 | ForEach-Object $readLine | Out-Host
         }
         return $LASTEXITCODE
     } finally {
