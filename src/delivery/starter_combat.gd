@@ -538,6 +538,12 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.fracture_applied and hit.origin.owner == _actor:
+			var target := _geometry.circle_center(hit.target, hit.shape)
+			if target != null:
+				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+				var radius := _geometry.circle_radius(hit.target, hit.shape)
+				_effects.append(_ring(CombatFracture.ID, target, radius, group.due.tick, through))
 		if hit.target == _actor and hit.reprisal_at != null:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			_effects.append(_ring(StarterCombatRules.REPRISAL_PULSE, hit.reprisal_at, hit.reprisal_radius, group.due.tick, through))

@@ -88,6 +88,12 @@ func _draw() -> void:
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
 			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
+			CombatFracture.ID:
+				var radius := cue.reach + 3.0
+				var origin := center + Vector2(radius, -radius * 0.4)
+				var ink := Color("#f4d57d")
+				draw_polyline(PackedVector2Array([origin + Vector2(3, -5), origin,
+					origin + Vector2(5, 2), origin + Vector2(2, 7)]), ink, 2.0, true)
 			&"RP02.blood_wake":
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var ink := Color("#e78491")

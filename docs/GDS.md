@@ -968,6 +968,8 @@ Survival Instinct weakens as HP recovers. Recovery Surge is not automatic healin
 
 Owners track stacks independently; combined defense reduction has a shared limit, and strongest applicable Total Exposure governs. Exposure ends below the required maximum. Reduction and post-mitigation vulnerability remain separate operations.
 
+**C09 provisional Fracture tuning under OWNER-T04.** Ordinary main-weapon and compatible base automatic power hits can apply Fracture once per accepted hostile hit. The source must retain the seat's provenance. A fully absorbed hit qualifies. Hit prevention, fully immune hits, ordinary DoT ticks and generated reactions do not apply stacks. Each owner has up to three stacks on a creature life. An eligible hit refreshes that owner's stock for 180 logical ticks and samples its current rank. Each stack gives 5% reduction at rank one or 7.5% at rank two, with a 30% shared Fracture limit. The applying wave uses its pre-wave defense. Same-target child Lightning uses the parent's Fracture pre-state under PR10. Subsequent impacts use the current applicable target defense. Adjust the provisional constants in `CombatFracture` after owner playtesting. [C09 record](records/C09.md#fracture-writer-claim)
+
 <a id="evolution-e08a"></a>
 **E08A - Shatter Cascade. Recipe: Fracture 5 + Death Bloom.** A player-credited kill of a Fractured enemy releases damaging magical armor fragments from the death position. Genuine fragment contacts apply a portion of the defeated enemy's Fracture pressure. Further eligible kills may propagate. Death Bloom remains a separate explosion, not replaced. Ownership follows the triggering player under the owner-specific status/kill rules. Counts/range/transfer caps are authored.
 

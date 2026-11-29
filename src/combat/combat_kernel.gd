@@ -106,6 +106,8 @@ class Hit:
 	var parent: int
 	var reaction: StringName
 	var status_consumed: bool
+	var fracture_before: int
+	var fracture_applied: bool
 	var displacement: RealmGeometry.Displacement
 	var creature_contacts: CombatCreatureContact
 	var hp_restored: Quantity
@@ -177,6 +179,7 @@ class Impact:
 	var parent: int
 	var reaction: StringName
 	var inherited_statuses: Dictionary[StringName, int] = {}
+	var inherited_fracture: int
 	var uses_inherited_statuses: bool
 	var ancestry: Ancestry
 
@@ -224,6 +227,7 @@ class ReactionClaim:
 class Group:
 	var vital_exchange: Dictionary[StringName, CombatAction.DamageRecovery] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
+	var fracture_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -337,6 +341,7 @@ var _forced_creature_masks: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
+var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -393,6 +398,16 @@ func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: Sta
 	if not binding.first.is_valid() or not binding.second.is_valid():
 		return false
 	_vital_exchange[source.owner] = binding
+	return true
+
+
+func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or _fracture_queues.has(source.owner)):
+		return false
+	_fracture_queues[source.owner] = rewards
 	return true
 
 
@@ -560,6 +575,7 @@ func reanimate_spawn(id: StringName, life: int, now: CombatInstant, fraction: Qu
 	actor.chill = null
 	actor.thermal_shock_ready.clear()
 	actor.statuses.clear()
+	actor.fracture = null
 	actor.barriers.clear()
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
@@ -1135,6 +1151,10 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _reprisal_rules[owner].rewards.rank(StarterCombatRules.REPRISAL_PULSE)
 		if rank > 0:
 			_group.reprisal_ranks[owner] = rank
+	for owner: StringName in _fracture_queues:
+		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
+		if rank > 0:
+			_group.fracture_ranks[owner] = rank
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -1576,6 +1596,9 @@ func _resolve_wave(group: Group) -> StringName:
 	for id: StringName in targets:
 		var before := group.actors[id]
 		var after := before.copy()
+		var fracture := before.fracture.reduction_at(group.receipt.due) if before.fracture != null else 0
+		if fracture < 0:
+			return &"fracture_order"
 		for impact: Impact in per_target[id]:
 			var count := 0
 			if impact.lance != null:
@@ -1587,7 +1610,7 @@ func _resolve_wave(group: Group) -> StringName:
 				if (not prior.is_empty() and prior[0] == before.life and prior[1] == before.realm_visit
 						and group.receipt.due.tick - int(prior[2]) == impact.action.resonant_interval):
 					count = mini(int(prior[3]) + 1, 4)
-			var hit := _draft_hit(impact, before, after, group.receipt.due, count)
+			var hit := _draft_hit(impact, before, after, group.receipt.due, count, fracture)
 			if hit == null:
 				return &"numeric_posting"
 			hit.wave = group.receipt.waves
@@ -1628,6 +1651,8 @@ func _resolve_wave(group: Group) -> StringName:
 			group.bleeds.erase(hit.target)
 	_apply_statuses(group, postings)
 	for posting: Posting in postings:
+		if not group.fracture_ranks.is_empty() and not _apply_fracture(group, posting.hit):
+			return &"fracture_application"
 		if not _schedule_echo(group, posting):
 			return &"echo_schedule"
 		var hit := posting.hit
@@ -1726,6 +1751,25 @@ static func _flashfire_prestate(group: Group, impact: Impact) -> bool:
 		var parent := group.receipt.hits[impact.parent - 1]
 		if parent.target == impact.target and parent.target_life == impact.target_life:
 			return impact.pre_parent_burn
+	return true
+
+
+static func _apply_fracture(group: Group, hit: Hit) -> bool:
+	if (not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.parent != 0
+			or hit.family not in CombatFracture.PRIMARY_FAMILIES):
+		return true
+	var rank: int = group.fracture_ranks.get(hit.origin.owner, 0)
+	var target := group.actors[hit.target]
+	if rank == 0 or not target.is_alive() or target.provenance != CombatOrigin.Provenance.SPAWN:
+		return true
+	for part: ComponentReceipt in hit.components:
+		var defense := target.physical if part.kind == CombatAction.Damage.PHYSICAL else target.magical
+		if defense.immune:
+			continue
+		if target.fracture == null:
+			target.fracture = CombatFracture.new()
+		hit.fracture_applied = target.fracture.apply(hit.origin.owner, rank, group.receipt.due)
+		return hit.fracture_applied
 	return true
 
 
@@ -2549,9 +2593,10 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	if rule.inherit_parent_statuses and child.target == receipt.target:
 		child.uses_inherited_statuses = true
 		child.inherited_statuses = receipt.before_statuses.duplicate()
+		child.inherited_fracture = receipt.fracture_before
 	child.ancestry.key = JSON.stringify([child.action.source, child.action.source_life, child.reaction,
 		child.target, child.target_life, child.shape, child.hostile, child.root_occurrence,
-		child.uses_inherited_statuses, child.inherited_statuses], "", true)
+		child.uses_inherited_statuses, child.inherited_statuses, child.inherited_fracture], "", true)
 	group.pending.append(child)
 	return &""
 
@@ -2616,7 +2661,8 @@ static func _insert_claim(ordered: Array, impact: Impact) -> bool:
 	return true
 
 
-func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, now: CombatInstant, penetrations: int) -> Hit:
+func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, now: CombatInstant,
+		penetrations: int, fracture: int) -> Hit:
 	var hit := Hit.new()
 	hit.origin = impact.origin.copy()
 	hit.family = impact.action.family
@@ -2635,6 +2681,7 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	if before.life != impact.target_life or before.realm_visit != impact.target_visit or not before.is_alive():
 		return hit
 	hit.before_statuses = impact.inherited_statuses.duplicate() if impact.uses_inherited_statuses else before.statuses.duplicate()
+	hit.fracture_before = impact.inherited_fracture if impact.uses_inherited_statuses else fracture
 	hit.accepted = not before.prevents_hit and (not impact.action.ground_only or before.ground_reachable)
 	if not hit.accepted:
 		return hit
@@ -2650,7 +2697,10 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 		var base := component.base
 		if penetrations > 0:
 			base = base.multiply(Quantity.from_count(100 + 25 * penetrations, 2))
-		var raw := QuantityFormula.damage_component(base, component.categories, defense.rating, defense.reduction,
+		var reduction := defense.reduction
+		if hit.fracture_before > 0:
+			reduction = reduction.add(Quantity.from_count(hit.fracture_before, 4))
+		var raw := QuantityFormula.damage_component(base, component.categories, defense.rating, reduction,
 			component.penetration, mitigation, defense.vulnerability, defense.immune)
 		if raw == null or raw.numerator.sign_value < 0:
 			return null

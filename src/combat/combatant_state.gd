@@ -59,6 +59,7 @@ var accepts_new_actions := true
 var revival_protected_until: CombatInstant
 var statuses: Dictionary[StringName, int] = {}
 var chill: CombatChillLedger
+var fracture: CombatFracture
 var thermal_shock_ready: Dictionary[String, CombatInstant] = {}
 var last_reprisal: CombatInstant
 var resources: Dictionary[StringName, Quantity] = {}
@@ -134,6 +135,7 @@ func copy() -> CombatantState:
 		result.barrier_on_elimination = barrier_on_elimination.copy()
 	result.statuses = statuses.duplicate()
 	result.chill = chill.copy() if chill != null else null
+	result.fracture = fracture.copy() if fracture != null else null
 	if not thermal_shock_ready.is_empty():
 		result.thermal_shock_ready = thermal_shock_ready.duplicate()
 	result.last_reprisal = last_reprisal

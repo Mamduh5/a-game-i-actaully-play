@@ -1,0 +1,175 @@
+extends GutTest
+
+const Arena := preload("res://tests/unit/test_starter_combat.gd").Arena
+const HERO := &"hero"
+const ALLY := &"ally"
+const FOE := &"foe"
+const P08 := CombatFracture.ID
+
+
+func test_owner_stocks_share_a_cap_and_expire_independently() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 1000))
+	assert_true(arena.add(ALLY, 0, 20, 100, 4))
+	assert_true(_armor(arena, FOE))
+	assert_true(arena.kernel.bind_fracture(HERO, _rewards(arena, HERO, 1)))
+	assert_true(arena.kernel.bind_fracture(ALLY, _rewards(arena, ALLY, 2)))
+	for tick: int in range(1, 5):
+		assert_true(arena.admit_swing(_weapon(arena, ALLY, 20, tick), FOE, tick))
+		assert_true(arena.admit_swing(_weapon(arena, HERO, 20, tick), FOE, tick))
+		var hits := arena.settle(tick)
+		assert_eq(hits.size(), 2)
+		for hit: CombatKernel.Hit in hits:
+			assert_eq(hit.fracture_before, mini((tick - 1) * 1250, 3000))
+			assert_true(hit.fracture_applied)
+			if tick == 1:
+				assert_eq(hit.components[0].incoming.native_at_scale(0), 10)
+	assert_true(arena.admit_swing(_weapon(arena, ALLY, 20, 5), FOE, 5))
+	assert_eq(arena.settle(5).size(), 1)
+	var stock := arena.kernel.actor_snapshot(FOE).fracture
+	assert_eq(stock.stacks_at(HERO, CombatInstant.at_tick(184)), 3)
+	assert_eq(stock.stacks_at(ALLY, CombatInstant.at_tick(184)), 3)
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(184)), 3000)
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(185)), 2250)
+	assert_eq(stock.reduction_at(CombatInstant.at_tick(186)), 0)
+	for tick: int in [184, 185, 186]:
+		var neutral := arena.swing_action(ALLY, 20, tick)
+		neutral.components[0].kind = CombatAction.Damage.MAGICAL
+		assert_true(arena.admit_swing(neutral, FOE, tick))
+		var hits := arena.settle(tick)
+		assert_eq(hits.size(), 1)
+		assert_false(hits[0].fracture_applied)
+		var incoming := hits[0].components[0].incoming
+		var expected: int = [117647, 112676, 100000][tick - 184]
+		assert_gte(incoming.compare(Quantity.from_count(expected - 2, 4)), 0)
+		assert_lte(incoming.compare(Quantity.from_count(expected + 2, 4)), 0)
+
+
+func test_only_qualified_hostile_hits_on_live_creatures_apply_a_stack() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 100))
+	assert_true(arena.add(ALLY, 0, 20, 100, 4))
+	assert_true(arena.kernel.bind_fracture(HERO, _rewards(arena, HERO, 1)))
+	var ward := CombatAction.BarrierGrant.new()
+	ward.id = &"ward"
+	ward.mask = CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL
+	ward.capacity = Quantity.from_count(50)
+	assert_true(arena.swing_from(FOE, HERO, 0, 1, false, ward))
+	assert_eq(arena.settle(1).size(), 1)
+	var mixed := _weapon(arena, HERO, 5, 2)
+	var magic := CombatAction.Component.new()
+	magic.kind = CombatAction.Damage.MAGICAL
+	magic.base = Quantity.from_count(5)
+	mixed.components.append(magic)
+	assert_true(arena.admit_swing(mixed, FOE, 2))
+	var hits := arena.settle(2)
+	assert_eq(hits.size(), 1)
+	assert_true(hits[0].fracture_applied)
+	assert_eq(arena.hp(FOE).native_at_scale(0), 100)
+	var immune := CombatantState.Defense.new()
+	immune.immune = true
+	assert_true(arena.kernel.set_defense(FOE, 1, CombatAction.Damage.PHYSICAL, immune))
+	assert_true(arena.admit_swing(_weapon(arena, HERO, 4, 3), FOE, 3))
+	hits = arena.settle(3)
+	assert_true(hits[0].accepted)
+	assert_false(hits[0].fracture_applied)
+	assert_true(arena.admit_swing(_weapon(arena, HERO, 4, 4), ALLY, 4, false))
+	assert_false(arena.settle(4)[0].fracture_applied)
+	assert_null(arena.kernel.actor_snapshot(ALLY).fracture)
+	var before := arena.kernel.actor_snapshot(FOE).fracture
+	assert_eq(before.stacks_at(HERO, CombatInstant.at_tick(4)), 1)
+	assert_true(arena.kernel.set_defense(FOE, 1, CombatAction.Damage.PHYSICAL, CombatantState.Defense.new()))
+	assert_true(arena.admit_swing(_weapon(arena, HERO, 200, 5), FOE, 5))
+	var slain := arena.settle(5)[0]
+	assert_true(slain.eliminated)
+	assert_false(slain.fracture_applied)
+	assert_true(arena.kernel.reanimate_spawn(FOE, 1, CombatInstant.at_tick(5), Quantity.from_count(1)))
+	assert_null(arena.kernel.actor_snapshot(FOE).fracture)
+
+
+func test_pr10_child_keeps_parent_prestate_across_a_private_yield() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 100))
+	assert_true(_armor(arena, FOE))
+	var companion := Arena.make_actor(ALLY, 100, CombatOrigin.Provenance.SEAT)
+	var recorded := CombatFollowUp.new()
+	recorded.id = &"R02.lightning"
+	recorded.family = recorded.id
+	recorded.cause = CombatFollowUp.Cause.PAID_HIT
+	recorded.inherit_parent_statuses = true
+	recorded.resource = &"charge"
+	recorded.cost = Quantity.from_count(1)
+	recorded.component = CombatAction.Component.new()
+	recorded.component.kind = CombatAction.Damage.MAGICAL
+	recorded.component.base = Quantity.from_count(20)
+	companion.follow_ups.append(recorded)
+	companion.resources[recorded.resource] = recorded.cost
+	assert_true(arena.kernel.add_actor(companion))
+	assert_true(arena.geometry.add_circle(ALLY, 0, RealmSweep.Point.new(0, 20), 4.0, 4))
+	assert_true(arena.kernel.bind_fracture(ALLY, _rewards(arena, ALLY, 1)))
+	assert_true(arena.admit_swing(_weapon(arena, ALLY, 20, 1), FOE, 1))
+	var now := CombatInstant.at_tick(1)
+	assert_eq(arena.kernel.resolve_next(now, 1).result, CombatKernel.Result.YIELDED)
+	assert_null(arena.kernel.actor_snapshot(FOE).fracture)
+	assert_eq(arena.hp(FOE).native_at_scale(0), 100)
+	var finished := arena.kernel.resolve_next(now)
+	assert_eq(finished.result, CombatKernel.Result.CLOSED)
+	assert_eq(finished.hits.size(), 2)
+	assert_true(finished.hits[0].fracture_applied)
+	assert_false(finished.hits[1].fracture_applied)
+	assert_eq(finished.hits[1].fracture_before, 0)
+	assert_eq(finished.hits[1].components[0].incoming.native_at_scale(0), 10)
+	assert_eq(arena.hp(FOE).native_at_scale(0), 80)
+
+
+func test_bleed_samples_existing_fracture_and_does_not_refresh_it() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 1000))
+	assert_true(_armor(arena, FOE))
+	assert_true(arena.kernel.bind_fracture(HERO, _rewards(arena, HERO, 2)))
+	var attack := _weapon(arena, HERO, 20, 1)
+	var bleed := CombatBleedLedger.Application.new()
+	bleed.offense = attack.components[0].copy()
+	bleed.capacity = 1
+	bleed.period = 5
+	bleed.duration = 10
+	attack.bleed = bleed
+	assert_true(arena.admit_swing(attack, FOE, 1))
+	assert_true(arena.settle(1)[0].fracture_applied)
+	var due := arena.settle(6)
+	assert_eq(due.size(), 1)
+	assert_eq(due[0].family, &"R01.bleed")
+	assert_eq(due[0].fracture_before, 750)
+	assert_false(due[0].fracture_applied)
+	assert_eq(due[0].components[0].incoming.compare(Quantity.from_count(10)), 1)
+	assert_eq(arena.kernel.actor_snapshot(FOE).fracture.stacks_at(HERO, CombatInstant.at_tick(182)), 0)
+
+
+func _rewards(arena: Arena, seat: StringName, rank: int) -> RunRewardQueue:
+	var slots: Array[StringName] = [P08]
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	for index: int in range(1, slots.size()):
+		slots[index] = &""
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var queue := RunRewardQueue.begin(prep, RunRandom.new(17), seat)
+	for tick: int in range(1, 20):
+		if queue.rank(P08) == rank:
+			break
+		var offer := queue.read_offer(queue.earn(tick))
+		if offer.options.has(P08):
+			queue.select(offer.ordinal, P08)
+	assert_eq(queue.rank(P08), rank)
+	return queue
+
+
+static func _weapon(arena: Arena, source: StringName, amount: int, tick: int) -> CombatAction:
+	var action := arena.swing_action(source, amount, tick)
+	action.family = &"W01"
+	return action
+
+
+static func _armor(arena: Arena, actor: StringName) -> bool:
+	var defense := CombatantState.Defense.new()
+	defense.rating = Quantity.from_count(100)
+	return (arena.kernel.set_defense(actor, 1, CombatAction.Damage.PHYSICAL, defense)
+		and arena.kernel.set_defense(actor, 1, CombatAction.Damage.MAGICAL, defense))
