@@ -25,13 +25,15 @@ var _store := ProfileStore.new()
 var _trace: FileAccess
 var _profile_id: String
 var _preset: String
-const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07", "hammer": &"W05", "daggers": &"W06"}
+const PROBE_WEAPONS := {"focus": &"W09", "whip": &"W08", "chakram": &"W07",
+	"hammer": &"W05", "daggers": &"W06", "spear": &"W04"}
 
 var _weapon_probe := ""
 var _captured_weapon: bool
 var _captured_hammer_front: bool
 var _first_dagger_impact: int
 var _captured_other_hand: bool
+var _spear_screen: RealmOutline.Edge
 var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
@@ -126,7 +128,8 @@ func _assemble() -> bool:
 	rules.attack_radius = 26.0
 	rules.windup_ticks = 39
 	rules.recovery_ticks = 78
-	if (not _encounter.place_enemy(&"near", rules, RealmSweep.Point.new(155, 160))
+	var near_y := 131.0 if _weapon_probe == "spear" else 160.0
+	if (not _encounter.place_enemy(&"near", rules, RealmSweep.Point.new(155, near_y))
 			or not _encounter.place_enemy(&"far", rules, RealmSweep.Point.new(369, 123))
 			or not _encounter.place_enemy(&"flank", rules, RealmSweep.Point.new(421, 158))):
 		return false
@@ -148,6 +151,10 @@ func _assemble() -> bool:
 		var wielder := HOST if _preset == "bow" else GUEST
 		if not _place_dagger_witness(builds[wielder].start, rules):
 			return false
+	if _weapon_probe == "spear":
+		var wielder := HOST if _preset == "bow" else GUEST
+		if not _place_spear_witness(builds[wielder].start, rules):
+			return false
 	_screen.stage.prepare_floor(CELLS, StarterEncounterView.section_edges(CELLS, _floor.geometry()), PASSAGE, GOAL)
 	_screen.present(_encounter.view_for(HOST))
 	return true
@@ -168,6 +175,22 @@ func _place_dagger_witness(at: RealmSweep.Point, rules: WorldEnemy.Rules) -> boo
 		and _encounter.place_enemy(&"dagger-rear", witness, RealmSweep.Point.new(at.x + 60, at.y)))
 
 
+func _place_spear_witness(at: RealmSweep.Point, rules: WorldEnemy.Rules) -> bool:
+	var witness := rules.copy()
+	witness.foes.clear()
+	witness.stride = 0.0
+	witness.radius = 5.0
+	witness.hp = Quantity.from_count(300)
+	witness.displacement_resistance = 1.0
+	_spear_screen = RealmOutline.Edge.new()
+	_spear_screen.first = RealmSweep.Point.new(at.x + 86, at.y - 21)
+	_spear_screen.last = RealmSweep.Point.new(at.x + 86, at.y + 21)
+	return (_floor.geometry().add_segment(&"spear-screen", 0, _spear_screen, WorldExploration.SEALED_BLOCKER, true)
+		and _encounter.place_enemy(&"spear-front", witness, RealmSweep.Point.new(at.x + 50, at.y))
+		and _encounter.place_enemy(&"spear-middle", witness, RealmSweep.Point.new(at.x + 68, at.y))
+		and _encounter.place_enemy(&"spear-rear", witness, RealmSweep.Point.new(at.x + 111, at.y)))
+
+
 static func _build(catalog: DefinitionCatalog, seat: StringName, preset: String,
 		at: RealmSweep.Point, special_weapon: StringName) -> StarterEncounter.Build:
 	var sword := preset == "sword"
@@ -184,6 +207,8 @@ static func _build(catalog: DefinitionCatalog, seat: StringName, preset: String,
 	if not special_weapon.is_empty() and not sword:
 		weapon = special_weapon
 		licensed[weapon] = true
+		if weapon == &"W04":
+			runes[1] = &""
 	var prep := RunPreparation.select(catalog, hero, weapon, runes, slots, licensed)
 	if prep == null:
 		return null
@@ -299,8 +324,17 @@ func _host_step() -> void:
 	var guest := _encounter.view_for(GUEST)
 	_screen.present(home)
 	_capture_weapon(home)
-	_record({"tick": tick, "accepted": result["accepted"], "outcomes": result["outcomes"],
-		"seat_poses": [_xy(home.player.at), _xy(guest.player.at)], "guest_hp": guest.player.hp.native_at_scale(0)})
+	var settled := {"tick": tick, "accepted": result["accepted"], "outcomes": result["outcomes"],
+		"seat_poses": [_xy(home.player.at), _xy(guest.player.at)], "guest_hp": guest.player.hp.native_at_scale(0)}
+	if tick == 1 and _spear_screen != null:
+		# The blocked actor is deliberately absent from the scoped view behind the wall.
+		var lane := {"screen": [_xy(_spear_screen.first), _xy(_spear_screen.last)]}
+		for id: StringName in [&"spear-front", &"spear-middle", &"spear-rear"]:
+			var center := _floor.geometry().circle_center(id, 0)
+			if center != null:
+				lane[id] = _xy(center)
+		settled["spear_lane"] = lane
+	_record(settled)
 	if not _weapon_probe.is_empty():
 		_passed = tick == WEAPON_LAST_TICK and not guest.defeated
 	else:
@@ -557,6 +591,7 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 	var blades: Array[Array] = []
 	var hammer: Array[Array] = []
 	var daggers: Array[Array] = []
+	var spear: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		cues.append(cue.id)
 		if _weapon_probe == "focus" and cue.id == &"W09":
@@ -571,6 +606,8 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 			hammer.append([cue.id, _xy(cue.position), cue.reach, cue.impact, cue.ends])
 		if _weapon_probe == "daggers" and cue.id == &"W06":
 			daggers.append([_xy(cue.position), _xy(cue.heading), cue.reach, cue.radius, cue.impact, cue.ends])
+		if _weapon_probe == "spear" and cue.id == &"W04":
+			spear.append([_xy(cue.position), _xy(cue.heading), cue.reach, cue.radius, cue.impact, cue.ends])
 	var result := {"tick": view.tick, "player": _xy(view.player.at), "hp": QuantityCodec.encode(view.player.hp).hex_encode(),
 		"barrier": QuantityCodec.encode(view.barrier).hex_encode(), "actors": actors, "warnings": warnings,
 		"cues": cues, "manual_ready": view.manual_ready, "cleared": view.cleared,
@@ -585,4 +622,6 @@ func _facts(view: StarterEncounter.View) -> Dictionary:
 		result["hammer"] = hammer
 	if _weapon_probe == "daggers":
 		result["daggers"] = daggers
+	if _weapon_probe == "spear":
+		result["spear"] = spear
 	return result
