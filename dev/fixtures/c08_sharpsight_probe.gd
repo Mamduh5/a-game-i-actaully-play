@@ -59,9 +59,13 @@ func _assemble() -> bool:
 	var wanted := 0 if _mode == "plain" else 1
 	if _mode in ADAPTIVE_MODES:
 		wanted = 2 if _mode == "rank-two" else 3
-	for level: int in range(wanted):
-		if build.powers.select(build.powers.earn(level), Sharpsight.ID) != RunRewardQueue.Selection.APPLIED:
-			return false
+	for slot: int in range(20):
+		if build.powers.rank(Sharpsight.ID) >= wanted:
+			break
+		var offer := build.powers.read_offer(build.powers.earn(slot))
+		if offer.options.has(Sharpsight.ID):
+			if build.powers.select(offer.ordinal, Sharpsight.ID) != RunRewardQueue.Selection.APPLIED:
+				return false
 	_rank = build.powers.rank(Sharpsight.ID)
 	if _rank != wanted:
 		return false
