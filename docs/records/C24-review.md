@@ -1,5 +1,22 @@
 # C24 · World objects, hazards and terrain interactions — Independent Checkpoint Review
 
+## Verified integration on dev
+
+**INTEGRATED** on `dev` at `b244745126775a36461cc84ac8033a51de70f7b5`. Codex merged the exact R11-approved `fffacbb3b08e48b9ab41a1cf0b0129e64a30964c` onto `9fbc9de11c419768783ab7275cfff135e00c8757` in a detached worktree, tested that commit, then fast-forwarded `dev`. The merge matched the approved 23-file C24 scope and retained the reviewed `RealmGeometry.displace_body()` resolution. The first composition `1e4619525ffc4f3a4ab0ca9c055bf3f1cd284369` exposed a cold-reopen failure in the post-R11 WP23 identity slice. The base advanced only by the focused WP23 correction before recomposition. [R11 disposition](#independent-r11-integration-candidate-review-fffacbb) · [WP23 identity](WP23-local-identity.md)
+
+Pinned Godot `4.7.stable.official.5b4e0cb0f` with isolated profiles and `GODOT_MCP_RUNTIME=off` passed cold import, **460/460 GUT with 20,182 assertions**, the **277-file** Windows Player exclusion audit and isolated boot. The Windows Dev Pillar impact, Pillar route and Glacial solid headless runs matched the logical JSON values of their independent R11 receipts. The impact kept mover shape 2, a 16-unit displacement and a 48-point debit. The route retained exit reachability and checkpoint reopen, and Glacial solid reacted at tick 61. Reproduce via `tools/import_project.ps1`, `tools/run_gut.ps1` and the fixture instructions in the R11 handoff. Use the ordinary Player export with `tools/inspect_pack.ps1` and the Windows Dev presets with the corresponding temporary entry scenes.
+
+| File in `.qa-evidence/R12-writer/c24-b244745/` | SHA-256 |
+|---|---|
+| `gut.xml` | `5d0691864e50c1411f51907bfb5d983edb1db5f4680461811697234fe7e928cb` |
+| `player-manifest.txt` | `fd799f479663e1d0fde528b4f38840c9db03a936f2a8294839faa9b7b95e70ee` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `pillar-impact/receipt.json` | `299ec8e12d2d746015287dec7cf8c0cce7c76957c1bff3defcb4d25d780faa10` |
+| `pillar-route/receipt.json` | `14eab936da4174ba8ca48ec8bc26d86bf61f8dd2bc32607c79d04c18e8a65e27` |
+| `glacial-solid/receipt.json` | `bb507267be55b39a026d7df73a8428cc073e4f6118114e477c4cd69601052a63` |
+
+The verified integration unlocks W05 movable-object work. C24 remains **IN PROGRESS** for creature HP/control posting and finite pickup/shrine consumers. C25 and C26 still require C24 acceptance.
+
 <a id="c24-f1-correction-awaiting-independent-re-review"></a>
 
 ## C24-F1 correction and integration evidence
