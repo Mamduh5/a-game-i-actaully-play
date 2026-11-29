@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/wp23_local_identity_probe.gd" id="1_probe"]
+
+[node name="WP23LocalIdentityProbe" type="Node"]
+script = ExtResource("1_probe")

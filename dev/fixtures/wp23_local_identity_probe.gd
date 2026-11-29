@@ -1,0 +1,90 @@
+extends "res://dev/fixtures/wp06_session_probe.gd"
+## The qualification driver supplies disposable local custody for each role.
+
+const VALID_FROM := 1577836800
+const VALID_UNTIL := 2051222400
+const SEALED_FILE := "profile.sealed"
+const WRAP_FILE := "fixture.wrap"
+const PUBLIC_FILE := "public.json"
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 3 and args[0] == "provision-local":
+		set_process(false)
+		get_tree().quit(0 if _provision_local(args[1], args[2]) else 1)
+		return
+	if args.size() == 5 and args[0] == "pair-local":
+		set_process(false)
+		var stored := NativeHostPin.enroll(args[2], FileAccess.get_file_as_bytes(args[1]), args[3], args[4].hex_decode())
+		get_tree().quit(0 if stored == OK else 1)
+		return
+	if (args.is_empty() or not ((args[0] == "host" and args.size() == 7)
+			or (args[0] == "guest" and args.size() == 8))):
+		_finish(false)
+		return
+	_role = args[0]
+	_mode = "paired"
+	_deadline = Time.get_ticks_msec() + TIMEOUT
+	var local := _reopen_local(args[2], args[3])
+	if local == null:
+		_finish(false)
+		return
+	if _role == "host":
+		_open_local_host(local, args)
+	else:
+		_open_local_guest(local, args)
+
+
+func _open_local_host(local: ProfileLocalIdentity, args: PackedStringArray) -> void:
+	var guest := _load_peer_key(args[4])
+	if guest == null:
+		_finish(false)
+		return
+	_host_id = local.certificate_fingerprint()
+	var owner := NativeAdmission.new(_host_id, _run_id, EPOCH)
+	_invitation = owner.offer(1, guest, Time.get_ticks_msec(), _deadline)
+	_session = NativeSessionHost.new(owner, EPOCH, TIMEOUT)
+	if (_invitation.is_empty() or _session.listen(ADDRESS, args[1].to_int(), local.signing_key(), local.certificate()) != OK
+			or not _write(args[5], _invitation) or not _write(args[6], PackedByteArray([1]))):
+		_finish(false)
+		return
+	print("WP06_SESSION_PHASE host-ready")
+
+
+func _open_local_guest(local: ProfileLocalIdentity, args: PackedStringArray) -> void:
+	var pin := NativeHostPin.reopen(args[4], args[5], args[6].hex_decode())
+	_guest_key = local.signing_key()
+	_invitation = FileAccess.get_file_as_bytes(args[7])
+	if (pin == null or _guest_key == null or _invitation.size() != NativeJoinChallenge.DIGEST_SIZE
+			or _link.dial(ADDRESS, args[1].to_int(), pin.name, pin.certificate()) != OK):
+		_finish(false)
+		return
+	_host_id = pin.issuer
+	print("WP06_SESSION_PHASE guest-ready")
+
+
+static func _provision_local(profile: String, directory: String) -> bool:
+	if not directory.is_absolute_path() or not DirAccess.dir_exists_absolute(directory):
+		return false
+	var identity := ProfileLocalIdentity.generate(profile, VALID_FROM, VALID_UNTIL)
+	if identity == null:
+		return false
+	var wrap := Crypto.new().generate_random_bytes(ProfileLocalIdentity.WRAPPING_KEY_BYTES)
+	var sealed := identity.seal(wrap)
+	var key := identity.signing_key()
+	var public := {"name": identity.paired_name(), "signer": identity.signing_fingerprint(),
+		"certificate": identity.certificate_fingerprint().hex_encode()}
+	return (not sealed.is_empty() and key != null and key.save(directory.path_join("signer.pub"), true) == OK
+		and _write(directory.path_join("host.crt"), identity.certificate_pem())
+		and _write(directory.path_join(PUBLIC_FILE), JSON.stringify(public).to_ascii_buffer())
+		and _write(directory.path_join(SEALED_FILE), sealed) and _write(directory.path_join(WRAP_FILE), wrap))
+
+
+static func _reopen_local(profile: String, directory: String) -> ProfileLocalIdentity:
+	var public: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(PUBLIC_FILE)))
+	if not public is Dictionary or not public.get("signer") is String or not public.get("certificate") is String:
+		return null
+	return ProfileLocalIdentity.reopen(FileAccess.get_file_as_bytes(directory.path_join(SEALED_FILE)),
+		FileAccess.get_file_as_bytes(directory.path_join(WRAP_FILE)), profile, public["signer"],
+		String(public["certificate"]).hex_decode())
