@@ -320,6 +320,8 @@ Use a stable key comprising the original issuer's persistent public identity, un
 
 **The WP23 guest admission owner (`0be59dc`) is pending independent review.** The guest checks the pinned issuer and the original admission context, exposes the proposed reclaim credential before the connection owner requests ACK, and accepts play only after READY. The native role reversal exercises the state machine through the existing paired link. Cooperative entry still needs guest socket ownership, durable credential handling and connection-owned dispatch. [Guest admission handoff](records/WP23.md#guest-admission-owner-review-handoff)
 
+**The WP23 durable public profile pairing (`61a5ffa`) is pending independent review.** Trusted local setup selects a local profile and installation plus the expected peer profile and public key fingerprint. The pin holds only the verified public association. Re-pairing selects a new verified tuple and old award authorization continues to use its immutable original binding. The native fixture reopens the profile pin before admission and grant exchange in both roles. The DTLS certificate and expected name use the existing WP06 pin. [Public pairing handoff](records/WP23.md#durable-public-pairing-review-handoff)
+
 <a id="tds-storage"></a>
 
 ### Transaction storage and fault boundaries (F-03, NF-02)
