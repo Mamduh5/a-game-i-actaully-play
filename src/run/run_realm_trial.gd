@@ -7,6 +7,10 @@ enum Phase { DORMANT, ACTIVE, COMPLETED }
 enum Observation { INVALID, RETAINED, RESET }
 
 const COLLAPSE_TICK := RunParty.COLLAPSE_TICK
+const GATEWAY_RESET := &"reset"
+const GATEWAY_RETAINED := &"retained"
+const GATEWAY_COMPLETED := &"completed"
+const GATEWAY_OUTCOMES := [GATEWAY_RESET, GATEWAY_RETAINED, GATEWAY_COMPLETED]
 
 var _party: RunParty
 var _realm: StringName
@@ -72,6 +76,30 @@ func observe(now: CombatInstant) -> Observation:
 		_phase = Phase.DORMANT
 		return Observation.RESET
 	return Observation.RETAINED
+
+
+func belongs_to(run: StringName, epoch: int) -> bool:
+	return _party != null and _party.belongs_to(run, epoch)
+
+
+func is_for(party: RunParty) -> bool:
+	return party != null and _party == party
+
+
+## Called after the party has closed every optional space in the transfer.
+## Completed and non-resettable activities keep their phase.
+func finish_gateway_exit() -> StringName:
+	if (_party == null or _party.has_realm(_realm) or not _party.has_realm(RunSetup.FINAL_REALM)):
+		return &""
+	match _phase:
+		Phase.COMPLETED:
+			return GATEWAY_COMPLETED
+		Phase.ACTIVE:
+			if _resettable:
+				_phase = Phase.DORMANT
+				return GATEWAY_RESET
+			return GATEWAY_RETAINED
+	return &""
 
 
 func _at_party_boundary(now: CombatInstant) -> bool:
