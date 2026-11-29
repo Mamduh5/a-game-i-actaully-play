@@ -13,6 +13,7 @@ enum GatewayResult { REFUSED, SETTLEMENT_WAIT, ENTERED }
 const CHECKPOINT_VERSION := 1
 const MAX_OPEN_INTENTS_PER_SEAT := 64
 const MAX_TICK := 9223372036854775806
+const ARENA_PREPARATION_TICKS := 600
 
 class InputStream:
 	var through: int
@@ -36,6 +37,11 @@ class PendingGateway:
 	var transfer: CombatKernel.ArenaTransfer
 	var entrant: StringName
 	var early: bool
+
+class ArenaPreparation:
+	var entered_at: int
+	var ready_at: int
+	var remaining_ticks: int
 
 var _identity: Dictionary = {}
 var _epoch: int
@@ -210,6 +216,7 @@ func request_gateway(intent: RunIntent, party: RunParty, arena: RealmGeometry,
 		arrivals: Dictionary[StringName, RealmSweep.Point], progression: PartyProgression,
 		observatory: RunObservatoryGateway = null) -> GatewayResult:
 	if (not accepted_interaction(intent, party) or _epoch != _identity["epoch"] or _epoch == Quantity.INT_MAX
+			or _closed_tick > MAX_TICK - ARENA_PREPARATION_TICKS
 			or intent.realm_id != WorldTopology.OVERWORLD or arena == null or arena.realm_id != RunSetup.FINAL_REALM
 			or not _progression_can_cross(progression)):
 		return GatewayResult.REFUSED
@@ -254,6 +261,25 @@ func retry_gateway() -> GatewayResult:
 	_observation["world_epoch"] = _epoch
 	_observation["outcomes"].append({"seat": attempt.entrant, "gateway_entered": RunSetup.FINAL_REALM})
 	return GatewayResult.ENTERED
+
+
+## Both gateways commit one entry tick to the same progression frontier.
+## Read only the closed clock. Rescue and reward choices share that clock.
+func arena_preparation(progression: PartyProgression) -> ArenaPreparation:
+	if (_identity.is_empty() or _epoch == _identity["epoch"] or _exit != Exit.ACTIVE or _ordinary_ending
+			or _closing != null or _gateway != null or _resolving or progression == null):
+		return null
+	var entered := progression.gateway_tick_for(_identity, _epoch)
+	if entered <= 0 or entered > _closed_tick or entered > MAX_TICK - ARENA_PREPARATION_TICKS:
+		return null
+	if (_early_gateway_tick > 0 and entered != _early_gateway_tick
+			or _early_gateway_tick == 0 and entered < RunParty.COLLAPSE_TICK):
+		return null
+	var preparation := ArenaPreparation.new()
+	preparation.entered_at = entered
+	preparation.ready_at = entered + ARENA_PREPARATION_TICKS
+	preparation.remaining_ticks = maxi(0, preparation.ready_at - _closed_tick)
+	return preparation
 
 
 func _progression_can_cross(progression: PartyProgression) -> bool:

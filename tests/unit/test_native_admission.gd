@@ -20,6 +20,23 @@ func before_each() -> void:
 	_admission = NativeAdmission.new(_host, _run, 2)
 
 
+func test_admission_keeps_its_original_host_and_run_context() -> void:
+	var host := _host.duplicate()
+	var run_id := _run.duplicate()
+	var owner := NativeAdmission.new(host, run_id, 2)
+	host[0] = host[0] ^ 255
+	run_id[0] = run_id[0] ^ 255
+	var token := owner.offer(1, _public_key, 0, 20)
+	var challenge := owner.begin(10, 2, 1, INITIAL, token, 1, 10)
+	assert_eq(challenge.size(), NativeJoinChallenge.SIZE)
+	if challenge.size() != NativeJoinChallenge.SIZE:
+		return
+	assert_eq(challenge.slice(NativeJoinChallenge.HOST_OFFSET, NativeJoinChallenge.RUN_OFFSET), _host)
+	assert_eq(challenge.slice(NativeJoinChallenge.RUN_OFFSET, NativeJoinChallenge.GUEST_OFFSET), _run)
+	assert_not_null(owner.complete(10, _sign(challenge, INITIAL), 2))
+	assert_true(owner.owns(10, 2, 1))
+
+
 func test_invite_is_single_use_and_requires_current_key_proof_before_admission() -> void:
 	var token := _admission.offer(1, _public_key, 0, 20)
 	assert_eq(token.size(), 32)

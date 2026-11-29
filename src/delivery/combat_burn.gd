@@ -35,6 +35,13 @@ class Tick:
 	var source: StringName
 	var source_life: int
 
+class Transfer:
+	var potency: Quantity
+	var duration: int
+	var period: int
+	var growth: Quantity
+	var cap: Quantity
+
 var _target: StringName
 var _life: int
 var _source: StringName
@@ -70,6 +77,13 @@ static func ignite(hit: CombatKernel.Hit, now: CombatInstant, potency: Quantity,
 	result._growth = intensity_per_tick
 	result._maximum = maximum_intensity
 	return result
+
+
+static func ignite_transfer(hit: CombatKernel.Hit, now: CombatInstant, offer: Transfer) -> CombatBurn:
+	var burn := ignite(hit, now, offer.potency, offer.duration, offer.period, offer.growth, offer.cap)
+	if burn != null:
+		burn._potency_intensity = burn._intensity_at(burn._clock.next_tick)
+	return burn if burn != null and burn._potency_intensity != null else null
 
 
 func copy() -> CombatBurn:
@@ -110,6 +124,25 @@ func active_for(owner: CombatOrigin, at: CombatInstant, already_active: bool = f
 func refresh(hit: CombatKernel.Hit, now: CombatInstant, duration: int) -> bool:
 	return (_accepted(hit, now) and hit.target == _target and hit.target_life == _life
 		and active_for(hit.origin, now) and _clock.refresh(now, duration))
+
+
+func bounded_transfer(now: CombatInstant, share_basis_points: int) -> Transfer:
+	var remaining := _clock.remaining_ticks_at(now)
+	var basis := RunPreparation.BASIS_POINTS
+	# Divide the whole part first so maximum-length schedules cannot overflow.
+	@warning_ignore("integer_division")
+	var duration := remaining / basis * share_basis_points + (remaining % basis) * share_basis_points / basis
+	if duration <= 0:
+		return null
+	var result := Transfer.new()
+	result.duration = duration
+	result.period = _clock.interval_ticks
+	result.growth = _growth
+	result.cap = _maximum
+	var current := _tick_amount(_intensity_at(now))
+	if current != null:
+		result.potency = current.multiply(Quantity.from_count(share_basis_points, 4))
+	return result
 
 
 ## The amount is the donor's bounded, already intensity-adjusted tick.

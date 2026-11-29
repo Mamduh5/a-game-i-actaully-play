@@ -17,6 +17,7 @@ class Build:
 
 class TargetSample:
 	var at: RealmSweep.Point
+	var velocity: RealmSweep.Point
 	var life: int
 	var tick: int
 
@@ -34,6 +35,7 @@ class Seat:
 	var mines: RunicMines
 	var lance: SpectralLance
 	var tether: ArcaneTether
+	var piercing_mastery: PiercingMastery
 
 class EnemyEarning:
 	var amount: Quantity
@@ -157,6 +159,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (not TUNING.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
 			or not _kernel.bind_vital_exchange(id, build.powers, TUNING)
 			or not _kernel.bind_fracture(id, build.powers)
+			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_reprisal(id, build.powers, TUNING, WorldActivity.ACTORS)
 			or not _geometry.add_circle(id, 0, build.start, WorldExploration.STARTER_RADIUS, PLAYER_BODY)
 			or not _activity.track_player(id, margin)):
@@ -182,6 +185,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.piercing_mastery = PiercingMastery.new(id)
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
 			or seat.lance == null or seat.tether == null):
 		return false
@@ -315,6 +319,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					"pushed": hit.displacement != null}
 				if hit.family == &"W05":
 					outcome["stage"] = "shockwave" if hit.stage == CombatAction.Stage.SHOCKWAVE else "impact"
+				if hit.family == SpectralLance.FAMILY and _seats.has(hit.origin.owner):
+					var discovery := _seats[hit.origin.owner].piercing_mastery.observe(hit, closed.due.tick)
+					if not discovery.is_empty():
+						outcome["discovery"] = discovery
 				outcomes.append(outcome)
 	for id: StringName in frame.near_misses:
 		if not _party.can_control(id):
@@ -510,7 +518,9 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 				seat.aim_samples[id] = sample
 			elif sample.life == actor.life and sample.tick == tick - 1:
 				candidate.velocity = RealmSweep.Point.new(at.x - sample.at.x, at.y - sample.at.y)
+				candidate.previous_velocity = sample.velocity
 			sample.at = at
+			sample.velocity = candidate.velocity
 			sample.life = actor.life
 			sample.tick = tick
 		result.append(candidate)

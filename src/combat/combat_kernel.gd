@@ -86,6 +86,7 @@ class Hit:
 	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
+	var bloom_at: RealmSweep.Point
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -158,6 +159,7 @@ class Commitment:
 class Impact:
 	var lance: Commitment
 	var tether: Commitment
+	var bloom_step := -1
 	var flashfire: Commitment
 	var pre_parent_burn: bool
 	var contact_position: RealmSweep.Point
@@ -199,6 +201,8 @@ class Ancestry:
 class Posting:
 	var rupture_stacks: int
 	var glacial_damage: Quantity
+	var glacial_position: RealmSweep.Point
+	var cinder_offer: CombatBurn.Transfer
 	var rime_chilled: bool
 	var flashfire_burned: bool
 	var before_bleed: CombatBleedLedger.Prestate
@@ -216,6 +220,7 @@ class BarrierCredit:
 class ReactionClaim:
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
+	var bloom_step := -1
 	var rule: CombatFollowUp
 	var posting: Posting
 	var actor: CombatantState
@@ -228,6 +233,7 @@ class Group:
 	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
+	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -386,10 +392,12 @@ class ReprisalRule:
 
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
+var _cinder_transfer_shares: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -459,6 +467,19 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 	return true
 
 
+func bind_death_bloom(actor: StringName, rewards: RunRewardQueue, hostiles: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or hostiles <= 0 or _death_bloom_rules.has(source.owner)):
+		return false
+	var rule := CombatDeathBloom.create(actor, rewards, hostiles)
+	if rule == null:
+		return false
+	_death_bloom_rules[source.owner] = rule
+	return true
+
+
 func bind_reprisal(actor: StringName, rewards: RunRewardQueue, tuning: StarterCombatRules, hostiles: int) -> bool:
 	var source: CombatantState = _actors.get(actor)
 	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
@@ -500,6 +521,17 @@ func equip_glacial_impact(actor: StringName, tuning: StarterCombatRules) -> bool
 	rule.full_strength = tuning.glacial_full_strength
 	rule.min_approach_distance = tuning.glacial_min_approach_distance
 	_glacial_rules[source.owner] = rule
+	return true
+
+
+func equip_cinder_transfer(actor: StringName, share_basis_points: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or not _forced_creature_masks.has(source.owner)
+			or _cinder_transfer_shares.has(source.owner) or share_basis_points <= 0
+			or share_basis_points >= RunPreparation.BASIS_POINTS):
+		return false
+	_cinder_transfer_shares[source.owner] = share_basis_points
 	return true
 
 
@@ -1203,6 +1235,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
+	for owner: StringName in _death_bloom_rules:
+		var rule := _death_bloom_rules[owner]
+		var actor: CombatantState = _actors.get(rule.actor)
+		if actor != null:
+			_group.death_bloom_ranks[owner] = rule.sample_rank(actor.is_alive())
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -1681,6 +1718,14 @@ func _resolve_wave(group: Group) -> StringName:
 					var prior := _owned_burn(group, impact)
 					posting.burn_before = prior != null and prior.active_for(hit.origin, now, true)
 					posting.chill_before = before.chill != null and before.chill.owned_at(hit.origin, now, true)
+				if (not _cinder_transfer_shares.is_empty() and hit.hostile
+						and hit.origin.provenance == CombatOrigin.Provenance.SEAT
+						and (impact.action.displacement != null or impact.action.push_center != null)):
+					var share: int = _cinder_transfer_shares.get(hit.origin.owner, 0)
+					if share > 0:
+						var donor := _owned_burn(group, impact)
+						if donor != null and donor.active_for(hit.origin, group.receipt.due, true):
+							posting.cinder_offer = donor.bounded_transfer(group.receipt.due, share)
 				posting.hit = hit
 				posting.impact = impact
 				postings.append(posting)
@@ -1725,6 +1770,8 @@ func _resolve_wave(group: Group) -> StringName:
 			return &"bleed_application"
 	if not _displace(group, postings):
 		return &"displacement"
+	if not _cinder_transfer_shares.is_empty() and not _apply_cinder_transfers(group, postings):
+		return &"cinder_transfer"
 	if not _recover(group, postings):
 		return &"recovery"
 	for posting: Posting in postings:
@@ -1857,6 +1904,43 @@ static func _burn_owner(provenance: CombatOrigin.Provenance, owner: StringName) 
 	return "%d/%s" % [provenance, owner]
 
 
+static func _apply_cinder_transfers(group: Group, postings: Array[Posting]) -> bool:
+	var now := group.receipt.due
+	for posting: Posting in postings:
+		var offer := posting.cinder_offer
+		var evidence := posting.hit.creature_contacts
+		if offer == null or evidence == null or not evidence.certified or evidence.first.is_empty():
+			continue
+		if offer.potency == null:
+			return false
+		if offer.potency.sign_value == 0:
+			continue
+		var cause := posting.hit
+		var owner := _burn_owner(cause.origin.provenance, cause.origin.owner)
+		for contact: CombatCreatureContact.Contact in evidence.first:
+			var target := group.actors[contact.creature]
+			var owners: Dictionary = group.burns.get(target.id, {})
+			var prior: CombatBurn = owners.get(owner)
+			if prior != null and prior.target_life() == target.life and prior.active_for(cause.origin, now):
+				prior.transfer(cause.origin, now, offer.duration, offer.potency)
+				continue
+			if offer.duration < offer.period:
+				continue
+			var application := Hit.new()
+			application.accepted = true
+			application.target = target.id
+			application.target_life = target.life
+			application.source = cause.source
+			application.source_life = cause.source_life
+			application.origin = cause.origin
+			var burn := CombatBurn.ignite_transfer(application, now, offer)
+			if burn == null:
+				return false
+			owners[owner] = burn
+			group.burns[target.id] = owners
+	return true
+
+
 func _publish_group() -> WaveResult:
 	var group := _group
 	for realm: StringName in group.revisions:
@@ -1873,6 +1957,8 @@ func _publish_group() -> WaveResult:
 	for realm: StringName in group.geometry:
 		_geometry[realm].adopt(group.geometry[realm])
 	_actors = group.actors
+	for owner: StringName in group.death_bloom_ranks:
+		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner])
 	_bleeds = group.bleeds
 	_burns = group.burns
 	_wakes = group.wakes
@@ -2028,15 +2114,8 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			hit.creature_contacts = CombatCreatureContact.certify(geometry, target.id, member_starts, creature_mask, group.actors)
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
-			if hit.displacement.solid_approach > 0.0:
-				var speed := hit.displacement.solid_approach
-				var strength := (0.5 * target.effective_mass * speed) * speed
-				var fraction := minf(strength / glacial.full_strength, 1.0)
-				var weight := roundi(fraction * RunPreparation.BASIS_POINTS)
-				if weight > 0:
-					posting.glacial_damage = glacial.max_damage.multiply(Quantity.from_count(weight, 4))
-					if posting.glacial_damage == null:
-						return false
+			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
+				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
 				var wake := Wake.new()
 				wake.realm = realm
@@ -2062,6 +2141,39 @@ func _glacial_rule(hit: Hit, target: CombatantState, due: CombatInstant) -> Glac
 			and target.chill != null and target.chill.owned_at(hit.origin, due, true)):
 		return _glacial_rules.get(hit.origin.owner)
 	return null
+
+
+static func _measure_glacial_impact(group: Group, posting: Posting, target: CombatantState,
+		rule: GlacialImpactRule, requested: RealmSweep.Point) -> bool:
+	var hit := posting.hit
+	var solid_speed := hit.displacement.solid_approach
+	var strongest := (0.5 * target.effective_mass * solid_speed) * solid_speed
+	var position := hit.displacement.finish
+	var evidence := hit.creature_contacts
+	if evidence != null and evidence.certified:
+		var step_x := requested.x - hit.displacement.start.x
+		var step_y := requested.y - hit.displacement.start.y
+		for contact: CombatCreatureContact.Contact in evidence.first:
+			if contact.approach_distance < rule.min_approach_distance:
+				continue
+			var receiver := group.actors[contact.creature]
+			var lighter := minf(target.effective_mass, receiver.effective_mass)
+			var heavier := maxf(target.effective_mass, receiver.effective_mass)
+			var reduced_mass := lighter / (1.0 + lighter / heavier)
+			# The settled sweep certifies contact. The normal speed uses the
+			# resisted one-tick motion before clipping, just as for a solid.
+			var speed := step_x * contact.normal.x + step_y * contact.normal.y
+			var strength := (0.5 * reduced_mass * speed) * speed
+			if strength > strongest:
+				strongest = strength
+				position = contact.mover_position
+	var fraction := minf(strongest / rule.full_strength, 1.0)
+	var weight := roundi(fraction * RunPreparation.BASIS_POINTS)
+	if weight == 0:
+		return true
+	posting.glacial_damage = rule.max_damage.multiply(Quantity.from_count(weight, 4))
+	posting.glacial_position = position
+	return posting.glacial_damage != null
 
 
 func _recover(group: Group, postings: Array[Posting]) -> bool:
@@ -2246,6 +2358,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 				return attacker_failure
 		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
 			return &"reprisal"
+		if posting.hit.eliminated and not _queue_death_bloom(group, claims, posting, target):
+			return &"death_bloom_geometry"
 		var failure := _gather_claims(group, claims, target, source, posting, true)
 		if not failure.is_empty():
 			return failure
@@ -2356,9 +2470,50 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	return true
 
 
+func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Posting, victim: CombatantState) -> bool:
+	var hit := posting.hit
+	if not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or victim.provenance != CombatOrigin.Provenance.SPAWN:
+		return true
+	var rank: int = group.death_bloom_ranks.get(hit.origin.owner, 0)
+	if rank <= 0:
+		return true
+	var rule := _death_bloom_rules[hit.origin.owner]
+	var realm := victim.realm
+	var floor: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+	if floor == null or _geometry[realm].revision != group.revisions[realm]:
+		return false
+	if (floor.circle_category(victim.id, 0) & rule.hostiles) == 0:
+		return true
+	var center := floor.circle_center(victim.id, 0)
+	var area := floor.certify_circle_snapshot(realm, center, CombatDeathBloom.RADIUS, rule.hostiles, victim.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var step := mini(posting.impact.bloom_step + 1, CombatDeathBloom.MAX_CASCADE_STEP)
+	var damage := rule.damage_at(rank, step)
+	if damage == null:
+		return false
+	var source := group.actors[rule.actor]
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or not target.is_alive() or target.realm != realm
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(realm, center, at, 0.0, _blocker_masks[realm], victim.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			var claim := _queue_damage_reaction(claims, posting, source, target, CombatDeathBloom.ID, damage, contact.shape)
+			claim.bloom_step = step
+			reached[target.id] = true
+	hit.bloom_at = center
+	return true
+
+
 static func _queue_damage_reaction(claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
 		target: CombatantState, id: StringName, damage: Quantity, shape: int = -1,
-		kind: CombatAction.Damage = CombatAction.Damage.MAGICAL) -> void:
+		kind: CombatAction.Damage = CombatAction.Damage.MAGICAL) -> ReactionClaim:
 	var rule := CombatFollowUp.new()
 	rule.id = id
 	rule.family = rule.id
@@ -2372,6 +2527,7 @@ static func _queue_damage_reaction(claims: Array[ReactionClaim], posting: Postin
 	claim.target = target
 	claim.shape = posting.hit.shape if shape < 0 else shape
 	claims.append(claim)
+	return claim
 
 
 static func _flashfire_winners(group: Group, postings: Array[Posting]) -> Dictionary[Commitment, Posting]:
@@ -2601,8 +2757,11 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 			return &"reaction_payment"
 		_edit_actor(group, claim.actor.id).resources[rule.resource] = remainder
 	var action := CombatAction.new()
-	action.source = claim.actor.id
-	action.source_life = claim.actor.life
+	# An explosion credits the commitment that caused the defeat. Its
+	# bound seat may be dead, revived or currently in a different realm.
+	var carries_bloom := claim.bloom_step >= 0
+	action.source = receipt.source if carries_bloom else claim.actor.id
+	action.source_life = receipt.source_life if carries_bloom else claim.actor.life
 	action.family = rule.family
 	if rule.id == &"R02.lightning":
 		action.rupture_per_stack = cause.action.rupture_per_stack
@@ -2620,8 +2779,9 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	action.damage_recovery = rule.damage_recovery
 	action.consume_status = rule.consume_status
 	var child := Impact.new()
+	child.bloom_step = claim.bloom_step
 	if rule.id == StarterCombatRules.GLACIAL_IMPACT:
-		child.contact_position = receipt.displacement.finish
+		child.contact_position = claim.posting.glacial_position
 	if rule.id == &"R02.lightning":
 		child.pre_parent_bleed = claim.posting.before_bleed
 		child.flashfire = cause.flashfire

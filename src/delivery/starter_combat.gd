@@ -145,6 +145,9 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 		return null
 	if result._force_equipped and result._frost_equipped and not kernel.equip_glacial_impact(actor, rules):
 		return null
+	if (result._force_equipped and result._flame_equipped
+			and not kernel.equip_cinder_transfer(actor, rules.cinder_transfer_basis_points)):
+		return null
 	result._kernel = kernel
 	result._geometry = geometry
 	result._objects = objects
@@ -198,12 +201,13 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
+	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
 	if _bleed_equipped:
-		action.bleed = _rules.bleed_application(bonuses, _frost_equipped)
+		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
 	if _flame_equipped:
-		action.burn = _rules.burn_application(bonuses)
+		action.burn = _rules.burn_application(bonuses, lingering)
 	if _frost_equipped:
-		action.chill = _rules.chill_application()
+		action.chill = _rules.chill_application(lingering)
 		if _flame_equipped:
 			action.thermal_shock_damage = _rules.thermal_shock_damage
 			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
@@ -544,6 +548,9 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.bloom_at != null and hit.origin.owner == _actor:
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, CombatDeathBloom.RADIUS, group.due.tick, through))
 		if hit.fracture_applied and hit.origin.owner == _actor:
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:

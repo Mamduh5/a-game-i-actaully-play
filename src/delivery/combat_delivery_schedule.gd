@@ -23,6 +23,9 @@ var _end: End
 var end_reason: End:
 	get: return _end
 
+var interval_ticks: int:
+	get: return _period
+
 ## The cadence instant before applying the current expiry.
 var next_tick: CombatInstant:
 	get: return _next_tick
@@ -63,6 +66,10 @@ func active_at(now: CombatInstant) -> bool:
 	return (_end == End.ACTIVE and now != null
 		and _start.order_against(now) in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]
 		and now.order_against(_expiry) in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME])
+
+
+func remaining_ticks_at(now: CombatInstant) -> int:
+	return _expiry.completed_ticks_since(now) if active_at(now) else 0
 
 
 ## Translate the remaining cadence and expiry together by one whole step,

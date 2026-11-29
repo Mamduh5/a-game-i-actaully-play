@@ -11,6 +11,7 @@ const BLOODFIRE := &"RP04.bloodfire"
 const GLACIAL_IMPACT := &"RP09.glacial_impact"
 const VITAL_EXCHANGE := &"P07"
 const REPRISAL_PULSE := &"P12"
+const LINGERING_ESSENCE := &"P16"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -79,6 +80,7 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var glacial_max_damage: int = 12
 @export var glacial_full_strength: float = 400.0
 @export var glacial_min_approach_distance: float = 0.015625
+@export var cinder_transfer_basis_points: int = 5000
 @export var lightning_reach: float = 64.0
 @export var lightning_damage: int = 10
 @export var flashfire_damage: int = 8
@@ -138,6 +140,7 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or reprisal_cooldown <= 0 or reprisal_cooldown > RunAuthority.MAX_TICK
 			or glacial_max_damage <= 0 or not is_finite(glacial_full_strength) or glacial_full_strength <= 0.0
 			or not is_finite(glacial_min_approach_distance) or glacial_min_approach_distance <= 0.0
+			or cinder_transfer_basis_points <= 0 or cinder_transfer_basis_points >= RunPreparation.BASIS_POINTS
 			or not is_finite(lightning_reach) or lightning_reach <= 0.0 or lightning_damage <= 0 or conductive_rime_damage <= 0
 			or flashfire_damage <= 0 or not is_finite(flashfire_radius) or flashfire_radius <= 0.0
 			or bleed_damage <= 0 or bleed_capacity <= 0 or bleed_period <= 0 or bleed_duration < bleed_period or rupture_per_stack <= 0
@@ -173,36 +176,46 @@ func weapon_for(id: StringName) -> StarterWeapon:
 	return null
 
 
-func bleed_application(bonuses: Array[QuantityFormula.BonusCategory], frozen_wounds: bool = false) -> CombatBleedLedger.Application:
+func bleed_application(bonuses: Array[QuantityFormula.BonusCategory], frozen_wounds: bool = false,
+		lingering_rank: int = 0) -> CombatBleedLedger.Application:
 	var application := CombatBleedLedger.Application.new()
 	application.offense = CombatAction.Component.new()
 	application.offense.base = Quantity.from_count(bleed_damage)
 	application.offense.categories = bonuses
 	application.capacity = bleed_capacity
-	application.duration = bleed_duration
+	application.duration = _lingering_duration(bleed_duration, lingering_rank)
 	application.period = bleed_period
 	application.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points if frozen_wounds else 0
 	return application
 
 
-func burn_application(bonuses: Array[QuantityFormula.BonusCategory]) -> CombatBurn.Application:
+func burn_application(bonuses: Array[QuantityFormula.BonusCategory], lingering_rank: int = 0) -> CombatBurn.Application:
 	var application := CombatBurn.Application.new()
 	application.offense = CombatAction.Component.new()
 	application.offense.kind = CombatAction.Damage.MAGICAL
 	application.offense.base = Quantity.from_count(burn_damage)
 	application.offense.categories = bonuses
-	application.duration = burn_duration
+	application.duration = _lingering_duration(burn_duration, lingering_rank)
 	application.period = burn_period
 	application.growth = Quantity.from_count(burn_growth_basis_points_per_tick, 4)
 	application.cap = Quantity.from_count(burn_cap_basis_points, 4)
 	return application
 
 
-func chill_application() -> CombatChillLedger.Application:
+func chill_application(lingering_rank: int = 0) -> CombatChillLedger.Application:
 	var application := CombatChillLedger.Application.new()
 	application.basis_points = chill_basis_points
-	application.duration = chill_duration
+	application.duration = _lingering_duration(chill_duration, lingering_rank)
 	return application
+
+
+## Scale the authored offer once. The status ledger owns refresh and cadence.
+static func _lingering_duration(authored: int, rank: int) -> int:
+	if rank <= 0 or authored <= 0 or authored > RunAuthority.MAX_TICK:
+		return authored
+	@warning_ignore("integer_division")
+	var added: int = authored / (4 if rank == 1 else 2)
+	return authored + mini(added, RunAuthority.MAX_TICK - authored)
 
 
 func vital_exchange(rank: int) -> CombatAction.DamageRecovery:

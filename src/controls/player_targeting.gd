@@ -9,6 +9,7 @@ class Candidate:
 	var kind: Kind
 	var position: RealmSweep.Point
 	var velocity: RealmSweep.Point
+	var previous_velocity: RealmSweep.Point
 	var pick_radius: float
 	var known: bool
 	var compatible: bool

@@ -53,6 +53,10 @@ func revealed_location() -> RealmSweep.Point:
 	return PlayerControlState.copy_point(_handle.position)
 
 
+func preparation() -> RunAuthority.ArenaPreparation:
+	return _authority.arena_preparation(_progression) if _authority != null else null
+
+
 func interact(intent: RunIntent) -> RunAuthority.GatewayResult:
 	if (intent == null or intent.tick < RunParty.COLLAPSE_TICK or intent.realm_id != _floor.realm_id
 			or intent.action != PlayerCommand.INTERACT or not intent.valid_payload()):
