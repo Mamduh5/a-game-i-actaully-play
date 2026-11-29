@@ -31,6 +31,7 @@ class Seat:
 	var aim_samples: Dictionary[StringName, TargetSample] = {}
 	var speed: float
 	var vault: VaultTravel
+	var orbit: SpinningBlade
 	var familiar: SketchFamiliar
 	var mines: RunicMines
 	var lance: SpectralLance
@@ -189,6 +190,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
 			or seat.lance == null or seat.tether == null):
 		return false
+	seat.orbit = SpinningBlade.new(id, _kernel, _geometry, build.powers, seat.combat, foes, walls)
 	_seats[id] = seat
 	return true
 
@@ -381,7 +383,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				return false
 			if weapon == StarterCombat.Attempt.COMMITTED:
 				outcomes.append({"seat": id, "weapon": seat.weapon.id})
-		if (not seat.combat.advance(tick) or not seat.familiar.advance(tick, targets[id])
+		if (not seat.orbit.advance(tick) or not seat.combat.advance(tick) or not seat.familiar.advance(tick, targets[id])
 				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
 				or not seat.tether.advance(tick, targets[id])):
 			return false
@@ -441,6 +443,7 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
 					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
+		seat.orbit.observe(closed)
 	return true
 
 
@@ -564,6 +567,15 @@ func view_for(id: StringName) -> View:
 	for other: Seat in _seats.values():
 		for cue: StarterCombat.Cue in other.combat.cues():
 			if _visible(pose, cue.position) and _visible_direction(pose, cue):
+				view.cues.append(cue)
+		for at: RealmSweep.Point in other.orbit.positions():
+			if _visible(pose, at):
+				var cue := StarterCombat.Cue.new()
+				cue.id = SpinningBlade.ID
+				cue.position = at
+				cue.reach = SpinningBlade.RADIUS
+				cue.impact = next_tick() - 1
+				cue.ends = next_tick() - 1
 				view.cues.append(cue)
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())

@@ -6,7 +6,7 @@ extends RefCounted
 const MAX_RECORDS := 32
 const MAX_QUANTITY_HEX := 512
 const POINT_FIELDS := [&"mines", &"darts", &"lances", &"familiars"]
-const CUES := [&"W01", &"W02", &"W03", &"W04", &"W05", StarterWeapon.HAMMER_FRONT, &"W06", &"W07", &"W08", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
+const CUES := [SpinningBlade.ID, &"W01", &"W02", &"W03", &"W04", &"W05", StarterWeapon.HAMMER_FRONT, &"W06", &"W07", &"W08", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
 	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION,

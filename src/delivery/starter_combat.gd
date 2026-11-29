@@ -201,16 +201,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
-	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
-	if _bleed_equipped:
-		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
-	if _flame_equipped:
-		action.burn = _rules.burn_application(bonuses, lingering)
-	if _frost_equipped:
-		action.chill = _rules.chill_application(lingering)
-		if _flame_equipped:
-			action.thermal_shock_damage = _rules.thermal_shock_damage
-			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
+	_apply_contact_statuses(action, bonuses)
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
@@ -255,6 +246,29 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
 			_weapon_rate_tick = tick
 	return result
+
+
+func spinning_blade_action(source: CombatantState, tick: int, rank: int,
+		prices: Dictionary[StringName, Quantity]) -> CombatAction:
+	var damage := 10 + (2 if rank >= 2 else 0) + (2 if rank >= 4 else 0)
+	var action := _action(source, tick, SpinningBlade.SLOT, SpinningBlade.ID, damage, 0, CombatAction.Damage.PHYSICAL)
+	action.cooldown = &""
+	action.activation_costs = prices
+	_apply_contact_statuses(action, [])
+	return action
+
+
+func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormula.BonusCategory]) -> void:
+	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
+	if _bleed_equipped:
+		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
+	if _flame_equipped:
+		action.burn = _rules.burn_application(bonuses, lingering)
+	if _frost_equipped:
+		action.chill = _rules.chill_application(lingering)
+		if _flame_equipped:
+			action.thermal_shock_damage = _rules.thermal_shock_damage
+			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
 
 
 ## Account for each interval at its active rate. Each new paid activation
