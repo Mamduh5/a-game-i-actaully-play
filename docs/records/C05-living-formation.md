@@ -1,0 +1,3 @@
+# C05 Architect Living Formation
+
+**IN PROGRESS.** Codex owns the H09 manual formation, world placement and encounter presentation on `work/c05-living-formation` from the reviewed R12 base `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The scope includes three distinct destructible solids, atomic placement and replacement, route and occupancy checks, expiration and native recipient presentation. Structural Resonance, hostile damage producers, Foundry discovery and independent peers remain open. Preserve pending H06/H08 roster edits on their exact candidates. [The Architect](../GDS.md#catalog-h09) ? [C05](../IMPLEMENTATION_PLAN.md#c05)

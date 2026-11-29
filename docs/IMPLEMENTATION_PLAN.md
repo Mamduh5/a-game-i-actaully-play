@@ -425,7 +425,7 @@ C05 Architect, C08 Battle Tempo and WP23 cooperative entry remain eligible on re
 
 The [combat composition record](records/R14-combat-composition.md) identifies the isolated writer builds, the R13 Expanding Wrath conflict, and the one-owner native loadout that exercises both powers. Review each exact source above. After disposition, carry the approved snapshot fields and revival resets through integration and repeat the paired loadout against the resulting source.
 
-Battle Tempo ranks one and two passed writer qualification on the approved R12 base. Antigravity/Gemini owns the exact source review. The H06 Shared Essence candidate uses a separate Familiar rate clock. The Converging Force ability path passed writer verification on the approved R12 base. C05 Architect and WP23 cooperative entry also remain eligible. WP18 dense-host qualification needs an uncontested runtime window.
+Battle Tempo ranks one and two passed writer qualification on the approved R12 base. Antigravity/Gemini owns the exact source review. The H06 Shared Essence candidate uses a separate Familiar rate clock. The Converging Force ability path passed writer verification on the approved R12 base. Codex owns [C05 Architect placement](records/C05-living-formation.md) on isolated `work/c05-living-formation`. WP23 cooperative entry remains eligible. WP18 dense-host qualification needs an uncontested runtime window.
 
 ### R12 review queue
 
