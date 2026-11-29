@@ -3,13 +3,17 @@ extends Node2D
 
 const SEAT := &"player"
 const TARGET := &"foe"
+const RECEIVER := &"receiver"
 const RUN := &"c07-glacial"
 const REALM := WorldTopology.OVERWORLD
 const REACTION := &"RP09.glacial_impact"
 const SEED := 3207
 const STRIKES := [1, 61, 121]
 const FINAL_POSITIONS := {"solid": [120, 131, 131], "half": [110, 119, 119],
-	"force": [120, 131, 131], "first": [111, 111, 111], "open": [120, 140, 160]}
+	"force": [120, 131, 131], "first": [111, 111, 111], "open": [120, 140, 160],
+	"creature": [120, 140, 160], "tangent": [120, 140, 160]}
+const RECEIVER_MODES := ["creature", "tangent"]
+const IMPACT_DAMAGE := {"solid": 600, "half": 150, "creature": 300}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -45,7 +49,7 @@ func _ready() -> void:
 
 
 func _assemble(floor: WorldExploration) -> bool:
-	if _mode != "open":
+	if _mode != "open" and _mode not in RECEIVER_MODES:
 		var x := 139.0
 		if _mode == "half":
 			x = 127.0
@@ -90,7 +94,10 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = 6
 	enemy.recovery_ticks = 30
-	return _encounter != null and _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(100, 128))
+	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(100, 128)):
+		return false
+	return _mode not in RECEIVER_MODES or _encounter.place_enemy(RECEIVER, enemy,
+		RealmSweep.Point.new(152, 144 if _mode == "tangent" else 128))
 
 
 func _physics_process(_delta: float) -> void:
@@ -104,15 +111,23 @@ func _physics_process(_delta: float) -> void:
 				&"W01": _strikes.append(outcome.at)
 				REACTION: _reactions.append(outcome.at)
 	var view := _read_view(tick)
-	if view == null or view.others.size() != 1 or view.others[0].id != TARGET:
+	var has_receiver := _mode in RECEIVER_MODES
+	if view == null or view.others.size() != (2 if has_receiver else 1) or view.others[0].id != TARGET:
 		_finish(false, "visible enemy")
 		return
+	if has_receiver:
+		var receiver := view.others[1]
+		var y := 144.0 if _mode == "tangent" else 128.0
+		if (receiver.id != RECEIVER or receiver.at.x != 152.0 or receiver.at.y != y
+				or receiver.hp.native_at_scale(0) != 100 or receiver.chilled):
+			_finish(false, "receiver changed")
+			return
 	_display.display(view)
 	if tick in STRIKES and not _observe(tick, view):
 		_finish(false, "impact sample")
 		return
 	if tick == 125:
-		var expected := [61] if _mode in ["solid", "half"] else []
+		var expected := [61] if IMPACT_DAMAGE.has(_mode) else []
 		_finish(_strikes == STRIKES and _reactions == expected and (_capture.is_empty() or _captured), "complete")
 
 
@@ -138,10 +153,9 @@ func _observe(tick: int, view: StarterEncounter.View) -> bool:
 	for cue: StarterCombat.Cue in view.cues:
 		if cue.id == REACTION:
 			cues.append(snappedf(cue.position.x, 0.000001))
-	var damage := 0
-	if index > 0:
-		damage = 600 if _mode == "solid" else (150 if _mode == "half" else 0)
-	var expected_cues := [x] if index == 1 and damage > 0 else []
+	var damage: int = IMPACT_DAMAGE.get(_mode, 0) if index > 0 else 0
+	var impact_x := 136.0 if _mode == "creature" else x
+	var expected_cues := [impact_x] if index == 1 and damage > 0 else []
 	_samples.append([tick, x, hp, enemy.chilled, cues])
 	if not _capture.is_empty() and tick == 61:
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)

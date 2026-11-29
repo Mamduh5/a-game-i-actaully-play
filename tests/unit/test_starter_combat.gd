@@ -1562,6 +1562,77 @@ func test_glacial_impact_uses_the_normal_of_the_compound_member_that_contacts_th
 	assert_almost_eq(arena.geometry.circle_center(target, 1).x, 23.0, 0.000001)
 
 
+func test_glacial_impact_uses_reduced_mass_and_the_strongest_tied_creature_contact() -> void:
+	var target := &"mover"
+	var owner := &"force-owner"
+	for stronger_receiver: bool in [false, true]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true}, owner)
+		assert_true(arena.add(target, 15, 0, 100, HOSTILE, true, &"", 0.0, 2.0))
+		assert_true(arena.add(&"first", 33, 0, 100, HOSTILE, false, &"", 0.0, 2.0))
+		if stronger_receiver:
+			assert_true(arena.geometry.add_circle(target, 1, RealmSweep.Point.new(15, 20), 3, HOSTILE))
+			assert_true(arena.add(&"second", 33, 20, 100, HOSTILE, false, &"", 0.0, 6.0))
+			assert_true(arena.add(&"later", 37, 20, 100, HOSTILE, false, &"", 0.0, 12.0))
+		assert_true(_elemental_hit(arena, HERO, target, 1, false, 0))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_eq(arena.attack(2), Committed)
+		var yielded := arena.kernel.resolve_next(CombatInstant.at_tick(2), 1)
+		assert_eq(yielded.result, CombatKernel.Result.YIELDED)
+		assert_true(yielded.hits.is_empty())
+		assert_eq(arena.hp(target).native_at_scale(0), 98)
+		assert_eq(arena.geometry.circle_center(target, 0).x, 15.0)
+		var hits := arena.settle(2)
+		assert_eq(hits.size(), 2)
+		if hits.size() != 2:
+			continue
+		var damage := 900 if stronger_receiver else 600
+		assert_eq(hits[1].family, &"RP09.glacial_impact")
+		assert_eq(hits[1].origin.owner, owner)
+		assert_eq(hits[1].parent, hits[0].event)
+		assert_eq(hits[1].target, target)
+		assert_eq(hits[1].components[0].kind, CombatAction.Damage.PHYSICAL)
+		assert_eq(hits[1].components[0].hp_removed.native_at_scale(2), damage)
+		assert_null(hits[1].displacement)
+		assert_almost_eq(hits[1].contact_position.x, 27.0, 0.000001)
+		assert_eq(hits[1].contact_position.y, 20.0 if stronger_receiver else 0.0)
+		assert_eq(arena.geometry.circle_center(target, 0).x, 35.0)
+		assert_eq(arena.hp(target).native_at_scale(2), 7800 - damage)
+		assert_true(arena.kernel.is_chilled(target, 2))
+		assert_eq(arena.hp(&"first").native_at_scale(0), 100)
+		if stronger_receiver:
+			assert_eq(arena.hp(&"second").native_at_scale(0), 100)
+			assert_eq(arena.hp(&"later").native_at_scale(0), 100)
+
+
+func test_glacial_impact_creature_contact_requires_owned_prior_chill_and_real_approach() -> void:
+	var target := &"mover"
+	for control: String in ["first-hit", "same-instant", "teammate", "standing", "tangent", "full", "half"]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R03", &"R05", {&"R05": true})
+		var resistance := 1.0 if control == "full" else (0.5 if control == "half" else 0.0)
+		assert_true(arena.add(target, 15, 0, 100, HOSTILE, true, &"", resistance), control)
+		var x := 33.0
+		if control == "standing":
+			x = 21.0
+		elif control == "half":
+			x = 29.0
+		assert_true(arena.add(&"receiver", x, 6.0 if control == "tangent" else 0.0, 100, HOSTILE, false), control)
+		if control == "teammate":
+			assert_true(arena.add(&"partner", 0, 10, 100, FRIEND))
+		if control != "first-hit":
+			var source := &"partner" if control == "teammate" else HERO
+			var chill_tick := 2 if control == "same-instant" else 1
+			assert_true(_elemental_hit(arena, source, target, chill_tick, false, chill_tick - 1), control)
+			if chill_tick == 1:
+				assert_eq(arena.settle(1).size(), 1, control)
+		assert_eq(arena.attack(2), Committed, control)
+		var damage := 0
+		for hit: CombatKernel.Hit in arena.settle(2):
+			if hit.family == &"RP09.glacial_impact":
+				damage += int(hit.components[0].hp_removed.native_at_scale(2))
+		assert_eq(damage, 75 if control == "half" else 0, control)
+		assert_eq(arena.hp(&"receiver").native_at_scale(0), 100, control)
+
+
 func test_force_elemental_pairs_certify_the_creature_contact_from_an_ordinary_sword_attack() -> void:
 	for element: StringName in [&"R04", &"R05"]:
 		var arena := Arena.new(&"W01", &"H01", false, &"R03", element, {element: true})
@@ -1715,6 +1786,8 @@ func test_settled_creature_contact_survives_publication_after_a_later_solid_stop
 	if hits.size() != 2:
 		return
 	assert_eq(hits[1].family, &"RP09.glacial_impact")
+	assert_almost_eq(hits[1].contact_position.x, 29.0, 0.000001)
+	assert_eq(hits[1].components[0].hp_removed.native_at_scale(2), 600)
 	assert_eq(hits[0].displacement.stopped_by.size(), 1)
 	assert_almost_eq(arena.geometry.circle_center(&"mover", 0).x, 29.0, 0.000001)
 	var evidence := hits[0].creature_contacts

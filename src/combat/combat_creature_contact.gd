@@ -13,6 +13,7 @@ class Contact:
 	var creature_shape: int
 	var time: RealmCircleTime.Contact
 	var normal: RealmSweep.Point
+	var mover_position: RealmSweep.Point
 	var approach_distance: float
 
 var certified: bool
@@ -118,5 +119,6 @@ static func _measure(contact: RealmGeometry.Contact, creature: CombatantState, s
 	result.creature_shape = contact.shape
 	result.time = contact.proof
 	result.normal = RealmSweep.Point.new(nx, ny)
+	result.mover_position = RealmSweep.Point.new(start.x + dx * time, start.y + dy * time)
 	result.approach_distance = approach
 	return result
