@@ -121,6 +121,11 @@ func _run_host() -> void:
 		if _authority.retry_gateway() != Settlement.ENTERED:
 			_finish(false)
 			return
+		var preparation := _gateway.preparation()
+		if (preparation == null or preparation.entered_at != Collapse or preparation.ready_at != Collapse + 600
+				or preparation.remaining_ticks != 600):
+			_finish(false)
+			return
 		_world_epoch += 1
 		_baseline = 2
 		var corpse := _party.view(HOST, CombatInstant.at_tick(Collapse))
@@ -146,6 +151,7 @@ func _close_and_publish() -> bool:
 			return false
 		_facts["gated_before_rebaseline"] = (_authority.next_tick() == Collapse + 1
 			and not _authority.can_open_earning_group() and _store.balance(Currency).sign_value == 0
+			and _gateway.preparation() == null
 			and _party.view(HOST, CombatInstant.at_tick(Collapse)).realm == GARDEN)
 		_waiting = true
 		return _facts["gated_before_rebaseline"]
@@ -154,7 +160,9 @@ func _close_and_publish() -> bool:
 
 
 func _host_verdict() -> bool:
-	return (_authority.next_tick() == Collapse + 2 and _facts.get("stale_refused", false)
+	var preparation := _gateway.preparation()
+	return (preparation != null and preparation.remaining_ticks == 599
+		and _authority.next_tick() == Collapse + 2 and _facts.get("stale_refused", false)
 		and _facts.get("body_wait_preserved", false) and _facts.get("settled", 0) == 17
 		and _facts.get("generation", 0) == 1)
 
