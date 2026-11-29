@@ -435,7 +435,7 @@ Battle Tempo ranks one and two passed writer qualification on the approved R12 b
 
 ### R15 review queue
 
-R13 and R14 each retain eleven exact assignments. This batch groups C10 duration, WP21 progression and WP25 trial exit checkpoints on the approved R12 interfaces.
+R13 and R14 each retain eleven exact assignments. This batch groups C10 duration, WP21 progression, WP25 trial exits and C07 native Cinder Transfer on the approved R12 interfaces.
 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
@@ -445,8 +445,9 @@ R13 and R14 each retain eleven exact assignments. This batch groups C10 duration
 | C10 Lingering Essence on Fracture stock | `35585ab9f1bfed24d7aa483eda7eef554e8fccce` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-fracture.md#independent-review-handoff) |
 | WP21 Native starter XP and frozen power rewards | `37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP21-starter-rewards.md#independent-review-handoff) |
 | WP25 Registered PR11 trial exits at the final gateway | `c1885d15b1f90696a389bfb0b22090e9f24e3cef` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP25-gateway-trials.md#independent-review-handoff) |
+| C07 Cinder Transfer across native seats | `e432e46d22f5a112a1ef7305c6ca18244a9e57a6` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C07-cinder-peers.md#independent-review-handoff) |
 
-The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. R15 now has six pending assignments. Durable settlement of the approved Piercing Mastery fact can proceed on the approved eligibility and grant interfaces. Preserve the personal binding and the replayable run frontier across failed storage and cold reopen. An authored event with additional gateway consequences needs its own disclosed rule and owner. The [WP18 dense phase capture](records/WP18-dense-resolution.md) found excessive p95 on the controlled workload and located the highest cost in combat resolution and strike release. NF-04 remains open.
+The [combined R15 rehearsal](records/C10-lingering-deployments.md#time-fracture-with-a-freshly-acquired-mine) at `1804de5` passed both parent suites and six new field/mine cases. Both independent dispositions remain pending. R15 now has seven pending assignments. Durable settlement of the approved Piercing Mastery fact can proceed on the approved eligibility and grant interfaces. Preserve the personal binding and the replayable run frontier across failed storage and cold reopen. C07 can qualify Glacial Impact across native seats on the approved creature-contact code. An authored event with additional gateway consequences needs its own disclosed rule and owner. The [WP18 dense phase capture](records/WP18-dense-resolution.md) found excessive p95 on the controlled workload and located the highest cost in combat resolution and strike release. NF-04 remains open.
 
 The [WP21 and WP25 rehearsal](records/WP25-gateway-trials.md#wp21-and-wp25-composition-rehearsal) at `43f367d` passed 490 GUT cases, the Player audit and both native probes on the joint source. The two source assignments retain their review boundaries.
 
