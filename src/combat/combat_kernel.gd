@@ -108,6 +108,7 @@ class Hit:
 	var reaction: StringName
 	var status_consumed: bool
 	var fracture_before: int
+	var exposure_before: int
 	var fracture_applied: bool
 	var displacement: RealmGeometry.Displacement
 	var creature_contacts: CombatCreatureContact
@@ -182,6 +183,7 @@ class Impact:
 	var reaction: StringName
 	var inherited_statuses: Dictionary[StringName, int] = {}
 	var inherited_fracture: int
+	var inherited_exposure: int
 	var uses_inherited_statuses: bool
 	var ancestry: Ancestry
 
@@ -1681,9 +1683,11 @@ func _resolve_wave(group: Group) -> StringName:
 	for id: StringName in targets:
 		var before := group.actors[id]
 		var after := before.copy()
-		var fracture := before.fracture.reduction_at(group.receipt.due) if before.fracture != null else 0
-		if fracture < 0:
-			return &"fracture_order"
+		var fracture: CombatFracture.Modifiers
+		if before.fracture != null:
+			fracture = before.fracture.modifiers_at(group.receipt.due)
+			if fracture == null:
+				return &"fracture_order"
 		for impact: Impact in per_target[id]:
 			var count := 0
 			if impact.lance != null:
@@ -2807,9 +2811,11 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 		child.uses_inherited_statuses = true
 		child.inherited_statuses = receipt.before_statuses.duplicate()
 		child.inherited_fracture = receipt.fracture_before
+		child.inherited_exposure = receipt.exposure_before
 	child.ancestry.key = JSON.stringify([child.action.source, child.action.source_life, child.reaction,
 		child.target, child.target_life, child.shape, child.hostile, child.root_occurrence,
-		child.uses_inherited_statuses, child.inherited_statuses, child.inherited_fracture], "", true)
+		child.uses_inherited_statuses, child.inherited_statuses, child.inherited_fracture,
+		child.inherited_exposure], "", true)
 	group.pending.append(child)
 	return &""
 
@@ -2875,7 +2881,7 @@ static func _insert_claim(ordered: Array, impact: Impact) -> bool:
 
 
 func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, now: CombatInstant,
-		penetrations: int, fracture: int) -> Hit:
+		penetrations: int, fracture: CombatFracture.Modifiers) -> Hit:
 	var hit := Hit.new()
 	hit.origin = impact.origin.copy()
 	hit.family = impact.action.family
@@ -2894,7 +2900,12 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	if before.life != impact.target_life or before.realm_visit != impact.target_visit or not before.is_alive():
 		return hit
 	hit.before_statuses = impact.inherited_statuses.duplicate() if impact.uses_inherited_statuses else before.statuses.duplicate()
-	hit.fracture_before = impact.inherited_fracture if impact.uses_inherited_statuses else fracture
+	if impact.uses_inherited_statuses:
+		hit.fracture_before = impact.inherited_fracture
+		hit.exposure_before = impact.inherited_exposure
+	elif fracture != null:
+		hit.fracture_before = fracture.reduction
+		hit.exposure_before = fracture.exposure
 	hit.accepted = not before.prevents_hit and (not impact.action.ground_only or before.ground_reachable)
 	if not hit.accepted:
 		return hit
@@ -2913,8 +2924,11 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 		var reduction := defense.reduction
 		if hit.fracture_before > 0:
 			reduction = reduction.add(Quantity.from_count(hit.fracture_before, 4))
+		var vulnerability := defense.vulnerability
+		if hit.exposure_before > 0 and hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT:
+			vulnerability = vulnerability.multiply(Quantity.from_count(10_000 + hit.exposure_before, 4))
 		var raw := QuantityFormula.damage_component(base, component.categories, defense.rating, reduction,
-			component.penetration, mitigation, defense.vulnerability, defense.immune)
+			component.penetration, mitigation, vulnerability, defense.immune)
 		if raw == null or raw.numerator.sign_value < 0:
 			return null
 		var posted := _post_component(after, component.kind, raw, impact.hostile)

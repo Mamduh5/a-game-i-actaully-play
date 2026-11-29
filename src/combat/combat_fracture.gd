@@ -5,6 +5,7 @@ extends RefCounted
 const ID := &"P08"
 const MAX_STACKS := 3
 const SHARED_CAP := 3000
+const EXPOSURE_BASIS_POINTS := 1500
 const DURATION := 180
 # Cumulative basis points for one, two and three owned stacks.
 const REDUCTION_BY_RANK := [
@@ -21,7 +22,12 @@ const PRIMARY_FAMILIES: Array[StringName] = [
 class Stock:
 	var stacks: int
 	var reduction: int
+	var exposure: int
 	var expires: CombatInstant
+
+class Modifiers:
+	var reduction: int
+	var exposure: int
 
 var _owned: Dictionary[StringName, Stock] = {}
 
@@ -43,6 +49,8 @@ func apply(owner: StringName, rank: int, now: CombatInstant) -> bool:
 	var stock := Stock.new()
 	stock.stacks = mini(stacks + 1, MAX_STACKS)
 	stock.reduction = REDUCTION_BY_RANK[mini(rank, REDUCTION_BY_RANK.size()) - 1][stock.stacks - 1]
+	if rank >= 5 and stock.stacks == MAX_STACKS:
+		stock.exposure = EXPOSURE_BASIS_POINTS
 	stock.expires = expiry
 	_owned[owner] = stock
 	return true
@@ -59,11 +67,18 @@ func stacks_at(owner: StringName, now: CombatInstant) -> int:
 
 
 func reduction_at(now: CombatInstant) -> int:
-	var reduction := 0
+	var modifiers := modifiers_at(now)
+	return modifiers.reduction if modifiers != null else -1
+
+
+func modifiers_at(now: CombatInstant) -> Modifiers:
+	var result := Modifiers.new()
 	for owner: StringName in _owned:
 		var stacks := stacks_at(owner, now)
 		if stacks < 0:
-			return -1
+			return null
 		if stacks > 0:
-			reduction += _owned[owner].reduction
-	return mini(reduction, SHARED_CAP)
+			result.reduction += _owned[owner].reduction
+			result.exposure = maxi(result.exposure, _owned[owner].exposure)
+	result.reduction = mini(result.reduction, SHARED_CAP)
+	return result

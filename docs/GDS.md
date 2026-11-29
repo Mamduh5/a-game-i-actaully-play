@@ -984,6 +984,8 @@ Owners track stacks independently; combined defense reduction has a shared limit
 
 **Deepening Cracks provisional tuning under OWNER-T04.** At rank three, the first, second and third stacks add 7.5, 9 and 10.5 percentage points of defense reduction. At rank four they add 8, 10 and 12. Each qualifying refresh prices that owner's active stock at its sampled rank. The shared 30% cap applies after summing the owners' stocks. Adjust the three cumulative values per rank in `CombatFracture` after owner playtesting. [Deepening Cracks record](records/C09-deepening-cracks.md)
 
+**C09 provisional Total Exposure under OWNER-T04 (§§3.5, 9).** A rank-five owner at three stacks grants a 15% post-mitigation multiplier to hostile physical and magical damage credited to a player, including teammates. Sample the strongest active owner's bonus once against the target's existing vulnerability. The applying wave and a same-target PR10 child use the parent's pre-state. Existing hit prevention, immunity, barriers and stock expiry apply. Adjust the bonus in `CombatFracture` after owner playtesting. [Total Exposure record](records/C09-total-exposure.md)
+
 <a id="evolution-e08a"></a>
 **E08A - Shatter Cascade. Recipe: Fracture 5 + Death Bloom.** A player-credited kill of a Fractured enemy releases damaging magical armor fragments from the death position. Genuine fragment contacts apply a portion of the defeated enemy's Fracture pressure. Further eligible kills may propagate. Death Bloom remains a separate explosion, not replaced. Ownership follows the triggering player under the owner-specific status/kill rules. Counts/range/transfer caps are authored.
 

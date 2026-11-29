@@ -69,6 +69,35 @@ func test_deepening_cracks_refreshes_only_the_applying_owners_curve() -> void:
 	assert_eq(stock.reduction_at(CombatInstant.at_tick(365)), 1800)
 
 
+func test_total_exposure_benefits_the_party_once_and_ends_with_the_last_full_stock() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 1000))
+	assert_true(arena.add(ALLY, 0, 20, 100, 4))
+	assert_true(arena.add(&"outsider", -20, 0, 100))
+	var defense := CombatantState.Defense.new()
+	defense.vulnerability = Quantity.from_count(2)
+	assert_true(arena.kernel.set_defense(FOE, 1, CombatAction.Damage.PHYSICAL, defense))
+	for seat: StringName in [HERO, ALLY]:
+		assert_true(arena.kernel.bind_fracture(seat, _rewards(arena, seat, 5)))
+	for tick: int in range(1, 4):
+		for seat: StringName in [HERO, ALLY]:
+			assert_true(arena.admit_swing(_weapon(arena, seat, 1, tick), FOE, tick))
+		var building := arena.settle(tick)
+		assert_eq(building.size(), 2)
+		for hit: CombatKernel.Hit in building:
+			assert_eq(hit.exposure_before, 0)
+			assert_eq(hit.components[0].incoming.native_at_scale(0), 2)
+	# Only the second owner refreshes. Its own full stock survives the first's expiry.
+	assert_true(arena.admit_swing(_weapon(arena, ALLY, 20, 4), FOE, 4))
+	assert_eq(arena.settle(4)[0].components[0].incoming.native_at_scale(0), 46)
+	assert_true(arena.swing_from(&"outsider", FOE, 20, 5))
+	assert_eq(arena.settle(5)[0].components[0].incoming.native_at_scale(0), 40)
+	assert_true(arena.swing_from(HERO, FOE, 20, 184))
+	assert_eq(arena.settle(184)[0].components[0].incoming.native_at_scale(0), 46)
+	assert_true(arena.swing_from(ALLY, FOE, 20, 185))
+	assert_eq(arena.settle(185)[0].components[0].incoming.native_at_scale(0), 40)
+
+
 func test_only_qualified_hostile_hits_on_live_creatures_apply_a_stack() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(FOE, 20, 0, 100))
@@ -115,19 +144,7 @@ func test_pr10_child_keeps_parent_prestate_across_a_private_yield() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(FOE, 20, 0, 100))
 	assert_true(_armor(arena, FOE))
-	var companion := Arena.make_actor(ALLY, 100, CombatOrigin.Provenance.SEAT)
-	var recorded := CombatFollowUp.new()
-	recorded.id = &"R02.lightning"
-	recorded.family = recorded.id
-	recorded.cause = CombatFollowUp.Cause.PAID_HIT
-	recorded.inherit_parent_statuses = true
-	recorded.resource = &"charge"
-	recorded.cost = Quantity.from_count(1)
-	recorded.component = CombatAction.Component.new()
-	recorded.component.kind = CombatAction.Damage.MAGICAL
-	recorded.component.base = Quantity.from_count(20)
-	companion.follow_ups.append(recorded)
-	companion.resources[recorded.resource] = recorded.cost
+	var companion := _lightning_seat()
 	assert_true(arena.kernel.add_actor(companion))
 	assert_true(arena.geometry.add_circle(ALLY, 0, RealmSweep.Point.new(0, 20), 4.0, 4))
 	assert_true(arena.kernel.bind_fracture(ALLY, _rewards(arena, ALLY, 1)))
@@ -144,6 +161,27 @@ func test_pr10_child_keeps_parent_prestate_across_a_private_yield() -> void:
 	assert_eq(finished.hits[1].fracture_before, 0)
 	assert_eq(finished.hits[1].components[0].incoming.native_at_scale(0), 10)
 	assert_eq(arena.hp(FOE).native_at_scale(0), 80)
+
+
+func test_same_target_lightning_uses_the_pre_wave_exposure_at_the_third_stack() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 1000))
+	assert_true(arena.kernel.add_actor(_lightning_seat()))
+	assert_true(arena.geometry.add_circle(ALLY, 0, RealmSweep.Point.new(0, 20), 4.0, 4))
+	assert_true(arena.kernel.bind_fracture(HERO, _rewards(arena, HERO, 5)))
+	for tick: int in [1, 2, 3]:
+		assert_true(arena.admit_swing(_weapon(arena, HERO, 1, tick), FOE, tick))
+		if tick == 3:
+			assert_true(arena.admit_swing(_weapon(arena, ALLY, 10, tick), FOE, tick))
+		var hits := arena.settle(tick)
+		if tick == 3:
+			assert_eq(hits.size(), 3)
+			var child := hits.back() as CombatKernel.Hit
+			assert_eq(child.family, &"R02.lightning")
+			assert_eq(child.exposure_before, 0)
+			assert_eq(child.components[0].incoming.native_at_scale(0), 20)
+	assert_true(arena.swing_from(ALLY, FOE, 20, 4))
+	assert_eq(arena.settle(4)[0].components[0].incoming.native_at_scale(0), 23)
 
 
 func test_bleed_samples_existing_fracture_and_does_not_refresh_it() -> void:
@@ -167,6 +205,23 @@ func test_bleed_samples_existing_fracture_and_does_not_refresh_it() -> void:
 	assert_false(due[0].fracture_applied)
 	assert_eq(due[0].components[0].incoming.compare(Quantity.from_count(10)), 1)
 	assert_eq(arena.kernel.actor_snapshot(FOE).fracture.stacks_at(HERO, CombatInstant.at_tick(182)), 0)
+
+
+static func _lightning_seat() -> CombatantState:
+	var companion := Arena.make_actor(ALLY, 100, CombatOrigin.Provenance.SEAT)
+	var recorded := CombatFollowUp.new()
+	recorded.id = &"R02.lightning"
+	recorded.family = recorded.id
+	recorded.cause = CombatFollowUp.Cause.PAID_HIT
+	recorded.inherit_parent_statuses = true
+	recorded.resource = &"charge"
+	recorded.cost = Quantity.from_count(1)
+	recorded.component = CombatAction.Component.new()
+	recorded.component.kind = CombatAction.Damage.MAGICAL
+	recorded.component.base = Quantity.from_count(20)
+	companion.follow_ups.append(recorded)
+	companion.resources[recorded.resource] = recorded.cost
+	return companion
 
 
 func _rewards(arena: Arena, seat: StringName, rank: int) -> RunRewardQueue:

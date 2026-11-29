@@ -7,7 +7,7 @@ const RUN := &"c09-fracture"
 const REALM := WorldTopology.OVERWORLD
 const P08 := CombatFracture.ID
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "covered": 2}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -143,6 +143,8 @@ func _sample(tick: int, view: StarterEncounter.View) -> bool:
 	var lower: int = 37974 if _rank == 1 else 37961
 	if _rank >= 3:
 		var bounds := [37961, 36871, 35715] if _rank == 3 else [37958, 36859, 35682]
+		if _rank == 5:
+			bounds = [37958, 36859, 35506]
 		lower = bounds[_hits.size() - 2]
 	return hp.compare(Quantity.from_count(lower, 2)) >= 0 and hp.compare(Quantity.from_count(lower + 1, 2)) < 0
 
