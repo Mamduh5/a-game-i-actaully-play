@@ -14,7 +14,9 @@ var _caster: StringName
 var _rank: int
 var _capture: String
 var _display: StarterEncounterView
-var _retreat_queued := false
+var _motion_queued := false
+var _motion_tick := 2
+var _ack_ticks: Array[int] = [1]
 var _acks: Array[int] = []
 var _strikes: Array[int] = []
 var _pulses: Array[int] = []
@@ -23,26 +25,22 @@ var _frames_saved: Array[int] = []
 var _bleed := false
 var _sample_ticks := BURN_CHILL_SAMPLES
 var _capture_ticks := [161, 241]
+var _capture_name := "lingering"
 var _bleed_stacks: Array[Array] = []
 
 
 func _ready() -> void:
-	var rank_argument := OS.get_environment("AGIP_LINGERING_RANK")
-	_rank = rank_argument.to_int()
-	_caster = StringName(OS.get_environment("AGIP_LINGERING_CASTER"))
-	_capture = OS.get_environment("AGIP_LINGERING_CAPTURE")
-	var status_argument := OS.get_environment("AGIP_LINGERING_STATUS")
-	_bleed = status_argument == "bleed"
-	if _bleed:
-		_sample_ticks = BLEED_SAMPLES
-		_capture_ticks = [181, 241]
+	var configured := _configure_case()
 	super._ready()
 	if not is_processing() or _role not in ["host", "guest"]:
 		return
-	if (rank_argument not in ["0", "1", "2"] or _caster not in [HOST, GUEST]
-			or status_argument not in ["", "burn-chill", "bleed"]):
+	if not configured:
 		_finish(false)
 		return
+	if _caster == GUEST:
+		if _motion_tick > 2:
+			_ack_ticks.append(_motion_tick - 1)
+		_ack_ticks.append(_motion_tick)
 	# The observation runs beyond the base probe's short admission window.
 	_deadline = Time.get_ticks_msec() + 15000
 	if _role == "guest" and DisplayServer.get_name() != "headless":
@@ -54,10 +52,27 @@ func _ready() -> void:
 		_display.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
 		var title := Label.new()
 		title.position = Vector2(330, 20)
-		title.text = "Lingering Essence · rank %d · %s caster" % [_rank, _caster]
-		if _bleed:
-			title.text = "Bleed · Lingering Essence rank %d · %s caster" % [_rank, _caster]
+		title.text = _case_title()
 		add_child(title)
+
+
+func _configure_case() -> bool:
+	var rank_argument := OS.get_environment("AGIP_LINGERING_RANK")
+	_rank = rank_argument.to_int()
+	_caster = StringName(OS.get_environment("AGIP_LINGERING_CASTER"))
+	_capture = OS.get_environment("AGIP_LINGERING_CAPTURE")
+	var status_argument := OS.get_environment("AGIP_LINGERING_STATUS")
+	_bleed = status_argument == "bleed"
+	if _bleed:
+		_sample_ticks = BLEED_SAMPLES
+		_capture_ticks = [181, 241]
+	return (rank_argument in ["0", "1", "2"] and _caster in [HOST, GUEST]
+		and status_argument in ["", "burn-chill", "bleed"])
+
+
+func _case_title() -> String:
+	return ("Bleed · Lingering Essence rank %d · %s caster" if _bleed
+		else "Lingering Essence · rank %d · %s caster") % [_rank, _caster]
 
 
 func _start_run() -> bool:
@@ -79,17 +94,15 @@ func _start_run() -> bool:
 		var slots: Array[StringName] = []
 		slots.resize(RunPreparation.CANDIDATE_SLOTS)
 		slots.fill(&"")
-		var runes: Array[StringName] = [&"", &""]
 		if casting:
 			slots[0] = POWER
-			runes.assign([&"R01", &""] if _bleed else [&"R04", &"R05"])
 		var build := StarterEncounter.Build.new()
-		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots,
+		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", _runes_for(seat), slots,
 			{&"R01": true, &"R04": true, &"R05": true, POWER: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (casting and not _select_rank(build.powers)):
 			return false
-		build.start = RealmSweep.Point.new(62, 128) if casting else RealmSweep.Point.new(96, 226)
+		build.start = _start_for(seat)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[seat] = build
 	_encounter = StarterEncounter.assemble(setup, HOST, floor, builds)
@@ -108,6 +121,17 @@ func _start_run() -> bool:
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
 	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128))
+
+
+func _runes_for(seat: StringName) -> Array[StringName]:
+	var runes: Array[StringName] = [&"", &""]
+	if seat == _caster:
+		runes.assign([&"R01", &""] if _bleed else [&"R04", &"R05"])
+	return runes
+
+
+func _start_for(seat: StringName) -> RealmSweep.Point:
+	return RealmSweep.Point.new(62, 128) if seat == _caster else RealmSweep.Point.new(96, 226)
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
@@ -135,9 +159,9 @@ func _queue_command(command: NativeSessionHost.Command) -> bool:
 	if not _received_motion and tick == 1:
 		_received_motion = _bridge.submit(_encounter, command) == Queued
 		return _received_motion
-	if _caster == GUEST and not _retreat_queued and tick == 2:
-		_retreat_queued = _bridge.submit(_encounter, command) == Queued
-		return _retreat_queued
+	if _caster == GUEST and not _motion_queued and tick == _motion_tick:
+		_motion_queued = _bridge.submit(_encounter, command) == Queued
+		return _motion_queued
 	return false
 
 
@@ -149,22 +173,22 @@ func _physics_process(_delta: float) -> void:
 	if _role != "host" or not _received_motion:
 		return
 	var tick := _encounter.next_tick()
-	if tick > LAST_TICK:
+	if tick > int(_sample_ticks.back()):
 		return
-	if tick == 2:
-		if _caster == GUEST and not _retreat_queued:
+	if tick == _motion_tick:
+		if _caster == GUEST and not _motion_queued:
 			return
 		if _caster == HOST:
-			var retreat := RunIntent.new(RUN, EPOCH, OUTSIDE, HOST, tick, 1, PlayerCommand.MOVE_TO, _retreat())
-			if _encounter.submit(HOST, retreat) != Queued:
+			var motion := RunIntent.new(RUN, EPOCH, OUTSIDE, HOST, tick, 1, PlayerCommand.MOVE_TO, _caster_motion())
+			if _encounter.submit(HOST, motion) != Queued:
 				_finish(false)
 				return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty() or not _collect_combat():
 		_finish(false)
 		return
-	if tick == 1 or (_caster == GUEST and tick == 2):
+	if tick in _ack_ticks:
 		var snapshot := _encounter.movement_state(GUEST, _baseline, tick + 1)
-		if snapshot.acknowledged != tick or not _send(Kinds.STATE, snapshot.pack()):
+		if snapshot.acknowledged != _guest_sequence_at(tick) or not _send(Kinds.STATE, snapshot.pack()):
 			_finish(false)
 			return
 	if tick in _sample_ticks and not _publish_sample(tick):
@@ -222,20 +246,26 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 			RenderingServer.frame_post_draw.connect(_save.bind(view.tick), CONNECT_ONE_SHOT)
 	if view.tick == 0:
 		return _send_motion(peer, 1, PlayerCommand.new(PlayerCommand.MOVE_AXES))
-	if view.tick != LAST_TICK:
+	if view.tick != int(_sample_ticks.back()):
 		return true
 	_frames[RELIABLE] = true
-	return (_acks == ([1, 2] if _caster == GUEST else [1])
+	return (_acks == _ack_ticks
 		and (_display == null or _frames_saved == _capture_ticks)
 		and _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK)
 
 
 func _finish_guest_move(peer: ENetPacketPeer, scope: GuestMovement.Scope) -> bool:
-	if scope.realm != OUTSIDE or scope.state.acknowledged != scope.state.tick:
+	var tick := scope.state.tick
+	if (scope.realm != OUTSIDE or _acks.size() >= _ack_ticks.size() or tick != _ack_ticks[_acks.size()]
+			or scope.state.acknowledged != _guest_sequence_at(tick)):
 		return false
-	_acks.append(scope.state.tick)
+	_acks.append(tick)
 	_frames[SEQUENCED] = true
-	return _caster != GUEST or scope.state.tick != 1 or _send_motion(peer, 2, _retreat())
+	return _caster != GUEST or tick != _motion_tick - 1 or _send_motion(peer, 2, _caster_motion())
+
+
+func _guest_sequence_at(tick: int) -> int:
+	return 2 if _caster == GUEST and tick == _motion_tick else 1
 
 
 func _send_motion(peer: ENetPacketPeer, sequence: int, command: PlayerCommand) -> bool:
@@ -275,17 +305,22 @@ func _host_verdict() -> bool:
 		and mover.acknowledged == (2 if _caster == GUEST else 1))
 
 
-static func _retreat() -> PlayerCommand:
+func _caster_motion() -> PlayerCommand:
 	return PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 215)
 
 
 func _save(tick: int) -> void:
-	if get_viewport().get_texture().get_image().save_png(_capture.path_join("lingering-%d.png" % tick)) == OK:
+	if get_viewport().get_texture().get_image().save_png(_capture.path_join("%s-%d.png" % [_capture_name, tick])) == OK:
 		_frames_saved.append(tick)
 
 
 func _finish(passed: bool) -> void:
 	set_physics_process(false)
+	_print_receipt(passed)
+	super._finish(passed)
+
+
+func _print_receipt(passed: bool) -> void:
 	var receipt := {"role": _role, "rank": _rank, "caster": _caster, "passed": passed,
 		"strikes": _strikes, "acks": _acks, "observations": _observations}
 	if _bleed:
@@ -294,4 +329,3 @@ func _finish(passed: bool) -> void:
 	else:
 		receipt["burns"] = _pulses
 	print("C10_LINGERING_PEER ", JSON.stringify(receipt))
-	super._finish(passed)

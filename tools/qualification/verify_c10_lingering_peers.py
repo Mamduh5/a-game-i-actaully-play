@@ -27,10 +27,10 @@ def expected_samples(rank, pulses, status="burn-chill"):
             for tick in BURN_CHILL_TICKS]
 
 
-def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
+def run_status_peers(exe, evidence, rendered, marker, **configuration):
     evidence.mkdir(parents=True)
     host_log, guest_log = evidence / "host.log", evidence / "guest.log"
-    with tempfile.TemporaryDirectory(prefix="agip-lingering-peers-") as directory:
+    with tempfile.TemporaryDirectory(prefix="agip-status-peers-") as directory:
         scratch = Path(directory)
         host, guest = scratch / "host", scratch / "guest"
         keygen(exe, host, evidence, "host")
@@ -42,10 +42,7 @@ def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
         copied = guest / "offered"
         options = {
             "AGIP_WP06_BIND": "127.0.0.1",
-            "AGIP_LINGERING_CASTER": caster,
-            "AGIP_LINGERING_RANK": str(rank),
-            "AGIP_LINGERING_CAPTURE": str(evidence),
-            "AGIP_LINGERING_STATUS": status,
+            **configuration,
         }
         children = []
         try:
@@ -62,8 +59,17 @@ def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
         finally:
             for child in children:
                 stop(child)
-    authority, recipient = [passage_facts(path, "C10_LINGERING_PEER ") for path in (host_log, guest_log)]
+    authority, recipient = [passage_facts(path, marker) for path in (host_log, guest_log)]
     sessions = [receipt(path) for path in (host_log, guest_log)]
+    return exits, authority, recipient, sessions
+
+
+def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
+    exits, authority, recipient, sessions = run_status_peers(
+        exe, evidence, rendered, "C10_LINGERING_PEER ",
+        AGIP_LINGERING_CASTER=caster, AGIP_LINGERING_RANK=str(rank),
+        AGIP_LINGERING_CAPTURE=str(evidence), AGIP_LINGERING_STATUS=status,
+    )
     host_session, guest_session = sessions
     pulses = [61, 121, 181, 241] if rank == 2 else [61, 121, 181]
     bleed = status == "bleed"
