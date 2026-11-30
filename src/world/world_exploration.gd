@@ -22,6 +22,19 @@ class SolidContacts:
 	var hits: Dictionary[int, RealmGeometry.Contact] = {}
 	var normals: Dictionary[int, RealmSweep.Point] = {}
 
+class ContainerContents:
+	var placement: StringName
+	var item: StringName
+	var amount: Quantity
+
+class ReleasedContainer:
+	var profile: StringName
+	var revision: int
+	var item: StringName
+	var count: int
+	var center: RealmSweep.Point
+	var taken: bool
+
 class SolidDamage:
 	var solid: StringName
 	var paid: Quantity
@@ -39,6 +52,7 @@ var _shortcut_open := false
 var _routes: WorldRouteGraph
 var _enemy_routes: Dictionary[float, WorldRouteGraph] = {}
 var _route_solids: Dictionary[StringName, float] = {}
+var _released_containers: Dictionary[StringName, ReleasedContainer] = {}
 var _durability: Dictionary[StringName, Quantity] = {}
 
 
@@ -146,7 +160,7 @@ func can_escape_warning(warning: WorldPressureHazard.Warning, actor: StringName,
 ## participate unless included in the realm's navigation blocker mask.
 func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, durability: Quantity = null,
 		vaultable: bool = false, members: Array[RealmSweep.Point] = []) -> bool:
-	if (id.is_empty() or _route_solids.has(id) or not _geometry.circle_slots(id).is_empty()
+	if (id.is_empty() or _route_solids.has(id) or _released_containers.has(id) or not _geometry.circle_slots(id).is_empty()
 			or not is_finite(radius) or radius <= 0.0
 			or (durability != null and durability.sign_value <= 0) or not _ensure_routes()):
 		return false
@@ -189,9 +203,12 @@ func remove_route_solid(id: StringName) -> bool:
 
 ## Apply an authored durability debit. Only a destructive debit changes the
 ## colliders. Secondary reactions can use the same causal receipt.
-func damage_route_solid(id: StringName, damage: Quantity, origin: CombatOrigin, neutral_cause: StringName = &"") -> SolidDamage:
+func damage_route_solid(id: StringName, damage: Quantity, origin: CombatOrigin, neutral_cause: StringName = &"",
+		stock_profile: WorldObjectProfile = null, stock_revision: int = 0) -> SolidDamage:
 	var current: Quantity = _durability.get(id)
-	if (current == null or damage == null or damage.sign_value <= 0
+	if (current == null or damage == null or damage.sign_value <= 0 or stock_revision < 0
+			or (stock_profile == null) != (stock_revision == 0)
+			or (stock_profile != null and (stock_profile.contents.is_empty() or stock_profile.contents_amount <= 0))
 			or (origin == null and neutral_cause.is_empty())
 			or (origin != null and (not neutral_cause.is_empty() or not origin.valid_for(origin.committed_at)))):
 		return null
@@ -201,8 +218,17 @@ func damage_route_solid(id: StringName, damage: Quantity, origin: CombatOrigin, 
 	receipt.neutral_cause = neutral_cause
 	receipt.destroyed = damage.compare(current) >= 0
 	if receipt.destroyed:
-		if not remove_route_solid(id):
+		var center := _geometry.circle_center(id, 0)
+		if center == null or not remove_route_solid(id):
 			return null
+		if stock_profile != null:
+			var stock := ReleasedContainer.new()
+			stock.profile = stock_profile.id
+			stock.item = stock_profile.contents
+			stock.count = stock_profile.contents_amount
+			stock.revision = stock_revision
+			stock.center = center
+			_released_containers[id] = stock
 		receipt.paid = current
 		receipt.remaining = Quantity.from_count(0)
 	else:
@@ -371,8 +397,41 @@ func interact_shortcut(command: PlayerCommand, realm: StringName, actor: StringN
 	return open_shortcut()
 
 
+## Share the spent flag between fields and retire it only after witnessing
+## an eligible collector within unobstructed reach of the broken container.
+func take_container_contents(id: StringName, actor: StringName, shape: int, reach: float,
+		creatures: int, revision: int) -> ContainerContents:
+	var stock: ReleasedContainer = _released_containers.get(id)
+	if (stock == null or stock.taken or stock.revision != revision or not is_finite(reach) or reach <= 0.0
+			or actor.is_empty() or shape < 0 or (_geometry.circle_category(actor, shape) & creatures) == 0):
+		return null
+	var position := _geometry.circle_center(actor, shape)
+	var dx := position.x - stock.center.x
+	var dy := position.y - stock.center.y
+	if dx * dx + dy * dy > reach * reach:
+		return null
+	var proof := _geometry.certify_frozen_path(_layout.realm, position, stock.center, 0.0, BLOCKER, actor)
+	if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
+		return null
+	var result := ContainerContents.new()
+	result.placement = id
+	result.item = stock.item
+	result.amount = Quantity.from_count(stock.count)
+	stock.taken = true
+	return result
+
+
 func checkpoint() -> Dictionary:
 	var result := {"layout": _layout.manifest(), "explored": _explored_cells(), "shortcut_open": _shortcut_open}
+	if not _released_containers.is_empty():
+		var ids := _released_containers.keys()
+		ids.sort()
+		var stocks: Array[Dictionary] = []
+		for id: StringName in ids:
+			var stock := _released_containers[id]
+			stocks.append({"id": id, "profile": stock.profile, "revision": stock.revision,
+				"x": stock.center.x, "y": stock.center.y, "taken": stock.taken, "item": stock.item, "count": stock.count})
+		result["released_containers"] = stocks
 	if not _route_solids.is_empty():
 		var ids := _route_solids.keys()
 		ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
@@ -397,7 +456,8 @@ func checkpoint() -> Dictionary:
 	return result
 
 
-static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExploration:
+static func restore(saved: Dictionary, seats: Array[StringName],
+		catalog: WorldObjectCatalog = null) -> WorldExploration:
 	if not saved.get("layout") is Dictionary or not saved.get("explored") is Array or not saved.get("shortcut_open") is bool:
 		return null
 	var layout := WorldTopology.restore(saved["layout"])
@@ -433,6 +493,34 @@ static func restore(saved: Dictionary, seats: Array[StringName]) -> WorldExplora
 				return null
 		if not reopened.place_route_solid(solid["id"], center, solid["radius"], durability, solid.get("vaultable", false), members):
 			return null
+	var stocks: Variant = saved.get("released_containers", [])
+	if not stocks is Array:
+		return null
+	if not stocks.is_empty() and catalog == null:
+		catalog = load("res://src/world/objects/world_objects.tres") as WorldObjectCatalog
+	if not stocks.is_empty() and (catalog == null or not catalog.is_valid()):
+		return null
+	for row: Variant in stocks:
+		if (not row is Dictionary or row.size() != 8 or not row.get("id") is StringName
+				or row.id.is_empty() or not row.get("profile") is StringName or row.profile.is_empty()
+				or not row.get("revision") is int or row.revision != catalog.revision or not row.get("taken") is bool
+				or not row.get("item") is StringName or not row.get("count") is int
+				or not row.get("x") is float or not row.get("y") is float
+				or reopened._route_solids.has(row.id) or reopened._released_containers.has(row.id)):
+			return null
+		var profile := catalog.lookup(row.profile)
+		if profile == null or profile.contents.is_empty() or profile.contents != row.item or profile.contents_amount != row.count:
+			return null
+		var stock := ReleasedContainer.new()
+		stock.item = profile.contents
+		stock.count = profile.contents_amount
+		stock.center = RealmSweep.Point.new(row.x, row.y)
+		if layout.module_at(stock.center).is_empty():
+			return null
+		stock.profile = row.profile
+		stock.revision = row.revision
+		stock.taken = row.taken
+		reopened._released_containers[row.id] = stock
 	return reopened
 
 

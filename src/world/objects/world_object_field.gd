@@ -14,7 +14,6 @@ class Placement:
 	var known: bool
 	var last_motion_tick: int = -1
 	var broken_at: RealmSweep.Point
-	var contents_taken: bool
 	var debits: Dictionary[String, bool] = {}
 
 class WaveImpulse:
@@ -76,10 +75,7 @@ class Resolution:
 	var creature_effects: Array[EffectContact] = []
 	var creature_impacts: Array[CreatureImpact] = []
 
-class Contents:
-	var placement: StringName
-	var item: StringName
-	var amount: Quantity
+const Contents = WorldExploration.ContainerContents
 
 var _world: WorldExploration
 var _catalog: WorldObjectCatalog
@@ -177,29 +173,7 @@ func attack_candidates(damage_mask: int) -> Array[PlayerTargeting.Candidate]:
 ## A qualified pickup consumes a physical stock once. The host owns the
 ## collector's liveness and any subsequent inventory or durable currency post.
 func take_contents(id: StringName, actor: StringName, shape: int, reach: float) -> Contents:
-	var placement: Placement = _placed.get(id)
-	if (placement == null or not placement.known or placement.broken_at == null or placement.contents_taken
-			or placement.profile.contents.is_empty() or not is_finite(reach) or reach <= 0.0
-			or actor.is_empty() or shape < 0):
-		return null
-	var geometry := _world.geometry()
-	if (geometry.circle_category(actor, shape) & _creature_mask) == 0:
-		return null
-	var position := geometry.circle_center(actor, shape)
-	var proof := geometry.certify_frozen_path(geometry.realm_id, position, placement.broken_at,
-		0.0, WorldExploration.BLOCKER, actor)
-	if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
-		return null
-	var dx := position.x - placement.broken_at.x
-	var dy := position.y - placement.broken_at.y
-	if dx * dx + dy * dy > reach * reach:
-		return null
-	var result := Contents.new()
-	result.placement = id
-	result.item = placement.profile.contents
-	result.amount = Quantity.from_count(placement.profile.contents_amount)
-	placement.contents_taken = true
-	return result
+	return _world.take_container_contents(id, actor, shape, reach, _creature_mask, _catalog.revision)
 
 
 ## The fixed-step owner submits one certified group of weapon and kinetic
@@ -540,7 +514,9 @@ func _post(at: CombatInstant, claims: Array[DamageClaim], result: Resolution) ->
 		if center == null or due == null:
 			result.unsettled.append(claim.target)
 			continue
-		var paid := _world.damage_route_solid(claim.target, claim.amount, claim.origin, claim.neutral_cause)
+		var stocked := not profile.contents.is_empty()
+		var paid := _world.damage_route_solid(claim.target, claim.amount, claim.origin, claim.neutral_cause,
+			profile if stocked else null, _catalog.revision if stocked else 0)
 		if paid == null:
 			result.unsettled.append(claim.target)
 			continue

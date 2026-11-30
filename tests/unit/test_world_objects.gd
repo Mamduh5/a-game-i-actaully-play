@@ -88,6 +88,68 @@ func test_cache_contents_require_discovery_and_cannot_be_claimed_twice_on_revisi
 	assert_null(_world.geometry().circle_center(&"hidden", 0))
 
 
+
+func test_broken_container_stock_survives_reopen_and_spent_stock_stays_spent() -> void:
+	assert_true(_field.place(&"box", &"expanse_archive_storage", _point(48)))
+	var source := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	var damage := _settle(2, [_hit(&"box", 100, source)])
+	assert_not_null(damage)
+	if damage == null or damage.damage.size() != 1:
+		return
+	assert_true(damage.damage[0].destroyed)
+	var saved := _world.checkpoint()
+	var floor := WorldExploration.restore(saved, [&"host"])
+	assert_not_null(floor)
+	if floor == null:
+		return
+	var field := WorldObjectField.create(floor, RULES, CREATURE)
+	var other := WorldObjectField.create(floor, RULES, CREATURE)
+	assert_false(field.place(&"box", &"supply_container", _point(48)))
+	assert_true(floor.geometry().add_circle(&"host", 0, _point(18), 4.0, CREATURE))
+	assert_null(field.take_contents(&"box", &"host", 0, 29.99))
+	assert_true(floor.place_route_solid(&"cover", _point(32), 5.0))
+	assert_null(field.take_contents(&"box", &"host", 0, 30.0))
+	assert_true(floor.remove_route_solid(&"cover"))
+	var drop := field.take_contents(&"box", &"host", 0, 30.0)
+	assert_not_null(drop)
+	if drop == null:
+		return
+	assert_eq(drop.amount.native_at_scale(0), 5)
+	assert_eq(drop.item, &"ordinary_currency")
+	assert_null(other.take_contents(&"box", &"host", 0, 30.0))
+	var spent := WorldExploration.restore(floor.checkpoint(), [&"host"])
+	assert_not_null(spent)
+	if spent != null:
+		assert_true(spent.geometry().add_circle(&"host", 0, _point(48), 4.0, CREATURE))
+		assert_null(WorldObjectField.create(spent, RULES, CREATURE).take_contents(&"box", &"host", 0, 30.0))
+		assert_false(spent.place_route_solid(&"box", _point(80), 5.0))
+	assert_false(saved["released_containers"][0].taken)
+
+
+func test_released_stock_rejects_forged_amount_duplicate_live_placement_and_foreign_catalog() -> void:
+	assert_true(_field.place(&"cache", &"sealed_cache", _point(48)))
+	assert_true(_field.discover(&"cache"))
+	var live := _world.checkpoint()
+	assert_false(live.has("released_containers"))
+	assert_not_null(WorldExploration.restore(live, [&"host"]))
+	var result := _settle(2, [_hit(&"cache", 100, _origin(&"host", CombatOrigin.Provenance.SEAT, 1))])
+	assert_not_null(result)
+	var saved := _world.checkpoint()
+	if not saved.has("released_containers"):
+		fail_test("Missing broken stock in the realm checkpoint")
+		return
+	for change: Dictionary in [{"count": 80}, {"profile": &"loose_crate"}, {"revision": 0},
+			{"item": &"rare_currency"}, {"taken": 1}, {"x": NAN}, {"x": 1.0e20}]:
+		var altered := saved.duplicate(true)
+		altered["released_containers"][0].merge(change, true)
+		assert_null(WorldExploration.restore(altered, [&"host"]), str(change))
+	var twice := saved.duplicate(true)
+	twice["released_containers"].append(twice["released_containers"][0])
+	assert_null(WorldExploration.restore(twice, [&"host"]))
+	live["released_containers"] = saved["released_containers"]
+	assert_null(WorldExploration.restore(live, [&"host"]))
+
+
 func test_a_real_compatible_contact_and_shared_realm_are_required_for_durability() -> void:
 	assert_true(_field.place(&"root", &"wilds_tangled_roots", _point(-52)))
 	assert_true(_world.place_route_solid(&"protected", _point(52), 8.0))
@@ -559,7 +621,7 @@ func test_oblique_pillar_saddle_transfers_and_settles_mirrored_impacts() -> void
 	for direction: int in [1, -1]:
 		before_each()
 		# At the halfway point both circles touch the same foe exactly:
-		# 11² + 29.25² = (22 + 9.25)². One circle is tangent to the path.
+		# 11Â² + 29.25Â² = (22 + 9.25)Â². One circle is tangent to the path.
 		assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-direction * 1.828125, -40.6875)))
 		assert_true(_world.geometry().add_circle(&"foe", 0, _point(11, -10.75), 9.25, CREATURE))
 		var force := RealmSweep.Point.new(direction * velocity_x * force_scale, velocity_y * force_scale)
