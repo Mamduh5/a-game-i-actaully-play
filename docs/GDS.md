@@ -1208,6 +1208,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 **Discovery - Enduring Influence:** maintain an eligible hostile status continuously on a durable enemy for a required time, achievable with starter Bleed.
 
+**WP21 provisional starter Enduring Influence under OWNER-T04.** Ordinary Sword, Bow and Staff main-weapon Bleed can record one personal run fact after 210 elapsed logical ticks of uninterrupted owned Bleed on one living hostile life with at least 150 maximum HP. Observe the active status at the next closed tick and preserve its actual first contact across ordinary refresh. A consumed or expired stack set starts over on reapplication. Tune the duration and durability in `StarterEncounter` after owner playtesting. Authored durable enemies, personal signed settlement and subsequent P16 purchase remain separate. [WP21](IMPLEMENTATION_PLAN.md#wp21)
+
 ### P17. Momentum Charge
 <a id="catalog-p17"></a>
 

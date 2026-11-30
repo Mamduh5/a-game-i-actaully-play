@@ -72,6 +72,10 @@ func remaining_ticks_at(now: CombatInstant) -> int:
 	return _expiry.completed_ticks_since(now) if active_at(now) else 0
 
 
+func active_since(now: CombatInstant) -> CombatInstant:
+	return _start if active_at(now) else null
+
+
 ## Translate the remaining cadence and expiry together by one whole step,
 ## retaining certified fractional phases and the number of eligible ticks.
 func compress_step(tick: int) -> void:

@@ -105,6 +105,15 @@ func stack_count() -> int:
 	return count
 
 
+## Ordinary refresh keeps the original phase. Consumption of the final stack
+## or natural expiry removes that phase before a later application can start.
+func weapon_bleed_since(seat: StringName, now: CombatInstant) -> CombatInstant:
+	var entry: Owner = _owners.get("%d/%s" % [CombatOrigin.Provenance.SEAT, seat])
+	if entry == null or entry.stacks.is_empty() or entry.stacks[0].origin.source_slot != 0:
+		return null
+	return entry.cadence.active_since(now)
+
+
 static func create(target: StringName, life: int) -> CombatBleedLedger:
 	if target.is_empty() or life <= 0:
 		return null
