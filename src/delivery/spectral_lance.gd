@@ -48,7 +48,7 @@ func heading() -> RealmSweep.Point:
 	return PlayerControlState.copy_point(_heading) if _delivery != null else null
 
 
-func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
+func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], peak_damage: Quantity = null) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - PERIOD or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
 	var source := _kernel.actor_snapshot(_owner)
@@ -60,7 +60,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 			return false
 		var aim := CombatDelivery.nearest_known_hostile(_kernel, _geometry, start, REACH, candidates,
 			STEP, _rewards.rank(Sharpsight.ID))
-		if aim != null and not _launch(tick, source, start, aim, _rewards.ranks()[FAMILY]):
+		if aim != null and not _launch(tick, source, start, aim, _rewards.ranks()[FAMILY], peak_damage):
 			return false
 	if _delivery != null and not _fly(tick):
 		return false
@@ -68,7 +68,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 	return true
 
 
-func _launch(tick: int, source: CombatantState, start: RealmSweep.Point, aim: RealmSweep.Point, rank: int) -> bool:
+func _launch(tick: int, source: CombatantState, start: RealmSweep.Point, aim: RealmSweep.Point, rank: int,
+		peak_damage: Quantity) -> bool:
 	var action := CombatAction.new()
 	action.source = source.id
 	action.source_life = source.life
@@ -85,6 +86,7 @@ func _launch(tick: int, source: CombatantState, start: RealmSweep.Point, aim: Re
 	var part := CombatAction.Component.new()
 	part.kind = CombatAction.Damage.MAGICAL
 	part.base = _rewards.prepared_base_damage(12 + 4 * int(rank >= 2) + 4 * int(rank >= 4))
+	BattleTempo.snapshot_peak_damage(part, peak_damage)
 	action.components = [part]
 	_delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
 	if _delivery == null:

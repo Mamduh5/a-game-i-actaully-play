@@ -167,7 +167,8 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 
 
 func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerTargeting.Candidate],
-		bonuses: Array[QuantityFormula.BonusCategory] = [], costs: Dictionary[StringName, Quantity] = {}) -> Attempt:
+		bonuses: Array[QuantityFormula.BonusCategory] = [], costs: Dictionary[StringName, Quantity] = {},
+		peak_damage: Quantity = null) -> Attempt:
 	if not _open_tick(tick) or targeting == null:
 		return Attempt.REJECTED
 	var source := _kernel.actor_snapshot(_actor)
@@ -203,13 +204,14 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		if _crimson_bonus != null and tick <= _boosted_through:
 			blood.values.append(_crimson_bonus)
 		bonuses.append(blood)
-	action.components[0].categories = bonuses
+	action.components[0].categories = bonuses.duplicate()
+	BattleTempo.snapshot_peak_damage(action.components[0], peak_damage)
 	action.activation_costs = costs
 	if _hero == StarterCombatRules.CHRONOMANCER:
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
-	_apply_contact_statuses(action, bonuses)
+	_apply_contact_statuses(action, action.components[0].categories)
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
@@ -257,12 +259,13 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 
 
 func spinning_blade_action(source: CombatantState, tick: int, rank: int,
-		prices: Dictionary[StringName, Quantity]) -> CombatAction:
+		prices: Dictionary[StringName, Quantity], peak_damage: Quantity = null) -> CombatAction:
 	var damage := 10 + (2 if rank >= 2 else 0) + (2 if rank >= 4 else 0)
 	var action := _action(source, tick, SpinningBlade.SLOT, SpinningBlade.ID, damage, 0, CombatAction.Damage.PHYSICAL)
 	action.cooldown = &""
 	action.activation_costs = prices
-	_apply_contact_statuses(action, [])
+	BattleTempo.snapshot_peak_damage(action.components[0], peak_damage)
+	_apply_contact_statuses(action, action.components[0].categories)
 	return action
 
 

@@ -8,6 +8,7 @@ const MAX_STACKS := 4
 const DURATION := 90
 const DECAY_INTERVAL := 30
 const BEAT_BASIS_POINTS := [500, 750, 750, 1000, 1000]
+const PEAK_DAMAGE_BASIS_POINTS := 2000
 const AUTOMATIC_COOLDOWNS := [&"main_weapon", &"P02", &"P04"]
 
 var _life: int
@@ -21,6 +22,22 @@ var _progressive_decay := false
 static func rounding_credit(period: int, prepared_bonus: int) -> int:
 	var rate := RunPreparation.BASIS_POINTS + prepared_bonus
 	return ((period % rate) * prepared_bonus) % rate
+
+
+static func peak_damage(frequency_bonus: int, rank: int) -> Quantity:
+	if rank < 5 or frequency_bonus != MAX_STACKS * BEAT_BASIS_POINTS[-1]:
+		return null
+	return Quantity.from_count(PEAK_DAMAGE_BASIS_POINTS, 4)
+
+
+## Add one offense category to the newly committed component. Ongoing
+## deliveries retain their held components when Tempo changes.
+static func snapshot_peak_damage(component: CombatAction.Component, bonus: Quantity) -> void:
+	if bonus == null:
+		return
+	var category := QuantityFormula.BonusCategory.new()
+	category.values.append(bonus)
+	component.categories.append(category)
 
 
 func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life: int, tick: int, rank: int = 1) -> void:

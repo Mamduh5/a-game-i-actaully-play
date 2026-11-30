@@ -46,6 +46,7 @@ class Seat:
 	var reward_request: RewardRequest
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
+	var peak_damage: Quantity
 	var convergence: ConvergingForce
 	var qualified_area_attack := false
 
@@ -451,6 +452,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 	for id: StringName in _seats:
 		var member := _seats[id]
 		member.tempo_bonus = 0
+		member.peak_damage = null
 		var rank := member.powers.rank(BattleTempo.ID)
 		if rank > 0:
 			var vitals := _kernel.actor_vitals(id)
@@ -461,6 +463,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 						or not member.combat.advance_tempo(bonus)):
 					return false
 				member.tempo_bonus = bonus
+				member.peak_damage = BattleTempo.peak_damage(bonus, rank)
 				member.mines.advance_tempo(tick, bonus)
 		var at := _move_seat(id, tick)
 		if at == null:
@@ -491,14 +494,14 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		if seat.vault != null and not _activity.mark_airborne(id):
 			return false
 		if _party.can_control(id):
-			var weapon := seat.combat.try_weapon(tick, seat.targeting, targets[id])
+			var weapon := seat.combat.try_weapon(tick, seat.targeting, targets[id], [], {}, seat.peak_damage)
 			if weapon == StarterCombat.Attempt.FAULT:
 				return false
 			if weapon == StarterCombat.Attempt.COMMITTED:
 				outcomes.append({"seat": id, "weapon": seat.weapon.id})
-		if (not seat.orbit.advance(tick) or not seat.combat.advance(tick)
-				or not seat.familiar.advance(tick, targets[id], seat.tempo_bonus)
-				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
+		if (not seat.orbit.advance(tick, {}, seat.peak_damage) or not seat.combat.advance(tick)
+				or not seat.familiar.advance(tick, targets[id], seat.tempo_bonus, seat.peak_damage)
+				or not seat.mines.advance(tick, seat.peak_damage) or not seat.lance.advance(tick, targets[id], seat.peak_damage)
 				or not seat.tether.advance(tick, targets[id])):
 			return false
 	return _objects.settle_wave_impulses(now)
