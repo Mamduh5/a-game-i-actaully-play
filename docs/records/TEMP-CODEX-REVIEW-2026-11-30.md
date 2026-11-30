@@ -79,6 +79,156 @@ Four native base/head pairs and four interleaved same-binary pairs on this host 
 
 Approval covers the arithmetic and measured controlled workload on this exact source. Recheck the relevant numeric and timing cases on the resulting integration. NF-04 full-load native qualification and event advancement retain their existing gates.
 
+## C24 released container stock
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `f6849fdb7dff59d016589410c5c7861b59ab590c`.
+
+Finite stock follows the place's owning realm and survives a revisit under [GDS world rules](../GDS.md#gds-world) and QA57. The exact archive cold-imported, passed 462/462 declared GUT cases, and passed the Windows Player audit and boot. Three separate Windows Dev processes per mode released, collected and reopened the spent Silent Garden cache. A wall blocked the live collector. Clearing it allowed one eight-unit collection, and the third process refused ID reuse and a second collection. Headless and rendered receipts agreed. The separate collapse control retained the tick-2 warning and tick-38 contact with the arriving body. The 960 × 540 capture showed the warning, covered body and entrant.
+
+The independent probe reopened the released file in another realm instance. It rejected the absent collector, missing shape, stale live revision and stale checkpoint, accepted the exact collectible and rejected a competing second field. The source snapshot stayed detached from the spent copy. See `c24-stock/native-summary.json` and `c24-stock/adversarial.log`. Run `c24_review.py stock`.
+
+Pre-change realm images remain readable. They contain only the facts saved by their original schema. The approval covers the physical stock component and one-time collection. Personal wallet settlement, full authored object reconstruction and joined ownership remain with their existing consumers.
+
+## C24 fixed-step object contact ordering
+
+**APPROVED** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `482f1316577a148d764c313282de831b6a97f089`.
+
+The [spatial ordering and finite-claim rules](../TDS.md#tds-space) require certified contact order before posting. The candidate groups equal instants, copies the contact's cause and impact observations, and retains a refused group while due earlier work is serviced. Cold import, 464/464 declared GUT cases and Windows Player audit and boot passed. Four fresh native runs reproduced the headless and rendered impact and route cases. The compound tip selected mover shape 2, credited the host, dealt 48 damage, displaced the receiver by 16 units and emitted zero resting impacts. The route witness retained an open rescue approach. The two rendered end frames were inspected.
+
+The independent probe refused a full interval ending in an uncertifiable contact, then settled reverse-supplied valid contacts as 2 followed by 3 after mutating the original later proof and amount. A second already-planned cursor could neither consume the posted first group nor advance through it. See `c24-contacts/native-summary.json` and `c24-contacts/adversarial.log`. Run `c24_review.py contacts`. The host motion owner, resampling after earlier causal changes, and creature HP/control consumers remain separate acceptance scopes.
+
+## WP21 native starter rewards
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `fb8d4842c489066b2ca176ed0fdebd5221216b33`, tested head `37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6`.
+
+QA01–QA04 and [GDS progression](../GDS.md#gds-xp) require a closed earning occurrence and one frozen personal choice. The source awards the shared experience from the original enemy placement at the closed frontier, draws into each initialized seat's existing queue, and feeds that same queue to combat. The exact archive cold-imported, passed 490/490 declared GUT cases and passed Windows Player exclusions and boot.
+
+Seven fresh solo shell runs included headless, fixed-rate rendering and an additional real-time render at a 60 FPS cap. The initial unseeded offer froze at tick 1. Normal viewport input moved with the panel open, dismissed and reopened the same offer and selected at the next tick. The native evidence includes a delivered Sketch Familiar and Spectral Lance from actual offers. All seven cold processes read six common currency and a clear activity marker. The original WP23 solo control still entered a second run and reopened correctly. The rendered reward panel showed the frozen choices over the running encounter.
+
+The independent compensation request while a legal option remained resolved to `STALE_OPTION`. Both frozen offers survived, no shard was granted, and a subsequent legitimate selection spent only offer two. See `wp21-rewards/native-summary.json`, `wp21-rewards/real-time-rendered/receipt.json` and `wp21-rewards/adversarial.log`. Run `progression_review.py starter` followed by the real-time reward arm in `progression_followup_review.py`.
+
+The scope is XP earning, freeze and the solo choice adapter. Several starter-catalog powers still await their delivery checkpoints. Full eligible power delivery, cooperative selection, recovery of a running offer queue and ordinary career balance remain open.
+
+## WP21 Piercing Mastery signed settlement
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `e6afc6a097b587a4d500606c469f17583018e783`, tested head `9d04a813f2b3742224c28936976f7e6b2b69ef87`.
+
+The [durability contract](../TDS.md#tds-save) requires an original authority binding and exactly-once application. This candidate adds a Dev-only fixture and driver over the R12-approved W04 eligibility and signed grant interfaces. The cold exact archive passed 489/489 declared GUT cases, Windows Player exclusions and boot. Native runs repeated refusal, process interruption on both sides of COMMIT, and screened, off-axis and unlearned lanes. Before COMMIT the state remained at the original tick-zero frontier. After COMMIT replay produced a duplicate at generation 4. Original aligned hits at 6 and 9 closed the eligibility at tick 10, and each valid run purchased once for 24 from the controlled 30 and read six with W04 prepared in a cold process. The original four eligibility arms matched headless and rendered, including the aligned two-target frame.
+
+The independent signer control provisioned two disposable runs with different generated signers. Replacing the first fixture's local signer reference with the second refused cold replay and preserved generation 3 with no claim. Restoring the original signer allowed exactly one signed claim and the controlled purchase. See `wp21-piercing/native/receipt.json`, `wp21-piercing/native-summary.json` and `wp21-piercing/different-signer/receipt.json`. Run `progression_review.py piercing` and the opposing signer arm in `progression_followup_review.py`.
+
+The witness starts with a fixture-certified offer and controlled wallet. This disposition covers the local settlement and original-frontier replay. A lawful production route that acquires Lance and reaches two suitable targets, cooperative issuance and full original-host recovery retain their gates.
+
+## WP25 registered realm trials at final gateway
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `4f40b2c6903f96609b8cee3a9038b5e691de08da`, tested head `c1885d15b1f90696a389bfb0b22090e9f24e3cef`.
+
+PR11 and [QA49](../QAS.md#qas-scenarios) require a closed transfer and retained declared activity outcomes. The exact archive passed 489/489 declared GUT cases, Windows Player audit and boot. Headless and rendered native gateway receipts matched. At tick 90,000 the registered active trial stayed in the old scope while the transfer waited, then reset once on commit. The authority component reopened the same outcome. The candidate's GUT tests also covered the old snapshot form and a refused SQLite write.
+
+**WP25-GT1 (High, trial ownership and gateway availability).** The trial registration verifies run and epoch. Two independent fixture parties sharing the restored run and epoch satisfied that check. The exact candidate accepted the other party's trial into its registry, then rejected a valid local final-gateway interaction because the trial belonged to a different party instance. With the same route and interaction and no mismatched registration, the gateway entered and advanced the epoch. The accepted mismatch left the existing authority at epoch 1 with result REFUSED. There is no public way to remove the accepted mismatched trial from that roster. Reject the mismatched owner before it enters the registry, or otherwise ensure that a stale registry reference cannot strand the legitimate transfer.
+
+See `wp25-trials/adversarial.log`, `trial_review.gd` and `wp25-trials/native-summary.json`. The registered trial checkpoint awaits correction and independent retest. WP25 remains in progress.
+
+## WP25 early Observatory gateway across native peers
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `2128aad26ce73e84e02bdcc50c380740de162b3d`.
+
+The exact archive passed 486/486 declared GUT cases, Windows Player exclusions and boot. Two separate native peers completed both the early and ordinary gateway arms in headless and rendered runs. The early guest received the aligned gate at tick 7 and used that reported point. Both receipts closed arrival at tick 8, with the downed host and its wait preserved, epoch 3, movement acknowledgement 2 and 17 currency settled once. Premature entry, duplicate conduit use, the blocked commit and the stale interaction took their intended paths. Both rendered early captures were inspected. The ordinary control retained arrival at tick 90,000.
+
+Independent copied-log controls rejected a premature entry, a 34-unit double payment, lost body wait, stale world epoch and an early receipt submitted to the ordinary mode. See `wp25-early/independent.json`. Run `progression_review.py early` and `early_gateway_review.py`. The setup includes staged approach positions. This disposition covers the authenticated gateway checkpoint. The return-verifier finding, trial ownership correction, full cooperative assembly and boss activation retain separate gates.
+
+## WP21 Relentless Rhythm
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97`.
+
+The [W06 rule](../GDS.md#catalog-w06) requires four distinct personal automatic activations that commit and deal actual hostile damage in the provisional inclusive 90-tick window. The exact archive passed 463/463 declared GUT cases and Windows Player exclusions and boot. All three native pairs matched. Sword plus Familiar qualified on four distinct commitments, while Sword alone and the blocked control earned no fact. The paired rendering showed the Sword sector and independent dart. The adversarial engine probe counted several damage pulses of one committed Tether only once, accepted the fourth activation at exactly +90 ticks, and refused it one eighth of a tick later. See `wp21-rhythm/native-summary.json` and `wp21-rhythm/adversarial.log`. Run `discovery_review.py rhythm`.
+
+At composition, preserve original weapon-slot identity when Echo Strike shares W01. The scoped personal discovery does not settle a signed award or purchase.
+
+## WP21 Converging Force
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `9ed1755ce4291388370fabe08ad43db6c2b318d4`.
+
+The [W08 ability route](../GDS.md#catalog-w08) requires two distinct hostile bodies actually moving toward one Singularity center. Exact cold import, 488/488 declared GUT cases and Windows Player exclusions and boot passed. Six headless/rendered pairs matched. The independent distance check confirmed both bodies moved toward (160, 128), with the rear body moving 20.8 units in the normal case and 10.4 with resistance. The four opposing arms emitted no fact. The native qualified capture showed both bodies alongside the anomaly. The added engine probe rejected overshoot, a changed center and a derived delivery, then accepted the distinct second body at the original center only once. See `wp21-converging/native-summary.json` and `wp21-converging/adversarial.log`. Run `discovery_review.py converging`.
+
+This qualifies the controlled H05 eligibility producer. Environmental Gravity Wells, legal acquisition, signed settlement, independent peers and the C46 gate remain open.
+
+## WP21 Beyond the Boundary
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `b4f4f7ba42e6d4899fe9867ab7514349b145c4e5`.
+
+The [P15 discovery](../GDS.md#catalog-p15) requires one eligible owned area attack to debit three distinct hostile bodies. Exact cold import, all 489 declared GUT cases and Windows Player audit and boot passed. Six native pairs matched. The screened Sword control reduced the hit count and produced no fact. A lawfully placed Staff sigil could still pay the screened body's actual damage within its area. An out-of-area body and an unplaced sigil produced no fact. The screened rendered Staff capture showed the effect spanning the wall while the screened body stayed hidden. Independent interleaved barrier-only hits from two owners remained separate, excluded an Echo slot contribution and gave one fact to each owner after its actual third body. A replacement life did not provide a fourth distinct target. See `wp21-boundary/native-summary.json` and `wp21-boundary/adversarial.log`. Run `discovery_review.py boundary`.
+
+This approval is limited to the controlled eligibility producers. Full legal acquisition, separate authenticated native seats and durable award settlement retain their own evidence requirements.
+
+## C08 Echo Strike Sword delivery
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `feeaf5af9906757ba9820d8a868c8722a8162443`.
+
+The [GDS committed-effect rule](../GDS.md#gds-combat) keeps a scheduled Echo Strike eligible after death under its committed rules. The provisional [Sword copy](../GDS.md#catalog-p10) repeats the release payment and discards a replaced life. The exact archive passed 489/489 declared GUT cases and Windows Player audit and boot. Seven headless/rendered native pairs matched for ordinary and paired Sword, unlearned and late-wall controls, fixed and adaptive aim, and Time Fracture compression.
+
+**C08-ES1 (High, committed attack lost on death).** The reviewer used the exact Sword path, selected rank-one Echo and supplied no release resource cost. A successful attack at tick 1 queued a copy for tick 25. In the living control the target went from 80 to 70 HP. With only a lethal hit to the owner at tick 2 added, the owner remained at zero HP in the original life, and the same reachable target stayed at 80 HP. `StarterCombat._advance_sword_echoes()` discards the scheduled copy when `actor.is_alive()` is false, before any release checks. Preserve same-life committed eligibility and its release-payment contract. Recheck dead-owner delivery, an explicit payment refusal, and replacement-life retirement independently. Keep the original-weapon occurrence checks when composing with Tempo or discovery.
+
+See `combat-echo/independent-gut.log` and the reviewer-owned `echo_review_probe.gd`. Run `combat_review.py echo` for a cold rerun. C08 remains in progress.
+
+## C08 Sharpsight rank four
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `04462cacb0c3993578696e9fb75459f0580c180a`, tested head `1e7a10c199f87d6a8166778b18385becc7d0a13c`.
+
+The [P06 rank-four rule](../GDS.md#catalog-p06) extends the bounded launch-time look-ahead without steering the arrow in flight. Exact cold import, 487/487 declared GUT cases, and Windows Player audit and boot passed. Five native pairs agreed. The long-window arrow launched at 61, hit at 73 and took the target to 52 HP. The shorter-window and reversal controls preserved the expected projectile behavior. The rendered capture showed the committed aim ahead of its target. The independent geometry calculation checked leads of 18 and 39 units for ranks three and four, a 7.5-unit reach-bound lead, the same 39 at 100 times the capped acceleration, and zero acceleration lead without a second sample. See `combat-sharpsight/native-summary.json` and `combat-sharpsight/adversarial.log`. Run `combat_review.py sharpsight`. Ordinary acquisition, rank five and separate native peers remain open.
+
+## C08 Battle Tempo ranks one and two
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `55a0438b7b295e79d4656a424dcb464ab52c7fb1`.
+
+The [P05 rule](../GDS.md#catalog-p05) raises the owner's automatic attack cadence from closed successful contacts. The exact archive passed 491/491 declared GUT cases and the Windows Player audit and boot. Eight fresh native pairs agreed. Rank-two Sword and Familiar issued at 1, 54, 101 and 148. The prepared-frequency control plus Tempo issued at 1, 45, 84, 123 and 162. Clear Familiar darts kept 12 units a step, and Lance kept 15. The covered case issued no damaging attacks or projectile cue. The rendered rank-two capture showed the separate Sword and Familiar attacks.
+
+The independent cooldown oracle added exact step credit with three prepared rates and later expiration of the bonus. For 0, 1,375 and 3,333 prepared basis points it predicted first ready ticks 45, 39 and 34, exactly matching the production cooldown state. See `combat-tempo/adversarial.log` and `combat-tempo/native-summary.json`. Run `combat_review.py tempo`. Preserve the independently classified H06 rate owner and the original-weapon slot gate during composition, and rerun the published Echo/Tempo counterexample on the integrated source. Higher ranks, P01 compatibility, ordinary acquisition and peer play stay open.
+
+## C08 Spinning Blade physical orbit
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb`.
+
+The exact archive passed 489/489 declared GUT cases and Windows Player audit and boot. Nine headless/rendered native pairs matched. Controlled physical motion, cover, paid cycles, shared per-target contact interval and rank-five speed matched the P01 scope. The Twin render shows both blades and the independent Sword sector.
+
+**C08-SB1 (High, recipient snapshot availability).** A synthetic but valid closed view with 18 visible enemies and 31 mandatory cues serialized and decoded at 4,093 bytes under the 4,094-byte encounter payload cap. Adding one optional Blade cue made `RecipientView.pack_encounter()` return an empty payload. The candidate limits optional cues by record count in `EncounterViewCodec.fields()` but does not shed them when the serialized byte cap is reached. Keep the valid scoped snapshot and its essential geometry available when a Blade cue crosses the byte limit. Repeat the optional-cue tolerance and byte-boundary controls as well as the native physical witnesses.
+
+See `combat-orbit/adversarial.log` and `orbit_review.gd`. Run `combat_review.py orbit`. The packet finding holds this checkpoint. The Sword counter, other inheritance and full P01 qualification remain open.
+
+## C09 Total Exposure
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `97790ea21b4475dfbf9f5b751be6e60d4ebeb5af`, tested head `87387e7a38b3e0d986b715264709e4394afa08b5`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. Three native pairs agreed. Rank-five Fracture matched rank four through the first three hits, then dealt the fourth hit against the strongest active Exposure, ending at 355.06491 HP against 356.829616. The rendered rank-five capture identified the Fracture application on the target. The independent two-owner probe staggered fractional expirations and confirmed Exposure remained 1,500 basis points until the last active full stack expired. Mitigation stayed capped at 3,000 while either full stack remained, then dropped to zero. See `combat-exposure/native-summary.json` and `combat-exposure/adversarial.log`. Run `combat_review.py exposure`. Preserve PR10 pre-state in integration with P16. Ordinary acquisition, evolutions and separate native seats remain open.
+
+## C09 Expanding Bloom
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `11880007491745cc279fdba7a7a82b912ef1a9fd`.
+
+Exact cold import, 486/486 declared GUT cases and Windows Player audit and boot passed. Five native pairs verified the fixed-radius, expanding-rank, rank-four, rank-two and covered controls. The expanding cases reached all seven bodies. The rank-four render showed successive distinct rings out to radius 64. The independent branch calculation confirmed rank-four radius advanced from 40 to 64 in four steps, while damage reached its 28-point cap after the third increase and stayed there on deeper steps. See `combat-bloom/native-summary.json` and `combat-bloom/adversarial.log`. Run `combat_review.py bloom`. Keep fresh-root isolation and ordinary acquisition and peer gates.
+
+## C09 Expanding Wrath
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `02b548e070c4418b10ea0b439f4814cf672e9a9e`.
+
+Exact cold import, 487/487 declared GUT cases and Windows Player audit and boot passed. Five native pairs verified the cooldown hit, actual extended reach, rank-four and resting controls. Only ticks 19 and 79 released pulses, and the outer creature was reached only at the 64-unit radius at 79. The rendered frame showed the outer target on the expanded ring. The independent fractional test held the accumulated reach just before the inactivity boundary, decayed one stack at the exact boundary and retained the 72-unit cap. See `combat-wrath/native-summary.json` and `combat-wrath/adversarial.log`. Run `combat_review.py wrath`. Composition with the other C09 changes and ordinary acquisition and peer proof remain open.
+
+## C09 Recovery Surge
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `cf5cafd84569e5be88ab1e420b58aa665ac88426`.
+
+Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot passed. Five native pairs matched. A qualifying crossing reached 25 HP and the subsequent Sword hit restored the hero to 36.50, visible in the rendered capture. The rank-four and above-threshold controls ended at 33.05 and 34.05 respectively. The independent signed-error probe distinguished equal represented HP, refused rearm one eighth of a tick early, then accepted the exact cooldown boundary. It measured the extra recovery fraction as 3/20 before the exact duration end, with expiry at the boundary. See `combat-surge/native-summary.json` and `combat-surge/adversarial.log`. Run `combat_review.py surge`. Legal acquisition, peer proof and higher integration remain open.
+
+## C09 Collision Burst
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `887eac7ddf037b03d598819e55f131dae22c2058`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. Seven native pairs covered creature, solid, tangent, unobstructed, resisted and unearned contact plus the base-rank control. The render showed the solid impact ring and Sword cone. All seven headless Glacial regression receipts on this tree matched the earlier independently approved JSON values. An independent scalar check confirmed the 32-unit speed cap and separate rank-five solid multiplier.
+
+**C09-CB1 (High, recipient snapshot availability).** The candidate adds P11 as an optional cue. On its own exact tree the decoded 4,093-byte control view fit under the 4,094-byte limit. Adding a single optional impact cue made packing return zero bytes. This reproduces the same serializer boundary as C08-SB1 through the new P11 presentation. Preserve essential state and collision cues according to the budget before clearing this checkpoint. See `combat-collision/byte-budget/adversarial.log`, `collision_packet_review.gd` and the matching native receipts.
+
 ## Reviewer evidence manifest
 
 The first seven dispositions have selected logs, receipts, captures and reproduction scripts indexed by reviewer-owned `initial.sha256` under the evidence root (99 files, SHA-256 `3802e1f235eaba114833147368894cc20acda2e4a0c34928408420d5be83dcef`). Native archives used pinned Godot `4.7.stable.official.5b4e0cb0f`, isolated profiles and disabled MCP runtime. Windows Player audits were run before using the disposable fixture entry scene for Windows Dev. Native peer checks used separate local processes on private loopback. The reviewed source SHAs and the individual receipts above identify the acceptance scope.
+
+The first 25 dispositions include 19 scoped approvals and six candidates requiring corrections. Their selected independent receipts and captures are indexed by `through-25.sha256` (330 files, SHA-256 `9db15bf4a9fb22fe2ce9792fc17aea0802f09c06997116db4badf9c04ef56e3c`).
