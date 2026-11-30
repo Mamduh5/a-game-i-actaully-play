@@ -410,6 +410,7 @@ var _bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 var _burns: Dictionary[StringName, Dictionary] = {}
 var _actions: Dictionary[String, Commitment] = {}
 var _sword_echo_payments: Dictionary[String, SwordEchoPayment] = {}
+var _claimed_sword_echo_parents: Dictionary[String, bool] = {}
 var _last_published_group: WaveResult
 var _hp_activations: Dictionary[String, Commitment] = {}
 var _latest_activation: Dictionary[String, int] = {}
@@ -911,13 +912,16 @@ func schedule_sword_echo(action: CombatAction, parent: Hit, realm: StringName) -
 	var source: CombatantState = _actors.get(action.source)
 	if not _is_player_life(source, action.source_life) or source.realm != realm or source.owner != action.origin.owner:
 		return ""
+	# All direct Sword contacts from one activation share this claim.
+	var parent_claim := "%s/%d" % [parent.origin.activation_stream_key(), parent.origin.activation]
 	var key := action.origin.occurrence_key()
-	if _sword_echo_payments.has(key):
+	if _claimed_sword_echo_parents.has(parent_claim) or _sword_echo_payments.has(key):
 		return ""
 	var waiting := SwordEchoPayment.new()
 	waiting.action = action.copy()
 	waiting.realm = realm
 	_sword_echo_payments[key] = waiting
+	_claimed_sword_echo_parents[parent_claim] = true
 	return key
 
 
@@ -2039,6 +2043,7 @@ func _publish_group() -> WaveResult:
 	_closed = group.root.due
 	_group = null
 	_last_published_group = group.receipt
+	_claimed_sword_echo_parents.clear()
 	_terminal = _evaluate_terminal()
 	group.receipt.terminal = _terminal
 	if _terminal != Terminal.ACTIVE:
@@ -2057,6 +2062,7 @@ func _retire_combat_work() -> void:
 	_mine_entries.clear()
 	_actions.clear()
 	_sword_echo_payments.clear()
+	_claimed_sword_echo_parents.clear()
 	_last_published_group = null
 	_hp_activations.clear()
 

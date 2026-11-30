@@ -823,6 +823,47 @@ func test_echo_sword_captures_payment_and_source_then_charges_once_for_multiple_
 	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6)
 
 
+func test_sword_echo_reservation_consumes_the_parent_even_after_release_or_refused_payment() -> void:
+	for cost: int in [2, 6]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"front", 30, 0, 100))
+		assert_true(arena.add(&"edge", 36, 8, 100))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(cost)}), Committed)
+		assert_true(arena.combat.advance(1))
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 2)
+		assert_eq(arena.combat._sword_echoes.size(), 1)
+		if hits.size() != 2 or arena.combat._sword_echoes.size() != 1:
+			return
+		var echo := arena.combat._sword_echoes[0]
+		var alternate := echo.action.copy()
+		alternate.origin.delivery_part += 1
+		assert_eq(arena.kernel.schedule_sword_echo(alternate, hits[0], REALM), "")
+		var released := arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25)
+		assert_eq(released, echo.commitment if cost == 2 else "")
+		for hit: CombatKernel.Hit in hits:
+			assert_eq(arena.kernel.schedule_sword_echo(echo.action, hit, REALM), "")
+		assert_eq(arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25), "")
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6 if cost == 2 else 4)
+
+
+func test_discarded_sword_echo_cannot_reserve_its_parent_again() -> void:
+	var arena := _echo_arena()
+	assert_true(arena.add(&"target", 30, 0, 100))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+	assert_true(arena.combat.advance(1))
+	var hits := arena.settle(1)
+	assert_eq(hits.size(), 1)
+	assert_eq(arena.combat._sword_echoes.size(), 1)
+	if hits.size() != 1 or arena.combat._sword_echoes.size() != 1:
+		return
+	var echo := arena.combat._sword_echoes[0]
+	arena.kernel.discard_sword_echo(echo.commitment)
+	assert_eq(arena.kernel.schedule_sword_echo(echo.action, hits[0], REALM), "")
+	assert_eq(arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25), "")
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8)
+
+
 func test_resonant_fidelity_counts_creatures_once_and_caps_four_parent_hits_at_three() -> void:
 	for count: int in [1, 2, 3, 4]:
 		var arena := _echo_arena(3)
