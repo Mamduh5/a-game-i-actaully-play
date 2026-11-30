@@ -92,6 +92,7 @@ func _draw() -> void:
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
 			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
+			CombatCollisionBurst.ID: _circle(center, cue.reach, Color("#edac65"), false)
 			CombatDeathBloom.ID: _circle(center, cue.reach, Color("#d86da2"), true)
 			CombatFracture.ID:
 				var radius := cue.reach + 3.0

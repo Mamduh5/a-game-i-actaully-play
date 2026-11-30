@@ -177,6 +177,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (not TUNING.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
 			or not _kernel.bind_vital_exchange(id, build.powers, TUNING)
 			or not _kernel.bind_fracture(id, build.powers)
+			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_reprisal(id, build.powers, TUNING, WorldActivity.ACTORS)
 			or not _geometry.add_circle(id, 0, build.start, WorldExploration.STARTER_RADIUS, PLAYER_BODY)
@@ -694,7 +695,8 @@ func view_for(id: StringName) -> View:
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
 		for cue: StarterCombat.Cue in other.combat.cues():
-			if _visible(pose, cue.position) and _visible_direction(pose, cue):
+			var sample := cue.visibility_sample if cue.visibility_sample != null else cue.position
+			if _visible(pose, sample) and _visible_direction(pose, cue):
 				view.cues.append(cue)
 		for at: RealmSweep.Point in other.orbit.positions():
 			if _visible(pose, at):
