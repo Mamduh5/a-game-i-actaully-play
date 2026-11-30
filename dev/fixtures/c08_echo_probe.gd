@@ -2,12 +2,13 @@ extends Node2D
 ## Compare the paid Sword sector and its delayed spectral copy against live geometry.
 
 const SEAT := &"player"
+const SURVIVOR := &"survivor"
 const TARGET := &"first"
 const RUN := &"c08-echo-strike"
 const REALM := WorldTopology.OVERWORLD
 const P10 := StarterCombat.ECHO_STRIKE
 const SEED := 3207
-const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1,
+const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1, "dead": 1,
 	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5}
 
 var _encounter: StarterEncounter
@@ -22,6 +23,8 @@ var _cue_ticks: Array[int] = []
 var _headings: Array = []
 var _floor: WorldExploration
 var _samples: Array[Array] = []
+var _recipient := SEAT
+var _owner_hp_after_strike := -1
 
 
 func _ready() -> void:
@@ -32,7 +35,11 @@ func _ready() -> void:
 	_mode = args[0]
 	_rank = RANKS[_mode]
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
-	_floor = WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
+	var members: Array[StringName] = [SEAT]
+	if _mode == "dead":
+		_recipient = SURVIVOR
+		members.append(SURVIVOR)
+	_floor = WorldExploration.create(WorldTopology.generate(SEED), members)
 	if _floor == null or not _assemble(_floor):
 		_finish(false, "assembly")
 		return
@@ -80,7 +87,17 @@ func _assemble(floor: WorldExploration) -> bool:
 	setup.catalog_revision = catalog.revision
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
-	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	var builds: Dictionary[StringName, StarterEncounter.Build] = {SEAT: build}
+	if _mode == "dead":
+		var survivor := StarterEncounter.Build.new()
+		survivor.preparation = build.preparation
+		survivor.powers = RunRewardQueue.begin(survivor.preparation, RunRandom.new(SEED), SURVIVOR)
+		survivor.start = RealmSweep.Point.new(197, 196)
+		survivor.maximum_hp = Quantity.from_count(100)
+		builds[SURVIVOR] = survivor
+		setup.role = RunSetup.Role.HOST
+		setup.initial_realms[SURVIVOR] = REALM
+	_encounter = StarterEncounter.assemble(setup, SEAT, floor, builds)
 	var enemy := WorldEnemy.Rules.new()
 	enemy.faction = &"duelists"
 	enemy.family = &"fixture/armored"
@@ -92,6 +109,12 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = 18
 	enemy.recovery_ticks = 300
+	if _mode == "dead":
+		enemy.foes = [WorldEnemy.PARTY]
+		enemy.damage = Quantity.from_count(1000)
+		enemy.sight = 65.0
+		enemy.attack_range = 55.0
+		enemy.windup_ticks = 1
 	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128)):
 		return false
 	if _mode in ["pair", "fidelity", "newcomer", "fixed", "adaptive", "hidden"]:
@@ -138,6 +161,8 @@ func _physics_process(_delta: float) -> void:
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "tick")
 		return
+	if tick == 2 and _mode == "dead":
+		_owner_hp_after_strike = _hp(SEAT)
 	for outcome: Dictionary in _encounter.closed_result().outcomes:
 		if outcome.get("damage") and outcome.get("family") == &"W01":
 			_hits.append([tick, String(outcome.target)])
@@ -159,17 +184,19 @@ func _physics_process(_delta: float) -> void:
 		var expected: Array = [] if _mode == "covered" else [[1, "first"]]
 		if _mode in ["pair", "fidelity"]:
 			expected.append([1, "second"])
-		if _mode in ["sword", "pair", "compressed", "two", "four", "fidelity"]:
+		if _mode in ["sword", "pair", "compressed", "two", "four", "fidelity", "dead"]:
 			expected.append([due, "first"])
 		if _mode in ["pair", "fidelity", "newcomer", "adaptive"]:
 			expected.append([due, "second"])
 		var cues: Array = [] if _mode in ["covered", "plain"] else [due]
 		var expected_hp := {"plain": [380,-1], "sword": [370,-1], "pair": [370,370],
 			"moved": [380,-1], "newcomer": [380,390], "late-wall": [380,-1], "covered": [400,-1],
-			"compressed": [370,-1], "two": [369,-1], "fidelity": [367,367], "four": [367,-1],
+			"compressed": [370,-1], "two": [369,-1], "fidelity": [367,367], "four": [367,-1], "dead": [370,-1],
 			"fixed": [380,400], "adaptive": [380,387], "hidden": [380,400]}
 		var expected_axis: Array = [] if cues.is_empty() else [[-1.0,0.0] if _mode == "adaptive" else [1.0,0.0]]
-		_finish(_hits == expected and _cue_ticks == cues and _samples[1].slice(1) == expected_hp[_mode]
+		var survivor_kept_run := (_mode != "dead" or (_owner_hp_after_strike == 0 and _hp(SEAT) == 0
+			and _hp(SURVIVOR) == 100 and _encounter.party_statuses()[SEAT] == &"down"))
+		_finish(survivor_kept_run and _hits == expected and _cue_ticks == cues and _samples[1].slice(1) == expected_hp[_mode]
 			and _headings == expected_axis and (_capture.is_empty() or _captured), "complete")
 
 
@@ -183,16 +210,16 @@ func _move(id: StringName, x: int, y: int) -> bool:
 
 
 func _read_view(tick: int) -> StarterEncounter.View:
-	var state := _encounter.movement_state(SEAT, 1, tick)
+	var state := _encounter.movement_state(_recipient, 1, tick)
 	if tick == 1 and not _replica.install_scope(REALM, state):
 		return null
-	var body := RecipientView.pack_encounter(_encounter.view_for(SEAT), state, REALM, _encounter.party_statuses(), null)
+	var body := RecipientView.pack_encounter(_encounter.view_for(_recipient), state, REALM, _encounter.party_statuses(), null)
 	var kind := ReplicationMessage.Kind.VIEW_STATE
 	var lane := ReplicationMessage.transport_kind(kind)
 	var packet := NativeSessionFrame.pack(lane, 1, tick, ReplicationMessage.pack(kind, body))
 	if _replica.receive_frame(NativeSessionFrame.read(packet, NativeSessionFrame.channel(lane))) != GuestReplica.Acceptance.APPLIED:
 		return null
-	return _replica.encounter_view(SEAT, tick)
+	return _replica.encounter_view(_recipient, tick)
 
 
 func _save() -> void:
@@ -201,6 +228,10 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C08_ECHO ", JSON.stringify({"passed": passed, "stage": stage, "arm": _mode,
-		"hits": _hits, "cue_ticks": _cue_ticks, "headings": _headings, "hp": _samples}))
+	var receipt := {"passed": passed, "stage": stage, "arm": _mode,
+		"hits": _hits, "cue_ticks": _cue_ticks, "headings": _headings, "hp": _samples}
+	if _mode == "dead" and _owner_hp_after_strike >= 0:
+		receipt["owner_hp_at_tick_2"] = _owner_hp_after_strike
+		receipt["survivor_hp"] = _hp(SURVIVOR)
+	print("C08_ECHO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

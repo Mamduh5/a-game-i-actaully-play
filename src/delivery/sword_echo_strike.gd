@@ -2,7 +2,11 @@ class_name SwordEchoStrike
 extends RefCounted
 ## The instant Sword sweep settles all its direct contacts in a single group.
 
+const SLOT := 8
+const DELAY := 24
+
 var action: CombatAction
+var commitment: String
 var center: RealmSweep.Point
 var heading: RealmSweep.Point
 var parent_tick: int
@@ -14,7 +18,7 @@ static func capture(parent: CombatAction, tick: int, from: RealmSweep.Point, aim
 		power_rank: int) -> SwordEchoStrike:
 	var echo := SwordEchoStrike.new()
 	echo.parent_tick = tick
-	echo.due = tick + StarterCombat.ECHO_DELAY
+	echo.due = tick + DELAY
 	echo.rank = power_rank
 	echo.center = PlayerControlState.copy_point(from)
 	echo.heading = PlayerControlState.copy_point(aim)
@@ -24,26 +28,38 @@ static func capture(parent: CombatAction, tick: int, from: RealmSweep.Point, aim
 	echo.action.source_life = parent.source_life
 	echo.action.family = parent.family
 	echo.action.origin = parent.origin.copy()
-	echo.action.origin.source_slot = StarterCombat.ECHO_SLOT
+	echo.action.origin.source_slot = SLOT
 	echo.action.activation_costs = parent.activation_costs.duplicate()
 	for original: CombatAction.Component in parent.components:
 		echo.action.components.append(original.copy())
 	return echo
 
 
-func qualify(group: CombatKernel.WaveResult) -> bool:
+static func is_copy(action: CombatAction) -> bool:
+	return action.family == &"W01" and action.origin.source_slot == SLOT
+
+
+static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:
+	return (hit != null and hit.family == copy.family and hit.source == copy.source and hit.source_life == copy.source_life
+		and hit.parent == 0 and hit.origin.source_slot == 0 and hit.origin.activation == copy.origin.activation
+		and hit.origin.owner == copy.origin.owner and hit.origin.provenance == copy.origin.provenance
+		and hit.origin.committed_at.order_against(copy.origin.committed_at) == RealmCircleTime.Order.SAME
+		and hit.dealt_hostile_damage())
+
+
+func qualify(group: CombatKernel.WaveResult) -> CombatKernel.Hit:
+	var parent: CombatKernel.Hit
 	var struck: Dictionary[StringName, bool] = {}
 	for hit: CombatKernel.Hit in group.hits:
-		if (hit.family == action.family and hit.source == action.source and hit.source_life == action.source_life
-				and hit.parent == 0 and hit.origin.source_slot == 0 and hit.origin.activation == parent_tick
-				and hit.origin.owner == action.origin.owner and hit.dealt_hostile_damage()):
+		if is_parent_hit(hit, action):
+			parent = hit
 			struck[hit.target] = true
-	if struck.is_empty():
-		return false
+	if parent == null:
+		return null
 	var percent := 50 if rank == 1 else (55 if rank < 4 else 60)
 	if rank >= 3:
 		percent += 5 * mini(struck.size(), 3)
 	var fraction := Quantity.from_count(percent, 2)
 	for component: CombatAction.Component in action.components:
 		component.base = component.base.multiply(fraction)
-	return true
+	return parent
