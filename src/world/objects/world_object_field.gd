@@ -405,15 +405,21 @@ func settle_wave_impulses(through: CombatInstant) -> bool:
 	return true
 
 
+## The step owner can inspect the proposed contacts before resolving earlier work.
+## Resample from the current geometry and momentum after a causal change.
+func preview_movable(id: StringName, tick: int) -> WorldExploration.SolidMotion:
+	var placement := _movable_for_step(id, tick)
+	if placement == null:
+		return null
+	return _world.preview_route_solid_push(id, placement.momentum, SECONDS_PER_TICK, _creature_mask)
+
+
 ## Advance one fixed interval from settled actor poses. The step owner
 ## groups these collisions by their certified instants before posting damage.
 func advance_movable(id: StringName, tick: int,
 		actors: Dictionary[StringName, WorldMomentum] = {}) -> Movement:
-	var placement := _live(id)
-	var start := CombatInstant.at_tick(tick)
-	var finish := CombatInstant.at_tick(tick + 1)
-	if (placement == null or placement.momentum == null or tick <= placement.last_motion_tick
-			or not _can_advance(start) or not _can_advance(finish)):
+	var placement := _movable_for_step(id, tick)
+	if placement == null:
 		return null
 	var bodies: Dictionary[StringName, WorldMomentum] = actors.duplicate()
 	for other: StringName in _placed:
@@ -436,6 +442,14 @@ func advance_movable(id: StringName, tick: int,
 		collision.transferred = entry.transferred
 		result.collisions.append(collision)
 	return result
+
+
+func _movable_for_step(id: StringName, tick: int) -> Placement:
+	var placement := _live(id)
+	if (placement == null or placement.momentum == null or tick <= placement.last_motion_tick
+			or not _can_advance(CombatInstant.at_tick(tick)) or not _can_advance(CombatInstant.at_tick(tick + 1))):
+		return null
+	return placement
 
 
 func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,

@@ -13,6 +13,11 @@ class SolidMotion:
 	var route_limited: bool
 	var impacts: Array[SolidImpact] = []
 
+class SolidMotionDraft:
+	var result: SolidMotion
+	var geometry: RealmGeometry
+	var footprint: RealmBounds
+
 class SolidImpact:
 	var contact: RealmGeometry.Contact
 	var impact: WorldMomentum.Impact
@@ -241,6 +246,32 @@ func damage_route_solid(id: StringName, damage: Quantity, origin: CombatOrigin, 
 
 
 func move_route_solid(id: StringName, requested: RealmSweep.Point, physical_blockers: int = 0) -> SolidMotion:
+	var planned := _draft_solid_motion(id, requested, physical_blockers)
+	if (planned == null or (planned.geometry.revision != _geometry.revision
+			and not _routes.settle(_geometry, planned.geometry, planned.footprint))):
+		return null
+	planned.result.motion.revision = _geometry.revision
+	return planned.result
+
+
+## Sample the allowed prefix and first geometric contacts at the current
+## revision. Only the later push can publish motion or transfer momentum.
+func preview_route_solid_push(id: StringName, momentum: WorldMomentum, seconds: float,
+		physical_blockers: int = 0) -> SolidMotion:
+	if momentum == null or not is_finite(seconds) or seconds <= 0.0:
+		return null
+	var center := _geometry.circle_center(id, 0)
+	var velocity := momentum.velocity()
+	if center == null or velocity == null:
+		return null
+	var planned := _draft_solid_motion(id, _push_destination(center, velocity, seconds), physical_blockers)
+	if planned == null:
+		return null
+	planned.result.motion.revision = _geometry.revision
+	return planned.result
+
+
+func _draft_solid_motion(id: StringName, requested: RealmSweep.Point, physical_blockers: int) -> SolidMotionDraft:
 	if not _route_solids.has(id) or requested == null or physical_blockers < 0 or not _ensure_routes():
 		return null
 	var starts := _solid_centers(_geometry, id)
@@ -265,12 +296,16 @@ func move_route_solid(id: StringName, requested: RealmSweep.Point, physical_bloc
 		result.route_limited = true
 		displaced.finish = allowed[0]
 		displaced.stopped_by.clear()
+	var planned := SolidMotionDraft.new()
+	planned.result = result
+	planned.geometry = draft
 	if draft.revision != _geometry.revision:
-		var footprint := WorldRouteGraph.footprint_bounds(starts, allowed, radius)
-		if not _routes.settle(_geometry, draft, footprint):
-			return null
-	displaced.revision = _geometry.revision
-	return result
+		planned.footprint = WorldRouteGraph.footprint_bounds(starts, allowed, radius)
+	return planned
+
+
+static func _push_destination(center: RealmSweep.Point, velocity: RealmSweep.Point, seconds: float) -> RealmSweep.Point:
+	return RealmSweep.Point.new(center.x + velocity.x * seconds, center.y + velocity.y * seconds)
 
 
 ## Advance authored momentum through the normal clearance and physical
@@ -296,15 +331,13 @@ func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 			return null
 		near.contacts.append_array(probe.contacts)
 		near.unresolved.append_array(probe.unresolved)
-	var dx := velocity.x * seconds
-	var dy := velocity.y * seconds
-	var requested := RealmSweep.Point.new(centers[0].x + dx, centers[0].y + dy)
+	var requested := _push_destination(centers[0], velocity, seconds)
 	var settled := move_route_solid(id, requested, physical_blockers)
 	if settled == null:
 		return null
 	# Use the same representable translation as the certified anchor sweep.
-	dx = requested.x - centers[0].x
-	dy = requested.y - centers[0].y
+	var dx := requested.x - centers[0].x
+	var dy := requested.y - centers[0].y
 	momentum.refresh_contacts(near)
 	var contacts: Dictionary[StringName, SolidContacts] = {}
 	for hit: RealmGeometry.Contact in settled.motion.stopped_by:

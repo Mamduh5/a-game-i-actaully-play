@@ -224,12 +224,25 @@ func test_moved_obstruction_clamps_before_the_last_exit_with_no_physical_hit() -
 	assert_true(world.remove_route_solid(&"small"))
 	assert_true(world.place_route_solid(&"moved", start, 33.0))
 	var before := world.geometry().revision
+	var momentum := WorldMomentum.create(1.0, 0.0)
+	assert_true(momentum.apply_impulse(RealmSweep.Point.new(seam.x - start.x, seam.y - start.y), null, &"drift"))
+	var preview := world.preview_route_solid_push(&"moved", momentum, 1.0)
+	assert_not_null(preview)
+	if preview == null:
+		return
+	assert_true(preview.route_limited)
+	assert_true(preview.motion.stopped_by.is_empty())
+	assert_eq(preview.motion.revision, before)
+	assert_eq(world.geometry().revision, before)
+	assert_false(world.physical_route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
 	var movement := world.move_route_solid(&"moved", seam)
 	assert_not_null(movement)
 	if movement == null:
 		return
 	assert_true(movement.route_limited)
 	assert_true(movement.motion.stopped_by.is_empty())
+	assert_eq(movement.motion.finish.x, preview.motion.finish.x)
+	assert_eq(movement.motion.finish.y, preview.motion.finish.y)
 	assert_gt(world.geometry().revision, before)
 	assert_eq(world.geometry().revision, movement.motion.revision)
 	var center := world.geometry().circle_center(&"moved", 0)

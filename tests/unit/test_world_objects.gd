@@ -655,6 +655,55 @@ func test_two_pillar_members_receive_one_kinetic_debit_from_a_single_mover() -> 
 			assert_eq(debits[0].origin.owner, &"host")
 
 
+func test_movable_preview_resamples_without_spending_the_step() -> void:
+	var geometry := _world.geometry()
+	var start := _point(-10, 49)
+	assert_true(_field.place(&"pillar", &"fallen_pillar", start))
+	assert_true(geometry.add_circle(&"foe", 0, _point(12, 78), 3.0, CREATURE))
+	var source := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	assert_true(_field.apply_impulse(&"pillar", RealmSweep.Point.new(0, 12000), CombatInstant.at_tick(1), source))
+	var revision := geometry.revision
+	var checkpoint := _world.checkpoint()
+	var old := _field.preview_movable(&"pillar", 2)
+	assert_not_null(old)
+	if old == null or old.motion.stopped_by.size() != 1:
+		fail_test("Expected the first compound tip contact in the preview")
+		return
+	assert_eq(old.motion.revision, revision)
+	assert_eq(old.motion.stopped_by[0].mover_shape, 2)
+	assert_true(old.impacts.is_empty())
+	assert_eq(geometry.revision, revision)
+	assert_eq(_world.checkpoint(), checkpoint)
+	assert_true(geometry.commit_circle_pose(&"foe", 0, _point(12, 77)))
+	var changed_revision := geometry.revision
+	var fresh := _field.preview_movable(&"pillar", 2)
+	assert_not_null(fresh)
+	if fresh == null or fresh.motion.stopped_by.size() != 1:
+		fail_test("Expected the moved receiver to remain inside the tip sweep")
+		return
+	assert_eq(fresh.motion.revision, changed_revision)
+	assert_lt(fresh.motion.finish.y, old.motion.finish.y)
+	var fresh_contact := fresh.motion.stopped_by[0]
+	assert_eq(fresh_contact.proof.order_against(old.motion.stopped_by[0].proof), RealmCircleTime.Order.BEFORE)
+	old.motion.finish.y = -1000.0
+	old.motion.stopped_by[0].entity = &"altered"
+	assert_eq(geometry.revision, changed_revision)
+	assert_eq(geometry.circle_center(&"pillar", 0).y, start.y)
+	var receiver := WorldMomentum.create(2.0, 0.0)
+	var moved := _field.advance_movable(&"pillar", 2, {&"foe": receiver})
+	assert_not_null(moved)
+	if moved == null or moved.collisions.size() != 1:
+		fail_test("Expected the resampled impact when advancing that same tick")
+		return
+	assert_eq(moved.route.motion.finish.y, fresh.motion.finish.y)
+	assert_eq(moved.collisions[0].contact.entity, &"foe")
+	assert_eq(moved.collisions[0].contact.proof.order_against(fresh_contact.proof), RealmCircleTime.Order.SAME)
+	assert_true(moved.collisions[0].transferred)
+	assert_gt(receiver.velocity().y, 0.0)
+	assert_null(_field.preview_movable(&"pillar", 2))
+	assert_null(_field.advance_movable(&"pillar", 2, {&"foe": receiver}))
+
+
 func test_fallen_pillar_tip_cannot_cross_a_reserved_rescue_approach() -> void:
 	assert_true(_world.reserve_route_approach(&"corpse", _point(0, 58)))
 	assert_false(_field.place(&"blocked", &"fallen_pillar", _point(-40, 58)))

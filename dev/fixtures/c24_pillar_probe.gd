@@ -69,11 +69,22 @@ func _impact() -> bool:
 	cause.committed_at = CombatInstant.at_tick(1)
 	if not _field.apply_impulse(PILLAR, RealmSweep.Point.new(0, 30000), cause.committed_at, cause):
 		return false
+	var revision := _world.geometry().revision
+	var checkpoint := _world.checkpoint()
+	var preview := _field.preview_movable(PILLAR, 2)
+	if (preview == null or preview.motion.stopped_by.size() != 1 or not preview.impacts.is_empty()
+			or preview.motion.revision != revision or _world.geometry().revision != revision
+			or _world.checkpoint() != checkpoint):
+		return false
 	var body := WorldMomentum.create(2.0, 0.0)
 	var moved := _field.advance_movable(PILLAR, 2, {FOE: body})
 	if moved == null or moved.collisions.size() != 1:
 		return false
 	var hit := moved.collisions[0]
+	if (preview.motion.stopped_by[0].proof.order_against(hit.contact.proof) != RealmCircleTime.Order.SAME
+			or preview.motion.stopped_by[0].mover_shape != hit.contact.mover_shape
+			or preview.motion.finish.y != moved.route.motion.finish.y):
+		return false
 	var at := CombatInstant.at_contact(2, hit.contact.proof)
 	var step := _field.plan_contact_step(2, [], moved.collisions)
 	if step == null or step.next_due() == null or step.next_due().order_against(at) != RealmCircleTime.Order.SAME:
