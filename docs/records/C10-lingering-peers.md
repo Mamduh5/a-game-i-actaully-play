@@ -28,6 +28,8 @@ Repeat from the exact archive with pinned import and GUT, isolated profiles and 
 
 C10 remains **IN PROGRESS**. This uses controlled rune ownership and power offers on private loopback. Peer Bleed coverage, legal acquisition, later ranks and the other P16 effect families retain their own qualification.
 
+The [separate Bleed witness](C10-lingering-bleed-peers.md#independent-review-handoff) now has an exact source and writer evidence pending independent review. It reproduced the Burn and Chill matrix on the current `dev` source.
+
 Evidence is under `.qa-evidence/C10/lingering-peers-3956986/`. The 105-file `evidence.sha256` manifest hashes to `5ac7b1a196fb98384ccd994b70ad05980c9e529f28c862b4b2c4b4168abc2f71`.
 
 | File | SHA-256 |

@@ -470,7 +470,7 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 | WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. Require the exact role labels when repeating the native evidence. [Disposition](records/WP18-host-rescue.md#independent-disposition-2026-11-30) |
 | C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C10-lingering-peers.md#independent-disposition-2026-11-30) |
 
-The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats stays eligible. The [C10 native Bleed witness](records/C10-lingering-bleed-peers.md#writer-claim) is in progress on `dev`.
+The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats stays eligible. The [C10 native Bleed witness](records/C10-lingering-bleed-peers.md#independent-review-handoff) on `dev` awaits independent review in R17.
 
 ### R17 correction and integration review
 
@@ -484,6 +484,7 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-LF1 retest](records/C05-living-formation.md#c05-lf1-correction-writer-claim) |
 | Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
 | C08 Sword echo after owner death | `aa302934d27ed2fec00883468704898e43ae42e6` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C08-ES1 retest and approved-dev rehearsal](records/C08-echo-strike.md#c08-es1-correction-writer-claim) |
+| C10 Lingering Essence native Bleed witness | `e4f29b926b95f241e0449064352fa993b2005c9f` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Both native caster roles, ranks zero through two](records/C10-lingering-bleed-peers.md#independent-review-handoff) |
 
 The shared packing correction has its own review gate. Packaging and regression for the three [feature corrections](records/recipient-optional-cue-budget.md#feature-candidate-writer-claim) are in progress. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 
