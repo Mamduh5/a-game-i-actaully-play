@@ -38,3 +38,9 @@ Run `python -B -m unittest discover -s tools/qualification -p test_wp18_return_t
 Evidence under `.qa-evidence/WP18/return-trace-84f681a/` includes `unit.log`, eight replay outputs, the input hashes in `replays.json` and the old/new comparisons in `negative.json`. The 11-file `evidence.sha256` digest is `00fdf8c67eb3ed4beaa75d335cc9e8c3f20cd1a3f75063681e55385cd4740b7b`.
 
 The revised checker also passed the eight previously captured R9 independent native pairs under `.qa-evidence/r9-review/wp18-realms/` and `wp18-beyond/`. The offline replay list `.qa-evidence/WP18/return-trace-84f681a/r9-replay/checks.json` has SHA-256 `0e8f6d7ea1af4cbed7390a7a738d65d75fd2dfbedd5f5970a27414670c75e336`. WP18-TR1 and WP18-TR2 require correction and independent retest of the changed checker. [Disposition](#independent-disposition-2026-11-30)
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` → `76cef4957723a0a5b4977537171fe4fc68e614bc`. Living guest corroboration and complete PNG decoding verified on the saved native runs. [Independent evidence and scope](R17-R18-independent-review.md#return)

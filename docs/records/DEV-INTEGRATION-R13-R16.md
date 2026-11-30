@@ -65,3 +65,9 @@ Three approved checkpoints were already present in Git. The other 23 used the ex
 **REVIEW REQUIRED.** Codex wrote the narrow correction at `3315394b099b386de28c0452bf0f24a5aae1e86e..f51dad86a2400e4abb91a8ceec976a70c2e3ba58`. The uncorrected combined suite returned 524 passes and one failure. The existing compound contact test expected `alpha` then `zeta` at the same certified time, and observed the reverse through the implicit `StringName` sort. The correction compares stable ID text explicitly. The same test and all 525 integrated cases passed, including the opposing standing-shape case. The rendered creature-contact peer witness and dense trace also passed. This correction is in the internal `dev` build awaiting independent review by a non-writing reviewer under the current assignment.
 
 Reproduce the original exact archive GUT at `3315394` and the corrected archive at `f51dad8`. Challenge an equal-time group supplied in reversed shape/entity order and a stronger tied impact. Preserve C24's separate receipt order and Glacial Impact's strongest-normal selection. The pre-correction JUnit and log are retained under `.qa-evidence/R13-R16-integration/3315394/`. Existing independently reviewed Glacial and C24 checkpoints retain their individual scopes.
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `3315394b099b386de28c0452bf0f24a5aae1e86e` → `f51dad86a2400e4abb91a8ceec976a70c2e3ba58`. Stable ID order and strongest-normal selection reproduced on the integrated source. [Independent evidence and scope](R17-R18-independent-review.md#ties)

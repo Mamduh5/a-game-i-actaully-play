@@ -29,3 +29,9 @@ The 9-file manifest under `.qa-evidence/R17-cue-budget/candidate-32b7b9b/` hashe
 | [C09-CB1](C09-collision-burst.md#c09-cb1-correction) | `4ca92e3b194230107a5c62c3cb364bd08d91583d` | 491/491 | 7 |
 
 The original verdicts and the full feature qualifications remain in their individual records. If these ranges are accepted, integrate a single packing correction with the combined optional cue list, then rerun the three near-cap controls and feature receipts on the combined tree.
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `22de94e05005fd3f9765dc2dee4a2875605fde5f` → `32b7b9bef8f10bb1e6e9686cc63129b260717402`. The packing fallback preserves required data and the longest fitting optional prefix. [Independent evidence and scope](R17-R18-independent-review.md#cues)

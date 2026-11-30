@@ -37,3 +37,9 @@ The 283-file Windows Player passed the pack audit and booted. Export Windows Dev
 The 57-file manifest in `.qa-evidence/C05/formation-2965728-r14/evidence.sha256` has SHA-256 `23d3de81427c8d42265448d074a9fb6a7a61e7e693680e8fca221c3c97f759b0`. The rendered formation capture has SHA-256 `feeadb40be4f8b06d9924e15de91734ee8e0f0f3a3ae2478c570cb0bf0accf69`. The fixture uses prepared H09 and one native process with a serialized recipient view. Structural Resonance, hostile damage producers, Foundry discovery, multi-owner peer evidence and ordinary acquisition remain open. During later integration preserve the pending H06/H08 roster entries and replay each candidate's native controls.
 
 The [combined hero rehearsal](R14-combat-composition.md#summoner-alchemist-and-architect-in-one-roster) separately exercises two Architect owners and independently damaged members on one active floor. Across-floor replacement and final-arena placement remain part of full C05 qualification.
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `2965728439c22119dacc4ca2d1d0009262d3e6b6` → `aa067c84dcaaf720b00734a485caed40858ab66c`. C05-LF2. Restore accepts a surviving member above the authored 40 durability. [Independent evidence and scope](R17-R18-independent-review.md#formation)

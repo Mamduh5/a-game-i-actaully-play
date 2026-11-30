@@ -360,7 +360,7 @@ Independent R12 review at clean archives `dev` `f31f4f0` (**468/468 GUT / 20,409
 
 ### Temporary independent reviewer
 
-The owner assigned a separate Codex reviewer on 2026-11-30 while Gemini/Antigravity is unavailable. The [reconciled R13–R16 dispositions](records/R13-R16-independent-review.md) preserve the temporary reviewer's exact verdicts, findings and evidence in the corresponding package records. Previous independent reviews retain their original attribution. Package acceptance and technical qualification gates continue to apply. The regular reviewer assignment resumes when Gemini/Antigravity is available.
+The owner assigned a separate Codex reviewer on 2026-11-30 while Gemini/Antigravity is unavailable. The [reconciled R13–R16 dispositions](records/R13-R16-independent-review.md) preserve the temporary reviewer's exact verdicts, findings and evidence in the corresponding package records. Previous independent reviews retain their original attribution. Package acceptance and technical qualification gates continue to apply. The regular reviewer assignment resumes when Gemini/Antigravity is available. [R17–R18 independent review](records/R17-R18-independent-review.md)
 
 ### Current development handoff
 
@@ -476,18 +476,18 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
-| Tied creature contact order on the combined tree | `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Integrated counterexample and retest](records/DEV-INTEGRATION-R13-R16.md#tied-creature-contact-ordering) |
-| WP18 living return trace and PNG decode | `76cef4957723a0a5b4977537171fe4fc68e614bc` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP18-TR1 and TR2 retest](records/WP18-return-trace.md#wp18-tr1-and-wp18-tr2-correction) |
-| WP25 gateway trial party binding | `0912981c74ec8bbf22bd10c4a573ed5d49836efb` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP25-GT1 retest](records/WP25-gateway-trials.md#wp25-gt1-correction-writer-claim) |
+| Tied creature contact order on the combined tree | `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` | **APPROVED.** Temporary Codex reviewer. [Disposition](records/DEV-INTEGRATION-R13-R16.md#temporary-codex-r17-disposition) |
+| WP18 living return trace and PNG decode | `76cef4957723a0a5b4977537171fe4fc68e614bc` | **APPROVED.** Temporary Codex reviewer. [Disposition](records/WP18-return-trace.md#temporary-codex-r17-disposition) |
+| WP25 gateway trial party binding | `0912981c74ec8bbf22bd10c4a573ed5d49836efb` | **CHANGES REQUIRED.** Temporary Codex reviewer. [Disposition](records/WP25-gateway-trials.md#temporary-codex-r17-disposition) |
 | C07 Cinder peer observation and drain deadlines | `f27faf2cd7668a4cf4218e1268ee9ef04a9b7234` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C07-CT1 retest](records/C07-cinder-peers.md#c07-ct1-correction-writer-claim) |
-| WP23 guest gate after a poll that crosses the deadline | `8cee83795e88ca59f3d0b4f0cf26206c87b5de74` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP23-GS1 retest](records/WP23-guest-socket.md#wp23-gs1-correction-writer-claim) |
-| C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-LF1 retest](records/C05-living-formation.md#c05-lf1-correction-writer-claim) |
-| Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
-| C08 Sword echo after owner death | `aa302934d27ed2fec00883468704898e43ae42e6` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C08-ES1 retest and approved-dev rehearsal](records/C08-echo-strike.md#c08-es1-correction-writer-claim) |
+| WP23 guest gate after a poll that crosses the deadline | `8cee83795e88ca59f3d0b4f0cf26206c87b5de74` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/WP23-guest-socket.md#temporary-codex-r17-disposition) |
+| C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **CHANGES REQUIRED.** Temporary Codex reviewer. [Disposition](records/C05-living-formation.md#temporary-codex-r17-disposition) |
+| Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **APPROVED.** Temporary Codex reviewer. [Disposition](records/recipient-optional-cue-budget.md#temporary-codex-r17-disposition) |
+| C08 Sword echo after owner death | `aa302934d27ed2fec00883468704898e43ae42e6` | **CHANGES REQUIRED.** Temporary Codex reviewer. [Disposition](records/C08-echo-strike.md#temporary-codex-r17-disposition) |
 | C10 Lingering Essence native Bleed witness | `e4f29b926b95f241e0449064352fa993b2005c9f` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Both native caster roles, ranks zero through two](records/C10-lingering-bleed-peers.md#independent-review-handoff) |
-| C05 Catalytic Reaction snapshot budget | `5289febd759478d47895edd662280e5a4bf201de` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-CR1 exact archive and retests](records/C05-catalytic-reaction.md#c05-cr1-correction) |
-| C08 Spinning Blade snapshot budget | `bc82c14c827491841f93916b2bc414513f5d9000` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C08-SB1 exact archive and retests](records/C08-spinning-blade.md#c08-sb1-correction) |
-| C09 Collision Burst snapshot budget | `4ca92e3b194230107a5c62c3cb364bd08d91583d` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C09-CB1 exact archive and retests](records/C09-collision-burst.md#c09-cb1-correction) |
+| C05 Catalytic Reaction snapshot budget | `5289febd759478d47895edd662280e5a4bf201de` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C05-catalytic-reaction.md#temporary-codex-r17-disposition) |
+| C08 Spinning Blade snapshot budget | `bc82c14c827491841f93916b2bc414513f5d9000` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C08-spinning-blade.md#temporary-codex-r17-disposition) |
+| C09 Collision Burst snapshot budget | `4ca92e3b194230107a5c62c3cb364bd08d91583d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C09-collision-burst.md#temporary-codex-r17-disposition) |
 
 The shared packing correction and the three exact [feature candidates](records/recipient-optional-cue-budget.md#feature-candidate-review-handoff) await independent review. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 

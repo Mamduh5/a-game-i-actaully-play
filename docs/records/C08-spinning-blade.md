@@ -40,3 +40,9 @@ The 78-file manifest at `.qa-evidence/C08/orbit-9c7a1ff-r14/evidence.sha256` has
 Pinned import, 491/491 GUT with 21,808 assertions, the 283-file Player exclusions and boot passed. `orbit_review.gd` kept the near-cap 4,093-byte snapshot available. All nine headless/rendered native receipt pairs matched the earlier evidence. The viewed Twin capture still contained both blades and the ordinary Sword sector. Repeat the packet probe and all geometry and payment controls above, including a paid revolution with lost control and a same-target contact interval across blades.
 
 The 54-file manifest at `.qa-evidence/C08/cue-budget-bc82c14/evidence.sha256` hashes to `8917560fab2a27a89e583e8b98a72693545b87710bf8433d60f4ba3c7f9fc464`. The remaining P01 and C08 conditions still apply. [Shared correction](recipient-optional-cue-budget.md#shared-correction-review-handoff)
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` → `bc82c14c827491841f93916b2bc414513f5d9000`. C08-SB1 closed on the exact P01 correction with the shared encoder. [Independent evidence and scope](R17-R18-independent-review.md#orbit)

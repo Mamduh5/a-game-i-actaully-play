@@ -53,3 +53,9 @@ The original guest exchanged both application lanes before the verifier terminat
 The host emitted three previously scoped Godot mutex diagnostics during drain in the abrupt-reclaim arm. The three completed guest processes in that arm recorded zero diagnostics. Apply the existing [WP06 teardown disposition](WP06.md#independent-review). Disposable files in a temporary profile carry the credential between fixture processes. Production credential storage, full game-state synchronization after loss and multi-host qualification remain open.
 
 The 31-file log manifest at `.qa-evidence/WP23/guest-reclaim-2f4a943-r14/evidence.sha256` has SHA-256 `97c4c62c207a637660b25be9879f1fe246d20cfe01430d2413bb584e692eb3a8`. The separate native summary at `.qa-evidence/WP23/guest-reclaim-2f4a943-r14/private-loopback/summary.json` has SHA-256 `08c7df839a1dd07cba2d452e65850a0e9dac6180b82fe5a906dc8f8ac9e5fc97`. Antigravity/Gemini retains the original R14 guest socket assignment.
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `548eed76468c0b351ed44010b739be275589533c` → `8cee83795e88ca59f3d0b4f0cf26206c87b5de74`. The poll cutover drops late READY and data while timely admissions still exchange and settle. [Independent evidence and scope](R17-R18-independent-review.md#guest)

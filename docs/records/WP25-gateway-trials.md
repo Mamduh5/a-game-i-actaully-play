@@ -54,3 +54,9 @@ Evidence is under `.qa-evidence/WP25/gateway-trials-c1885d1/`. The 26-file `evid
 Codex merged the exact starter reward and trial candidates in isolation at `43f367d01def4e11fca899e64113b42083151d82`. Cold import, **490/490 GUT** and the **281-file** Player exclusion audit and boot passed. A headless Windows Dev run earned, selected and landed Spectral Lance, then cold-reopened at six common currency. The two native gateway peers again matched the approved normal-gateway receipt and the host reconstructed the trial reset at tick 90,000. This is writer compatibility evidence. Both original independent assignments remain pending.
 
 Use the same import, export and native steps from each record on that combined archive. The 15-file manifest under `.qa-evidence/R15-reward-gateway/rehearsal-43f367d/` hashes to `f68de1a1a413bc0f529376251eafdbe0b41deaed2fce0e9d7fd8e44d94582414`. `gut.xml` hashes to `06683e2f964291dec3d22a10bfb080353b89323fba018a7f6d4666b4b63a0f79`. [WP21 exact source](WP21-starter-rewards.md#independent-review-handoff)
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `c1885d15b1f90696a389bfb0b22090e9f24e3cef` → `0912981c74ec8bbf22bd10c4a573ed5d49836efb`. WP25-GT2. Rejected gateway assembly can retain a foreign party and block legitimate registration. [Independent evidence and scope](R17-R18-independent-review.md#trials)

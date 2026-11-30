@@ -51,3 +51,9 @@ The isolated rehearsal at `8c1c289` combined the Sword candidate with the R14 co
 Corrected writer composition `bef796700ffa2da46ee78e5db110d4ddd80efcd6` on `work/r14-echo-tempo` keeps the adaptive target list and Familiar cadence input at encounter assembly. It requires the original weapon slot for the main-weapon path in both Battle Tempo and W06 Relentless Rhythm. The copied W01 still dealt 10 at tick 25, and both loadouts earned their second 5% increment only after the ordinary tick-59 swing. A separate W06 test confirmed that a spectral fourth event cannot qualify the discovery and that a real fourth attack still can. Preserve these checks when integrating accepted candidates.
 
 The 293-file Player pack passed audit and boot. Full GUT passed 513/513 with 22,899 assertions. Run the original fourteen Sword cases plus `duo` and `tempo-only` on the rehearsal. All sixteen native headless/rendered pairs passed. The original fourteen reproduced every individual receipt field with an empty additional bonus trace. The 127-file manifest at `.qa-evidence/R14/echo-bef7967-r14/evidence.sha256` has SHA-256 `70a295b5781634aa1a274729c5fa8b8460132dcb6a3daf22b4a0fb455c6ced97`. Antigravity/Gemini retains the exact independent source assignments.
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `feeaf5af9906757ba9820d8a868c8722a8162443` → `aa302934d27ed2fec00883468704898e43ae42e6`. C08-ES2. The same published Sword parent can reserve and pay twice before settlement. [Independent evidence and scope](R17-R18-independent-review.md#echo)

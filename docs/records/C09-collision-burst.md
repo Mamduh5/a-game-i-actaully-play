@@ -37,3 +37,9 @@ The exact P11 source also ran the previously approved C07 Glacial Impact fixture
 Pinned import, 491/491 GUT with 21,490 assertions, the 283-file Player exclusions and boot passed. `collision_packet_review.gd` preserved the 4,093-byte near-cap snapshot when the optional impact cue was included in the input. All seven headless/rendered P11 pairs and all seven headless Glacial controls reproduced their earlier receipts. The rendered solid arm shows the impact ring on the incident side and the ordinary Sword sector.
 
 Repeat the packet probe and the seven native arms above. Challenge two opposing cover views, compound and tied contacts, and receipt equality for the ordinary Glacial consumer. The 59-file manifest at `.qa-evidence/C09/cue-budget-4ca92e3/evidence.sha256` hashes to `ac6bdc2f5d1f1af0ff1643b776d080a86a5f081cd57a03b145a5bd724abfb00d`. The remaining P11 and C09 conditions still apply. [Shared correction](recipient-optional-cue-budget.md#shared-correction-review-handoff)
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `887eac7ddf037b03d598819e55f131dae22c2058` → `4ca92e3b194230107a5c62c3cb364bd08d91583d`. C09-CB1 closed on the exact P11 correction with the shared encoder. [Independent evidence and scope](R17-R18-independent-review.md#collision)
