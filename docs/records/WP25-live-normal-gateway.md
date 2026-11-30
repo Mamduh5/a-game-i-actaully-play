@@ -31,3 +31,5 @@ This checkpoint covers the normal solo path with a controlled pre-Collapse clock
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `fa6f7147a4df3ccc15d60542763c1f7b83219d98` → `b527552eb8c74051d4aa9021420b5557fb49dd40`. The normal shell reached the gateway by movement and carried its scope through settlement and arena readiness.
 
 [Independent evidence and scope](R19-independent-review.md#gate)
+
+**INTEGRATED** on `dev` at `06d8333fbe14605b2f55937b81c215100f336f12`. [Integrated gateway and cold profile retests](DEV-INTEGRATION-R19.md#wp25-gateway-composition)

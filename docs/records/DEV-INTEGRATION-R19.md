@@ -15,4 +15,12 @@ Reproduce with pinned import and GUT on the archive, then Windows Dev exports of
 
 ## WP25 gateway composition
 
-**IN PROGRESS.** Codex owns the internal merge and verification of the independently approved trial binding and playable normal gateway. The current `dev` already contains the scoped Observatory and native countdown checkpoints. Exercise both deadlines, registered trial settlement and ordinary normal-gateway play with cold profile readback. [Trial binding](WP25-gateway-trials.md#temporary-codex-r19-disposition) · [Normal solo gateway](WP25-live-normal-gateway.md#temporary-codex-r19-disposition)
+**INTEGRATED** on `dev` at `06d8333fbe14605b2f55937b81c215100f336f12`. The merge adds WP25-GT2 `46442908233713b4b72af3fa381114cc8afd4349` (**APPROVED**), its native deadline rehearsal `e3cac87c92a0542b2e454c60178824cfb72fc427`, and the normal solo shell `b527552eb8c74051d4aa9021420b5557fb49dd40` (both **APPROVED WITH NON-BLOCKING LIMITATIONS**). [Trial binding](WP25-gateway-trials.md#temporary-codex-r19-disposition) · [Normal solo gateway](WP25-live-normal-gateway.md#temporary-codex-r19-disposition)
+
+Pinned cold import, **551/551 GUT** with 27,261 assertions, the 299-resource Player exclusion audit and isolated boot passed. Four paired-process countdown runs kept the reviewed receipts in both display modes. Both rendered registered-trial runs retained the waiting trial until the durable reset, then cold-reopened one reset at tick 8 or 90,000. Two ordinary solo shell runs walked generated modules, refused early and distant clicks, and entered at 90,022 and 90,024. Each reached epoch two with samples `[1, 0, 0]` at the inclusive deadline. Fresh readers recovered nine and six common currency and a clear activity marker. Closed transport diagnostics matched the scoped WP06 drain disposition. The inspected arena capture shows the existing barrier and the ten-second preparation clock.
+
+Reproduce on the exact archive with the two countdown and gateway Dev variants and the normal shell fixture in the linked records. The 81-file `.qa-evidence/R20/wp25-gateway-dev/evidence.sha256` hashes to `815ca51cfd0c1a548a87b6fad47aea684289723f447a7185d1aab01e4444692f`. The solo playthroughs stage the clock just before Collapse. Playable Observatory entry, elapsed-time and authored arena outcomes, and the separate corrected opening retain their gates.
+
+## C10 expanded base powers
+
+**IN PROGRESS.** Codex owns the integration retest of the approved `29152fe9534189e895e2f4c6df34ed04a0bc0e79` rehearsal on `work/r20-c10-integration`. Verify the four scoped base mechanics on the current roster and retain the optional-cue budget when the Bloom cue is present. [Four-power review](R19-independent-review.md#converge)

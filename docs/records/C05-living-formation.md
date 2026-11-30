@@ -66,4 +66,12 @@ Rehearsal `de958873948531321f6545506295fbaa453edd9b` · **CHANGES REQUIRED**.
 
 ## C05-LF3 correction claim
 
-**IN PROGRESS.** Codex owns the object catalog load boundary at encounter assembly and the combined native regressions on `work/c05-lf2-composition` from `de958873948531321f6545506295fbaa453edd9b`. Preserve the approved isolated durability correction. Antigravity/Gemini or the assigned non-writing reviewer checks the exact corrected composition, including standalone Pillar route and impact launches, Living Formation and ordinary Player entry.
+**RELEASED FOR REVIEW.** Codex owned the object catalog load boundary at encounter assembly and the combined native regressions. The isolated durability correction retains its previous disposition.
+
+## C05-LF3 correction handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `de958873948531321f6545506295fbaa453edd9b..740cb12e308889b3dc19c8d18340c19818c25e2a` on `work/c05-lf2-composition`. The standalone Pillar fixture requests the object catalog as a resource entry. Encounter assembly now loads that catalog after script compilation, so the catalog's script dependencies can resolve before assembly. The existing validated field factory still refuses an absent or invalid catalog.
+
+Pinned cold import, **546/546 GUT** with 26,275 assertions, the 301-resource Player exclusion audit and isolated boot passed. Four formation, two direct-entry Pillar, two Warhammer and one Catalytic Reaction pairs matched all prior receipts. Native logs for all nine pairs have zero script errors, engine errors and warnings. The inspected Pillar frame shows the compound body stopping before the rescue approach. The route still reports about 14 units of advance, no collision at rest and a reachable exit. The formation capture shows the staged placed members. The 79-file `.qa-evidence/R20/lf3-correction/evidence.sha256` hashes to `79d5a301d76791d16bd3926f58cb2979ee5385ef567897fcea39df59c982330e`.
+
+Export the direct `c24_pillar_probe.tscn` and run both `route` and `impact` in headless and rendered modes. Require clean startup diagnostics as well as passing receipts. Repeat `c05_formation_probe.tscn` for all four existing arms and the ordinary Windows Player boot. C05-LF3 awaits disposition on this exact composition.

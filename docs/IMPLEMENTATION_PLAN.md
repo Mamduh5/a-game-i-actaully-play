@@ -555,10 +555,12 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | Scope | Exact source | Disposition |
 |---|---|---|
 | WP21-SO1 solo opening attempt and input fence | `920f365340010478012aa6ad16f1c9a31aa5187b` on `work/wp21-solo-opening-frontier` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Competing authority, first input and cold readback](records/WP21-solo-opening-frontier.md#wp21-so1-correction-handoff) |
+| C05-LF3 Living Formation and Pillar catalog load | `740cb12e308889b3dc19c8d18340c19818c25e2a` on `work/c05-lf2-composition` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Direct Pillar launches and clean integration regressions](records/C05-living-formation.md#c05-lf3-correction-handoff) |
+| WP25 approved normal shell and registered trial binding | `06d8333fbe14605b2f55937b81c215100f336f12` on `dev` | **INTEGRATED.** Scoped R19 approvals and merged regression. [Deadlines, trial and cold profile](records/DEV-INTEGRATION-R19.md#wp25-gateway-composition) |
 
-Codex owns the isolated [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim) and [Living Formation and Pillar load correction](records/C05-living-formation.md#c05-lf3-correction-claim). The solo opening's corrected compatibility rehearsal is undergoing verification.
+Codex owns the isolated [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim). The solo opening's corrected compatibility rehearsal is undergoing verification.
 
-Codex owns the [WP25 approved gateway integration retest](records/DEV-INTEGRATION-R19.md#wp25-gateway-composition) on `work/r20-gateway-integration`. The newly corrected solo opening stays outside that scope pending review.
+Codex owns the [C10 base-power integration retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-integration`. The integrated normal gateway is the baseline for the next playable Observatory scope.
 
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 

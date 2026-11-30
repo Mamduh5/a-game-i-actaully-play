@@ -82,3 +82,5 @@ Evidence is under `.qa-evidence/R17-R18-integration/`. The 26-file `gt2/evidence
 Rehearsal `e3cac87c92a0542b2e454c60178824cfb72fc427` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
 
 [Independent evidence and scope](R19-independent-review.md#gt2)
+
+**INTEGRATED** on `dev` at `06d8333fbe14605b2f55937b81c215100f336f12`. [Integrated binding, deadline and durable trial retests](DEV-INTEGRATION-R19.md#wp25-gateway-composition)
