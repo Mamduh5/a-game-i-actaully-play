@@ -24,6 +24,10 @@ class OwnerChill:
 	var latest: CombatInstant
 	var effects: Array[Chill] = []
 
+class Transfer:
+	var potency: Quantity
+	var duration: int
+
 var _target: StringName
 var _life: int
 var _owned: Dictionary[String, OwnerChill] = {}
@@ -92,6 +96,35 @@ func owned_at(origin: CombatOrigin, at: CombatInstant, already_active: bool = fa
 			if _active(effect, at) and (not already_active or effect.begins.order_against(at) == RealmCircleTime.Order.BEFORE):
 				return true
 	return false
+
+
+## Transfer the potency before the new target's own slow resistance. Retain
+## only whole remaining ticks of the selected effect.
+func bounded_transfer(origin: CombatOrigin, at: CombatInstant, share_basis_points: int) -> Transfer:
+	var basis := RunPreparation.BASIS_POINTS
+	if origin == null or at == null or share_basis_points <= 0 or share_basis_points > basis:
+		return null
+	var owned: OwnerChill = _owned.get(_key(origin))
+	if owned == null:
+		return null
+	var result: Transfer
+	var share := Quantity.from_count(share_basis_points, 4)
+	for effect: Chill in owned.effects:
+		if not _active(effect, at) or effect.begins.order_against(at) != RealmCircleTime.Order.BEFORE:
+			continue
+		var remaining := effect.expiry.completed_ticks_since(at)
+		@warning_ignore("integer_division")
+		var ticks := remaining / basis * share_basis_points + remaining % basis * share_basis_points / basis
+		if ticks <= 0:
+			continue
+		var potency := effect.potency.multiply(share)
+		if potency == null or (result != null and (potency.compare(result.potency) < 0
+				or (potency.compare(result.potency) == 0 and ticks <= result.duration))):
+			continue
+		result = Transfer.new()
+		result.duration = ticks
+		result.potency = potency
+	return result
 
 
 func is_active(at: CombatInstant) -> bool:

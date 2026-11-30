@@ -13,14 +13,15 @@ const CUES := [SpinningBlade.ID, &"W01", &"W02", &"W03", &"W04", &"W05", Starter
 	StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE,
 	StarterCombatRules.BLOODFIRE, StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE,
 	CombatFracture.ID, CombatDeathBloom.ID, CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION,
-	CombatCollisionBurst.ID]
+	CombatCollisionBurst.ID, CombatTransmutation.ID, CombatTransmutation.MARK]
 const DIRECTIONAL := [&"W01", &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.CONDUCTIVE_RIME]
 const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 	StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
 	StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE, CombatFracture.ID, CombatDeathBloom.ID,
-	CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID]
+	CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID,
+	CombatTransmutation.ID, CombatTransmutation.MARK]
 
 
 static func is_optional_cue(id: StringName) -> bool:

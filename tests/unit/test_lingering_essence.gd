@@ -92,6 +92,26 @@ func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
 	return rewards
 
 
+func test_transmutation_freezes_its_lifetime_when_the_field_is_paid() -> void:
+	for rank: int in range(3):
+		var hero := StarterCombatRules.ALCHEMIST
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"", &""], hero)
+		_learn(rewards, rank)
+		assert_eq(arena.combat.try_manual(1, RealmSweep.Point.new(35, 0)), COMMITTED)
+		_learn(rewards, 2)
+		var expiry: int = 1 + [120, 150, 180][rank]
+		arena.settle(expiry - 1)
+		var marks: Array[CombatKernel.FieldCue] = []
+		var fields := arena.kernel.transmutation_cues(HERO, StarterHarness.REALM, marks)
+		assert_eq(fields.size(), 1)
+		if not fields.is_empty():
+			assert_eq(fields[0].ends, expiry)
+		arena.settle(expiry)
+		assert_false(arena.kernel.has_transmutation(HERO))
+		assert_null(arena.kernel.next_due())
+
+
 func test_armed_mine_accepts_exact_extended_expiry_and_refuses_the_next_step() -> void:
 	for rank: int in range(3):
 		for late: bool in [false, true]:

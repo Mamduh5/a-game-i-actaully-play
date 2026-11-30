@@ -250,6 +250,7 @@ class Group:
 	var echoes: Array[Echo] = []
 	var wakes: Array[Wake] = []
 	var bloodfire: Array[BloodfireField] = []
+	var transmutations: Array[CombatTransmutation] = []
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 	var burns: Dictionary[StringName, Dictionary] = {}
 	var root: CombatRootQueue.Wave
@@ -285,7 +286,7 @@ class BloodfireRule:
 	var period: int
 	var hostile_mask: int
 
-class BloodfireCue:
+class FieldCue:
 	var center: RealmSweep.Point
 	var radius: float
 	var began: int
@@ -459,6 +460,7 @@ var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
 var _catalytic_damage: Dictionary[StringName, Quantity] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
+var _transmutations: Array[CombatTransmutation] = []
 var _echoes: Array[Echo] = []
 var _actors: Dictionary[StringName, CombatantState] = {}
 var _bleeds: Dictionary[StringName, CombatBleedLedger] = {}
@@ -638,19 +640,70 @@ func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: in
 	return true
 
 
-func bloodfire_cues(actor: StringName, realm: StringName) -> Array[BloodfireCue]:
-	var result: Array[BloodfireCue] = []
+func bloodfire_cues(actor: StringName, realm: StringName) -> Array[FieldCue]:
+	var result: Array[FieldCue] = []
 	var source: CombatantState = _actors.get(actor)
 	if source == null or not _bloodfire_rules.has(source.owner):
 		return result
 	for field: BloodfireField in _bloodfire:
 		if field.realm == realm and field.origin.owner == source.owner:
-			var cue := BloodfireCue.new()
+			var cue := FieldCue.new()
 			cue.center = PlayerControlState.copy_point(field.center)
 			cue.radius = field.rule.radius
 			cue.began = field.began
 			cue.ends = field.ends
 			result.append(cue)
+	return result
+
+
+func place_transmutation(action: CombatAction, center: RealmSweep.Point, hostiles: int, duration: int) -> bool:
+	var source := _activation_source(action)
+	if (source == null or not source.controller.is_empty() or not _catalytic_damage.has(source.owner)
+			or action.family != CombatTransmutation.ID
+			or action.hp_cost != null or center == null or not is_finite(center.x) or not is_finite(center.y)
+			or hostiles <= 0 or has_transmutation(source.owner)):
+		return false
+	var placed := CombatTransmutation.new()
+	placed.action = action.copy()
+	placed.realm = source.realm
+	placed.center = PlayerControlState.copy_point(center)
+	placed.hostiles = hostiles
+	placed.cadence = CombatDeliverySchedule.create(action.origin.committed_at, duration, CombatTransmutation.PERIOD)
+	if placed.cadence == null:
+		return false
+	placed.ends = action.origin.committed_at.tick + duration
+	var commitment := commit(action)
+	if commitment.is_empty() or not finish_delivery(commitment):
+		return false
+	_transmutations.append(placed)
+	return true
+
+
+func has_transmutation(owner: StringName) -> bool:
+	return _transmutations.any(func(field: CombatTransmutation) -> bool: return field.action.origin.owner == owner)
+
+
+func transmutation_cues(actor: StringName, realm: StringName, mark_cues: Array[FieldCue]) -> Array[FieldCue]:
+	var result: Array[FieldCue] = []
+	for field: CombatTransmutation in _transmutations:
+		if field.action.source != actor or field.realm != realm:
+			continue
+		var cue := FieldCue.new()
+		cue.center = field.center
+		cue.radius = CombatTransmutation.RADIUS
+		cue.began = field.action.origin.committed_at.tick
+		cue.ends = field.ends
+		result.append(cue)
+		for id: StringName in field.marks:
+			var primary: CombatantState = _actors.get(id)
+			var at := _geometry[realm].circle_center(id, 0)
+			if primary != null and primary.is_alive() and primary.life == field.marks[id][0] and at != null:
+				var mark := FieldCue.new()
+				mark.center = at
+				mark.radius = _geometry[realm].circle_radius(id, 0)
+				mark.began = cue.began
+				mark.ends = cue.ends
+				mark_cues.append(mark)
 	return result
 
 
@@ -1213,7 +1266,8 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 
 
 func pending_count() -> int:
-	return _queue.pending_count() + _bleeds.size() + _burns.size() + _wakes.size() + _echoes.size() + _bloodfire.size()
+	return (_queue.pending_count() + _bleeds.size() + _burns.size() + _wakes.size()
+		+ _echoes.size() + _bloodfire.size() + _transmutations.size())
 
 
 ## The fixed-step owner can drain older sub-tick impacts before it admits
@@ -1227,7 +1281,8 @@ func next_due() -> CombatInstant:
 
 func _next_wave() -> CombatRootQueue.Wave:
 	var roots := _queue.earliest_wave()
-	if ((_bleeds.is_empty() and _burns.is_empty() and _wakes.is_empty() and _echoes.is_empty() and _bloodfire.is_empty())
+	if ((_bleeds.is_empty() and _burns.is_empty() and _wakes.is_empty() and _echoes.is_empty()
+			and _bloodfire.is_empty() and _transmutations.is_empty())
 			or (roots == null and _queue.pending_count() > 0)):
 		return roots
 	var times: Array[CombatInstant] = []
@@ -1244,6 +1299,9 @@ func _next_wave() -> CombatRootQueue.Wave:
 		var next := wake.cadence.next_event()
 		times.append(next.instant if next != null else null)
 	for field: BloodfireField in _bloodfire:
+		var next := field.cadence.next_event()
+		times.append(next.instant if next != null else null)
+	for field: CombatTransmutation in _transmutations:
 		var next := field.cadence.next_event()
 		times.append(next.instant if next != null else null)
 	var first: CombatInstant
@@ -1359,6 +1417,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		_group.wakes.append(wake.copy())
 	for field: BloodfireField in _bloodfire:
 		_group.bloodfire.append(field.copy())
+	for field: CombatTransmutation in _transmutations:
+		_group.transmutations.append(field.copy())
 	_group.echoes = _echoes.duplicate()
 	if not _expire_barriers(_group, false):
 		return _interrupt(&"barrier_time")
@@ -1400,6 +1460,8 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		return _interrupt(&"wake_geometry_or_cadence")
 	if not _group.bloodfire.is_empty() and not _advance_bloodfire(_group):
 		return _interrupt(&"bloodfire_geometry_or_cadence")
+	if not _group.transmutations.is_empty() and not _advance_transmutation(_group):
+		return _interrupt(&"transmutation_geometry_or_cadence")
 	if not _deliver_echoes(_group):
 		return _interrupt(&"echo_geometry")
 	return null
@@ -1603,6 +1665,129 @@ func _pulse_bloodfire(group: Group, field: BloodfireField) -> bool:
 		impact.hostile = true
 		group.pending.append(impact)
 	return true
+
+
+func _advance_transmutation(group: Group) -> bool:
+	for index: int in range(group.transmutations.size() - 1, -1, -1):
+		var field := group.transmutations[index]
+		var due := field.cadence.due_through(group.receipt.due)
+		if due == null:
+			continue
+		if due.kind == CombatDeliverySchedule.Kind.TICK and not _pulse_transmutation(group, field):
+			return false
+		if not field.cadence.settle(due):
+			return false
+		var expiry := field.cadence.due_through(group.receipt.due)
+		if expiry != null and not field.cadence.settle(expiry):
+			return false
+		if field.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
+			group.transmutations.remove_at(index)
+	return true
+
+
+func _pulse_transmutation(group: Group, field: CombatTransmutation) -> bool:
+	var floor := _geometry[field.realm]
+	var coverage := floor.certify_circle_snapshot(field.realm, field.center, CombatTransmutation.RADIUS,
+		field.hostiles, field.action.source)
+	if coverage == null or not coverage.unresolved.is_empty():
+		return false
+	var reached: Dictionary[StringName, int] = {}
+	for contact: RealmGeometry.Contact in coverage.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or not target.is_alive() or target.realm != field.realm or reached.has(target.id)
+				or target.provenance != CombatOrigin.Provenance.SPAWN):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(field.realm, field.center, at, 0.0, _blocker_masks[field.realm])
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			reached[target.id] = contact.shape
+			field.mark(target)
+	var targets := reached.keys()
+	targets.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	if targets.size() == 1:
+		_transmutation_isolated(group, field, group.actors[targets[0]], reached[targets[0]])
+		return true
+	return _propagate_transmutation(group, field, targets)
+
+
+static func _transmutation_isolated(group: Group, field: CombatTransmutation, target: CombatantState, shape: int) -> void:
+	var now := group.receipt.due
+	var origin := field.action.origin
+	if (_transmutation_burn(group, target, origin, true) == null
+			or target.chill == null or not target.chill.owned_at(origin, now, true)):
+		return
+	var impact := Impact.new()
+	impact.action = field.action
+	impact.origin = origin
+	impact.root_occurrence = origin.occurrence_key()
+	impact.target = target.id
+	impact.target_life = target.life
+	impact.target_visit = target.realm_visit
+	impact.shape = shape
+	impact.hostile = true
+	group.pending.append(impact)
+
+
+static func _propagate_transmutation(group: Group, field: CombatTransmutation, targets: Array[StringName]) -> bool:
+	var now := group.receipt.due
+	var origin := field.action.origin
+	var burn_offer: CombatBurn.Transfer
+	var chill_offer: CombatChillLedger.Transfer
+	# Observe donors before applying either offer to any receiver.
+	for id: StringName in targets:
+		var donor := group.actors[id]
+		if burn_offer == null and not field.received(donor, CombatTransmutation.COPIED_BURN):
+			var burn := _transmutation_burn(group, donor, origin, true)
+			if burn != null:
+				var offer := burn.bounded_transfer(now, CombatTransmutation.TRANSFER_SHARE)
+				if offer != null and offer.duration >= offer.period:
+					if offer.potency == null:
+						return false
+					offer.growth = Quantity.from_count(0)
+					offer.cap = Quantity.from_count(1)
+					burn_offer = offer if offer.potency.sign_value > 0 else null
+		if chill_offer == null and donor.chill != null and not field.received(donor, CombatTransmutation.COPIED_CHILL):
+			chill_offer = donor.chill.bounded_transfer(origin, now, CombatTransmutation.TRANSFER_SHARE)
+	for id: StringName in targets:
+		if burn_offer == null and chill_offer == null:
+			break
+		var target := group.actors[id]
+		var transfer := Hit.new()
+		transfer.accepted = true
+		transfer.target = id
+		transfer.target_life = target.life
+		transfer.source = field.action.source
+		transfer.source_life = field.action.source_life
+		transfer.origin = origin
+		if (burn_offer != null and not field.received(target, CombatTransmutation.COPIED_BURN)
+				and _transmutation_burn(group, target, origin) == null):
+			var burn := CombatBurn.ignite_transfer(transfer, now, burn_offer)
+			if burn == null:
+				return false
+			var owners: Dictionary = group.burns.get(id, {})
+			owners[_burn_owner(origin.provenance, origin.owner)] = burn
+			group.burns[id] = owners
+			field.remember_transfer(target, CombatTransmutation.COPIED_BURN)
+			burn_offer = null
+		if (chill_offer != null and not field.received(target, CombatTransmutation.COPIED_CHILL)
+				and (target.chill == null or not target.chill.owned_at(origin, now))):
+			var edited := _edit_actor(group, id)
+			if edited.chill == null:
+				edited.chill = CombatChillLedger.create(id, target.life)
+			if not edited.chill.apply(transfer, now, chill_offer.potency, chill_offer.duration):
+				return false
+			field.remember_transfer(target, CombatTransmutation.COPIED_CHILL)
+			chill_offer = null
+	return true
+
+
+static func _transmutation_burn(group: Group, target: CombatantState, origin: CombatOrigin,
+		already_active: bool = false) -> CombatBurn:
+	var owner := _burn_owner(origin.provenance, origin.owner)
+	var burn: CombatBurn = group.burns.get(target.id, {}).get(owner)
+	return burn if burn != null and burn.target_life() == target.life and burn.active_for(origin, group.receipt.due, already_active) else null
 
 
 ## One extra logical step per tick of overlap. A retry cannot move the same
@@ -2084,6 +2269,7 @@ func _publish_group() -> WaveResult:
 	_burns = group.burns
 	_wakes = group.wakes
 	_bloodfire = group.bloodfire
+	_transmutations = group.transmutations
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
 		lance.penetrations = group.penetrations[lance]
@@ -2117,6 +2303,7 @@ func _retire_combat_work() -> void:
 	_burns.clear()
 	_wakes.clear()
 	_bloodfire.clear()
+	_transmutations.clear()
 	_echoes.clear()
 	_queue = CombatRootQueue.new()
 	_impacts.clear()

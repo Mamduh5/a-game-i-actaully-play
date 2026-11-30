@@ -206,7 +206,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		StarterCombatRules.GRAVITY_WEAVER: seat.manual = StarterCombatRules.SINGULARITY
 		SharedEssence.HERO: seat.essence = SharedEssence.new(id, prep.weapon)
 		StarterCombatRules.BLOODBOUND: seat.manual = StarterCombatRules.CRIMSON_OFFERING
-		StarterCombatRules.ALCHEMIST: seat.manual = &""
+		StarterCombatRules.ALCHEMIST: seat.manual = CombatTransmutation.ID
 		_: return false
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
