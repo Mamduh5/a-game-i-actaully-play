@@ -501,7 +501,7 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | WP21 Ordinary Lance acquisition and Piercing Mastery route | `168c6b9436f6854151ed31f87d44b6a2a4b77a8b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Unseeded solo routes and cold reopens](records/WP21-ordinary-piercing.md#independent-review-handoff) |
 | C07 Frozen Wounds resistance and Chill expiry across native seats | `0b424b65218b0776e82cdbb740069e528ea6a214` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Four arms and shared fixture regressions](records/C07-frozen-peers.md#independent-review-handoff) |
 
-WP21 production signed issuance and recovery still require the replayable frontier. The [C07 Flashfire and Conductive Rime peer witness](records/C07-lightning-pair-peers.md#writer-claim) is in progress on `dev`. Offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
+WP21 production signed issuance and recovery still require the replayable frontier. The [C07 Flashfire and Conductive Rime peer witness](records/C07-lightning-pair-peers.md#writer-claim) and [WP18 generated-realm rescue checks](records/WP18-rescue-realms.md#writer-claim) are in progress on `dev`. Offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
 
 ### R12 review queue
 
