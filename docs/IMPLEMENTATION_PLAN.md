@@ -567,8 +567,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C09 Collision Burst and WP21 Beyond the Boundary witnesses | `a9340a4e144bd0986ab143a71f09ffdcfb2ab59b` on `dev` | **INTEGRATED.** [Both authenticated matrices and the shared fixture regression](records/DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration) |
 | C04 Manifest Guardian and arena transfer | `ee7fc73f1d2ce3faee005d657fd2ee4c9d97c02d` on `work/r20-guardian-gateway` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Reproduced fault, staged shape retirement and legal recast](records/C04-manifest-guardian.md#arena-transfer-review-handoff) |
 | C24 partial motion contact times | `b10e3d8dc4e5d2040b5aa6a88656dbaff0f8118c` on `work/r20-c24-motion-interval` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Exact root comparison and detached resampling](records/C24-motion-interval.md#review-handoff) |
-
-Codex owns the [authenticated Transmutation witness](records/C05-transmutation.md#authenticated-transmutation-writer-claim) on `work/r20-transmutation-peers`.
+| C05 H08 authenticated Transmutation | `7c87ca3c68bb70784e41e5eb3864fc26ac8abb4a` on `work/r20-transmutation-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Reliable guest manual, recipient quantities and expiry](records/C05-transmutation.md#authenticated-transmutation-review-handoff) |
 
 Codex owns the [approved Relentless Rhythm orbit and ordinary route integration](records/WP21-rhythm-orbit.md#dev-integration-writer-claim) on `work/r20-relentless-rhythm`.
 
