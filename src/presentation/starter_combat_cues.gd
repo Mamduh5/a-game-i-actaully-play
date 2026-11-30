@@ -84,6 +84,11 @@ func _draw() -> void:
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
 				draw_arc(center, radius, PI / 2.0, 3.0 * PI / 2.0, 20, Color("#9de8ff"), 2.0, true)
 			StarterCombatRules.CATALYTIC_REACTION: _circle(center, cue.reach + 9.0, Color("#b6ed8f"), false)
+			CombatTransmutation.ID: _circle(center, cue.reach, Color("#a8d586"), true)
+			CombatTransmutation.MARK:
+				var ink := Color("#d7e6a1")
+				var at := center + Vector2(0.0, -cue.reach - 10.0)
+				draw_polyline(PackedVector2Array([at + Vector2(-4, -3), at, at + Vector2(4, -3)]), ink, 2.0, true)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)

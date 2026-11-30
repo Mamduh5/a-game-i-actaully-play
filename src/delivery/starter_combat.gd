@@ -94,6 +94,7 @@ var _resonance: int
 var _linked_lives: Dictionary[StringName, int] = {}
 var _last_observed_group: CombatInstant
 var _rewards: RunRewardQueue
+var _transmutation_cooldown: int
 
 var resonance: int:
 	get: return _resonance
@@ -134,6 +135,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._rules.crimson_cooldown = RunPreparation.rate_period(rules.crimson_cooldown, recovery)
 	result._rules.harmonic_cooldown = RunPreparation.rate_period(rules.harmonic_cooldown, recovery)
 	result._rules.fracture_cooldown = RunPreparation.rate_period(rules.fracture_cooldown, recovery)
+	result._transmutation_cooldown = RunPreparation.rate_period(CombatTransmutation.COOLDOWN, recovery)
 	result._hero = preparation.hero
 	if result._hero == StarterCombatRules.ALCHEMIST:
 		var damage := Quantity.from_count(rules.catalytic_reaction_damage)
@@ -385,6 +387,8 @@ func try_manual(tick: int, selected: RealmSweep.Point = null) -> Attempt:
 		return _place_gravity(tick, source, center, selected)
 	if _hero == StarterCombatRules.BLOODBOUND:
 		return _offer_blood(tick, source)
+	if _hero == StarterCombatRules.ALCHEMIST:
+		return _place_transmutation(tick, source, center, selected)
 	if (_hero != StarterCombatRules.UNDYING or tick > RunAuthority.MAX_TICK - _rules.siphon_lifetime
 			or not source.cooldown_ready(StarterCombatRules.SIPHON, CombatInstant.at_tick(tick))):
 		return Attempt.REJECTED
@@ -402,6 +406,24 @@ func try_manual(tick: int, selected: RealmSweep.Point = null) -> Attempt:
 
 func _lingering_rank() -> int:
 	return _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
+
+
+func _place_transmutation(tick: int, source: CombatantState, start: RealmSweep.Point, at: RealmSweep.Point) -> Attempt:
+	var id := CombatTransmutation.ID
+	var duration := StarterCombatRules.lingering_duration(CombatTransmutation.LIFETIME, _lingering_rank())
+	if (at == null or not is_finite(at.x) or not is_finite(at.y)
+			or (at.x - start.x) ** 2 + (at.y - start.y) ** 2 > CombatTransmutation.REACH ** 2
+			or tick > RunAuthority.MAX_TICK - maxi(duration, _transmutation_cooldown)
+			or not source.cooldown_ready(id, CombatInstant.at_tick(tick)) or _kernel.has_transmutation(source.owner)):
+		return Attempt.REJECTED
+	var sight := _blockers_between(start, at)
+	if not _certified(sight):
+		return Attempt.FAULT
+	if not sight.contacts.is_empty():
+		return Attempt.REJECTED
+	var action := _action(source, tick, 1, id, CombatTransmutation.ISOLATED_DAMAGE,
+		_transmutation_cooldown, CombatAction.Damage.MAGICAL)
+	return Attempt.COMMITTED if _kernel.place_transmutation(action, at, _hostiles, duration) else Attempt.FAULT
 
 
 func _offer_blood(tick: int, source: CombatantState) -> Attempt:
@@ -737,8 +759,14 @@ func cues() -> Array[Cue]:
 		for echo: CombatKernel.EchoCue in _kernel.echo_cues(_actor, _geometry.realm_id):
 			visible.append(_ring(StarterCombatRules.TEMPORAL_ECHO, echo.center, echo.radius, echo.due, echo.due))
 	if _bleed_equipped and _flame_equipped:
-		for field: CombatKernel.BloodfireCue in _kernel.bloodfire_cues(_actor, _geometry.realm_id):
+		for field: CombatKernel.FieldCue in _kernel.bloodfire_cues(_actor, _geometry.realm_id):
 			visible.append(_ring(StarterCombatRules.BLOODFIRE, field.center, field.radius, field.began, field.ends))
+	if _hero == StarterCombatRules.ALCHEMIST:
+		var marks: Array[CombatKernel.FieldCue] = []
+		for field: CombatKernel.FieldCue in _kernel.transmutation_cues(_actor, _geometry.realm_id, marks):
+			visible.append(_ring(CombatTransmutation.ID, field.center, field.radius, field.began, field.ends))
+		for mark: CombatKernel.FieldCue in marks:
+			visible.append(_ring(CombatTransmutation.MARK, mark.center, mark.radius, mark.began, mark.ends))
 	for effect: Cue in _effects:
 		visible.append(_copy_cue(effect))
 	for sigil: Sigil in _sigils:

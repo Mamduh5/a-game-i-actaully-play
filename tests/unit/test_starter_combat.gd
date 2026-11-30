@@ -2188,6 +2188,84 @@ func test_bloodfire_requires_the_pair_and_the_kill_owners_already_active_statuse
 		assert_true(arena.kernel.bloodfire_cues(HERO, REALM).is_empty(), scenario)
 
 
+func test_transmutation_transfers_bounded_owner_statuses_once_and_refuses_cover_or_chains() -> void:
+	var arena := Arena.new(&"W01", &"H08", false, &"", &"", {&"H08": true})
+	assert_true(arena.add(&"donor", 42, 0, 500))
+	assert_true(arena.add(&"receiver", 78, 0, 500, HOSTILE, true, &"", 0.0, 1.0, true, 5000))
+	assert_true(arena.add(&"covered", 48, 22, 500))
+	assert_true(arena.add(&"late", 126, 0, 500))
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(20, 10)
+	wall.last = RealmSweep.Point.new(90, 10)
+	assert_true(arena.geometry.add_segment(&"transmutation-cover", 0, wall, BLOCKER, true))
+	var primer := arena.swing_action(HERO, 1, 1)
+	primer.burn = arena.rules.burn_application([])
+	primer.chill = arena.rules.chill_application()
+	assert_true(arena.admit_swing(primer, &"donor", 1))
+	assert_eq(arena.settle(1).size(), 1)
+	assert_eq(arena.combat.try_manual(2, RealmSweep.Point.new(60, 0)), Committed)
+	assert_eq(arena.combat.try_manual(2, RealmSweep.Point.new(40, 0)), StarterCombat.Attempt.REJECTED)
+	assert_true(arena.settle(31).is_empty())
+	assert_true(arena.settle(32).is_empty())
+	assert_true(arena.kernel.is_chilled(&"receiver", 32))
+	assert_false(arena.kernel.is_chilled(&"covered", 32))
+	assert_almost_eq(arena.kernel.voluntary_movement_multiplier(&"receiver", 32), 0.925, 0.000001)
+	assert_true(arena.kernel.is_chilled(&"receiver", 76))
+	assert_false(arena.kernel.is_chilled(&"receiver", 77))
+	var donors: Dictionary = arena.kernel._burns.get(&"donor", {})
+	var receivers: Dictionary = arena.kernel._burns.get(&"receiver", {})
+	assert_eq(donors.size(), 1)
+	assert_eq(receivers.size(), 1)
+	if donors.size() != 1 or receivers.size() != 1:
+		return
+	var original: CombatBurn = donors.values()[0]
+	var copied: CombatBurn = receivers.values()[0]
+	var at := CombatInstant.at_tick(32)
+	var offer := original.bounded_transfer(at, CombatTransmutation.TRANSFER_SHARE)
+	assert_eq(original.deadline().tick, 61)
+	assert_eq(copied.deadline().tick, 92)
+	assert_eq(copied.due_through(copied.deadline()).unmitigated.compare(offer.potency), 0)
+	assert_true(arena.move(&"donor", -20, 0))
+	assert_true(arena.move(&"late", 55, 0))
+	arena.settle(62)
+	assert_false(arena.kernel.is_chilled(&"late", 62))
+	assert_false(arena.kernel._burns.has(&"late"))
+	assert_false(arena.kernel._burns.has(&"covered"))
+	var marks: Array[CombatKernel.FieldCue] = []
+	var fields := arena.kernel.transmutation_cues(HERO, REALM, marks)
+	assert_eq(fields.size(), 1)
+	assert_eq(marks.size(), 3)
+	arena.settle(122)
+	assert_false(arena.kernel.has_transmutation(HERO))
+
+
+func test_isolated_transmutation_requires_the_owners_prior_pair_and_does_not_consume_it() -> void:
+	for scope: String in ["paired", "lone", "foreign"]:
+		var arena := Arena.new(&"W01", &"H08", false, &"", &"", {&"H08": true})
+		assert_true(arena.add(&"target", 45, 0, 500))
+		assert_true(arena.add(&"guest", 0, 65, 100, FRIEND))
+		assert_true(arena.wall(20, -28, -12))
+		assert_eq(arena.combat.try_manual(1, RealmSweep.Point.new(40, -40)), StarterCombat.Attempt.REJECTED)
+		var primer := arena.swing_action(&"guest" if scope == "foreign" else HERO, 1, 1)
+		primer.burn = arena.rules.burn_application([])
+		if scope != "lone":
+			primer.chill = arena.rules.chill_application()
+		assert_true(arena.admit_swing(primer, &"target", 1))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_eq(arena.combat.try_manual(2, RealmSweep.Point.new(45, 0)), Committed)
+		var pulses: Array[int] = []
+		for tick: int in [32, 62, 92, 122]:
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family != CombatTransmutation.ID:
+					continue
+				pulses.append(tick)
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 8)
+		assert_eq(pulses, [32, 62, 92] if scope == "paired" else [], scope)
+		assert_false(arena.kernel.has_transmutation(HERO))
+		assert_true(arena.kernel._burns.has(&"target"))
+
+
 func test_flashfire_uses_owned_pre_child_burn_and_posts_once_per_reached_body() -> void:
 	for mode: String in ["owned", "teammate", "absent", "unpaired", "blocked", "immune"]:
 		var flame := &"" if mode == "unpaired" else &"R04"
