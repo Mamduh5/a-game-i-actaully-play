@@ -8,6 +8,8 @@ const P09 := CombatDeathBloom.ID
 const SEED := 3207
 const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1, "fixed": 2, "expanding": 3, "four": 4}
 const CONVERGENCE_ARMS := {"overlap": 5, "screen": 5, "rank-four": 4, "triple": 5, "convergent-kill": 5}
+const SCREEN_TOP := Vector2(144, 106)
+const SCREEN_BOTTOM := Vector2(144, 123)
 const SPACED_POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(201, 96), Vector2(201, 146),
 	Vector2(201, 200), Vector2(143, 200), Vector2(85, 200)]
 const POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(190, 96), Vector2(225, 96),
@@ -52,6 +54,12 @@ func _ready() -> void:
 	_display.scale = Vector2(2.0, 2.0)
 	add_child(_display)
 	_display.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
+	if _arm == "screen":
+		var screen := Line2D.new()
+		screen.width = 2.0
+		screen.default_color = Color("#8da99f")
+		screen.points = PackedVector2Array([SCREEN_TOP, SCREEN_BOTTOM])
+		_display.add_child(screen)
 	var title := Label.new()
 	title.position = Vector2(370, 38)
 	title.add_theme_font_size_override("font_size", 24)
@@ -108,8 +116,8 @@ func _assemble(floor: WorldExploration) -> bool:
 			return false
 	if _arm in ["covered", "screen"]:
 		var wall := RealmOutline.Edge.new()
-		wall.first = RealmSweep.Point.new(144, 106) if _convergence else RealmSweep.Point.new(137, 66)
-		wall.last = RealmSweep.Point.new(144, 123) if _convergence else RealmSweep.Point.new(137, 134)
+		wall.first = RealmSweep.Point.new(SCREEN_TOP.x, SCREEN_TOP.y) if _convergence else RealmSweep.Point.new(137, 66)
+		wall.last = RealmSweep.Point.new(SCREEN_BOTTOM.x, SCREEN_BOTTOM.y) if _convergence else RealmSweep.Point.new(137, 134)
 		return floor.geometry().add_segment(&"bloom_cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
 	return true
 
