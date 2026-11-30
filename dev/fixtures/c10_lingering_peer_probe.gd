@@ -6,7 +6,8 @@ const ROSTER := preload("res://src/catalog/starter_roster.tres")
 const TARGET := &"target"
 const POWER := StarterCombatRules.LINGERING_ESSENCE
 const LAST_TICK := 272
-const SAMPLES := [0, 1, 61, 121, 122, 131, 151, 152, 161, 181, 182, 191, 241, 251, LAST_TICK]
+const BURN_CHILL_SAMPLES := [0, 1, 61, 121, 122, 131, 151, 152, 161, 181, 182, 191, 241, 251, LAST_TICK]
+const BLEED_SAMPLES := [0, 1, 61, 121, 180, 181, 182, 225, 226, 227, 241, 270, 271, LAST_TICK]
 
 var _encounter: StarterEncounter
 var _caster: StringName
@@ -16,9 +17,13 @@ var _display: StarterEncounterView
 var _retreat_queued := false
 var _acks: Array[int] = []
 var _strikes: Array[int] = []
-var _burns: Array[int] = []
+var _pulses: Array[int] = []
 var _observations: Array[Array] = []
 var _frames_saved: Array[int] = []
+var _bleed := false
+var _sample_ticks := BURN_CHILL_SAMPLES
+var _capture_ticks := [161, 241]
+var _bleed_stacks: Array[Array] = []
 
 
 func _ready() -> void:
@@ -26,10 +31,16 @@ func _ready() -> void:
 	_rank = rank_argument.to_int()
 	_caster = StringName(OS.get_environment("AGIP_LINGERING_CASTER"))
 	_capture = OS.get_environment("AGIP_LINGERING_CAPTURE")
+	var status_argument := OS.get_environment("AGIP_LINGERING_STATUS")
+	_bleed = status_argument == "bleed"
+	if _bleed:
+		_sample_ticks = BLEED_SAMPLES
+		_capture_ticks = [181, 241]
 	super._ready()
 	if not is_processing() or _role not in ["host", "guest"]:
 		return
-	if rank_argument not in ["0", "1", "2"] or _caster not in [HOST, GUEST]:
+	if (rank_argument not in ["0", "1", "2"] or _caster not in [HOST, GUEST]
+			or status_argument not in ["", "burn-chill", "bleed"]):
 		_finish(false)
 		return
 	# The observation runs beyond the base probe's short admission window.
@@ -44,6 +55,8 @@ func _ready() -> void:
 		var title := Label.new()
 		title.position = Vector2(330, 20)
 		title.text = "Lingering Essence · rank %d · %s caster" % [_rank, _caster]
+		if _bleed:
+			title.text = "Bleed · Lingering Essence rank %d · %s caster" % [_rank, _caster]
 		add_child(title)
 
 
@@ -69,10 +82,10 @@ func _start_run() -> bool:
 		var runes: Array[StringName] = [&"", &""]
 		if casting:
 			slots[0] = POWER
-			runes.assign([&"R04", &"R05"])
+			runes.assign([&"R01", &""] if _bleed else [&"R04", &"R05"])
 		var build := StarterEncounter.Build.new()
 		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots,
-			{&"R04": true, &"R05": true, POWER: true})
+			{&"R01": true, &"R04": true, &"R05": true, POWER: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (casting and not _select_rank(build.powers)):
 			return false
@@ -154,40 +167,58 @@ func _physics_process(_delta: float) -> void:
 		if snapshot.acknowledged != tick or not _send(Kinds.STATE, snapshot.pack()):
 			_finish(false)
 			return
-	if tick in SAMPLES and not _publish_sample(tick):
+	if tick in _sample_ticks and not _publish_sample(tick):
 		_finish(false)
 
 
 func _collect_combat() -> bool:
+	var periodic_family := &"R01.bleed" if _bleed else CombatBurn.FAMILY
 	for hit: Dictionary in _encounter.closed_result()["outcomes"]:
 		if not hit.get("damage", false):
 			continue
 		if hit.owner != _caster or hit.target != TARGET or hit.eliminated:
 			return false
-		match hit.family:
-			&"W01": _strikes.append(hit.at)
-			CombatBurn.FAMILY: _burns.append(hit.at)
-			_: return false
+		if hit.family == &"W01":
+			_strikes.append(hit.at)
+		elif hit.family == periodic_family:
+			_pulses.append(hit.at)
+		else:
+			return false
 	return true
 
 
 func _publish_sample(tick: int) -> bool:
+	if _bleed and not _observe_bleed_stacks(tick):
+		return false
 	var snapshot := _encounter.movement_state(GUEST, _baseline, tick + 1)
 	var view := _encounter.view_for(GUEST)
 	return (_observe(view, tick)
 		and _send(Kinds.VIEW, RecipientView.pack_encounter(view, snapshot, OUTSIDE, _encounter.party_statuses(), null)))
 
 
+func _observe_bleed_stacks(tick: int) -> bool:
+	var ledger: CombatBleedLedger = _encounter._kernel._bleeds.get(TARGET)
+	var stacks := 0
+	if ledger != null:
+		var origin := CombatOrigin.new()
+		origin.owner = _caster
+		if ledger.owners().size() != 1 or not ledger.capture(CombatInstant.at_tick(tick)).has_owner(origin):
+			return false
+		stacks = ledger.stack_count()
+	_bleed_stacks.append([tick, stacks])
+	return true
+
+
 func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: PackedByteArray) -> bool:
 	if _replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED:
 		return false
 	var view := _replica.encounter_view(GUEST, RunAuthority.MAX_TICK)
-	if (view == null or _observations.size() >= SAMPLES.size()
-			or view.tick != SAMPLES[_observations.size()] or not _observe(view, view.tick)):
+	if (view == null or _observations.size() >= _sample_ticks.size()
+			or view.tick != _sample_ticks[_observations.size()] or not _observe(view, view.tick)):
 		return false
 	if _display != null:
 		_display.display(view)
-		if view.tick in [161, 241]:
+		if view.tick in _capture_ticks:
 			RenderingServer.frame_post_draw.connect(_save.bind(view.tick), CONNECT_ONE_SHOT)
 	if view.tick == 0:
 		return _send_motion(peer, 1, PlayerCommand.new(PlayerCommand.MOVE_AXES))
@@ -195,7 +226,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 		return true
 	_frames[RELIABLE] = true
 	return (_acks == ([1, 2] if _caster == GUEST else [1])
-		and (_display == null or _frames_saved == [161, 241])
+		and (_display == null or _frames_saved == _capture_ticks)
 		and _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK)
 
 
@@ -220,26 +251,27 @@ func _observe(view: StarterEncounter.View, tick: int) -> bool:
 				return false
 			burn_cue = cue.impact
 	var expected_cue := -1
-	for due: int in _expected_burns():
-		if tick >= due and tick < due + 10:
-			expected_cue = due
+	if not _bleed:
+		for due: int in _expected_pulses():
+			if tick >= due and tick < due + 10:
+				expected_cue = due
 	for fighter: StarterEncounter.Fighter in view.others:
 		if fighter.id != TARGET:
 			continue
 		_observations.append([tick, fighter.hp.native_at_scale(0), fighter.chilled, burn_cue])
-		return (fighter.chilled == (tick > 0 and tick <= [121, 151, 181][_rank])
+		return (fighter.chilled == (not _bleed and tick > 0 and tick <= [121, 151, 181][_rank])
 			and burn_cue == expected_cue)
 	return false
 
 
-func _expected_burns() -> Array[int]:
+func _expected_pulses() -> Array[int]:
 	return [61, 121, 181, 241] if _rank == 2 else [61, 121, 181]
 
 
 func _host_verdict() -> bool:
 	var mover := _encounter.movement_state(_caster, _baseline, LAST_TICK + 1)
-	return (_encounter.next_tick() == LAST_TICK + 1 and _strikes == [1] and _burns == _expected_burns()
-		and _observations.size() == SAMPLES.size() and mover.position.y == 215.0
+	return (_encounter.next_tick() == LAST_TICK + 1 and _strikes == [1] and _pulses == _expected_pulses()
+		and _observations.size() == _sample_ticks.size() and mover.position.y == 215.0
 		and mover.acknowledged == (2 if _caster == GUEST else 1))
 
 
@@ -254,6 +286,12 @@ func _save(tick: int) -> void:
 
 func _finish(passed: bool) -> void:
 	set_physics_process(false)
-	print("C10_LINGERING_PEER ", JSON.stringify({"role": _role, "rank": _rank, "caster": _caster,
-		"passed": passed, "strikes": _strikes, "burns": _burns, "acks": _acks, "observations": _observations}))
+	var receipt := {"role": _role, "rank": _rank, "caster": _caster, "passed": passed,
+		"strikes": _strikes, "acks": _acks, "observations": _observations}
+	if _bleed:
+		receipt["bleeds"] = _pulses
+		receipt["bleed_stacks"] = _bleed_stacks
+	else:
+		receipt["burns"] = _pulses
+	print("C10_LINGERING_PEER ", JSON.stringify(receipt))
 	super._finish(passed)
