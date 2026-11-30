@@ -8,6 +8,8 @@ const REACH := 42.0
 const RADIUS := 5.0
 const TURN := 240
 const STEP := 4
+const PHASE_SCALE := RunPreparation.BASIS_POINTS
+const FULL_TURN := TURN * PHASE_SCALE
 const CONTACT_INTERVAL := 24
 const MOMENTUM_CAP := 4
 const RETENTION := 60
@@ -64,8 +66,8 @@ func observe(group: CombatKernel.WaveResult) -> void:
 			return
 
 
-func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> bool:
-	if tick <= 0 or tick != _last_tick + 1:
+func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bonus: int = 0) -> bool:
+	if tick <= 0 or tick != _last_tick + 1 or tempo_bonus < 0:
 		return false
 	_last_tick = tick
 	var rank := _rewards.rank(ID)
@@ -95,13 +97,14 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> bool:
 	if _stacks > 0 and tick >= _decay_at:
 		_stacks -= 1
 		_decay_at += DECAY_INTERVAL
-	var next_phase := _phase + STEP + (_stacks if rank == 5 else 0)
+	var momentum := _stacks if rank == 5 else 0
+	var next_phase := _phase + (STEP + momentum) * PHASE_SCALE + STEP * tempo_bonus
 	var count := 2 if rank >= 3 else 1
 	var ends: Array[RealmSweep.Point] = []
 	var ordered: Array[RealmGeometry.Contact] = []
 	_visible.clear()
 	for blade: int in count:
-		var shift := blade * (TURN >> 1)
+		var shift := blade * (FULL_TURN >> 1)
 		var start := _previous[blade] if blade < _previous.size() else _point(center, _phase + shift)
 		var finish := _point(center, next_phase + shift)
 		ends.append(finish)
@@ -122,8 +125,8 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> bool:
 		if not _admit(tick, center, contact):
 			return false
 	_previous = ends
-	_start_cycle = next_phase >= TURN
-	_phase = next_phase % TURN
+	_start_cycle = next_phase >= FULL_TURN
+	_phase = next_phase % FULL_TURN
 	return true
 
 
@@ -179,5 +182,5 @@ func _restart_life() -> bool:
 
 
 static func _point(center: RealmSweep.Point, phase: int) -> RealmSweep.Point:
-	var angle := TAU * (phase % TURN) / TURN
+	var angle := TAU * (float(phase % FULL_TURN) / PHASE_SCALE) / TURN
 	return RealmSweep.Point.new(center.x + REACH * cos(angle), center.y + REACH * sin(angle))

@@ -7,7 +7,8 @@ const RUN := &"c08-orbit"
 const REALM := WorldTopology.OVERWORLD
 const P01 := SpinningBlade.ID
 const SEED := 3207
-const RANKS := {"empty": 1, "moving": 1, "one": 1, "two": 2, "twin": 3, "four": 4, "momentum": 5, "covered": 3, "plain": 0}
+const RANKS := {"empty": 1, "moving": 1, "one": 1, "two": 2, "twin": 3, "four": 4, "momentum": 5,
+	"covered": 3, "plain": 0, "tempo": 3}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -24,6 +25,8 @@ var _last_phase := 0
 var _max_step := 0
 var _second_phase_ok := true
 var _reached_base_again := false
+var _tempo_angle := 0.0
+var _tempo_samples: Array[Array] = []
 
 
 func _ready() -> void:
@@ -56,18 +59,26 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = P01
+	var tempo_rank := 1 if _mode == "tempo" else 0
+	if tempo_rank > 0:
+		slots[1] = BattleTempo.ID
 	var build := StarterEncounter.Build.new()
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
 	for tick: int in range(20):
-		if build.powers.rank(P01) == _rank:
+		if build.powers.rank(P01) == _rank and build.powers.rank(BattleTempo.ID) == tempo_rank:
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
-		if offer.options.has(P01) and build.powers.select(offer.ordinal, P01) != RunRewardQueue.Selection.APPLIED:
+		var pick: StringName
+		if build.powers.rank(P01) < _rank and offer.options.has(P01):
+			pick = P01
+		elif build.powers.rank(BattleTempo.ID) < tempo_rank and offer.options.has(BattleTempo.ID):
+			pick = BattleTempo.ID
+		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
 			return false
-	if build.powers.rank(P01) != _rank:
+	if build.powers.rank(P01) != _rank or build.powers.rank(BattleTempo.ID) != tempo_rank:
 		return false
 	build.start = RealmSweep.Point.new(70, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -113,7 +124,7 @@ func _physics_process(_delta: float) -> void:
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
 			_finish(false, "movement")
 			return
-	if _mode == "momentum" and tick == 155:
+	if _mode in ["momentum", "tempo"] and tick == 155:
 		var at := RealmSweep.Point.new(225, 195)
 		var motion := _floor.geometry().displace_circle(TARGET, 0, at, WorldExploration.BLOCKER)
 		if motion == null or motion.finish.x != at.x or motion.finish.y != at.y:
@@ -161,11 +172,14 @@ func _physics_process(_delta: float) -> void:
 		if blades.size() == 2:
 			var opposite := Vector2(blades[1].position.x - owner.x, blades[1].position.y - owner.y)
 			_second_phase_ok = _second_phase_ok and (opposite + offset).length() < 0.001
+		if _mode == "tempo" and not _sample_tempo(tick, offset):
+			_finish(false, "tempo phase")
+			return
 	if tick in [1, 8, 13, 30, 60, 61, 90, 154, 240, 349]:
 		_samples.append([tick, owner.x, owner.y, blades.size(), _last_phase, _max_step])
 	if tick == 8 and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
-	if tick == (350 if _mode == "momentum" else 95):
+	if tick == (350 if _mode in ["momentum", "tempo"] else 95):
 		var pays := _mode not in ["empty", "moving", "plain", "covered"]
 		var ok := (_hits.size() >= 2 if pays else _hits.is_empty()) and _second_phase_ok
 		if _mode not in ["empty", "moving"]:
@@ -176,11 +190,23 @@ func _physics_process(_delta: float) -> void:
 			ok = ok and owner.y > 128.0
 		if _mode == "momentum":
 			ok = ok and _max_step == 8 and _reached_base_again
+		elif _mode == "tempo":
+			ok = ok and _max_step > SpinningBlade.STEP and _reached_base_again and _tempo_samples[-1][1] == 0
 		elif _rank > 0 and _mode != "covered":
 			ok = ok and _max_step == SpinningBlade.STEP
 		for i: int in range(1, _hits.size()):
 			ok = ok and _hits[i] - _hits[i-1] >= SpinningBlade.CONTACT_INTERVAL
 		_finish(ok and (_capture.is_empty() or _captured), "complete")
+
+
+func _sample_tempo(tick: int, offset: Vector2) -> bool:
+	var tempo: int = _encounter._seats[SEAT].tempo_bonus
+	_tempo_angle += TAU / 60.0 * (1.0 + float(tempo) / RunPreparation.BASIS_POINTS)
+	var expected := Vector2.from_angle(_tempo_angle) * SpinningBlade.REACH
+	if tick in [1, 2, 8, 61, 154, 244, 349]:
+		var degrees := fposmod(snappedf(rad_to_deg(offset.angle()), 0.001), 360.0)
+		_tempo_samples.append([tick, tempo, degrees])
+	return offset.distance_to(expected) < 0.001
 
 
 func _read_view(tick: int) -> StarterEncounter.View:
@@ -202,6 +228,9 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C08_ORBIT ", JSON.stringify({"passed": passed, "stage": stage, "arm": _mode,
-		"hits": _hits, "weapon_hits": _weapon_hits, "max_step": _max_step, "samples": _samples}))
+	var result := {"passed": passed, "stage": stage, "arm": _mode,
+		"hits": _hits, "weapon_hits": _weapon_hits, "max_step": _max_step, "samples": _samples}
+	if _mode == "tempo":
+		result["tempo_samples"] = _tempo_samples
+	print("C08_ORBIT ", JSON.stringify(result))
 	get_tree().quit(0 if passed else 1)

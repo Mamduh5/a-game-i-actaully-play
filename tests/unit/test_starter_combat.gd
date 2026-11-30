@@ -2647,6 +2647,38 @@ func test_spinning_blades_share_target_life_interval_and_once_per_revolution_cos
 		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 2 if price == 4 else 4)
 
 
+func test_spinning_blade_tempo_keeps_fractional_phase_and_the_shared_contact_interval() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 3)
+	assert_true(arena.add(&"foe", 42, 0, 500))
+	assert_true(arena.geometry.add_circle(&"foe", 1, RealmSweep.Point.new(0, 0), 65.0, HOSTILE))
+	var contacts: Array[int] = []
+	var activations: Array[int] = []
+	var funds := 10
+	for tick: int in range(1, 80):
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}, 1250 if tick <= 19 else 0))
+		var balance := arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0)
+		if balance != funds:
+			activations.append(tick)
+			funds = balance
+		if tick in [1, 19, 20, 58, 59]:
+			var angle := TAU * fmod(4.0 * tick + 0.5 * mini(tick, 19), 240.0) / 240.0
+			var positions := orbit.positions()
+			assert_eq(positions.size(), 2)
+			if positions.size() != 2:
+				return
+			assert_almost_eq(positions[0].x, 42.0 * cos(angle), 0.000001)
+			assert_almost_eq(positions[0].y, 42.0 * sin(angle), 0.000001)
+			assert_almost_eq(positions[1].x, -positions[0].x, 0.000001)
+			assert_almost_eq(positions[1].y, -positions[0].y, 0.000001)
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, SpinningBlade.ID)
+			contacts.append(tick)
+	assert_eq(activations, [1, 59])
+	assert_eq(funds, 4)
+	assert_eq(contacts, [1, 25, 49, 73])
+
+
 func test_spinning_blade_suspends_on_death_and_retains_surviving_target_interval() -> void:
 	var arena := Arena.new(&"W01")
 	var orbit := _make_orbit(arena, 1)
