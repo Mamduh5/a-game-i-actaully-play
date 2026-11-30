@@ -2,6 +2,16 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns P06 rank-five targeting for the original P02 Twin Quill, focused delivery tests and the native trial on `work/c08-convergent-aim` from `43e7a431546bdca4182a3d0477961bda6b88bec0`. The reviewed rank-four prediction and original Twin Quill are both in that base. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate after writer checks. [C08](../IMPLEMENTATION_PLAN.md#c08) · [P06](../GDS.md#catalog-p06) · [Rank four](C08-rank-four.md#independent-disposition-2026-11-30) · [Twin Quill](C03.md)
+**RELEASED FOR REVIEW.** Codex owned P06 rank-five targeting for the original P02 Twin Quill, focused delivery tests and the native trial. The reviewed rank-four prediction and original Twin Quill are both in the candidate base. [C08](../IMPLEMENTATION_PLAN.md#c08) · [P06](../GDS.md#catalog-p06) · [Rank four](C08-rank-four.md#independent-disposition-2026-11-30) · [Twin Quill](C03.md)
 
-Verify separate predicted directions for two reachable opponents, convergence on one eligible opponent, wall and evasion controls, and the original rank-four narrow spread. Keep the paid volley, projectile count, per-dart contact and penetration, and snapshot timing. Guided Flight, other evolved or copied volleys and career acquisition retain separate gates.
+<a id="independent-review-handoff"></a>
+
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `43e7a431546bdca4182a3d0477961bda6b88bec0..503f2eb432eff232bc9f2625efba9f67f73a5e8d` on `work/c08-convergent-aim`. The recorded OWNER-T04 allocation at P06 rank five and P02 rank three or above uses the nearest two known in-reach hostiles with certified radius-one paths to their predicted aim points. One valid target receives both assignments. With zero, the existing spread applies. Both projectiles commit fixed directions in one paid volley. Contact phase and penetration remain per dart.
+
+Pinned Godot 4.7 cold import, **544/544 GUT** with 26,301 assertions, the 299-resource Windows Player exclusion audit and isolated boot passed. The first scratch assertion sorted interned names before comparing stable target IDs. It now compares their string order. Challenge tied target distance, the first two known targets screened with a third reachable, stale or forced motion, and payment with a zero-target fallback.
+
+Export Windows Dev with `res://dev/fixtures/c08_convergent_aim_probe.tscn`. Run `--headless --fixed-fps 60 -- split <capture-dir>` and each remaining arm `single`, `screened`, `dodge` and `rank-four`. Repeat rendered at 960×540. The split arm sent darts along approximately (0.97562, −0.21947) and (0.97101, 0.23906), reaching separate targets at ticks 16 and 18. The single and screened arms reached the near target twice at tick 16. In the screened arm the far target was visible but its predicted path met cover. The reversing target evaded while both committed headings held. Rank four kept its two offset directions. All five pairs matched. The inspected split frame at tick 12 shows the two darts in flight.
+
+The five earlier Bow arms and three Shared Essence arms reproduced their prior headless and rendered receipts. The 85-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/convergent-aim/` hashes to `a2448eed228bc8381ea3a3c7bbed72e2843e410f5ef6e620b5e90ac8391e6783`. This candidate uses controlled preparation and single-process combat. Authenticated seats, Guided Flight, other evolved or copied volleys and normal acquisition retain separate gates.
