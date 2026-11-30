@@ -79,6 +79,28 @@ func test_spectral_weapon_copy_cannot_complete_a_fourth_direct_commitment() -> v
 	assert_eq(direct.get("discovery"), &"W06")
 
 
+func test_two_blades_and_repeated_contacts_share_one_paid_revolution() -> void:
+	var rhythm := RelentlessRhythm.new(SEAT, &"W01")
+	assert_true(rhythm.observe(_rhythm_hit(&"W01", 1), CombatInstant.at_tick(1)).is_empty())
+	var orbit := _rhythm_hit(SpinningBlade.ID, 1)
+	orbit.origin.source_slot = SpinningBlade.SLOT
+	for tick: int in [1, 28, 58]:
+		orbit.origin.delivery_part = tick
+		orbit.target = StringName("target/%d" % tick)
+		assert_true(rhythm.observe(orbit, CombatInstant.at_tick(tick)).is_empty())
+	assert_true(rhythm.observe(_rhythm_hit(&"W01", 61), CombatInstant.at_tick(61)).is_empty())
+	var next := _rhythm_hit(SpinningBlade.ID, 61)
+	next.origin.source_slot = 8
+	assert_true(rhythm.observe(next, CombatInstant.at_tick(88)).is_empty())
+	next.origin.source_slot = SpinningBlade.SLOT
+	var fact := rhythm.observe(next, CombatInstant.at_tick(88))
+	assert_eq(fact.get("discovery"), &"W06")
+	assert_eq(fact.get("attacks", []).size(), 4)
+	for index: int in range(1, 4, 2):
+		assert_eq(fact.attacks[index].family, SpinningBlade.ID)
+		assert_eq(fact.attacks[index].activation, 1 if index == 1 else 61)
+
+
 func _rhythm_hit(family: StringName, tick: int) -> CombatKernel.Hit:
 	var hit := CombatKernel.Hit.new()
 	hit.source = SEAT
