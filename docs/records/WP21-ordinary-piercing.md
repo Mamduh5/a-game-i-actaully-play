@@ -15,3 +15,9 @@ The existing opening reward and WP23 solo-entry witnesses each passed headless, 
 Reproduce with a pinned cold archive, GUT and Player pack audit, isolated profiles and `GODOT_MCP_RUNTIME=off`. Export Windows Dev with `res://dev/fixtures/wp21_ordinary_piercing_probe.tscn` as the disposable entry. Run `python -B verify_ordinary_piercing_native.py <exe> <fresh-dir>` using the evidence copy of the driver. Repeat headless and 960×540 rendered controls with the `wp21_starter_rewards_probe` and `wp23_solo_entry_probe` entries, including `read-solo` after each. The signed control uses the dedicated `wp21_piercing_settlement_probe` entry and `tools/qualification/verify_wp21_piercing_settlement.py`. Challenge a generated turn direction, a first offer without Lance, active fighting during the first reward and ending directly after the opening fight.
 
 The 85-file manifest at `.qa-evidence/WP21/ordinary-piercing-168c6b9/evidence.sha256` hashes to `a73ef5a3c3dfa911b08a726c3deda8eb613c5f14ebe08e1c9ba96e17a851b408`. `native/matrix.json` hashes to `6bf1d0dc360580ad112ac76520fd5b501a33076422e7ecdee5d49820c76e9e2d`. `settlement-regression/receipt.json` hashes to `0b6ef39ccaea0ebf441df8313899b2740a39f3c5a71bb220b1aa6707b8023bb6`.
+
+<a id="temporary-codex-r18-disposition"></a>
+
+## Temporary Codex R18 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `c8fe4c889a49688d65275ec16815b89463f24531` → `168c6b9436f6854151ed31f87d44b6a2a4b77a8b`. Player-path inputs earned Lance and one W04 eligibility fact, and cold reopen restored earned currency. [Independent evidence and scope](R17-R18-independent-review.md#piercing)

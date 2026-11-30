@@ -13,3 +13,9 @@ The native Windows Dev fixture recorded rank-three Sword and Familiar firing at 
 Cold-import the exact archive, run GUT and audit the Player. Export Windows Dev with `res://dev/fixtures/c08_tempo_probe.tscn` as the disposable entry. Run `--headless --fixed-fps 60 -- <three|four> <existing-dir>` and repeat at 960×540. Challenge a hit exactly when a beat drops, a same-step duplicate and rank acquisition just after lower-rank expiry. The native evidence uses controlled ranks and sustained contact. Ordinary acquisition and separate peer play retain their own scope. Peak Performance damage snapshots, the Spinning Blade consumer and evolutions remain open.
 
 The 98-file manifest at `.qa-evidence/C08/tempo-milestones-a7dafea/evidence.sha256` hashes to `3276250c49a941d8e9ccd3ab3ed6ccf70e824764cf3bfccdcc6630a58c670d0a`. `native/matrix.json` hashes to `41f7c9804377ff34fe4debf0015b70946aa7349984348f8c1b0e4ebc4e5324d6`. `cadence-oracle.log` hashes to `5707e68c4d274848cde6ecb19da655b1e0af6ab96a31145d765fe0ba74780e2b`. `composed-regression.log` hashes to `8e128c9b822b48ed3161e7f52a18076f8a45a6490c1a27699d706411f3c5e87d`.
+
+<a id="temporary-codex-r18-disposition"></a>
+
+## Temporary Codex R18 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `21104daa724a41acbf524542c038b44ed99c4d56` → `a7dafea6e2af28cd37226ffed7d970431a94dcea`. The exact rank transition, staggered beat decay and automatic cadence passed. [Independent evidence and scope](R17-R18-independent-review.md#tempo)

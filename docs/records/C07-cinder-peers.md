@@ -45,3 +45,9 @@ Evidence is under `.qa-evidence/C07/cinder-peers-e432e46/`. The 113-file `eviden
 | `player-manifest.txt` | `c2c0ac4898c4af5e002ea27d7000d3c77f7515fd10b757a0dcd8002c97031716` |
 | `rendered-host-clear/cinder-121.png` | `48d78608e39d7c58aaf2404c564c3ccb1d43d160709aac95b4f98bce73d01a30` |
 | `rendered-host-tangent/cinder-121.png` | `a73ce06b1253a6cc91eeda82df3f18231db839a074cdc84000ea34bd49835778` |
+
+<a id="temporary-codex-r17-disposition"></a>
+
+## Temporary Codex R17 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `e432e46d22f5a112a1ef7305c6ca18244a9e57a6` → `f27faf2cd7668a4cf4218e1268ee9ef04a9b7234`. C07-CT1 closed for the native fixture deadlines. [Independent evidence and scope](R17-R18-independent-review.md#cinder)

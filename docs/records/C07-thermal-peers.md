@@ -17,3 +17,9 @@ The decoded guest view showed the rings at the settled target center with the te
 Both twelve-run C10 matrices for Bleed and Burn/Chill stayed byte identical to the earlier writer evidence after the harness changes. The 165-file manifest at `.qa-evidence/C07/thermal-peers-f959270/evidence.sha256` hashes to `085bd0eea000b7381da7a1cc83cfa225c8b14309d325d52333768585bde5030a`. `thermal/matrix.json` hashes to `bee9e06da4bc237a2b8ab38dd8a84682a21c97c32657ea1b48ac11dcb73b6f4d`.
 
 Cold-import the exact archive, run GUT and audit the Player. Export Windows Dev with `res://dev/fixtures/c07_thermal_peer_probe.tscn` as the disposable entry. Run `python -B tools/qualification/verify_c07_thermal_peers.py <exe> <fresh-dir>` with isolated profiles and `GODOT_MCP_RUNTIME=off`. Challenge `--caster guest --arm paired --rendered` across the cue and cooldown boundaries and `--caster host --arm foreign --rendered` across the pre-state distinction. Repeat the C10 matrices from its own scene with the default and `--status bleed` options. This witness covers prepared rune ownership and the established controlled lane. Ordinary acquisition, the other rune routes and package acceptance remain open.
+
+<a id="temporary-codex-r18-disposition"></a>
+
+## Temporary Codex R18 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `37af781bc05884fa8d59701c22b19bf2a84b05e6` → `f959270e9a85cb2cb4200084020b1dc0cb1e68c7`. The authenticated recipient witnessed the shared cooldown and the foreign-Chill control. [Independent evidence and scope](R17-R18-independent-review.md#thermal)

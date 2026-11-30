@@ -13,3 +13,9 @@ Cold-import the exact archive, run GUT and audit the Player. Export Windows Dev 
 The [registered trial correction](WP25-gateway-trials.md#wp25-gt1-correction-writer-claim) `0912981` retains its R17 assignment. `git merge-tree --write-tree --name-only` reported the existing overlap in `wp25_native_gateway_probe.gd` on `dev` both before and after this candidate. Its eventual integration must compose that parent fixture and rerun both gateway witness families.
 
 The 88-file manifest at `.qa-evidence/WP25/native-countdown-0ed044d/evidence.sha256` hashes to `f10389441293a245bcd1f7e58d53015b0e7c764848120e9d4cbfb9ffb9b4e0e1`. The normal and early receipts hash to `e64c5e01367ae422fef896a82d90b097fe47388a7a9c868cce1da0a077b28a73` and `f067124260d3ac82fdaf00fc6812223bc8430d6cf6a85e7778139f6db823668d` respectively. `receipt-controls.log` hashes to `fc804f5ed76027224cb40980e0651f43b9f9a2e085e9cfe7df4bd256359c63db`.
+
+<a id="temporary-codex-r18-disposition"></a>
+
+## Temporary Codex R18 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `74ffc121d2245ca79e7b5ef9b2ebc679682c29d3` → `0ed044d8e8fb8641416c50ba56ec1c2a7a394ef2`. Normal and early entry crossed the same inclusive 600-step boundary with the guest and body retained. [Independent evidence and scope](R17-R18-independent-review.md#countdown)

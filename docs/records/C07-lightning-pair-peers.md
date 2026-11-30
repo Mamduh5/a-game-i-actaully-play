@@ -20,3 +20,9 @@ The tick-2 rendered samples show the host Flashfire burst at Beta, both guest Ri
 Cold-import the exact archive, run GUT and audit the Player. In the disposable archive, export Windows Dev with `res://dev/fixtures/c07_lightning_pair_peer_probe.tscn` as the entry and run `python -B tools/qualification/verify_c07_lightning_pair_peers.py <exe> <fresh-dir>`. For focused repeats, use `--caster guest --arm rime-cover --rendered` and `--caster host --arm flashfire-team --rendered` with separate evidence directories. Challenge the once-per-activation limit, arc obstruction, owner-specific pre-state and adjacent cue expiry. The witness supplies controlled rune ownership and target placement. Ordinary career acquisition and the other rune routes retain their gates.
 
 The 241-file manifest at `.qa-evidence/C07/lightning-pair-peers-ebb28a1/evidence.sha256` hashes to `9604e970b0818cb87c98584fa8f73a1e50985d35c0402ac0acf48c038c032c0c`. `native/matrix.json` hashes to `b9116c70562c4e76d0794e27cb552aec9e2c627a91d78e9c03786a9f5d0e9631`. `receipt-controls.log` hashes to `66e805852af02b159f2639f55d2a810fc465d26123bc61af90829bc4041efca9`.
+
+<a id="temporary-codex-r18-disposition"></a>
+
+## Temporary Codex R18 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `781869b11cd1e89e177010633ede8518078160e1` → `ebb28a1cf006556fe3ae64361f522e9982a9b968`. Both reactions and the obstruction and foreign-status controls reproduced over authenticated peers. [Independent evidence and scope](R17-R18-independent-review.md#lightning)
