@@ -62,6 +62,41 @@ def paired_exchange(exe, scratch, evidence, host, guest, host_trust):
             stop(child)
 
 
+def check_publication(exe, scratch, evidence):
+    source = scratch / "alice"
+    selection = (source / "selected-image.sha256").read_text(encoding="ascii")
+    image_name = f"{selection}.sealed-identity"
+    image = (source / image_name).read_bytes()
+    if hashlib.sha256(image).hexdigest() != selection:
+        raise RuntimeError("Selected image differs from its published digest")
+    replica = scratch / "republished"
+    replica.mkdir()
+    processes = []
+    try:
+        for writer in ("first", "second"):
+            processes.append(launch([exe], evidence / f"{writer}-publish.log",
+                                    peer_env(scratch / f"{writer}-profile"),
+                                    "republish-local", "alice", source, replica))
+        if any(process.wait(timeout=15) != 0 for process in processes):
+            raise RuntimeError("Concurrent publication failed")
+    finally:
+        for process in processes:
+            stop(process)
+    if list(replica.iterdir()) != [replica / image_name] or (replica / image_name).read_bytes() != image:
+        raise RuntimeError("Concurrent publication exposed an unexpected file or bytes")
+    for filename in ("fixture.wrap", "public.json", "selected-image.sha256"):
+        shutil.copyfile(source / filename, replica / filename)
+    complete(exe, evidence / "cold-republished.log", scratch / "cold-republished", "inspect-local", "alice", replica)
+    damaged = bytearray(image)
+    damaged[-1] ^= 1
+    (replica / image_name).write_bytes(damaged)
+    complete(exe, evidence / "cold-corrupt.log", scratch / "cold-corrupt", "inspect-local", "alice", replica, expected=1)
+    complete(exe, evidence / "refuse-overwrite.log", scratch / "refuse-overwrite", "republish-local",
+             "alice", source, replica, expected=1)
+    if (replica / image_name).read_bytes() != damaged:
+        raise RuntimeError("Publication replaced the damaged record")
+
+
 def verify(exe, scratch, evidence):
     public = {}
     for profile in ("alice", "bob"):
@@ -77,6 +112,8 @@ def verify(exe, scratch, evidence):
         public[profile] = trust
     if public["alice"]["signer"] == public["bob"]["signer"]:
         raise RuntimeError("Distinct profiles shared a signing identity")
+
+    check_publication(exe, scratch, evidence)
 
     # Refuse to open Alice's sealed material for Bob before constructing a host.
     complete(exe, evidence / "wrong-profile.log", scratch / "wrong-profile", "host", ephemeral_port("127.0.0.1"),
