@@ -16,4 +16,6 @@ Export Windows Dev with `res://dev/fixtures/c04_guardian_probe.tscn`. Run `--hea
 
 Evidence under `.qa-evidence/R17-R18-integration/manifest-guardian/` includes the two native matrices and the 48-file `hashes.sha256` manifest, SHA-256 `6bcecac73e8ce8322b33c2ea4634d26c384f3be3918eb53e5066a4cf43e71e6f`.
 
+The isolated [Companion Mastery rehearsal](WP21-companion-mastery.md#independent-review-handoff) at `f64567b8052a1e85fb351cd214480e53246e7356` reproduced all Guardian and Shared Essence receipts in the combined build. Each candidate retains its individual review status.
+
 Challenge competing shields at a tie, the guard's retirement and owner-life transition, and packet capacity with its optional cue. The native witness uses controlled H06 ownership, a shield-compatible fixture enemy and one process per presentation mode. The ordinary enemies retain their existing area authoring. Independent native peers, ordinary H06 discovery, further eligible hostile attack classes and the final arena transfer remain open. C04 stays **IN PROGRESS**.
