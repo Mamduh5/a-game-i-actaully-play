@@ -36,7 +36,7 @@ func _host_step() -> bool:
 			return false
 		_step = Step.FAR_CLICK
 		_rescue.body_click = true
-		return _publish_rescue_view(tick) and _submit_host(PlayerCommand.INTERACT, _body, GARDEN, 2)
+		return _publish_rescue_view(tick) and _submit_host(PlayerCommand.INTERACT, _body, _visit_realm, 2)
 	if not _authority.close_tick() or not _authority.valid:
 		return false
 	var now := CombatInstant.at_tick(tick)
@@ -48,7 +48,7 @@ func _host_step() -> bool:
 				return _record_down(guest, tick)
 		Step.BODY_WAIT:
 			if tick == _ready_tick:
-				_measured["split"] = guest.realm == GARDEN and host.realm == OUTSIDE and not guest.alive
+				_measured["split"] = guest.realm == _visit_realm and host.realm == OUTSIDE and not guest.alive
 				_step = Step.HOST_ENTRY
 				return _measured["split"] and _publish_rescue_view(tick)
 		Step.FAR_CLICK:
@@ -57,12 +57,12 @@ func _host_step() -> bool:
 				return false
 			_measured["far_refused"] = true
 			_step = Step.HOST_WALK
-			return _submit_host(PlayerCommand.MOVE_TO, _approach(_body), GARDEN, 3)
+			return _submit_host(PlayerCommand.MOVE_TO, _approach(_body), _visit_realm, 3)
 		Step.HOST_WALK:
 			if _distance(host.position, _approach(_body)) < 0.00001:
 				_measured["approach_gap"] = snappedf(_distance(host.position, _body), 0.000001)
 				_step = Step.RESCUE
-				return _submit_host(PlayerCommand.INTERACT, _body, GARDEN, 4)
+				return _submit_host(PlayerCommand.INTERACT, _body, _visit_realm, 4)
 		Step.RESCUE:
 			if _channel_tick == 0:
 				if not _rescue.tried_body or not _rescue.began_channel or guest.rescue_progress != 4:
@@ -91,6 +91,7 @@ func _record_down(guest: RunParty.View, tick: int) -> bool:
 func _record_revival(guest: RunParty.View, tick: int) -> bool:
 	_step = Step.COMPLETE
 	var life := _kernel.actor_vitals(GUEST)
+	_record_rescue_scope(guest.realm, GUEST, HOST)
 	_measured.merge({"target": GUEST, "rescuer": HOST, "guest_move_ack": _authority.movement_acknowledgement(GUEST),
 		"death_tick": _death_tick, "ready_tick": _ready_tick, "channel_tick": _channel_tick,
 		"revived_tick": tick, "body": [_body.x, _body.y], "hp": life.hp.native_at_scale(0),
@@ -109,7 +110,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 	if state.tick == 0:
 		return (state.realm == String(OUTSIDE) and status == "living" and _replica.actor_ids() == ["guest", "host"]
 			and _act(peer, PlayerCommand.INTERACT, state.actors["guest"]))
-	if state.realm != String(GARDEN):
+	if state.realm != String(_visit_realm):
 		return false
 	var view := _replica.encounter_view(GUEST, state.tick)
 	if view == null:
@@ -140,6 +141,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 			var hp: Variant = view.player.hp.native_at_scale(0)
 			if status != "living" or hp != 6 or _distance(at, _body) != 0.0 or not state.actors.has("host"):
 				return false
+			_record_rescue_scope(StringName(state.realm), GUEST, HOST)
 			_measured.merge({"target": GUEST, "rescuer": HOST, "revived_tick": state.tick, "body": [at.x, at.y], "hp": hp})
 			_finish_guest(peer, view)
 			return true
@@ -149,14 +151,14 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 func _capture_down(view: StarterEncounter.View) -> void:
 	if _capture.is_empty() or DisplayServer.get_name() == "headless":
 		return
-	_present(view, GARDEN, "Silent Garden / Guest downed")
+	_present(view, _visit_realm, _visit_label + " / Guest downed")
 	await RenderingServer.frame_post_draw
 	_down_capture_ok = get_viewport().get_texture().get_image().save_png(_capture.path_join("downed.png")) == OK
 
 
 func _finish_guest(peer: ENetPacketPeer, view: StarterEncounter.View) -> void:
 	if not _capture.is_empty() and DisplayServer.get_name() != "headless":
-		_present(view, GARDEN, "Silent Garden / Guest revived")
+		_present(view, _visit_realm, _visit_label + " / Guest revived")
 		await RenderingServer.frame_post_draw
 		if not _down_capture_ok or get_viewport().get_texture().get_image().save_png(_capture.path_join("revived.png")) != OK:
 			_finish(false)

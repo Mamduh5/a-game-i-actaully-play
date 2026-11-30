@@ -102,6 +102,7 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
                 captures.mkdir()
                 if rescue:
                     environment["AGIP_WP18_INTERRUPT_RESCUE"] = "1" if interrupt_rescue else "0"
+                    environment["AGIP_WP18_RESCUE_REALM"] = realm
                 environment["AGIP_WP18_CAPTURE"] = str(captures)
                 if walk_return:
                     environment["AGIP_WP18_RETURN_REALM"] = realm
@@ -193,6 +194,13 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
                     for facts in (host_rescue, guest_rescue)
                 ) and host_rescue.get("guest_move_ack") == 1 and guest_rescue.get("guest_entry") == 1
             )
+        if realm != "silent_garden":
+            target, rescuer = ("guest", "host") if host_rescue_expected else ("host", "guest")
+            x, y = RETURN_ROUTE[realm][0]
+            result["passed"] = result["passed"] and all(
+                facts.get("realm") == realm and facts.get("target") == target and facts.get("rescuer") == rescuer
+                and facts.get("body") == [x + 69, y] for facts in (host_rescue, guest_rescue)
+            )
         if interrupt_rescue:
             interrupted = host_rescue.get("interrupted_tick")
             result["passed"] = (result["passed"] and interrupted == guest_rescue.get("interrupted_tick")
@@ -236,8 +244,8 @@ def main():
         parser.error("a new run requires the executable and evidence directory")
     if options.rendered and not (options.world or options.walk_return or options.rescue or options.gateway or options.early_gateway):
         parser.error("--rendered requires a gateway, world, walk-return or rescue scenario")
-    if options.realm != "silent_garden" and not options.walk_return:
-        parser.error("--realm requires --walk-return")
+    if options.realm != "silent_garden" and not (options.walk_return or options.rescue):
+        parser.error("--realm requires --walk-return or --rescue")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="agip-wp25-passage-") as directory:

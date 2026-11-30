@@ -1,5 +1,5 @@
 extends "res://dev/fixtures/wp18_split_native_probe.gd"
-## A guest enters a generated realm, walks to the host's body and revives it.
+## A guest enters an optional realm, walks to the host's body and revives it.
 
 enum Phase { ENTER_HOST, DOWN_HOST, WAIT_BODY, ENTER_GUEST, FAR_CLICK, WALK, CHANNEL, LEAVE_BODY, RESUME_CHANNEL, REVIVED }
 
@@ -8,6 +8,8 @@ const APPROACH := 20.0
 const EARNED_STEPS := 30
 const PAUSED_STEPS := 12
 const RETREAT := 24.0
+const REALM_LABELS := {GARDEN: "Silent Garden", ARCHIVE: "Inverted Archive",
+	&"fractured_beyond": "Fractured Beyond", &"hall_of_echoes": "Hall of Echoes"}
 
 class RescueAuthority extends PassageAuthority:
 	var body_click := false
@@ -52,6 +54,17 @@ var _down_capture_ok := false
 
 func _ready() -> void:
 	_interrupt_arm = OS.get_environment("AGIP_WP18_INTERRUPT_RESCUE") == "1"
+	var requested := StringName(OS.get_environment("AGIP_WP18_RESCUE_REALM"))
+	if not requested.is_empty():
+		if not REALM_LABELS.has(requested):
+			_finish(false)
+			return
+		_visit_realm = requested
+		_visit_label = REALM_LABELS[requested]
+		if _visit_realm == ARCHIVE:
+			_battle_realm = GARDEN
+			_legion = &"garden/legion"
+			_wild = &"garden/wildborn"
 	_authority = _rescue
 	_bridge = HostMovementBridge.new(_authority)
 	super._ready()
@@ -62,12 +75,12 @@ func _ready() -> void:
 func _start_run() -> bool:
 	if not super._start_run():
 		return false
-	var entry := _rooms[GARDEN].module_center(WorldTopology.ENTRY)
+	var entry := _rooms[_visit_realm].module_center(WorldTopology.ENTRY)
 	var rules := _foe(&"guardian", [WorldEnemy.PARTY], 26, 50)
 	rules.attack_range = 24.0
 	rules.windup_ticks = 1
 	rules.recovery_ticks = 1_000
-	return _authority.activity.introduce_enemy(STRIKER, GARDEN, rules, _offset(entry, 92))
+	return _authority.activity.introduce_enemy(STRIKER, _visit_realm, rules, _offset(entry, 92))
 
 
 func _advance_host() -> bool:
@@ -96,9 +109,9 @@ func _host_step() -> bool:
 		var handle := _rooms[OUTSIDE].module_center(WorldTopology.ANCHORS[0])
 		if not _submit_host(PlayerCommand.INTERACT, handle, OUTSIDE, 1) or not _cross():
 			return false
-		var entry := _rooms[GARDEN].module_center(WorldTopology.ENTRY)
+		var entry := _rooms[_visit_realm].module_center(WorldTopology.ENTRY)
 		_phase = Phase.DOWN_HOST
-		return _submit_host(PlayerCommand.MOVE_TO, _offset(entry, 80), GARDEN, 2)
+		return _submit_host(PlayerCommand.MOVE_TO, _offset(entry, 80), _visit_realm, 2)
 	if (not _queued and _phase in [Phase.ENTER_GUEST, Phase.FAR_CLICK, Phase.WALK, Phase.CHANNEL,
 			Phase.LEAVE_BODY, Phase.RESUME_CHANNEL]):
 		return true
@@ -132,7 +145,7 @@ func _host_step() -> bool:
 				_phase = Phase.WAIT_BODY
 		Phase.WAIT_BODY:
 			if tick == _ready_tick:
-				_measured["split"] = host.realm == GARDEN and guest.realm == OUTSIDE and not host.alive
+				_measured["split"] = host.realm == _visit_realm and guest.realm == OUTSIDE and not host.alive
 				_phase = Phase.ENTER_GUEST
 				return _measured["split"] and _publish_rescue_view(tick)
 		Phase.FAR_CLICK:
@@ -185,6 +198,7 @@ func _host_step() -> bool:
 			if host.alive:
 				_phase = Phase.REVIVED
 				var life := _kernel.actor_vitals(HOST)
+				_record_rescue_scope(host.realm, HOST, GUEST)
 				_measured.merge({"death_tick": _death_tick, "ready_tick": _ready_tick, "channel_tick": _channel_tick,
 					"revived_tick": tick, "body": [_body.x, _body.y], "hp": life.hp.native_at_scale(0),
 					"life": life.life, "initial_gap": snappedf(_initial_gap, 0.000001),
@@ -233,6 +247,8 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 	if _replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED:
 		return false
 	var state := RecipientView.read(body)
+	if state == null:
+		return false
 	var room := StringName(state.realm)
 	var host_status: String = state.party.get("host", "")
 	if state.tick == 0:
@@ -241,7 +257,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 		_measured["hidden_while_split"] = host_status == "down" and _replica.actor_ids() == ["guest"]
 		_guest_step = 1
 		return _measured["hidden_while_split"] and _act(peer, PlayerCommand.INTERACT, state.actors["guest"])
-	if room != GARDEN or not state.actors.has("host"):
+	if room != _visit_realm or not state.actors.has("host"):
 		return false
 	var at := state.actors["host"]
 	var view := _replica.encounter_view(GUEST, state.tick)
@@ -279,6 +295,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 		var hp: Variant = view.others[0].hp.native_at_scale(0)
 		if host_status != "living" or hp != 6 or _distance(at, _body) != 0.0:
 			return false
+		_record_rescue_scope(room, HOST, GUEST)
 		_measured.merge({"revived_tick": state.tick, "body": [at.x, at.y], "hp": hp})
 		_finish_guest(peer, view)
 		return true
@@ -295,7 +312,7 @@ func _act(peer: ENetPacketPeer, action: StringName, at: RealmSweep.Point) -> boo
 
 func _finish_guest(peer: ENetPacketPeer, view: StarterEncounter.View) -> void:
 	if not _capture.is_empty() and DisplayServer.get_name() != "headless":
-		_present(view, GARDEN, "Silent Garden / Teammate revived")
+		_present(view, _visit_realm, _visit_label + " / Teammate revived")
 		await RenderingServer.frame_post_draw
 		if not _down_capture_ok or get_viewport().get_texture().get_image().save_png(_capture.path_join("revived.png")) != OK:
 			_finish(false)
@@ -309,9 +326,15 @@ func _finish_guest(peer: ENetPacketPeer, view: StarterEncounter.View) -> void:
 func _capture_down(view: StarterEncounter.View) -> void:
 	if _capture.is_empty() or DisplayServer.get_name() == "headless":
 		return
-	_present(view, GARDEN, "Silent Garden / Teammate downed")
+	_present(view, _visit_realm, _visit_label + " / Teammate downed")
 	await RenderingServer.frame_post_draw
 	_down_capture_ok = get_viewport().get_texture().get_image().save_png(_capture.path_join("downed.png")) == OK
+
+
+func _record_rescue_scope(realm: StringName, target: StringName, rescuer: StringName) -> void:
+	# The Garden's earlier receipts already have an independent disposition.
+	if _visit_realm != GARDEN:
+		_measured.merge({"realm": realm, "target": target, "rescuer": rescuer})
 
 
 func _host_verdict() -> bool:
