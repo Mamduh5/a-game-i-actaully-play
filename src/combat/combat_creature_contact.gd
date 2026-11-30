@@ -84,7 +84,9 @@ static func certify(geometry: RealmGeometry, mover: StringName, starts: Dictiona
 		tied.clear()
 		tied[contact.creature] = contact
 	var creatures := tied.keys()
-	creatures.sort()
+	creatures.sort_custom(func(left: StringName, right: StringName) -> bool:
+		return String(left) < String(right)
+	)
 	for creature: StringName in creatures:
 		result.first.append(tied[creature])
 	result.certified = true
