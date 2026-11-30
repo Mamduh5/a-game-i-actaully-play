@@ -16,6 +16,8 @@ Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex
 
 ## Independent review handoff
 
+The [shared packing correction](recipient-optional-cue-budget.md#shared-correction-review-handoff) reproduced C08-SB1 and preserved the snapshot in a writer composition. Keep this effect candidate pending until the corrected source and physical delivery controls receive independent review.
+
 The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` on `work/c08-spinning-blade`. Challenge a compound target overlapping both blades, a denied payment at the next revolution, owner death and revival while a surviving target is still cooling down, and guest disconnection during a paid revolution. The same target life has one exact contact interval across both blades and successive revolutions. Test cover, personal movement, two distinct recipients and the capped speed gain and decay. Independently confirm the Blade cue yields at the recipient packet budget.
 
 Fresh archive, pinned Godot 4.7, cold import, **489/489 GUT and 21,792 assertions**. Two overlapping compound enemies each took one hit on ticks 1, 25, 49, 73 and 97 when 10 mana funded two four-mana revolutions. Increasing the price to six funded one revolution and left four mana. Revival at tick 8 preserved the first eligible repeat at 25. With control lost on tick 2 and restored on 85, the first paid cycle completed and the next attack occurred at 121. The 283-file Windows Player passed pack audit and boot.

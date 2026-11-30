@@ -480,8 +480,11 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | WP18 living return trace and PNG decode | `76cef4957723a0a5b4977537171fe4fc68e614bc` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP18-TR1 and TR2 retest](records/WP18-return-trace.md#wp18-tr1-and-wp18-tr2-correction) |
 | WP25 gateway trial party binding | `0912981c74ec8bbf22bd10c4a573ed5d49836efb` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP25-GT1 retest](records/WP25-gateway-trials.md#wp25-gt1-correction-writer-claim) |
 | C07 Cinder peer observation and drain deadlines | `f27faf2cd7668a4cf4218e1268ee9ef04a9b7234` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C07-CT1 retest](records/C07-cinder-peers.md#c07-ct1-correction-writer-claim) |
+| WP23 guest gate after a poll that crosses the deadline | `8cee83795e88ca59f3d0b4f0cf26206c87b5de74` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP23-GS1 retest](records/WP23-guest-socket.md#wp23-gs1-correction-writer-claim) |
+| C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-LF1 retest](records/C05-living-formation.md#c05-lf1-correction-writer-claim) |
+| Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
 
-The isolated WP23-GS1 correction is in writer qualification. The [shared optional cue budget](records/recipient-optional-cue-budget.md) is in progress for C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst. C05 Living Formation and C08 Echo Strike retain their recorded findings.
+The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. [C08-ES1](records/C08-echo-strike.md#independent-disposition-2026-11-30) remains eligible for correction on its isolated branch.
 
 ### R12 review queue
 

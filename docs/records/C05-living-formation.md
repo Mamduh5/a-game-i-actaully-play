@@ -10,6 +10,14 @@ The exact archive passed 488/488 declared GUT cases, Windows Player exclusions a
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c05-living-formation)
 
+## C05-LF1 correction writer claim
+
+**REVIEW REQUIRED.** Codex released `2965728439c22119dacc4ca2d1d0009262d3e6b6..aa067c84dcaaf720b00734a485caed40858ab66c` on `work/c05-living-formation`. The checkpoint reader verifies the authored 180-tick span and sealed collider category. It keeps legitimate surviving members and their damage, alongside the existing allowance for destroyed members to stay absent. Assign the correction to the non-writing independent reviewer under the current assignment.
+
+Pinned cold import, 488/488 GUT with 21,362 assertions, the 283-file Windows Player exclusions and an isolated boot passed. The focused GUT case kept the original damaged durability and refusal of excessive, shortened and altered-category checkpoints. Reopen of the unaltered checkpoint still expired at tick 181 with its destroyed member absent. The original independent `formation_review.gd` timing and vaultability probe also rejected both altered copies and accepted the unaltered control. All six native headless/rendered arm pairs below matched, including the capture with two visible discs for three physical members.
+
+Review the exact archive with the original probe in the independent evidence root and the GUT and Dev commands below. Challenge a missing member with a surviving damaged member and compare their state before and after tick 181. The 39-file manifest at `.qa-evidence/C05/formation-restore-aa067c8/evidence.sha256` hashes to `9ecf3e6f1398132008144a1803c71378228ba83d07100e3ab8ea7c00d0bbbd94`. It includes `restore-controls.log` and the six native pairs. The remaining original H09 and C05 qualification conditions still apply.
+
 **Writer verification complete.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) and [C05](../IMPLEMENTATION_PLAN.md#c05)
 
 ## Independent review handoff

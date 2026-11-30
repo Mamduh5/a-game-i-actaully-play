@@ -16,6 +16,8 @@ Check that only a new player-owned forced impact produces a shockwave at its sur
 
 ## Independent review handoff
 
+The [shared packing correction](recipient-optional-cue-budget.md#shared-correction-review-handoff) reproduced C09-CB1 and preserved the snapshot in a writer composition. Keep this effect candidate pending until the corrected source and collision controls receive independent review.
+
 **Writer verification complete.** The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..887eac7ddf037b03d598819e55f131dae22c2058`. C09 remains in progress. Challenge oblique or tied contacts, mixed solid and creature paths, compound targets, another owner's displacement and committed delivery after a life change. Verify both the visible and occluded sides of the solid surface.
 
 A clean archive of the exact candidate on Godot 4.7 passed **489/489 GUT tests, 21,474 assertions**, the 283-file Windows Player exclusion audit and ordinary Player boot. Earlier writer run `bb6b81e` exposed a process-dependent tie between alpha and zeta. Commit `526bcf6` stabilized creature order and retained the original source life on a late delivery. The solid native arm at that commit dealt damage but hid the impact cue behind the wall. The final source samples visibility on the incident side and keeps the displayed center at the surface.

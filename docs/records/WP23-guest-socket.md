@@ -14,7 +14,13 @@ Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex
 
 ## WP23-GS1 correction writer claim
 
-**IN PROGRESS.** Codex owns the guest admission deadline check and focused regression on `work/wp23-guest-socket`. The correction extends the reviewed source at `548eed76468c0b351ed44010b739be275589533c` through its writer handoff. Require timely admission when a local transport poll spans the deadline, and repeat trusted native departure and settlement. Production entry and original-host recovery retain their gates.
+**REVIEW REQUIRED.** Codex released `548eed76468c0b351ed44010b739be275589533c..8cee83795e88ca59f3d0b4f0cf26206c87b5de74` on `work/wp23-guest-socket` for independent review. The guest rechecks its wait deadline after polling and at the READY transition. A closed batch clears proposal, application frames and admitted status, and requests link teardown.
+
+Pinned cold import, 490/490 GUT and the 283-file Player audit and isolated boot passed. The reviewer-owned timing probe accepted timely READY and refused the already elapsed, wrong-generation and poll-overrun controls. In the overrun case, a local poll returned after 120 ms against a 60 ms deadline. The guest remained unadmitted and requested close. All five established native exchange arms passed with authenticated peers in both roles. Scheduled and earned receipts still matched the original controls.
+
+Repeat `guest_review.gd` from the independent evidence root with `godot --headless --path <archive> --script <probe>`, followed by the exchange matrix below. Challenge accepted READY at the deadline, a poll with no pending frames and the post-READY game and leave paths. Production co-op entry, durable reclaim storage and original-host recovery remain open.
+
+The 100-file manifest at `.qa-evidence/WP23/guest-deadline-8cee837/` hashes to `346f0fb6b1341c2840513d76bde019130ffab994f48a1b98cf13302e82711d4b`. The timing probe log hashes to `02c159a1ed9a6d218a763ab327f91041cbc1edd8346d5c04eed1d040048bd783`. The scheduled receipt hashes to `2281222cbf67532cf834260d9274b20257705f677ac595cbd14d484e7e358cf4`.
 
 **Writer verification complete.** Codex wrote the guest socket checkpoint on `work/wp23-guest-socket` from approved R12. WP23 remains in progress. [Native transport](../TDS.md#tds-security) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
 
