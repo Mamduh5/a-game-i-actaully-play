@@ -101,9 +101,10 @@ func pump() -> Batch:
 	var batch := Batch.new()
 	if _admission == null:
 		return batch
-	if not _ended and not ready() and Time.get_ticks_msec() >= _deadline:
-		_end_batch(batch, true)
-	for event: NativeDtlsLink.Event in _link.pump():
+	_expire_wait(batch)
+	var events := _link.pump()
+	_expire_wait(batch)
+	for event: NativeDtlsLink.Event in events:
 		if _ended:
 			continue
 		match event.kind:
@@ -123,6 +124,11 @@ func pump() -> Batch:
 	return batch
 
 
+func _expire_wait(batch: Batch) -> void:
+	if not _ended and not ready() and Time.get_ticks_msec() >= _deadline:
+		_end_batch(batch, true)
+
+
 func _receive(frame: NativeSessionFrame, batch: Batch) -> bool:
 	if frame == null or frame.generation != _generation:
 		return false
@@ -139,6 +145,8 @@ func _receive(frame: NativeSessionFrame, batch: Batch) -> bool:
 		NativeGuestAdmission.State.ACCEPTED:
 			batch.proposal = true
 		NativeGuestAdmission.State.READY:
+			if Time.get_ticks_msec() >= _deadline:
+				return false
 			batch.admitted = true
 	return true
 

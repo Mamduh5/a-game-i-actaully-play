@@ -15,8 +15,11 @@ var _public_key: CryptoKey
 class EventLink extends NativeDtlsLink:
 	var events: Array[NativeDtlsLink.Event] = []
 	var closing := false
+	var on_poll: Callable
 
 	func pump() -> Array[NativeDtlsLink.Event]:
+		if on_poll.is_valid():
+			on_poll.call()
 		var batch := events
 		events = []
 		return batch
@@ -213,6 +216,29 @@ func test_guest_socket_deadline_withholds_rotation_and_drops_late_ready() -> voi
 	var batch := waiting.pump()
 	assert_true(batch.ended and batch.failure)
 	assert_false(batch.admitted or waiting.ready())
+
+
+func test_guest_admission_refuses_ready_when_poll_crosses_its_deadline() -> void:
+	for expires: bool in [false, true]:
+		var guest := NativeSessionGuest.new()
+		var link := EventLink.new()
+		guest._link = link
+		guest._admission = NativeGuestAdmission.new()
+		guest._admission._state = NativeGuestAdmission.State.WAIT_READY
+		guest._admission._generation = 2
+		guest._generation = 2
+		guest._deadline = Time.get_ticks_msec() + 5000
+		if expires:
+			link.on_poll = func() -> void: guest._deadline = Time.get_ticks_msec()
+		var event := NativeDtlsLink.Event.new()
+		event.kind = NativeDtlsLink.EventKind.FRAME
+		event.frame = _wire(ADMISSION, 3, NativeAdmissionMessage.ready())
+		link.events.append(event)
+		var batch := guest.pump()
+		link.on_poll = Callable()
+		assert_eq(batch.admitted, not expires)
+		assert_eq(guest.ready(), not expires)
+		assert_eq(batch.failure and batch.ended and link.closing, expires)
 
 
 func _admit(driver: NativePeerAdmission, authority: NativeAdmission, connection: int, seat: int) -> bool:
