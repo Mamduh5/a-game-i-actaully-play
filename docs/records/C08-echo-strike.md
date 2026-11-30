@@ -12,6 +12,10 @@ See `combat-echo/independent-gut.log` and the reviewer-owned `echo_review_probe.
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c08-echo-strike-sword-delivery)
 
+## C08-ES1 correction writer claim
+
+**IN PROGRESS.** Codex owns the Sword echo release, the narrow combat payment boundary and focused witnesses on `work/c08-echo-strike`, following reviewed source `feeaf5af9906757ba9820d8a868c8722a8162443` and its writer record. Repeat the original death control and check release payment, replaced life, ordinary action fencing and the existing Tempo and discovery triggers in composition.
+
 **Writer verification complete.** Codex implemented P10 Sword delivery through rank five on `work/c08-echo-strike`. C08 remains in progress. [Echo Strike](../GDS.md#catalog-p10) and [C08](../IMPLEMENTATION_PLAN.md#c08).
 
 ## Independent review handoff

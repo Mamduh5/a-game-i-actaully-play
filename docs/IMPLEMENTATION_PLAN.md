@@ -484,7 +484,7 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-LF1 retest](records/C05-living-formation.md#c05-lf1-correction-writer-claim) |
 | Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
 
-The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. [C08-ES1](records/C08-echo-strike.md#independent-disposition-2026-11-30) remains eligible for correction on its isolated branch.
+The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. The [C08-ES1 correction](records/C08-echo-strike.md#c08-es1-correction-writer-claim) is in progress on its isolated branch.
 
 ### R12 review queue
 
