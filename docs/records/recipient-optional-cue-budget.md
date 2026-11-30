@@ -17,3 +17,7 @@ Repeat the three near-cap probes from the original independent evidence using th
 | [C09-CB1](C09-collision-burst.md#independent-disposition-2026-11-30) | `887eac7ddf037b03d598819e55f131dae22c2058` | `solid`, `creature`, `tangent`, plus rendered `solid` |
 
 The 9-file manifest under `.qa-evidence/R17-cue-budget/candidate-32b7b9b/` hashes to `9537f30d1950fe5243751f998b586a21ec41336339f7e2ca976f66871a66bfbc`. The 33-file manifest under `.qa-evidence/R17-cue-budget/composition-32b7b9b/` hashes to `5310c7b1bbd0725d3b2b3ae549f1f122cb43a674308e57c78b9b4648319de12d`. `composition.json` identifies the three original heads and the hash of each transplanted packing source. The compositions are writer retests. Each original **CHANGES REQUIRED** disposition and its feature-specific gates remain in effect pending review of a corrected feature candidate.
+
+## Feature candidate writer claim
+
+**IN PROGRESS.** Codex owns the recipient serializer, the existing feature cue catalog and the packing regression tests in the three isolated feature branches `work/c05-catalytic-reaction`, `work/c08-spinning-blade` and `work/c09-collision-burst`. Carry the tested common packer and each scope's own optional cues into exact commits. Repeat pinned cold import, full GUT, Player audit and boot, the original packet probe and the original native controls on each candidate. The common review gate applies to all three.

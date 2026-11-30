@@ -485,7 +485,7 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
 | C08 Sword echo after owner death | `aa302934d27ed2fec00883468704898e43ae42e6` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C08-ES1 retest and approved-dev rehearsal](records/C08-echo-strike.md#c08-es1-correction-writer-claim) |
 
-The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
+The shared packing correction has its own review gate. Packaging and regression for the three [feature corrections](records/recipient-optional-cue-budget.md#feature-candidate-writer-claim) are in progress. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 
 ### R12 review queue
 
