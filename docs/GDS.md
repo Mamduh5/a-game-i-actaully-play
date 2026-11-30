@@ -925,6 +925,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 
 **Provisional Battle Tempo and Spinning Blade cadence (OWNER-T04).** Apply the seat's current Tempo bonus to the base angular progress each active step. Add Razor Momentum's own progress separately and preserve fractional angle when the rate changes. A full revolution still pays one activation for the entire orbit. Both blades share the existing target-life contact interval, which the rotation bonus leaves intact. Adjust the existing rates in `BattleTempo` and `SpinningBlade` after owner playtesting. [C08 verification](records/C08-blade-tempo.md)
 
+**Provisional Peak Performance damage (OWNER-T04).** At rank five and four beats, add a separate 20% offense category at main weapon activation, a paid Spinning Blade revolution, Familiar volley, Mine placement or Lance launch. Each resulting delivery carries its committed damage as beats change, including a new rune application where the rune inherits that attack's offense. Existing status snapshots and all source timing rules still apply. Adjust the damage coefficient in `BattleTempo` after owner playtesting. [C08 verification](records/C08-peak-performance.md)
+
 <a id="evolution-e05a"></a>
 **E05A - Overdrive Chorus. Recipe: Battle Tempo 5 + Echo Strike.** High Tempo enables temporary synchronized windows with additional coordinated attack beats across compatible automatic sources. Each source retains its delivery, targeting, contact and activation-cost rules. Extra beats are not guaranteed damage and may produce authorized Echo/other reactions. Shared Tempo and both rank milestones remain. Window timing/retrigger limits are authored.
 

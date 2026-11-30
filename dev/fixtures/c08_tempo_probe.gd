@@ -6,9 +6,13 @@ const TARGET := &"sentinel"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2,
-	"lance-plain": 0, "lance-two": 2, "prepared": 0, "prepared-two": 2, "essence": 0, "essence-tempo": 2}
+	"lance-plain": 0, "lance-two": 2, "prepared": 0, "prepared-two": 2, "essence": 0, "essence-tempo": 2,
+	"five": 5, "lance-five": 5}
+const PEAK_LEAVE := 138
+const PEAK_RETURN := 240
 
 var _authority: StarterEncounter
+var _floor: WorldExploration
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _title := Label.new()
@@ -22,6 +26,9 @@ var _launches: Array[int] = []
 var _contacts: Array[int] = []
 var _swings: Array[int] = []
 var _travel: Array[float] = []
+var _peak: bool
+var _last_hp := 40000
+var _damage: Array[Array] = []
 
 
 func _ready() -> void:
@@ -30,6 +37,7 @@ func _ready() -> void:
 		_finish(false, "arguments")
 		return
 	_arm = args[0]
+	_peak = RANKS[_arm] == 5
 	if _arm.begins_with("lance-"):
 		_family = SpectralLance.FAMILY
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
@@ -37,6 +45,7 @@ func _ready() -> void:
 	if floor == null or not _assemble(floor):
 		_finish(false, "assembly")
 		return
+	_floor = floor
 	_display.position = Vector2(265, 42)
 	_display.scale = Vector2(2.5, 2.5)
 	add_child(_display)
@@ -112,20 +121,38 @@ func _assemble(floor: WorldExploration) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _authority.next_tick()
+	if _peak and tick in [PEAK_LEAVE, PEAK_RETURN]:
+		if not _floor.geometry().commit_circle_pose(TARGET, 0,
+				RealmSweep.Point.new(380 if tick == PEAK_LEAVE else 133, 128)):
+			_finish(false, "target pose")
+			return
 	if not _authority.close_tick() or not _authority.fault().is_empty():
 		_finish(false, "tick")
 		return
+	var family: StringName
 	for outcome: Dictionary in _authority.closed_result()["outcomes"]:
 		if outcome.get("damage"):
 			if outcome.family == &"W01":
 				_swings.append(tick)
 			elif outcome.family == _family:
 				_contacts.append(tick)
+			if _peak and outcome.target == TARGET:
+				if not family.is_empty():
+					_finish(false, "overlapping damage")
+					return
+				family = outcome.family
 	var view := _read_view(tick)
 	if view == null:
 		_finish(false, "recipient")
 		return
 	_display.display(view)
+	if _peak and not family.is_empty():
+		if view.others.size() != 1:
+			_finish(false, "damage target")
+			return
+		var hp: int = view.others[0].hp.native_at_scale(2)
+		_damage.append([tick, family, _last_hp - hp])
+		_last_hp = hp
 	if _arm.begins_with("essence") and tick in [6, 60, 100, 180]:
 		if view.others.size() != 1:
 			_finish(false, "target")
@@ -143,7 +170,9 @@ func _physics_process(_delta: float) -> void:
 	if (dart and _launches.size() == 2 and tick == _launches[1] + 1) or (_arm == "covered" and tick == 55):
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
-	if tick == 180:
+	if _peak and not _capture.is_empty() and dart and _launches.size() == 3 and tick == _launches[2] + 1:
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if (not _peak and tick == 180) or (_peak and tick == PEAK_RETURN + 9):
 		_finish(_matches() and (_capture.is_empty() or _saved), "complete")
 
 
@@ -159,6 +188,8 @@ func _matches() -> bool:
 	for i: int in _contacts.size():
 		if i >= _launches.size() or _contacts[i] <= _launches[i] or _contacts[i] - _launches[i] > 7:
 			return false
+	if _peak:
+		return _matches_peak()
 	if _arm == "essence":
 		return (_swings == [1, 61, 121] and _launches == [1, 59, 114, 167]
 			and _contacts == [6, 65, 120, 173] and _essence_hp == [37200, 37200, 34360, 30560])
@@ -173,6 +204,33 @@ func _matches() -> bool:
 		"three": [1, 54, 101, 148], "four": [1, 52, 96, 139],
 		"prepared": [1, 49, 97, 145], "prepared-two": [1, 45, 84, 123, 162]}[_arm]
 	return _swings == expected and _launches == expected and _contacts.size() == expected.size()
+
+
+func _matches_peak() -> bool:
+	if _damage.size() < 8 or _swings[-1] != PEAK_RETURN or _contacts[-1] <= PEAK_RETURN:
+		return false
+	var capped_after: int = _damage[3][0]
+	var boosted: Dictionary[StringName, bool] = {}
+	var recovered: Dictionary[StringName, bool] = {}
+	var secondary := 0
+	for sample: Array in _damage:
+		var tick: int = sample[0]
+		var family: StringName = sample[1]
+		var commit := tick
+		var damage := 2000
+		if family == _family:
+			commit = _launches[secondary]
+			secondary += 1
+			damage = 1200 if family == SpectralLance.FAMILY else 800
+		if commit > capped_after and commit < PEAK_LEAVE:
+			boosted[family] = true
+			@warning_ignore("integer_division")
+			damage = damage * 6 / 5
+		elif commit >= PEAK_RETURN:
+			recovered[family] = true
+		if sample[2] != damage:
+			return false
+	return boosted.has(&"W01") and boosted.has(_family) and recovered.has(&"W01") and recovered.has(_family)
 
 
 func _read_view(tick: int) -> StarterEncounter.View:
@@ -198,5 +256,7 @@ func _finish(passed: bool, stage: String) -> void:
 		"swings": _swings, "launches": _launches, "contacts": _contacts, "travel": _travel}
 	if _arm.begins_with("essence"):
 		receipt["target_hp_centi"] = _essence_hp
+	if _peak:
+		receipt["damage"] = _damage
 	print("C08_TEMPO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

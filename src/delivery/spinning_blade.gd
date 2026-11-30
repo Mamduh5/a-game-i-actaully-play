@@ -66,7 +66,8 @@ func observe(group: CombatKernel.WaveResult) -> void:
 			return
 
 
-func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bonus: int = 0) -> bool:
+func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bonus: int = 0,
+		peak_damage: Quantity = null) -> bool:
 	if tick <= 0 or tick != _last_tick + 1 or tempo_bonus < 0:
 		return false
 	_last_tick = tick
@@ -90,7 +91,7 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 			return false
 		_delivery = null
 		if actor.accepts_new_actions:
-			var action := _combat.spinning_blade_action(actor, tick, rank, prices)
+			var action := _combat.spinning_blade_action(actor, tick, rank, prices, peak_damage)
 			_delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id)
 		_start_cycle = false
 		_prune(CombatInstant.at_tick(tick))
