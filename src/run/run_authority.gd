@@ -213,16 +213,27 @@ func transfer_seat(intent: RunIntent, party: RunParty, source: RealmGeometry, de
 	return true
 
 
-## The local gateway adapters bind the live party during assembly.
-func bind_gateway_party(party: RunParty) -> bool:
-	if (party == null or _identity.is_empty()
+## Reserve the route before binding the party. An incomplete assembly leaves
+## the previous owner and previously reserved approaches intact.
+func bind_gateway_party(party: RunParty, world: WorldExploration,
+		approaches: Dictionary[StringName, RealmSweep.Point], exclusive: bool) -> bool:
+	if (party == null or world == null or not party.owns_geometry(world.geometry())
+			or approaches.is_empty() or (not exclusive and approaches.size() != 1)
+			or _identity.is_empty()
 			or not party.belongs_to(_identity["run"], _epoch)
 			or _epoch != _identity["epoch"] or _exit != Exit.ACTIVE or _ordinary_ending
-			or _closing != null or _resolving or _gateway != null):
+			or _closing != null or _resolving or _gateway != null
+			or (_gateway_party != null and _gateway_party != party)):
 		return false
-	if _gateway_party == null:
-		_gateway_party = party
-	return _gateway_party == party
+	var reserved: Array[StringName] = []
+	for id: StringName in approaches:
+		if not world.reserve_route_approach(id, approaches[id], exclusive):
+			for prior: StringName in reserved:
+				world.release_route_approach(prior)
+			return false
+		reserved.append(id)
+	_gateway_party = party
+	return true
 
 
 ## Authored PR11 activities register with the bound party. The owner

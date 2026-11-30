@@ -18,6 +18,47 @@ class RefusedStore extends ProfileStore:
 		return false if refuse else super._commit_io()
 
 
+func test_failed_observatory_reservation_rolls_back_before_binding_the_gateway_party() -> void:
+	var catalog := (load("res://src/catalog/starter_roster.tres") as CatalogBundle).compile()
+	var seed := _early_seed()
+	var live := Route.new(Garden, seed)
+	var refused := Route.new(Garden, seed)
+	assert_true(live.begin(catalog.revision))
+	assert_true(refused.begin(catalog.revision))
+	var center := refused.outer.early_observatory_center()
+	assert_true(refused.outer.reserve_route_approach(Observatory.GATE, center, true))
+	var arena := RealmGeometry.new(Arena)
+	var progression := _progression(live.setup, catalog)
+	var arrivals := _arrivals()
+	assert_null(Observatory.register(live.authority, refused.party, refused.outer, arena, arrivals, progression))
+	assert_false(refused.outer.reserve_route_approach(Observatory.GATE, center, true))
+	assert_true(refused.outer.release_route_approach(Observatory.GATE))
+	assert_not_null(Observatory.register(refused.authority, refused.party, refused.outer, arena, arrivals,
+		_progression(refused.setup, catalog)))
+	assert_not_null(RunFinalGateway.register(live.authority, live.party, live.outer, arena, arrivals, 36.0, 10.0, progression))
+	assert_not_null(Observatory.register(live.authority, live.party, live.outer, arena, arrivals, progression))
+
+
+func test_unreachable_normal_approach_keeps_the_live_gateway_party_available() -> void:
+	var catalog := (load("res://src/catalog/starter_roster.tres") as CatalogBundle).compile()
+	var seed := _early_seed()
+	var live := Route.new(Garden, seed)
+	var refused := Route.new(Garden, seed)
+	assert_true(live.begin(catalog.revision))
+	assert_true(refused.begin(catalog.revision))
+	var center := refused.outer.module_center(WorldTopology.GATEWAY)
+	assert_true(refused.outer.geometry().add_circle(&"closed-approach", 0, center, 18.0, WorldExploration.BLOCKER))
+	var arena := RealmGeometry.new(Arena)
+	var progression := _progression(live.setup, catalog)
+	var arrivals := _arrivals()
+	assert_null(RunFinalGateway.register(live.authority, refused.party, refused.outer, arena, arrivals, 36.0, 10.0, progression))
+	assert_not_null(Observatory.register(live.authority, live.party, live.outer, arena, arrivals, progression))
+	assert_not_null(RunFinalGateway.register(live.authority, live.party, live.outer, arena, arrivals, 36.0, 10.0, progression))
+	assert_true(refused.outer.geometry().remove_mutable(&"closed-approach", 0))
+	assert_not_null(RunFinalGateway.register(refused.authority, refused.party, refused.outer, arena, arrivals, 36.0, 10.0,
+		_progression(refused.setup, catalog)))
+
+
 func test_pr04_conditions_on_a_generated_observatory_and_keeps_the_ordinary_gateway() -> void:
 	var ordinary_seeds: Dictionary[bool, int] = {}
 	var eligible_seed := _early_seed()
