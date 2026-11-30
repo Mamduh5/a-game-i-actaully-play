@@ -1161,6 +1161,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 
 **Discovery - Beyond the Boundary:** damage a required distinct-enemy count through one eligible area attack, achievable with starter Sword/Staff or previously available attacks.
 
+**Prototype tuning (OWNER-T04).** Three different enemies must take damage from the same area attack. Three lets a starter Sword cleave or Staff sigil demonstrate coverage of a group. Count each enemy once across its shapes. Adjust the threshold in `BeyondTheBoundary.DISTINCT_ENEMIES` after owner balance play. [Qualification record](records/WP21-beyond-boundary.md)
+
 ### P16. Lingering Essence
 <a id="catalog-p16"></a>
 

@@ -729,6 +729,42 @@ static func _grant_binding(encounter: StarterEncounter, recipient: String, issue
 	return binding
 
 
+func test_two_seats_earn_area_discoveries_only_from_their_own_simultaneous_attacks() -> void:
+	const GUEST := &"ally"
+	for shared: bool in [false, true]:
+		var positions: Dictionary[StringName, float] = {SEAT: 40.0, GUEST: 70.0 if shared else 215.0}
+		var encounter := _assemble(positions)
+		assert_not_null(encounter)
+		if encounter == null:
+			continue
+		var enemy := _foe()
+		enemy.radius = 3.0
+		var locations := [91, 103, 115] if shared else [73, 90, 157, 175]
+		for x: int in locations:
+			assert_true(encounter.place_enemy(StringName("at%d" % x), enemy, RealmSweep.Point.new(x, 128)))
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.fault(), &"")
+		var counts := {SEAT: 0, GUEST: 0}
+		var owners: Array[StringName] = []
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			if outcome.get("family") == &"W01" and outcome.get("damage"):
+				counts[outcome.owner] += 1
+			if outcome.has("discovery"):
+				var fact: Dictionary = outcome.discovery
+				assert_eq(fact.discovery, BeyondTheBoundary.DISCOVERY)
+				assert_eq(fact.targets.size(), 3)
+				assert_eq(fact.activation, 1)
+				owners.append(fact.owner)
+		assert_eq(counts[SEAT], 3 if shared else 2)
+		assert_eq(counts[GUEST], 3 if shared else 2)
+		if shared:
+			assert_eq(owners.count(GUEST), 1)
+			assert_eq(owners.count(SEAT), 1)
+			assert_eq(owners.size(), 2)
+		else:
+			assert_true(owners.is_empty())
+
+
 static func _eliminations(encounter: StarterEncounter) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for outcome: Dictionary in encounter.closed_result().outcomes:

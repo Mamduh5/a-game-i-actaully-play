@@ -46,6 +46,7 @@ class Seat:
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
 	var convergence: ConvergingForce
+	var qualified_area_attack := false
 
 class EnemyEarning:
 	var amount: Quantity
@@ -366,6 +367,7 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 			_fault = &"experience_frontier"
 			outcomes.assign([{"fault": _fault}])
 			return true
+		var area: BeyondTheBoundary
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
 				var owner: Seat = _seats.get(hit.source)
@@ -392,6 +394,14 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					var fact := attacker.rhythm.observe(hit, closed.due)
 					if not fact.is_empty():
 						outcomes.append({"discovery": fact})
+				if (hit.family in [&"W01", &"W03"] and _seats.has(hit.origin.owner)
+						and not _seats[hit.origin.owner].qualified_area_attack and _activity.has_enemy(hit.target)):
+					if area == null:
+						area = BeyondTheBoundary.new()
+					var area_fact := area.observe(hit, closed.due)
+					if not area_fact.is_empty():
+						_seats[hit.origin.owner].qualified_area_attack = true
+						outcomes.append({"discovery": area_fact})
 	for id: StringName in frame.near_misses:
 		if not _party.can_control(id):
 			continue
