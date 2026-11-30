@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 from verify_wp06_link import ephemeral_port, launch, peer_env, wait_for_host
@@ -13,7 +14,7 @@ from verify_wp06_session import enroll, keygen, receipt, stop
 from verify_wp25_native_passage import passage_facts
 
 
-def run(exe, output, arm, caster, rendered):
+def run(exe, output, arm, caster, rendered, guest_delay=0.0):
     output.mkdir(parents=True, exist_ok=False)
     logs = {role: output / f"{role}.log" for role in ("host", "guest")}
     with tempfile.TemporaryDirectory(prefix="agip-cinder-peers-") as directory:
@@ -36,6 +37,8 @@ def run(exe, output, arm, caster, rendered):
             children.append(server)
             wait_for_host(server, ready)
             shutil.copyfile(offered, copied)
+            if guest_delay:
+                time.sleep(guest_delay)
             children.append(launch([exe], logs["guest"], dict(peer_env(guest / "run"), **options),
                                    "guest", port, guest, fingerprint, guest / "guest.key", copied,
                                    "-", "paired", rendered=rendered))
@@ -74,9 +77,13 @@ def main():
     parser.add_argument("--arm", choices=("clear", "tangent", "force"), required=True)
     parser.add_argument("--caster", choices=("host", "guest"), required=True)
     parser.add_argument("--rendered", action="store_true")
+    parser.add_argument("--guest-delay", type=float, default=0.0, help="Seconds after host readiness before guest launch")
     options = parser.parse_args()
+    if not 0.0 <= options.guest_delay <= 3.0:
+        parser.error("--guest-delay requires a value between 0 and 3 seconds")
     output = options.output.resolve()
-    result = run(options.exe.resolve(strict=True), output, options.arm, options.caster, options.rendered)
+    result = run(options.exe.resolve(strict=True), output, options.arm, options.caster, options.rendered,
+                 options.guest_delay)
     body = json.dumps(result, indent=2, sort_keys=True)
     (output / "receipt.json").write_text(body + "\n", encoding="utf-8")
     print(body)

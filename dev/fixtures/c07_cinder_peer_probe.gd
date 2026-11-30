@@ -6,6 +6,8 @@ const DONOR := &"donor"
 const RECEIVER := &"receiver"
 const CHECK_TICKS := [0, 1, 61, 120, 121, 242]
 const LAST_TICK := 242
+const OBSERVATION_MS := 12000
+const DRAIN_MS := 5000
 const ROSTER := preload("res://src/catalog/starter_roster.tres")
 
 var _encounter: StarterEncounter
@@ -90,11 +92,24 @@ func _start_run() -> bool:
 
 
 func _publish_scope() -> bool:
+	_deadline = Time.get_ticks_msec() + OBSERVATION_MS
 	var baseline := MovementBaseline.new()
 	baseline.realm = OUTSIDE
 	baseline.state = _encounter.movement_state(GUEST, _baseline, 1)
 	return (_bridge.bind(1, _connection, EPOCH, RUN, EPOCH, OUTSIDE, GUEST, _baseline)
 		and _send(Kinds.BASELINE, baseline.pack()) and _publish_sample(0))
+
+
+func _guest_ready(_peer: ENetPacketPeer) -> bool:
+	_deadline = Time.get_ticks_msec() + OBSERVATION_MS
+	return true
+
+
+func _run_host() -> void:
+	var already_draining := _closing
+	super._run_host()
+	if _closing and not already_draining:
+		_deadline = Time.get_ticks_msec() + DRAIN_MS
 
 
 func _queue_command(command: NativeSessionHost.Command) -> bool:
@@ -165,6 +180,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 	if view.tick != LAST_TICK:
 		return true
 	_frames[RELIABLE] = true
+	_deadline = Time.get_ticks_msec() + DRAIN_MS
 	return (_acknowledged and (_display == null or _shown)
 		and _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK)
 
