@@ -1,5 +1,9 @@
 # C08 Echo Strike on Sword attacks
 
+## C08-ES2 writer claim
+
+**IN PROGRESS.** Codex owns the Sword echo reservation boundary and its focused tests from `aa302934d27ed2fec00883468704898e43ae42e6` on `work/c08-echo-strike`. Consume the qualifying parent once across scheduled reservation, release and settlement, including cancellation or refused payment. Preserve same-life death continuation and repeat the published compatibility checks on approved `dev` interfaces.
+
 **REVIEW REQUIRED.** Codex implemented P10 Sword delivery through rank five on `work/c08-echo-strike`. C08 remains in progress. [Echo Strike](../GDS.md#catalog-p10) and [C08](../IMPLEMENTATION_PLAN.md#c08).
 
 ## Independent review handoff
