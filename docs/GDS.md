@@ -911,6 +911,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 | 4 | Further compatible scaling. |
 | 5 - Peak Performance | At maximum Tempo, compatible automatic attacks gain additional damage; losing maximum disables the bonus for subsequent snapshots. |
 
+**Provisional P05 timing (OWNER-T04).** For the initial two ranks, a personally owned direct automatic contact that actually debits hostile HP or a barrier adds one beat per closed simulation step. Contacts on the same step share the beat. Further qualifying steps refresh the pool, up to four beats. Each beat contributes 5% additional base-frequency progress at rank one and 7.5% at rank two on the next 90 steps. A different life starts fresh. Keep the accrued progress of each running automatic clock when Tempo changes or expires. Mine placement and Lance/Familiar firing have independent clocks. Adjust the cap, rates and duration in `BattleTempo` after owner playtesting. Compare attacks, costs, fixed flight, misses and manual cooldowns against an unlearned control.
+
 <a id="evolution-e05a"></a>
 **E05A - Overdrive Chorus. Recipe: Battle Tempo 5 + Echo Strike.** High Tempo enables temporary synchronized windows with additional coordinated attack beats across compatible automatic sources. Each source retains its delivery, targeting, contact and activation-cost rules. Extra beats are not guaranteed damage and may produce authorized Echo/other reactions. Shared Tempo and both rank milestones remain. Window timing/retrigger limits are authored.
 

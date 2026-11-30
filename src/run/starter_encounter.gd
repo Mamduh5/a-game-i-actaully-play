@@ -42,6 +42,8 @@ class Seat:
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
 	var reward_request: RewardRequest
+	var tempo := BattleTempo.new()
+	var tempo_bonus: int
 
 class EnemyEarning:
 	var amount: Quantity
@@ -362,6 +364,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 			return true
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
+				var owner: Seat = _seats.get(hit.source)
+				if owner != null and owner.powers.rank(BattleTempo.ID) > 0:
+					var current := _kernel.actor_vitals(hit.source)
+					if current.hp.sign_value > 0:
+						owner.tempo.observe(hit, hit.source, owner.weapon.id, current.life, tick)
 				var outcome := {"at": closed.due.tick, "family": hit.family, "owner": hit.origin.owner,
 					"target": hit.target, "damage": hit.dealt_hostile_damage(), "eliminated": hit.eliminated,
 					"pushed": hit.displacement != null}
@@ -404,6 +411,19 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			_party.apply_input(intent.seat_id, intent.command)
 	var targets: Dictionary[StringName, Array] = {}
 	for id: StringName in _seats:
+		var member := _seats[id]
+		member.tempo_bonus = 0
+		var rank := member.powers.rank(BattleTempo.ID)
+		if rank > 0:
+			var vitals := _kernel.actor_vitals(id)
+			var bonus := member.tempo.bonus(tick, vitals.life, rank)
+			if vitals.hp.sign_value > 0 and bonus > 0:
+				var prepared := member.powers.prepared_frequency_basis_points()
+				if (not _kernel.advance_tempo(id, tick, bonus, prepared, member.weapon.cooldown_ticks)
+						or not member.combat.advance_tempo(bonus)):
+					return false
+				member.tempo_bonus = bonus
+				member.mines.advance_tempo(tick, bonus)
 		var at := _move_seat(id, tick)
 		if at == null:
 			return false
@@ -438,7 +458,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				return false
 			if weapon == StarterCombat.Attempt.COMMITTED:
 				outcomes.append({"seat": id, "weapon": seat.weapon.id})
-		if (not seat.combat.advance(tick) or not seat.familiar.advance(tick, targets[id])
+		if (not seat.combat.advance(tick) or not seat.familiar.advance(tick, targets[id], seat.tempo_bonus)
 				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
 				or not seat.tether.advance(tick, targets[id])):
 			return false

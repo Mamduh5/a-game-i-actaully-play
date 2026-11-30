@@ -65,7 +65,7 @@ func dart_positions() -> Array[RealmSweep.Point]:
 	return result
 
 
-func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
+func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonus: int = 0) -> bool:
 	if tick <= 0 or tick >= RunAuthority.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
 	var actor := _kernel.actor_snapshot(_owner)
@@ -73,7 +73,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 	if _essence != null and actor != null:
 		bonus = _essence.bonus_at(tick, actor.life)
 	if _recovery != null:
-		var rate := Quantity.from_count(RunPreparation.BASIS_POINTS + _rewards.prepared_frequency_basis_points() + bonus, 4)
+		var rate := Quantity.from_count(RunPreparation.BASIS_POINTS + _rewards.prepared_frequency_basis_points() + bonus + tempo_bonus, 4)
 		var cycles := _recovery.advance(1, rate)
 		if cycles < 0:
 			return false

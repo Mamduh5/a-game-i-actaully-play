@@ -26,6 +26,7 @@ var _rewards: RunRewardQueue
 var _combat: StarterCombat
 var _placement_period: int
 var _next_cycle: int
+var _tempo_credit: int
 var _last_tick := -1
 var _mines: Array[Mine] = []
 
@@ -57,6 +58,16 @@ func positions() -> Array[RealmSweep.Point]:
 	return result
 
 
+func advance_tempo(tick: int, basis_points: int) -> void:
+	if _next_cycle <= tick:
+		return
+	_tempo_credit += basis_points
+	var rate := RunPreparation.BASIS_POINTS + _rewards.prepared_frequency_basis_points()
+	if _tempo_credit >= rate:
+		_next_cycle -= 1
+		_tempo_credit -= rate
+
+
 func advance(tick: int) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
@@ -77,6 +88,7 @@ func advance(tick: int) -> bool:
 		if not _place_cycle(source, tick, _rewards.ranks()[FAMILY]):
 			return false
 		_next_cycle = tick + _placement_period
+		_tempo_credit = BattleTempo.rounding_credit(PERIOD, _rewards.prepared_frequency_basis_points())
 	for index: int in range(_mines.size() - 1, -1, -1):
 		var mine := _mines[index]
 		if tick > mine.placed and _combat != null and _combat.compresses_at(_owner, _geometry.realm_id, tick, mine.center):

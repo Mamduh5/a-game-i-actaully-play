@@ -582,6 +582,15 @@ func actor_vitals(id: StringName) -> ActorVitals:
 	return result
 
 
+## Called once before the seat's automatic attack decisions on this step.
+func advance_tempo(id: StringName, tick: int, basis_points: int, prepared_bonus: int, weapon_period: int) -> bool:
+	var actor: CombatantState = _actors.get(id)
+	if not _accepting() or actor == null or basis_points <= 0 or basis_points >= RunPreparation.BASIS_POINTS:
+		return false
+	actor.advance_tempo(tick, basis_points, prepared_bonus, weapon_period)
+	return true
+
+
 func voluntary_movement_multiplier(id: StringName, tick: int) -> float:
 	var actor: CombatantState = _actors.get(id)
 	if actor == null:

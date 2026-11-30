@@ -277,6 +277,16 @@ func _advance_weapon_rate(tick: int) -> bool:
 	return true
 
 
+## Acrobat and Bloodbound use their own exact rate clock for the main weapon.
+func advance_tempo(basis_points: int) -> bool:
+	if _weapon_recovery == null:
+		return true
+	var cycles := _weapon_recovery.advance(1, Quantity.from_count(basis_points, 4))
+	if cycles > 0:
+		_weapon_recovery = null
+	return cycles >= 0
+
+
 func record_close_call(tick: int) -> bool:
 	if (_hero != StarterCombatRules.ACROBAT or tick != _last_tick
 			or tick >= RunAuthority.MAX_TICK or not _advance_weapon_rate(tick)):

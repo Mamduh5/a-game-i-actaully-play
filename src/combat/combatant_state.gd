@@ -66,6 +66,7 @@ var resources: Dictionary[StringName, Quantity] = {}
 var follow_ups: Array[CombatFollowUp] = []
 var _rates: Dictionary[int, QuantityRateCursor] = {}
 var _ready_at: Dictionary[StringName, CombatInstant] = {}
+var _tempo_credit: Dictionary[StringName, int] = {}
 var _barrier_generations: Dictionary[StringName, int] = {}
 
 
@@ -143,6 +144,8 @@ func copy() -> CombatantState:
 	for follow_up: CombatFollowUp in follow_ups:
 		result.follow_ups.append(follow_up.copy())
 	result._ready_at = _ready_at.duplicate()
+	if not _tempo_credit.is_empty():
+		result._tempo_credit = _tempo_credit.duplicate()
 	result._barrier_generations = _barrier_generations.duplicate()
 	for barrier: Barrier in barriers:
 		result.barriers.append(barrier.copy())
@@ -269,7 +272,26 @@ func pay_activation(action: CombatAction) -> bool:
 	resources = remainder
 	if not action.cooldown.is_empty():
 		_ready_at[action.cooldown] = next_ready
+		_tempo_credit.erase(action.cooldown)
 	return true
+
+
+func advance_tempo(tick: int, basis_points: int, prepared_bonus: int, weapon_period: int) -> void:
+	var base_rate := RunPreparation.BASIS_POINTS + prepared_bonus
+	for id: StringName in BattleTempo.AUTOMATIC_COOLDOWNS:
+		var ready: CombatInstant = _ready_at.get(id)
+		if ready == null or ready.tick <= tick:
+			continue
+		var period := weapon_period
+		if id == SketchFamiliar.FAMILY:
+			period = SketchFamiliar.PERIOD
+		elif id == SpectralLance.FAMILY:
+			period = SpectralLance.PERIOD
+		var credit := int(_tempo_credit.get(id, BattleTempo.rounding_credit(period, prepared_bonus))) + basis_points
+		if credit >= base_rate:
+			_ready_at[id] = CombatInstant.at_contact(ready.tick - 1, ready.proof_snapshot())
+			credit -= base_rate
+		_tempo_credit[id] = credit
 
 
 func cooldown_ready(id: StringName, now: CombatInstant) -> bool:
