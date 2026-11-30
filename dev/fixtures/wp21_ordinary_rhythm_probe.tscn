@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/wp21_ordinary_rhythm_probe.gd" id="1"]
+
+[node name="OrdinaryRhythmProbe" type="Node"]
+script = ExtResource("1")
