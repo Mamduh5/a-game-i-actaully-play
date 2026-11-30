@@ -54,6 +54,8 @@ var _catalog: DefinitionCatalog
 var _store := RefusedStore.new()
 var _waiting := false
 var _body_wait: int
+var _trial: RunRealmTrial
+var _trial_held := false
 
 
 func _start_run() -> bool:
@@ -155,6 +157,10 @@ func _catalog_revision() -> StringName:
 func _create_body() -> bool:
 	var floor := _rooms[GARDEN].geometry()
 	var at := floor.circle_center(HOST, 0)
+	_trial = RunRealmTrial.declare(_party, _rooms[GARDEN], at, 30.0, true, true)
+	if (_trial == null or not _trial.start(HOST, CombatInstant.at_tick(_party.closed_tick))
+			or not _authority.register_gateway_trial(&"garden/native-trial", _trial)):
+		return false
 	var enemy := CombatantState.new()
 	enemy.id = &"garden-spawn"
 	enemy.owner = enemy.id
@@ -228,6 +234,16 @@ func _run_host() -> void:
 		_facts["body_wait_preserved"] = not corpse.alive and corpse.realm == Arena and corpse.wait_until.tick == _body_wait
 		_facts["settled"] = _store.balance(Currency).native_at_scale(0)
 		_facts["generation"] = _store.checkpoint()["generation"]
+		var trial_outcomes := _authority.gateway_trial_outcomes()
+		var saved := _authority.checkpoint()
+		var reopened := RunAuthority.new()
+		if (not _trial_held or _trial.phase != RunRealmTrial.Phase.DORMANT
+				or trial_outcomes != {&"garden/native-trial": RunRealmTrial.GATEWAY_RESET}
+				or not reopened.restore(_setup, HOST, saved) or reopened.gateway_trial_outcomes() != trial_outcomes):
+			_finish(false)
+			return
+		print("WP25_GATEWAY_TRIALS ", JSON.stringify({"waiting": _trial_held, "outcomes": trial_outcomes,
+			"entry_tick": _entry_tick, "reopened": true}))
 		if not _publish_scope():
 			_finish(false)
 			return
@@ -249,8 +265,10 @@ func _close_and_publish() -> bool:
 			and not _authority.can_open_earning_group() and _store.balance(Currency).sign_value == 0
 			and _preparation() == null
 			and _party.view(HOST, CombatInstant.at_tick(_entry_tick)).realm == GARDEN)
+		_trial_held = (_trial.observe(CombatInstant.at_tick(_entry_tick)) == RunRealmTrial.Observation.RETAINED
+			and _authority.gateway_trial_outcomes().is_empty())
 		_waiting = true
-		return _facts["gated_before_rebaseline"]
+		return _facts["gated_before_rebaseline"] and _trial_held
 	_facts["arena_movement_ack"] = state.acknowledged
 	return state.acknowledged == 2 and _authority.clicks.is_empty() and _send(Kinds.STATE, state.pack())
 

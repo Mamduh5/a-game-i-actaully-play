@@ -111,6 +111,14 @@ func module_center(id: StringName) -> RealmSweep.Point:
 	return _layout.center(id)
 
 
+func collapse_connections() -> Array[RealmSweep.Point]:
+	var connections: Array[RealmSweep.Point] = []
+	if _layout.realm == WorldTopology.OVERWORLD:
+		for index: int in WorldTopology.REGIONS.size():
+			connections.append(_layout.center(StringName("transition_%d" % index)))
+	return connections
+
+
 func early_observatory_center() -> RealmSweep.Point:
 	return _layout.center(WorldTopology.OBSERVATORY) if _layout.has_early_observatory() else null
 

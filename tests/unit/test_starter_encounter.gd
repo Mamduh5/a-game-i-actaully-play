@@ -27,6 +27,87 @@ class EarningClock:
 		return now
 
 
+func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_clock() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W02", true)
+	var gate := encounter._floor.module_center(WorldTopology.GATEWAY)
+	var arena := SoloStarterRun._preparation_floor()
+	assert_true(encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)}))
+	assert_null(encounter.view_for(SEAT).gateway)
+	var floor := encounter._floor.geometry()
+	assert_true(floor.commit_circle_pose(SEAT, 0, RealmSweep.Point.new(gate.x - 24, gate.y)))
+	var foe := _foe()
+	foe.sight = 8.0
+	foe.attack_range = 8.0
+	assert_true(encounter.place_enemy(&"approach_foe", foe, RealmSweep.Point.new(gate.x - 90, gate.y)))
+
+	var scratch := DirAccess.create_temp("agip-playable-gate")
+	var store := TerminalWriteStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.attach_ordinary_currency(ordinary))
+	assert_true(encounter.begin_ordinary_session(store))
+	var ready_before := RunParty.COLLAPSE_TICK - 2
+	encounter._closed_tick = ready_before
+	encounter._party._tick = ready_before
+	encounter._activity._tick = ready_before
+	encounter._seats[SEAT].orbit._last_tick = ready_before
+	assert_eq(encounter._kernel.advance_survival(CombatInstant.at_tick(ready_before)).result, CombatKernel.Result.CLOSED)
+
+	var tap := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
+	assert_eq(_submit(encounter, 1, tap), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
+	assert_null(encounter.view_for(SEAT).gateway)
+	assert_eq(encounter.view_for(SEAT).realm, REALM)
+	assert_true(encounter.view_for(SEAT).cues.any(func(cue: StarterCombat.Cue) -> bool: return cue.id == &"W02"))
+	assert_eq(ordinary.accrue("fixture/approach", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
+	store.commits_before_refusal = 0
+	assert_eq(_submit(encounter, 2, tap), RunAuthority.Admission.QUEUED)
+	assert_false(encounter.close_tick())
+	var waiting := encounter.view_for(SEAT)
+	assert_eq(waiting.tick, RunParty.COLLAPSE_TICK)
+	assert_eq(waiting.realm, REALM)
+	assert_eq(waiting.epoch, 1)
+	assert_not_null(waiting.gateway)
+	if waiting.gateway != null:
+		assert_eq(waiting.gateway.x, gate.x)
+	assert_null(waiting.preparation)
+	assert_false(encounter.close_tick())
+	assert_eq(encounter.next_tick(), waiting.tick + 1)
+	assert_null(arena.circle_center(SEAT, 0))
+	assert_eq(store.balance(CURRENCY).sign_value, 0)
+
+	store.commits_before_refusal = -1
+	assert_true(encounter.close_tick())
+	var entered := encounter.view_for(SEAT)
+	assert_eq(entered.tick, RunParty.COLLAPSE_TICK)
+	assert_eq(entered.realm, RunSetup.FINAL_REALM)
+	assert_eq(entered.epoch, 2)
+	assert_null(entered.gateway)
+	assert_eq(entered.preparation.remaining_ticks, 600)
+	assert_eq(entered.player.hp.compare(waiting.player.hp), 0)
+	assert_true(entered.cues.is_empty())
+	assert_null(encounter._kernel.actor_vitals(&"approach_foe"))
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+	var walk := PlayerCommand.new(PlayerCommand.MOVE_TO, 158, 128)
+	assert_eq(_submit(encounter, 3, walk), RunAuthority.Admission.WRONG_EPOCH)
+	var arena_move := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, encounter.next_tick(), 3, walk.action, walk)
+	assert_eq(encounter.submit(SEAT, arena_move), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.view_for(SEAT).preparation.remaining_ticks, 599)
+	assert_gt(encounter.view_for(SEAT).player.at.x, 128.0)
+	for tick: int in range(2, 601):
+		assert_true(encounter.close_tick(), "arena step %d" % tick)
+	assert_eq(encounter.view_for(SEAT).player.at.x, 158.0)
+	assert_eq(encounter.view_for(SEAT).preparation.remaining_ticks, 0)
+	assert_eq(encounter.fault(), &"")
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
 func test_two_paid_hammers_settle_each_exposed_pillar_tip_once_in_contact_order() -> void:
 	# The guest is processed first and reaches the pillar later in the same interval.
 	var encounter := _assemble({SEAT: 137.0, &"guest": 70.0}, &"H01", &"W05")

@@ -51,6 +51,11 @@ func endpoints() -> Array[RealmSweep.Point]:
 	return result
 
 
+func enter_arena(geometry: RealmGeometry) -> void:
+	_geometry = geometry
+	_link = null
+
+
 func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - COOLDOWN or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false

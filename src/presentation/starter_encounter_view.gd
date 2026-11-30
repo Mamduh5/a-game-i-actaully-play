@@ -90,6 +90,10 @@ func _draw() -> void:
 	draw_circle(_goal, 3.5, PLAYER, true, -1.0, true)
 	if _view == null:
 		return
+	if _view.gateway != null:
+		var gate := _point(_view.gateway)
+		draw_arc(gate, 18.0, 0.0, TAU, 32, POWER, 2.5, true)
+		_diamond(gate, 6.0, POWER)
 	for warning: WorldEnemy.Threat in _view.threats:
 		var at := _point(warning.center)
 		var progress := clampf(float(_view.tick - warning.start_tick) / (warning.impact_tick - warning.start_tick), 0, 1)
