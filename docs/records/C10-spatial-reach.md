@@ -17,3 +17,5 @@ Export Windows Dev with `res://dev/fixtures/c10_spatial_reach_probe.tscn`. Use s
 All six reviewed Beyond the Boundary combat receipts repeated exactly, including the distinct screened Sword and lawfully placed Staff cases. The 79-file `evidence.sha256` manifest under `.qa-evidence/R17-R18-integration/spatial-reach-final/` hashes to `1fcfbf8dd3e173f79308bd9cd7677a2df5e2c72b2337ba90c122f03eb7fcc85d`.
 
 Challenge user target selection at the added edge, cover, placement snapshots across rank changes and the ordinary locked catalog. The native tests use controlled ownership and a prepared offer. Other P15 properties, upper ranks, evolutions, ordinary acquisition, signed career issuance and separate native peer verification remain open.
+
+The isolated [Ricochet Shard rehearsal](C10-ricochet-shard.md#spatial-reach-compatibility) at `19a8e217b509df82b737e16ac5757b3add03d1c0` reproduced all five Spatial Reach native pairs with both catalog entries present. Each exact candidate retains its own review gate.
