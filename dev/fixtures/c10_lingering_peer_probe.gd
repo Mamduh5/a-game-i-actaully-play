@@ -27,6 +27,7 @@ var _sample_ticks := BURN_CHILL_SAMPLES
 var _capture_ticks := [161, 241]
 var _capture_name := "lingering"
 var _bleed_stacks: Array[Array] = []
+var _target_slow_resistance: int
 
 
 func _ready() -> void:
@@ -118,6 +119,7 @@ func _start_run() -> bool:
 	enemy.sight = 10.0
 	enemy.attack_range = 10.0
 	enemy.attack_radius = 8.0
+	enemy.slow_resistance_basis_points = _target_slow_resistance
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
 	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128))
