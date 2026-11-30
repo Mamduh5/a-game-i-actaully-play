@@ -549,6 +549,8 @@ Live discovery issuance still requires an accepted-input suffix and original sig
 
 Codex owns the [WP18 unshielded damage posting experiment](records/WP18-unlayered-damage.md#writer-claim) in an isolated worktree. Compare with same-binary timing controls before proposing adoption. NF-04 remains open.
 
+Codex owns [C09 Bloom Convergence](records/C09-bloom-convergence.md#writer-claim) on the approved Expanding Bloom base, using an isolated worktree.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
