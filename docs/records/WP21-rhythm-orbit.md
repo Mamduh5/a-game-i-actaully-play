@@ -15,3 +15,11 @@ Pinned cold import passed with 544/544 GUT tests and 26,119 assertions. The 299-
 Export Windows Dev with `res://dev/fixtures/wp21_rhythm_orbit_probe.tscn` and run `twin`, `plain` and `covered` headless and rendered at fixed 60. Six runs produced three matched pairs. In the twin arm at seed 3207, the first paid orbit recorded contacts at logical instants in ticks 1, 27 and 57. The second orbit, committed at tick 61, contacted in tick 87 and finished the one W06 fact alongside the Sword activations at ticks 1 and 61. Plain Sword and full cover earned zero facts. The inspected frame shows both blades and the reached target. The three earlier Familiar, Sword and screened pairs matched the independent W06 review summaries.
 
 Challenge a different owner slot, more than one target on a revolution and the exact inclusive deadline. The 49-file manifest at `.qa-evidence/R17-R18-integration/rhythm-orbit/evidence.sha256` hashes to `2ec8dab280ddecc8e71e5a52174d1a4a0753a96c7bc5e49c7f30c73540a6f6b7`. Ordinary Blade acquisition, separate peer evidence, signed W06 issue and purchase, and the separate Sword third-attack perk retain their own gates.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `c3d9a11431dac91608e35cfa27791b8c83594b16`. Both blades and repeated hits contribute a single credit for each paid revolution.
+
+[Independent evidence and scope](R19-independent-review.md#orbit)

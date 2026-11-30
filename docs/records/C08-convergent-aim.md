@@ -17,3 +17,13 @@ Export Windows Dev with `res://dev/fixtures/c08_convergent_aim_probe.tscn`. Run 
 The five earlier Bow arms and three Shared Essence arms reproduced their prior headless and rendered receipts. The 85-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/convergent-aim/` hashes to `a2448eed228bc8381ea3a3c7bbed72e2843e410f5ef6e620b5e90ac8391e6783`. This candidate uses controlled preparation and single-process combat. Authenticated seats, Guided Flight, other evolved or copied volleys and normal acquisition retain separate gates.
 
 The [rank-five compatibility rehearsal](C09-bloom-convergence.md#r19-rank-five-compatibility-rehearsal) repeated the five Twin Quill pairs on the combined source.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `503f2eb432eff232bc9f2625efba9f67f73a5e8d`. The two paid darts keep independent committed headings and preserve cover and evasion.
+
+Rehearsal `23c226ae9d9805ef3a88983f4688b068971ec4ce` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#aim)

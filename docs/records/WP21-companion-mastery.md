@@ -20,3 +20,13 @@ The isolated rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` on `work/r19-s
 | `summoner-rehearsal/evidence.sha256` | 60 | `85ad384516e736ae506881e1cdd97bb686d82bcd6c0d87ae37d7f2c5d8dfd040` |
 
 Challenge separate seat histories, two darts from one paid volley and a reanimated enemy counted before its new life. The witness uses a controlled P02 offer. Ordinary progression, signed career issuance and purchase, evolved forms and distinct native peer verification remain open.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `caeac282bc32e3ca88e199f2a4123159ff24d513`. Three distinct original paid Familiar volleys qualify once and a fourth elimination never repeats the fact.
+
+Rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#companion)

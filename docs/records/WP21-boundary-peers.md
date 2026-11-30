@@ -15,3 +15,11 @@ Pinned Godot 4.7 cold import, **543/543 GUT** with 26,107 assertions, the 299-re
 The inspected open Sword frame shows three bodies at the cleave. The inspected screened Staff frame shows the sigil beyond the wall with two visible bodies. All six earlier solo pairs and the reviewed guest-caster Thermal Shock pair's headless receipt reproduced their prior values. The first solo regression reader used the abbreviated marker and was corrected to read `WP21_BEYOND_BOUNDARY`. The 156-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/boundary-peers/` hashes to `373b58a4ecf32a45aebf86e208dcc02a79b09ddead4966e1b320d962435f1f66`. The native `boundary-native/matrix.json` hashes to `67826929898bff84b39bb9b813497932f3f434cce7f829acc5522be7309d421a`.
 
 Challenge caster reversal, tie to the original activation and single-recipient decode at the screened rear. The fixture controls enemy placement and uses private loopback. Signed settlement, purchase, ordinary acquisition and the cross-host readiness gate remain open.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `8160244a5a609ec839e23371ec853a47fe3f4ad6`. The original Sword and Staff activations earned the personal fact only from three actual damage contacts.
+
+[Independent evidence and scope](R19-independent-review.md#boundary)

@@ -19,3 +19,11 @@ All six reviewed Beyond the Boundary combat receipts repeated exactly, including
 Challenge user target selection at the added edge, cover, placement snapshots across rank changes and the ordinary locked catalog. The native tests use controlled ownership and a prepared offer. Other P15 properties, upper ranks, evolutions, ordinary acquisition, signed career issuance and separate native peer verification remain open.
 
 The isolated [Ricochet Shard rehearsal](C10-ricochet-shard.md#spatial-reach-compatibility) at `19a8e217b509df82b737e16ac5757b3add03d1c0` reproduced all five Spatial Reach native pairs with both catalog entries present. Each exact candidate retains its own review gate.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `e1eb70174c6811d65c90101e35202a5e9ccd6045`. The expanded Sword uses one geometry radius for targeting and damage. A pending Staff preserves its placed radius.
+
+[Independent evidence and scope](R19-independent-review.md#reach)

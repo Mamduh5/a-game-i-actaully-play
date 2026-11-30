@@ -19,3 +19,11 @@ The 70-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/bloom-conv
 ## R19 rank-five compatibility rehearsal
 
 The isolated head `23c226ae9d9805ef3a88983f4688b068971ec4ce` on `work/r19-aim-bloom-rehearsal` combines the exact Twin Quill `503f2eb432eff232bc9f2625efba9f67f73a5e8d` and Bloom Convergence `e61904ba2f94b0b952b6912f9a479693ee56cb42` candidates. Pinned cold import, **546/546 GUT** with 26,401 assertions, the 299-resource Windows Player audit and isolated boot passed. The five native pairs for each candidate reproduced their isolated receipts on the same source tree. The 68-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/aim-bloom-rehearsal/` hashes to `913aaf92702d1743ea7da7e85534ee60fcb408df29f2a2f0f31f52de5dc7d540`. Both individual reviews and legal mixed-build acquisition retain their gates.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `e61904ba2f94b0b952b6912f9a479693ee56cb42`. One extra posting requires the same primary point inside both visible disks and preserves original hits.
+
+[Independent evidence and scope](R19-independent-review.md#bloom)

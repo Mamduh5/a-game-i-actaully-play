@@ -19,3 +19,13 @@ The 58-file `evidence.sha256` at `.qa-evidence/R17-R18-integration/ricochet/` ha
 ## Spatial Reach compatibility
 
 The isolated rehearsal `e1eb70174c6811d65c90101e35202a5e9ccd6045..19a8e217b509df82b737e16ac5757b3add03d1c0` on `work/r19-c10-geometry-rehearsal` combines the exact [Spatial Reach](C10-spatial-reach.md#independent-review-handoff) and P13 sources. It retains both locked roster entries under `V42.6-R1-starter-18-geometry`. It passed **551/551 GUT** with 27,076 assertions, the 301-file Player audit and boot, and all nine native pairs with exact isolated receipts. The 67-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/c10-geometry-rehearsal/` hashes to `c9358b639916551a6f6762b72adaf35fc335ff4c91f340b76915e2a114883067`. Both parents retain their independent review gates.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `5123e57b9d7e31e870ba665652b545a4f898e1ec`. The authored fixed wall reflected the paid shard. Open and mutable surfaces produced no return hit.
+
+Rehearsal `19a8e217b509df82b737e16ac5757b3add03d1c0` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#ricochet)

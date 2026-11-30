@@ -22,3 +22,11 @@ Export Windows Dev with `res://dev/fixtures/c07_bloodfire_peer_probe.tscn`. Run 
 Challenge rank changes across a yielded combat group, source ownership among seats and the Flame-only rank-two control. The fixture uses controlled rune and power ownership. Ordinary P16 acquisition, other compatible consumers, higher ranks and C10 integration remain open.
 
 The isolated [Transmutation compatibility rehearsal](C05-transmutation.md#transmutation-and-bloodfire-compatibility) at `e140453bba9ccde6eac2658e1ad188f391d5899e` repeated the full Bloodfire matrix. That record preserves the initial rendered teardown failure and the successful fresh run on the same binary.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `89f552c9c80e323a5b664e7ed0e00cdabc881f21`. C10-BF1. The lifetime checks pass and an admission deadline can still expire during valid native observations or drain.
+
+[Independent evidence and scope](R19-independent-review.md#fire)

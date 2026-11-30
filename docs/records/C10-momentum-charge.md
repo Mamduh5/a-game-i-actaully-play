@@ -15,3 +15,11 @@ Pinned Godot 4.7 passed a cold import, **546/546 GUT** with 26,336 assertions, t
 Export Windows Dev with `res://dev/fixtures/c10_momentum_charge_probe.tscn` and run `--headless --fixed-fps 60 -- rank-one <capture-dir>`. Repeat rendered at 960×540 and for `rank-two`, `idle`, `blocked`, `forced`, `decay` and `unlearned`. All seven pairs matched. The walking arms filled at steps 37 and 29 respectively, and both used one stored charge on the first Sword activation at step 45. The second Sword activation paid normally at step 105. The rear target ended at 82/78 HP after the wave. Blocked walking and a hostile shove from y128 to y207 added zero. The partial decay arm went from 0.5165 at step 39 to 0.4248 at step 60 and zero at step 115. The inspected rank-one frames show the full ring before payment and the wave leaving in the Sword direction after payment. Six earlier Sword/Staff Beyond the Boundary pairs reproduced their exact receipts.
 
 The 91-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/momentum-charge/` hashes to `616d4dc933998b9b6a54272f0c1eea7bdc57e8e98c56a9bb6aa81b65ea2bd5ee`. Challenge mixed voluntary and involuntary travel, paid misses, exact wall ties and a due wave from an earlier rank. The native witnesses use the recipient codec in one process. Separate authenticated P17 peers, Vault travel, ordinary acquisition, later ranks and evolutions remain open. Unbroken Motion is a separate WP21 discovery.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `708a5297a2154f71ed47ef5fbda923e44cae5d64`. Voluntary travel charges the paid directional wave. Hostile displacement contributes no charge.
+
+[Independent evidence and scope](R19-independent-review.md#momentum)

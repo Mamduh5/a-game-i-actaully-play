@@ -23,3 +23,13 @@ Challenge simultaneous owned and foreign pulses, cast-time power selection, and 
 The isolated rehearsal `8784c7017d28a5929c1b33d16c6a5a862774e186..e140453bba9ccde6eac2658e1ad188f391d5899e` on `work/r19-field-rehearsal` combines the exact Transmutation and [Bloodfire duration](C10-bloodfire-duration.md#independent-review-handoff) sources. It passed **547/547 GUT** with 26,275 assertions, the 301-file Player audit and boot, and all three matched Transmutation pairs. A fresh full pass of 20 Bloodfire peer runs reproduced their respective isolated combat receipts. Both candidates retain their own review and integration gates.
 
 The first rendered host-caster Flame-only rank-two control logged all 13 expected combat samples in both processes and failed the host teardown verdict. The same binary passed that arm in the fresh matrix. The evidence preserves the first host/guest receipts under `native/rendered-host-flame-two/` and the successful complete matrix at `native-rerun/matrix.json`. The 275-file `evidence.sha256` at `.qa-evidence/R17-R18-integration/field-rehearsal/` hashes to `69c5baa158b31e2800be2c10b2182b72401bd2b51fc5936bfb823773305cee2c`.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `8784c7017d28a5929c1b33d16c6a5a862774e186`. The exact field preserves bounded owned propagation and the isolated enemy rule.
+
+Rehearsal `e140453bba9ccde6eac2658e1ad188f391d5899e` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#trans)

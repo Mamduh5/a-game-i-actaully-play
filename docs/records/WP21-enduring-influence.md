@@ -15,3 +15,11 @@ Pinned Godot 4.7 cold import, **544/544 GUT** with 26,118 assertions, a 299-file
 Export Windows Dev with `res://dev/fixtures/wp21_enduring_influence_probe.tscn`. Run `--headless --fixed-fps 60 -- steady <capture-dir>` and repeat rendered at 960×540. Repeat for `gap`, `light` and `unruned`. All four pairs matched. The steady arm applied its first Bleed at tick 1 and closed exactly one fact at 211. The gap arm's initial Bleed expired after its tick-181 pulse, and the next Sword hit at 217 began a new interval. The 149-max-HP target survived at 51 HP with continuous Bleed and zero facts. The unruned Sword hit normally with zero lasting status and zero facts. The inspected steady frame shows the original attacker and living target at the qualification tick. Three earlier Lingering Essence ranks and two authenticated Bleed peer controls repeated their exact receipts.
 
 The 75-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/enduring-influence/` hashes to `b58359a822a107a50017bda9323ed07d23cb03cfae807da21a2e550159d70f92`. Challenge a fractional start, simultaneous refresh and expiry, a changed target life and independent seat histories. The new rendered fixture uses the recipient codec locally. Authored durable enemy access, independent native eligibility, signed publication and C47 career acquisition remain open.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `d4745c69fa24702352c7908be2b0aa8e84544ac0`. The fact requires 210 elapsed closed steps on an eligible surviving target.
+
+[Independent evidence and scope](R19-independent-review.md#enduring)
