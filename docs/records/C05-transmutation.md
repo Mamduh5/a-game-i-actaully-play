@@ -37,3 +37,7 @@ Rehearsal `e140453bba9ccde6eac2658e1ad188f391d5899e` · **APPROVED WITH NON-BLOC
 The [Bloodfire timing follow-up](C10-bloodfire-duration.md#c10-bf1-correction-handoff) reproduced all three Transmutation pairs on `e168557bfbeceead2f9aeb23870ba5a5d3e83e9c`. Its extended native Bloodfire witness awaits independent review. The H08 source retains its scoped approval.
 
 **INTEGRATED** on `dev` at `848b5fd6e49d381edd5b3ffdfbf8d557fec0978c`. [Merged regression, packet caps and arena retirement](DEV-INTEGRATION-R19.md#h08-transmutation-integration)
+
+## Authenticated Transmutation writer claim
+
+**IN PROGRESS.** Codex owns the Development-only native H08 witness on `work/r20-transmutation-peers` from `738eae0bc5b93d8f20df8f54a4078c0178427909`. Exercise both authenticated caster roles, a scoped reliable manual command, the bounded two-status spread, the isolated paired and lone controls, and the recipient field expiry. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact witness. [Integrated H08](DEV-INTEGRATION-R19.md#h08-transmutation-integration)
