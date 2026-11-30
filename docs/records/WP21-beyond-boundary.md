@@ -31,3 +31,7 @@ Cold import on Godot 4.7, **489/489 GUT tests with 21,364 assertions**, the 283-
 | `staff-outside`, `staff-no-placement` | The rear enemy beyond the circle retained 100 HP while the two reached enemies ended at 52. When all targets were screened at placement, there were zero hits. Both controls produced zero facts. |
 
 The 63-file manifest at `.qa-evidence/WP21/boundary-b4f4f7b-r15/evidence.sha256` has SHA-256 `37690bafad328e4f849fc5015afd6d27244d5e9706191d9c31b797147e1bd02d`. The inspected tick-2 Sword frame shows three enemies in the cleave. The tick-26 screened Staff frame shows the sigil extending past the wall and only two enemies visible. The fixtures serialize a recipient view locally. Independent native peers, signed career settlement, purchase, and normal acquisition remain open. At integration with W06/W08 retain each tracker in the shared encounter. Check the original controls and simultaneous unlocks before making a combined claim.
+
+## Authenticated seat follow-up
+
+The separate Dev witness at `8160244a5a609ec839e23371ec853a47fe3f4ad6` passed both caster assignments for open Sword, screened Sword and screened Staff. The new evidence is **REVIEW REQUIRED**. The original approval above retains its scope. [Native review handoff](WP21-boundary-peers.md#independent-review-handoff)
