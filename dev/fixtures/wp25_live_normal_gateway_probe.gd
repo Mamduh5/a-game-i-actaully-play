@@ -102,7 +102,7 @@ func _exercise() -> void:
 	await get_tree().process_frame
 	var balance: int = shell._profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var passed: bool = (_captures_ok and shell._solo == null and remaining == [1, 0, 0]
-		and balance in [6, 9, 12] and arena_at == Vector2(158, 128))
+		and balance in [6, 9, 12] and arena_at.distance_to(Vector2(158, 128)) < 0.01)
 	print("WP25_LIVE_GATE ", JSON.stringify({"passed": passed, "reveal_tick": reveal.tick, "early_refused": true,
 		"far_refused": true, "entry_tick": prep.entered_at, "deadline": prep.ready_at, "remaining": remaining,
 		"epoch": entry.epoch, "arena_position": [arena_at.x, arena_at.y], "balance": balance,
