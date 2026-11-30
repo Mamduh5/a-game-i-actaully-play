@@ -948,6 +948,8 @@ The Rank 5 behavior explicitly modifies the earlier consistent-damage baseline. 
 
 **C08 provisional fourth-rank scaling under OWNER-T04 (§§2.3, 9).** From rank four, a compatible launch can use up to twelve ticks of observed acceleration. Rank three uses eight. The existing acceleration cap, intercept horizon and flight range still apply. Adjust the fourth-rank window in the Sharpsight script after owner playtesting. [C08 verification](records/C08-rank-four.md)
 
+**C08 provisional Convergent Aim under OWNER-T04 (§§2.3, 9).** Original Twin Quill at Sharpsight rank five independently predicts each of the two nearest known eligible enemies with a certified launch path inside the dart's existing reach. If only one target passes, both darts converge on its predicted position. When neither passes, use the established paid spread and contact checks. Each dart keeps the heading set at launch, its own contact interval and its normal penetration. Tune target assignment in `SketchFamiliar` after owner playtesting. [C08](IMPLEMENTATION_PLAN.md#c08)
+
 <a id="evolution-e06a"></a>
 **E06A - Guided Flight. Recipe: Sharpsight 5 + Spectral Lance.** Compatible projectiles gain controlled in-flight steering, with explicit turning/tracking limits and ordinary obstacle collision. Preserve predictive launch aiming and Convergent Aim. Curving a lance does not remove its piercing rules. This is the authored exception to otherwise fixed default flight, not an unconditional guaranteed hit.
 
