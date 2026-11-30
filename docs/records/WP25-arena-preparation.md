@@ -1,5 +1,7 @@
 # WP25 Final-arena preparation clock
 
+The [native countdown handoff](WP25-arena-native-countdown.md#independent-review-handoff) follows both authenticated gateway routes through the inclusive 600-tick deadline with the transported corpse still present.
+
 ## Writer claim
 
 Codex owns the closed-clock query for both final gateways and its focused unit and native gateway witnesses on isolated `work/wp25-arena-preparation`. The candidate uses the approved normal and PR04 gateway transfer, existing progression checkpoint and original-host authority. [WP25](../IMPLEMENTATION_PLAN.md#wp25) · [GDS 11.5 and O35](../GDS.md#gds-world) · [QA49 and QA52](../QAS.md#qas-scenarios)

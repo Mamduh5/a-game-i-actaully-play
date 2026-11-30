@@ -503,10 +503,11 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | C07 Flashfire and Conductive Rime across native seats | `ebb28a1cf006556fe3ae64361f522e9982a9b968` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Six arms, both caster roles, and shared fixture regressions](records/C07-lightning-pair-peers.md#independent-review-handoff) |
 | WP18 Native rescue in four generated optional realms and Silent Garden role correction | `de6222fea30dcf6d56b33eb0c1c7967a2da0c7c7` (witness `71ba70c`) | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both directions, interruption, wrong-mode controls, and saved return replays](records/WP18-rescue-realms.md#independent-review-handoff) |
 | C24 Detached preview of certified movable-object motion | `0f479e62dc8183b9884e5de96b0a456caa74271a` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Causal resampling, protected routes, and native C24/W05 regressions](records/C24-motion-preview.md#independent-review-handoff) |
+| WP25 Native final-arena preparation deadline on both gateway paths | `0ed044d8e8fb8641416c50ba56ec1c2a7a394ef2` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Inclusive deadline, body retention, and held entry settlement](records/WP25-arena-native-countdown.md#independent-review-handoff) |
 
 WP21 production signed issuance and recovery still require the replayable frontier. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. Continue WP25 arena preparation and playable composition on the approved clock and gateway paths. Keep the registered trial party binding on its assigned R17 review.
 
-Writer verification of the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) and implementation of [Battle Tempo ranks three and four](records/C08-tempo-rank-milestones.md#writer-claim) are in progress.
+[Battle Tempo ranks three and four](records/C08-tempo-rank-milestones.md#writer-claim) are in writer verification.
 
 ### R12 review queue
 
