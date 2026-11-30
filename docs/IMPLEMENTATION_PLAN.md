@@ -457,6 +457,14 @@ The [WP21 and WP25 rehearsal](records/WP25-gateway-trials.md#wp21-and-wp25-compo
 
 The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune-composition) at `73f27a6` passed 491 GUT cases, the Player audit, the established dense trace and five native rune checks. The three exact source assignments remain pending.
 
+### R16 review queue
+
+| Scope | Exact source | Independent assignment |
+|---|---|---|
+| WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP18-host-rescue.md#independent-review-handoff) |
+
+Both native rescue directions passed writer qualification. Review the reversed role against the original approved control. The interrupted-rescue assignment retains its original source. Eligible disjoint work includes C10 Lingering Essence weapon-status qualification across native seats and C07 Thermal Shock across native seats. WP18 still needs authored-world replay and NF-04 dense-host qualification.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
