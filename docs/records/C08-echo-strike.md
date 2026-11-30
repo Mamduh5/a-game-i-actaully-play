@@ -77,3 +77,7 @@ The isolated compatibility range `eac1a408ddcb8e654de7c0a47ffdd76a5ca78d42..9b03
 Rehearsal `9b0384ac066d0737bdd6c1aad134b39607b7324e` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
 
 [Independent evidence and scope](R19-independent-review.md#es2)
+
+## Verified dev integration claim
+
+**IN PROGRESS.** Codex owns integration of the independently reviewed `9b0384ac066d0737bdd6c1aad134b39607b7324e` on `work/r20-sword-echo`. Reconcile the existing cue allowlists and carry the current target scope into the delayed Sword advance. Retest one paid copy per published parent, death after commitment, direct-only cadence credit, and the arena gateway. The integration follows the H08 exact candidate `848b5fd6e49d381edd5b3ffdfbf8d557fec0978c`.
