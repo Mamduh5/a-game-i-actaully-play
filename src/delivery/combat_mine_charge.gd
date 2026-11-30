@@ -72,6 +72,11 @@ func potency_at(at: CombatInstant) -> Quantity:
 	return _cap if addition.compare(room) >= 0 else _base.add(addition)
 
 
+## A contact at the expiry instant can still trigger the paid mine.
+func ends_before(at: CombatInstant) -> bool:
+	return _expiry.order_against(at) == RealmCircleTime.Order.BEFORE
+
+
 ## Run after delivery through the deadline, including a valid deadline trigger.
 func expire(through: CombatInstant) -> bool:
 	if (_end != End.LIVE or through == null

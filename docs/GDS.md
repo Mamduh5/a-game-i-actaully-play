@@ -1182,6 +1182,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 **C10 provisional hero ability timing under OWNER-T04.** Time Fracture and Crimson Empowerment use the same 25% and 50% lifetime additions for the first two P16 ranks, measured from the authored duration at activation. Time Fracture lasts 90/112/135 ticks and Crimson Empowerment lasts 180/225/270 ticks. Time Fracture keeps its compression rate, radius and 240-tick cooldown. Crimson Offering keeps its HP payment, payment-dependent strength and 360-tick cooldown. A lethal offering ends the cast. Tune each base duration in the hero rules after owner playtesting. [C10 evidence](records/C10-lingering-manual.md)
 
+**C10 provisional mine and tether lifetimes under OWNER-T04.** At P16 ranks one and two, extend the mine's authored 138 armed ticks by 25% and 50%, rounding the addition down. Placement still starts the 12-tick arming delay. The total lifetime becomes 184 or 219 ticks. Arming compression keeps its existing expiry rule, and Pressure Charge keeps its existing cap. Extend the 90-tick tether lifetime to 112 or 135 ticks at commitment. Keep the 15-tick pulse phase, one-replacement allowance and one active link. Tune the armed and link lifetimes against their own category after owner playtesting. [C10 evidence](records/C10-lingering-deployments.md)
+
 <a id="evolution-e16a"></a>
 **E16A - Eternal Ember. Recipe: Lingering Essence 5 + Flame Rune.** Further extend compatible Burn. At maximum intensity, eligible ticks periodically release localized magical heat pulses damaging nearby enemies. Do not consume/reset Burn or inherently apply additional statuses. Pulse timing and eligibility remain bounded.
 
