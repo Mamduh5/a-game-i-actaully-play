@@ -65,6 +65,55 @@ class Movement:
 	var route: WorldExploration.SolidMotion
 	var collisions: Array[Collision] = []
 
+## One certified instant can contain direct deliveries and kinetic impacts.
+class ContactGroup:
+	var at: CombatInstant
+	var hits: Array[ContactDamage] = []
+	var collisions: Array[Collision] = []
+
+
+class ContactStep:
+	var _field: WorldObjectField
+	var _realm: StringName
+	var _start_tick: int
+	var _groups: Array[ContactGroup] = []
+	var _cursor: int
+
+	func next_due() -> CombatInstant:
+		return _groups[_cursor].at if _cursor < _groups.size() else null
+
+	## A refused group stays pending while the caller services earlier events.
+	func settle_next() -> Resolution:
+		if _cursor >= _groups.size():
+			return null
+		var group := _groups[_cursor]
+		var result := _field.settle_contacts(_realm, group.at, _start_tick, group.hits, group.collisions)
+		if result != null:
+			_cursor += 1
+		return result
+
+	func _group_for(contact: RealmGeometry.Contact) -> ContactGroup:
+		if contact == null:
+			return null
+		var at := CombatInstant.at_contact(_start_tick, contact.proof)
+		# Settlement rechecks the exact instant even when a group contains only one contact.
+		if at == null or at.order_against(at) != RealmCircleTime.Order.SAME:
+			return null
+		var lower := 0
+		var upper := _groups.size()
+		while lower < upper:
+			var mid := lower + ((upper - lower) >> 1)
+			match at.order_against(_groups[mid].at):
+				RealmCircleTime.Order.SAME: return _groups[mid]
+				RealmCircleTime.Order.BEFORE: upper = mid
+				RealmCircleTime.Order.AFTER: lower = mid + 1
+				_: return null
+		var group := ContactGroup.new()
+		group.at = at
+		_groups.insert(lower, group)
+		return group
+
+
 class CreatureImpact:
 	var collision: Collision
 	var damage: Quantity
@@ -174,6 +223,40 @@ func attack_candidates(damage_mask: int) -> Array[PlayerTargeting.Candidate]:
 ## collector's liveness and any subsequent inventory or durable currency post.
 func take_contents(id: StringName, actor: StringName, shape: int, reach: float) -> Contents:
 	return _world.take_container_contents(id, actor, shape, reach, _creature_mask, _catalog.revision)
+
+
+## Collect the complete interval before posting its first group. The caller
+## can reuse the sampled contact records and interleave other due work using
+## next_due(). An unresolved comparison refuses the plan before any debit.
+func plan_contact_step(start_tick: int, hits: Array[ContactDamage], collisions: Array[Collision]) -> ContactStep:
+	if start_tick < 0 or start_tick >= RunAuthority.MAX_TICK:
+		return null
+	var step := ContactStep.new()
+	step._field = self
+	step._realm = _world.geometry().realm_id
+	step._start_tick = start_tick
+	for hit: ContactDamage in hits:
+		var group := step._group_for(hit.contact) if hit != null else null
+		if group == null:
+			return null
+		var held := ContactDamage.new()
+		held.contact = hit.contact.copy()
+		held.kind = hit.kind
+		held.amount = hit.amount
+		held.origin = hit.origin.copy() if hit.origin != null else null
+		held.neutral_cause = hit.neutral_cause
+		group.hits.append(held)
+	for collision: Collision in collisions:
+		var group := step._group_for(collision.contact) if collision != null else null
+		if group == null or collision.impact == null or collision.impact.participants.has(null):
+			return null
+		var held := Collision.new()
+		held.mover = collision.mover
+		held.contact = collision.contact.copy()
+		held.impact = collision.impact.receipt_copy()
+		held.transferred = collision.transferred
+		group.collisions.append(held)
+	return step
 
 
 ## The fixed-step owner submits one certified group of weapon and kinetic

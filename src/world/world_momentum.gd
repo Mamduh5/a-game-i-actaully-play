@@ -24,6 +24,18 @@ class Impact:
 	var _receiver_revision: int
 	var _transferred: bool
 
+	## Retain the settled cause and strength. Only the original contact can transfer momentum.
+	func receipt_copy() -> Impact:
+		var result := Impact.new()
+		result.mover_shape = mover_shape
+		result.approach_speed = approach_speed
+		result.strength = strength
+		result.primary = primary.copy() if primary != null else null
+		result.neutral_cause = neutral_cause
+		for cause: CombatOrigin in participants:
+			result.participants.append(cause.copy())
+		return result
+
 var _mass: float
 var _resistance: float
 var _influences: Dictionary[String, Influence] = {}

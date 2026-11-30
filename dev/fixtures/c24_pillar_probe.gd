@@ -75,7 +75,12 @@ func _impact() -> bool:
 		return false
 	var hit := moved.collisions[0]
 	var at := CombatInstant.at_contact(2, hit.contact.proof)
-	var settled := _field.settle_contacts(_layout.realm, at, 2, [], moved.collisions)
+	var step := _field.plan_contact_step(2, [], moved.collisions)
+	if step == null or step.next_due() == null or step.next_due().order_against(at) != RealmCircleTime.Order.SAME:
+		return false
+	var settled := step.settle_next()
+	if step.next_due() != null or step.settle_next() != null:
+		return false
 	var resting := _field.advance_movable(PILLAR, 3, {FOE: body})
 	if settled == null or settled.creature_impacts.size() != 1 or resting == null:
 		return false

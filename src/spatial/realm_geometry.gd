@@ -19,6 +19,16 @@ class Contact:
 	var time: float
 	var proof: RealmCircleTime.Contact
 
+	func copy() -> Contact:
+		var result := Contact.new()
+		result.entity = entity
+		result.shape = shape
+		result.mover_shape = mover_shape
+		result.category = category
+		result.time = time
+		result.proof = proof.copy() if proof != null else null
+		return result
+
 class SweepCandidates:
 	var revision: int
 	var contacts: Array[Contact] = []
