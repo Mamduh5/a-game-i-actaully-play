@@ -519,8 +519,10 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | C08-ES2 One paid Sword Echo per published parent | `0674748253741aedf6fd2dded707716157c9b700`, isolated rehearsal `9b0384ac066d0737bdd6c1aad134b39607b7324e` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Correction handoff and replay regressions](records/C08-echo-strike.md#c08-es2-correction-handoff) |
 | C08 Battle Tempo and physical Spinning Blade cadence | `30382d3bacde36aa46726d2c23623eb6f8adf318` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [P05/P01 step, contact and payment evidence](records/C08-blade-tempo.md#independent-review-handoff) |
 | WP18 Two rescuers across three authenticated native seats | `cd4bcb323dc581ee78a1ec6dfb535393e6313d96` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both join orders, rescue interruption and two recipient views](records/WP18-two-native-rescuers.md#independent-review-handoff) |
+| C08 Peak Performance commitment-time damage | `c688d9e887ed9f5643db812cc761b91478581d00`, isolated rehearsal `317ab541f5ff11667ea56d8ec6d0cacbde4f9fdc` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Rank-five damage and five delivery commitments](records/C08-peak-performance.md#independent-review-handoff) |
+| C24 Certified object wave impulses on the live combat frontier | `57292203525b641a88bf51fa36365762193b95fb` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Interleaved arrival, certified tie and retained storage](records/C24-wave-impulse-order.md#independent-review-handoff) |
 
-The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns [Peak Performance commitment-time damage](records/C08-peak-performance.md#writer-claim) on its separate candidate and the [C24 certified wave-impulse order](records/C24-wave-impulse-order.md#writer-claim) on local `dev`.
+The three finding corrections, Peak Performance and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns the [playable normal gateway and arena preparation](records/WP25-live-normal-gateway.md#writer-claim) in its own worktree.
 
 ### R12 review queue
 
