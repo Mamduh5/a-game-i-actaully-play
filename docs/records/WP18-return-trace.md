@@ -43,4 +43,6 @@ The revised checker also passed the eight previously captured R9 independent nat
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved correction is on local `dev` through `43fdb5f` with the native rescue mode checks retained. [Combined replay and native regressions](DEV-INTEGRATION-R17-R18.md#approved-branch-integration)
+
 **APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` → `76cef4957723a0a5b4977537171fe4fc68e614bc`. Living guest corroboration and complete PNG decoding verified on the saved native runs. [Independent evidence and scope](R17-R18-independent-review.md#return)

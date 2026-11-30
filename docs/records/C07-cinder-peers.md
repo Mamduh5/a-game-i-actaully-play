@@ -50,4 +50,6 @@ Evidence is under `.qa-evidence/C07/cinder-peers-e432e46/`. The 113-file `eviden
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved witness is on local `dev` through `b6ae156`. [Combined native and delayed-start retest](DEV-INTEGRATION-R17-R18.md#approved-branch-integration)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `e432e46d22f5a112a1ef7305c6ca18244a9e57a6` → `f27faf2cd7668a4cf4218e1268ee9ef04a9b7234`. C07-CT1 closed for the native fixture deadlines. [Independent evidence and scope](R17-R18-independent-review.md#cinder)

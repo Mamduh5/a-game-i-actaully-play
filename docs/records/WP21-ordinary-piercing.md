@@ -20,4 +20,6 @@ The 85-file manifest at `.qa-evidence/WP21/ordinary-piercing-168c6b9/evidence.sh
 
 ## Temporary Codex R18 disposition
 
+**INTEGRATED.** The approved route is on local `dev` at `faf1be4`. [Combined route and cold profile reopen](DEV-INTEGRATION-R17-R18.md#approved-branch-integration)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `c8fe4c889a49688d65275ec16815b89463f24531` → `168c6b9436f6854151ed31f87d44b6a2a4b77a8b`. Player-path inputs earned Lance and one W04 eligibility fact, and cold reopen restored earned currency. [Independent evidence and scope](R17-R18-independent-review.md#piercing)

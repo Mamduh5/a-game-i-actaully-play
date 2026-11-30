@@ -58,4 +58,6 @@ The 31-file log manifest at `.qa-evidence/WP23/guest-reclaim-2f4a943-r14/evidenc
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved adapter and fixtures are on local `dev` through `750de44`. [Combined native exchange retest](DEV-INTEGRATION-R17-R18.md#approved-branch-integration)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `548eed76468c0b351ed44010b739be275589533c` → `8cee83795e88ca59f3d0b4f0cf26206c87b5de74`. The poll cutover drops late READY and data while timely admissions still exchange and settle. [Independent evidence and scope](R17-R18-independent-review.md#guest)
