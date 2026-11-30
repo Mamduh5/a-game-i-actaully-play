@@ -546,6 +546,8 @@ The exact R17 finding verdicts remain in their owning records. The [WP18 fixed-g
 
 Review the C10 bases and C09 Collision Burst peer witness together, with the [four-power compatibility evidence](records/C10.md#expanded-base-catalog-rehearsal). Review the solo opening and three WP21 discovery producers on their individual heads with the [combined progression rehearsal](records/WP21.md#r19-solo-opening-and-discovery-rehearsal) at `273cbf3fe864e0c161f1e39d64b9d059dd0689ed`. Each handoff supplies its exact range and opposing controls.
 
+Review Convergent Aim and Bloom Convergence on their individual heads with the [rank-five compatibility rehearsal](records/C09-bloom-convergence.md#r19-rank-five-compatibility-rehearsal) at `23c226ae9d9805ef3a88983f4688b068971ec4ce`.
+
 Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
 
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
