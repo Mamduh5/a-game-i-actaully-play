@@ -45,4 +45,6 @@ The 54-file manifest at `.qa-evidence/C08/cue-budget-bc82c14/evidence.sha256` ha
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved orbit and cue correction is on local `dev` at `43e7a43`. [Combined packet and native regressions](DEV-INTEGRATION-R17-R18.md#shared-cue-composition)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` → `bc82c14c827491841f93916b2bc414513f5d9000`. C08-SB1 closed on the exact P01 correction with the shared encoder. [Independent evidence and scope](R17-R18-independent-review.md#orbit)

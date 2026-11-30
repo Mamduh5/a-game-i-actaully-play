@@ -38,4 +38,6 @@ Repeat the independent packet and targeted GUT probes from the original evidence
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved H08 and cue correction is on local `dev` at `43e7a43`. [Combined packet, catalog and native regressions](DEV-INTEGRATION-R17-R18.md#shared-cue-composition)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `9cfd8f4ce026c120712cb2129d93e7e625470f13` → `5289febd759478d47895edd662280e5a4bf201de`. C05-CR1 closed on the exact H08 correction with the shared encoder. [Independent evidence and scope](R17-R18-independent-review.md#catalyst)

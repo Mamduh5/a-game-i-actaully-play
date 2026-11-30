@@ -34,4 +34,6 @@ The original verdicts and the full feature qualifications remain in their indivi
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The shared encoder and three approved classifiers are on local `dev` at `43e7a43`. [Near-cap, mixed-prefix and native regressions](DEV-INTEGRATION-R17-R18.md#shared-cue-composition)
+
 **APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `22de94e05005fd3f9765dc2dee4a2875605fde5f` → `32b7b9bef8f10bb1e6e9686cc63129b260717402`. The packing fallback preserves required data and the longest fitting optional prefix. [Independent evidence and scope](R17-R18-independent-review.md#cues)

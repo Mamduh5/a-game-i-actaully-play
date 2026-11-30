@@ -42,4 +42,6 @@ Repeat the packet probe and the seven native arms above. Challenge two opposing 
 
 ## Temporary Codex R17 disposition
 
+**INTEGRATED.** The approved impact and cue correction is on local `dev` at `43e7a43`. [Combined packet, Glacial Impact and contact-order regressions](DEV-INTEGRATION-R17-R18.md#shared-cue-composition)
+
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `887eac7ddf037b03d598819e55f131dae22c2058` → `4ca92e3b194230107a5c62c3cb364bd08d91583d`. C09-CB1 closed on the exact P11 correction with the shared encoder. [Independent evidence and scope](R17-R18-independent-review.md#collision)
