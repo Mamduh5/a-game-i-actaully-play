@@ -26,4 +26,4 @@ Challenge a different owner slot, more than one target on a revolution and the e
 
 ## Dev integration writer claim
 
-**IN PROGRESS.** Codex owns integration of the reviewed paid-revolution checkpoint and the separately approved [ordinary Familiar route](WP21-ordinary-rhythm.md#temporary-codex-r19-disposition) on `work/r20-relentless-rhythm` from `c0b030f3e55402366e385cb256f470c9036fdd65`. Repeat the original, unpaid and screened orbit arms and the normal learned and unlearned solo routes with cold profile reads. The signed W06 publication gate stays separate.
+**INTEGRATED** on `dev` at `86a85e7051ec6397e389e569537108925a0dd892` after the prior orbit and ordinary controls reproduced their expected results. The signed W06 publication gate stays separate. [Merged regression](DEV-INTEGRATION-R19.md#wp21-relentless-rhythm-integration)

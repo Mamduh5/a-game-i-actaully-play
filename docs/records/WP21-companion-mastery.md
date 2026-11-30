@@ -30,3 +30,7 @@ Challenge separate seat histories, two darts from one paid volley and a reanimat
 Rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
 
 [Independent evidence and scope](R19-independent-review.md#companion)
+
+## Dev integration writer claim
+
+**IN PROGRESS.** Codex owns integration of the isolated approved Familiar producer on `work/r20-companion-mastery`. Repeat the held payment and contact cases, the unlearned control, and current Convergent Aim and Peak Performance receipts. The candidate exercises the producer independently of the unreviewed Guardian gateway transition. Signed publication and ordinary H06 acquisition retain their gates.
