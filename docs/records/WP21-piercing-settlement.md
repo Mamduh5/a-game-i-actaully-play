@@ -32,6 +32,8 @@ Repeat from the exact archive with `tools/import_project.ps1`, `tools/run_gut.ps
 
 WP21 stays **IN PROGRESS**. The reward and 30 common are controlled inputs. Production career acquisition still needs a lawful later encounter with two targets after learning Lance. This witness covers local settlement with a fixture-specific recovery image. Cooperative issuance, game-wide WP24 recovery and normal career evidence remain open.
 
+The [ordinary route candidate](WP21-ordinary-piercing.md#independent-review-handoff) now exercises earned Lance and the closed fact in the solo shell. Its exact review remains pending. It replayed these signed controls while the ordinary signed publishing frontier remains open.
+
 Evidence is under `.qa-evidence/WP21/piercing-settlement-9d04a81/`. The 49-file `evidence.sha256` manifest hashes to `c01f95473c654f949567d941378da1427bb9042bdf56160800c65a3d00a39f26`.
 
 | File | SHA-256 |

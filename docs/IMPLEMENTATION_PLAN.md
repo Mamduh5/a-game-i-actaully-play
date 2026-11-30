@@ -498,8 +498,9 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | Scope | Exact source | Independent assignment |
 |---|---|---|
 | C07 Thermal Shock pre-state and cooldown across native seats | `f959270e9a85cb2cb4200084020b1dc0cb1e68c7` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Three arms and C10 regressions](records/C07-thermal-peers.md#independent-review-handoff) |
+| WP21 Ordinary Lance acquisition and Piercing Mastery route | `168c6b9436f6854151ed31f87d44b6a2a4b77a8b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Unseeded solo routes and cold reopens](records/WP21-ordinary-piercing.md#independent-review-handoff) |
 
-The [WP21 ordinary Piercing Mastery route](records/WP21-ordinary-piercing.md#writer-claim) is in progress on its isolated branch. The [C07 Frozen Wounds peer witness](records/C07-frozen-peers.md#writer-claim) is in progress on `dev`.
+WP21 production signed issuance and recovery still require the replayable frontier. The [C07 Frozen Wounds peer witness](records/C07-frozen-peers.md#writer-claim) is in progress on `dev`.
 
 ### R12 review queue
 
