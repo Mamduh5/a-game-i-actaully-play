@@ -30,3 +30,7 @@ The isolated [Transmutation compatibility rehearsal](C05-transmutation.md#transm
 **CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `89f552c9c80e323a5b664e7ed0e00cdabc881f21`. C10-BF1. The lifetime checks pass and an admission deadline can still expire during valid native observations or drain.
 
 [Independent evidence and scope](R19-independent-review.md#fire)
+
+## C10-BF1 correction claim
+
+**IN PROGRESS.** Codex owns the Bloodfire Dev fixture deadlines and repeated peer witness on `work/c10-bloodfire-duration` from `89f552c9c80e323a5b664e7ed0e00cdabc881f21`. Keep the admission boundary and add bounded observation and drain phases. Antigravity/Gemini or the assigned non-writing reviewer reviews the correction and the combined H08 fixture evidence.

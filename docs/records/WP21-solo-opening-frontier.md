@@ -27,3 +27,7 @@ Challenge a lost opening acknowledgement, both entry signatures for the same run
 Rehearsal `273cbf3fe864e0c161f1e39d64b9d059dd0689ed` · **CHANGES REQUIRED**.
 
 [Independent evidence and scope](R19-independent-review.md#opening)
+
+## WP21-SO1 correction claim
+
+**IN PROGRESS.** Codex owns the solo opening receipt, first input and publication fences, and competing-authority regressions on `work/wp21-solo-opening-frontier` from `4cc214e997eeb5a08528be29e12d7107395d5f6d`. Use the existing profile transaction and claim index. Antigravity/Gemini or the assigned non-writing reviewer reviews the corrected head and the rerun of the reviewer counterexample.

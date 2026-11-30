@@ -550,6 +550,8 @@ Convergent Aim and Bloom Convergence passed their scoped exact checks and the [r
 
 Resolve WP21-SO1 before building the live issued-discovery frontier. The accepted-input suffix and original signer custody retain their gates. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition may proceed from the approved normal gateway scope, with the applicable integration retests.
 
+Codex owns the isolated [solo opening fence correction](records/WP21-solo-opening-frontier.md#wp21-so1-correction-claim) and [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim).
+
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 
 ### R12 review queue
