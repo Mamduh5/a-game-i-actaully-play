@@ -279,6 +279,13 @@ func test_normal_gateway_checks_the_clock_and_waits_for_durable_settlement_befor
 	assert_true(resettable.start(Guest, trial_start))
 	assert_true(completed.start(Guest, trial_start))
 	assert_true(completed.complete(trial_start))
+	var foreign := Route.new(Garden)
+	assert_true(foreign.begin(catalog.revision))
+	assert_true(foreign.party.belongs_to(route.setup.run_id, route.setup.epoch))
+	var foreign_trial := RunRealmTrial.declare(foreign.party, foreign.inner,
+		foreign.inner.module_center(WorldTopology.ENTRY), 25.0, true, true)
+	assert_not_null(foreign_trial)
+	assert_false(route.authority.register_gateway_trial(&"garden/reset", foreign_trial))
 	assert_true(route.authority.register_gateway_trial(&"garden/reset", resettable))
 	assert_true(route.authority.register_gateway_trial(&"garden/retain", trial))
 	assert_true(route.authority.register_gateway_trial(&"garden/dormant", dormant))

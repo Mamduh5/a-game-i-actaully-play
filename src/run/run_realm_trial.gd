@@ -78,10 +78,6 @@ func observe(now: CombatInstant) -> Observation:
 	return Observation.RETAINED
 
 
-func belongs_to(run: StringName, epoch: int) -> bool:
-	return _party != null and _party.belongs_to(run, epoch)
-
-
 func is_for(party: RunParty) -> bool:
 	return party != null and _party == party
 

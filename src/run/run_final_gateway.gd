@@ -28,7 +28,8 @@ static func register(authority: RunAuthority, party: RunParty, world: WorldExplo
 			return null
 		gateway._arrivals[seat] = PlayerControlState.copy_point(at)
 	var at := world.module_center(WorldTopology.GATEWAY)
-	if at == null or not world.reserve_route_approach(WorldTopology.GATEWAY, at):
+	if (at == null or not authority.bind_gateway_party(party)
+			or not world.reserve_route_approach(WorldTopology.GATEWAY, at)):
 		return null
 	gateway._authority = authority
 	gateway._party = party

@@ -50,6 +50,8 @@ static func register(authority: RunAuthority, party: RunParty, world: WorldExplo
 		EAST_CONDUIT: RealmSweep.Point.new(center.x + 52.0, center.y),
 		GATE: center,
 	}
+	if not authority.bind_gateway_party(party):
+		return null
 	var reserved: Array[StringName] = []
 	for id: StringName in gate._points:
 		if not world.reserve_route_approach(id, gate._points[id], true):

@@ -59,6 +59,7 @@ var _resolving := false
 var _closing: ClosingTick
 var _gateway: PendingGateway
 var _early_gateway_tick: int
+var _gateway_party: RunParty
 var _gateway_trials: Dictionary[StringName, RunRealmTrial] = {}
 var _gateway_trial_outcomes: Dictionary[StringName, StringName] = {}
 
@@ -212,13 +213,25 @@ func transfer_seat(intent: RunIntent, party: RunParty, source: RealmGeometry, de
 	return true
 
 
-## Authored PR11 activities register with the authority that can close their
-## realm. The owner cannot change this roster during a held transfer.
+## The local gateway adapters bind the live party during assembly.
+func bind_gateway_party(party: RunParty) -> bool:
+	if (party == null or _identity.is_empty()
+			or not party.belongs_to(_identity["run"], _epoch)
+			or _epoch != _identity["epoch"] or _exit != Exit.ACTIVE or _ordinary_ending
+			or _closing != null or _resolving or _gateway != null):
+		return false
+	if _gateway_party == null:
+		_gateway_party = party
+	return _gateway_party == party
+
+
+## Authored PR11 activities register with the bound party. The owner
+## cannot change this roster during a held transfer.
 func register_gateway_trial(id: StringName, trial: RunRealmTrial) -> bool:
 	if (_identity.is_empty() or _epoch != _identity["epoch"] or _exit != Exit.ACTIVE
 			or _ordinary_ending or _closing != null or _resolving or _gateway != null
 			or not ProfileMutation.valid_id(String(id)) or trial == null or _gateway_trials.has(id)
-			or _gateway_trials.find_key(trial) != null or not trial.belongs_to(_identity["run"], _epoch)):
+			or _gateway_trials.find_key(trial) != null or not trial.is_for(_gateway_party)):
 		return false
 	_gateway_trials[id] = trial
 	return true
@@ -233,7 +246,8 @@ func gateway_trial_outcomes() -> Dictionary[StringName, StringName]:
 func request_gateway(intent: RunIntent, party: RunParty, arena: RealmGeometry,
 		arrivals: Dictionary[StringName, RealmSweep.Point], progression: PartyProgression,
 		observatory: RunObservatoryGateway = null) -> GatewayResult:
-	if (not accepted_interaction(intent, party) or _epoch != _identity["epoch"] or _epoch == Quantity.INT_MAX
+	if (party != _gateway_party or not accepted_interaction(intent, party)
+			or _epoch != _identity["epoch"] or _epoch == Quantity.INT_MAX
 			or _closed_tick > MAX_TICK - ARENA_PREPARATION_TICKS
 			or intent.realm_id != WorldTopology.OVERWORLD or arena == null or arena.realm_id != RunSetup.FINAL_REALM
 			or not _progression_can_cross(progression)):
@@ -243,9 +257,6 @@ func request_gateway(intent: RunIntent, party: RunParty, arena: RealmGeometry,
 			return GatewayResult.REFUSED
 	elif _closed_tick < RunParty.COLLAPSE_TICK:
 		return GatewayResult.REFUSED
-	for trial: RunRealmTrial in _gateway_trials.values():
-		if not trial.is_for(party):
-			return GatewayResult.REFUSED
 	var transfer := party.stage_gateway(intent.seat_id, _closed_tick, arena, arrivals)
 	if transfer == null:
 		return GatewayResult.REFUSED
@@ -286,6 +297,7 @@ func retry_gateway() -> GatewayResult:
 		if not outcome.is_empty():
 			_gateway_trial_outcomes[id] = outcome
 	_gateway_trials.clear()
+	_gateway_party = null
 	_observation["world_epoch"] = _epoch
 	var entry := {"seat": attempt.entrant, "gateway_entered": RunSetup.FINAL_REALM}
 	if not _gateway_trial_outcomes.is_empty():
