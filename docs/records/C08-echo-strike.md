@@ -80,4 +80,4 @@ Rehearsal `9b0384ac066d0737bdd6c1aad134b39607b7324e` · **APPROVED WITH NON-BLOC
 
 ## Verified dev integration claim
 
-**IN PROGRESS.** Codex owns integration of the independently reviewed `9b0384ac066d0737bdd6c1aad134b39607b7324e` on `work/r20-sword-echo`. Reconcile the existing cue allowlists and carry the current target scope into the delayed Sword advance. Retest one paid copy per published parent, death after commitment, direct-only cadence credit, and the arena gateway. The integration follows the H08 exact candidate `848b5fd6e49d381edd5b3ffdfbf8d557fec0978c`.
+**INTEGRATED** at `38361bf41b495601f804a5c21d7b9684e7e02107` on `dev` after the two unchanged independent probes, cadence and cue regression, and ordinary gateway check. [Merged regression](DEV-INTEGRATION-R19.md#c08-sword-echo-integration)
