@@ -63,3 +63,7 @@ The isolated compatibility range `5558d8643a1f2e094b89128e14b0fd04b5108a69..de95
 Rehearsal `de958873948531321f6545506295fbaa453edd9b` · **CHANGES REQUIRED**.
 
 [Independent evidence and scope](R19-independent-review.md#lf2)
+
+## C05-LF3 correction claim
+
+**IN PROGRESS.** Codex owns the object catalog load boundary at encounter assembly and the combined native regressions on `work/c05-lf2-composition` from `de958873948531321f6545506295fbaa453edd9b`. Preserve the approved isolated durability correction. Antigravity/Gemini or the assigned non-writing reviewer checks the exact corrected composition, including standalone Pillar route and impact launches, Living Formation and ordinary Player entry.

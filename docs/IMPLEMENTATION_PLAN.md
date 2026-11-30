@@ -552,6 +552,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the isolated [solo opening fence correction](records/WP21-solo-opening-frontier.md#wp21-so1-correction-claim) and [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim).
 
+Codex owns the isolated [Living Formation and Pillar load correction](records/C05-living-formation.md#c05-lf3-correction-claim) and the integration retest for the reviewed C08 and C09 rank-five pair.
+
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 
 ### R12 review queue
