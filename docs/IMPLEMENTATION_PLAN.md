@@ -502,8 +502,9 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | C07 Frozen Wounds resistance and Chill expiry across native seats | `0b424b65218b0776e82cdbb740069e528ea6a214` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Four arms and shared fixture regressions](records/C07-frozen-peers.md#independent-review-handoff) |
 | C07 Flashfire and Conductive Rime across native seats | `ebb28a1cf006556fe3ae64361f522e9982a9b968` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Six arms, both caster roles, and shared fixture regressions](records/C07-lightning-pair-peers.md#independent-review-handoff) |
 | WP18 Native rescue in four generated optional realms | `71ba70c97194686f98d3b6c7614fb9ed1d9a60b9` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both directions, interruption, and saved return replays](records/WP18-rescue-realms.md#independent-review-handoff) |
+| C24 Detached preview of certified movable-object motion | `0f479e62dc8183b9884e5de96b0a456caa74271a` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Causal resampling, protected routes, and native C24/W05 regressions](records/C24-motion-preview.md#independent-review-handoff) |
 
-WP21 production signed issuance and recovery still require the replayable frontier. The [C24 certified motion preview](records/C24-motion-preview.md#writer-claim) is in progress on `dev`. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
+WP21 production signed issuance and recovery still require the replayable frontier. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. Continue WP25 arena preparation and playable composition on the approved clock and gateway paths. Keep the registered trial party binding on its assigned R17 review.
 
 ### R12 review queue
 
