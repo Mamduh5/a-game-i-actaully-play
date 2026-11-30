@@ -8,8 +8,12 @@ const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
+const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
+const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
 const FIRST_ENEMY_XP := 100
 const SECOND_ENEMY_XP := 110
+const FOLLOWUP_DISTANCE := [278.0, 338.0]
+const DIRECTIONS := ["north", "east", "south", "west"]
 
 var authority: StarterEncounter
 var _setup: RunSetup
@@ -33,6 +37,7 @@ var _sequence: int
 var _retry_at: int
 var _saved: Quantity
 var _finished: bool
+var _followup_direction: Vector2i
 
 
 static func assemble(profile: ProfileStore, preparation: RunPreparation) -> SoloStarterRun:
@@ -55,6 +60,11 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	if floor == null or progression == null:
 		return null
 	var center := floor.module_center(WorldTopology.ANCHORS[0])
+	var cell := Vector2i(floori(center.x / WorldTopology.MODULE_SIZE), floori(center.y / WorldTopology.MODULE_SIZE))
+	var ring_index := WorldTopology.RING.find(cell)
+	if ring_index < 0:
+		return null
+	var followup_direction: Vector2i = WorldTopology.RING[(ring_index + 1) % WorldTopology.RING.size()] - cell
 	var build := StarterEncounter.Build.new()
 	build.preparation = preparation
 	build.powers = progression.reward_queue(SEAT)
@@ -64,11 +74,16 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
 	if encounter == null or earnings == null or not encounter.bind_enemy_currency({SEAT: earnings}):
 		return null
-	if (not encounter.place_enemy(&"starter/first", _enemy(20, 8),
+	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), 3, FIRST_ENEMY_XP)
-			or not encounter.place_enemy(&"starter/second", _enemy(40, 12),
+			or not encounter.place_enemy(OPENING_ENEMIES[1], _enemy(40, 12),
 				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), 3, SECOND_ENEMY_XP)):
 		return null
+	for index: int in FOLLOWUP_ENEMIES.size():
+		var distance: float = FOLLOWUP_DISTANCE[index]
+		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
+		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, 3, SECOND_ENEMY_XP):
+			return null
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
@@ -77,6 +92,7 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	run._catalog = preparation.catalog
 	run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
+	run._followup_direction = followup_direction
 	return run
 
 
@@ -278,9 +294,18 @@ func _present() -> void:
 		_end.text = "Return to preparation"
 		_finished = (view.defeated or not authority.fault().is_empty()
 			or authority.reward_ordinals(SEAT).is_empty())
+	elif opening_encounter_cleared():
+		if _floor.module_at(view.player.at) == WorldTopology.ANCHORS[0]:
+			var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
+			_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
+		_end.text = "Return to preparation"
 	if _finished:
 		_reward_button.hide()
 		_reward_panel.hide()
+
+
+func opening_encounter_cleared() -> bool:
+	return authority != null and authority.enemies_defeated(OPENING_ENEMIES)
 
 
 static func _amount(amount: Quantity) -> String:

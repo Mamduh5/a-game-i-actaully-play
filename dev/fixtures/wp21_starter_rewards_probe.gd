@@ -97,8 +97,8 @@ func _exercise() -> void:
 			_fail("learned power delivery")
 			return
 	_move(run, rear)
-	if not await _until(run, func() -> bool: return authority.view_for(PLAYER).cleared, 225):
-		_fail("complete encounter")
+	if not await _until(run, run.opening_encounter_cleared, 225):
+		_fail("complete opening encounter")
 		return
 	var carry: int = authority._progression.carried_xp().native_at_scale(0)
 	_click(run._end.get_global_rect().get_center())
