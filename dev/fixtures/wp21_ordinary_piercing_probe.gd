@@ -8,6 +8,7 @@ var _sampled_tick := 0
 var _facts: Array[Dictionary] = []
 var _lance_contacts: Array[Array] = []
 var _seeds: Array[String] = []
+var _flight_frame_requested := false
 
 
 func _exercise() -> void:
@@ -142,6 +143,9 @@ func _record_frontier() -> void:
 	for outcome: Dictionary in _run.authority.closed_result().outcomes:
 		if outcome.get("damage") and outcome.get("owner") == PLAYER and outcome.get("family") == LANCE:
 			_lance_contacts.append([outcome.at, outcome.target])
+			if outcome.target == SoloStarterRun.FOLLOWUP_ENEMIES[0] and not _flight_frame_requested:
+				_flight_frame_requested = true
+				_capture("piercing-flight.png")
 		var found: Variant = outcome.get("discovery")
 		if found is Dictionary and found.get("discovery") == PiercingMastery.DISCOVERY:
 			_facts.append(found)

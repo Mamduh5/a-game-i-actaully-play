@@ -295,8 +295,9 @@ func _present() -> void:
 		_finished = (view.defeated or not authority.fault().is_empty()
 			or authority.reward_ordinals(SEAT).is_empty())
 	elif opening_encounter_cleared():
-		var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
-		_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
+		if _floor.module_at(view.player.at) == WorldTopology.ANCHORS[0]:
+			var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
+			_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
 		_end.text = "Return to preparation"
 	if _finished:
 		_reward_button.hide()
