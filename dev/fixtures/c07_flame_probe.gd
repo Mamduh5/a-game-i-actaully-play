@@ -13,6 +13,8 @@ var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _equipped: bool
+var _alchemist: bool
+var _catalytic: Array[int] = []
 var _sustained: bool
 var _paired: bool
 var _ground_probe: bool
@@ -28,13 +30,15 @@ var _observations: Array[Array] = []
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if (args.size() != 2 or args[0] not in ["flame", "plain", "shock", "flame-cadence", "bloodfire", "field-control"]
+	if (args.size() != 2 or args[0] not in ["flame", "plain", "shock", "flame-cadence", "bloodfire", "field-control",
+			"catalytic", "catalytic-single"]
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false)
 		return
 	_equipped = args[0] != "plain"
-	_sustained = args[0] in ["shock", "flame-cadence"]
-	_paired = args[0] == "shock"
+	_alchemist = args[0] in ["catalytic", "catalytic-single"]
+	_sustained = _alchemist or args[0] in ["shock", "flame-cadence"]
+	_paired = args[0] in ["shock", "catalytic"]
 	_ground_probe = args[0] in ["bloodfire", "field-control"]
 	_bloodfire = args[0] == "bloodfire"
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
@@ -50,7 +54,9 @@ func _ready() -> void:
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 30)
 	title.text = "Sword with Flame" if _equipped else "Sword with empty rune slots"
-	if _paired:
+	if _alchemist:
+		title.text = "Catalytic Reaction" if _paired else "Alchemist with Flame alone"
+	elif _paired:
 		title.text = "Thermal Shock"
 	elif _ground_probe:
 		title.text = "Bloodfire" if _bloodfire else "Flame alone"
@@ -66,7 +72,9 @@ func _assemble(floor: WorldExploration) -> bool:
 	var build := StarterEncounter.Build.new()
 	var rune: StringName = &"R04" if _equipped else &""
 	var second: StringName = &"R05" if _paired else (&"R01" if _bloodfire else &"")
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [rune, second], slots, {&"R04": true, &"R05": true})
+	var hero: StringName = &"H08" if _alchemist else &"H01"
+	build.preparation = RunPreparation.select(catalog, hero, &"W01", [rune, second], slots,
+		{&"R04": true, &"R05": true, &"H08": _alchemist})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	build.start = RealmSweep.Point.new(62, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -119,6 +127,8 @@ func _physics_process(_delta: float) -> void:
 		if outcome.get("target") == TARGET and outcome.get("damage") and outcome.get("owner") == SEAT:
 			if outcome.get("family") == &"W01":
 				_strikes.append(outcome.at)
+			elif outcome.get("family") == StarterCombatRules.CATALYTIC_REACTION:
+				_catalytic.append(outcome.at)
 			elif outcome.get("family") == CombatBurn.FAMILY:
 				_burn_ticks.append(outcome.at)
 			elif outcome.get("family") == StarterCombatRules.THERMAL_SHOCK:
@@ -144,6 +154,7 @@ func _physics_process(_delta: float) -> void:
 		var next_event := _encounter._kernel.next_due()
 		_finish(_captured and _strikes == strikes and _burn_ticks == expected
 			and _shocks == ([61, 181] if _paired else [])
+			and _catalytic == ([61, 121, 181] if _alchemist and _paired else [])
 			and _encounter.movement_acknowledgement(SEAT) == 1 and view.player.at.y >= 210
 			and (next_event != null and next_event.tick == 241 if _sustained else next_event == null))
 
@@ -168,17 +179,26 @@ func _observe(tick: int, view: StarterEncounter.View) -> bool:
 	var hp: int = target.hp.native_at_scale(0)
 	var burning := false
 	var shock := false
+	var catalytic := false
 	for cue: StarterCombat.Cue in view.cues:
 		if is_equal_approx(cue.position.x, target.at.x) and is_equal_approx(cue.position.y, target.at.y):
 			burning = burning or cue.id == CombatBurn.FAMILY
 			shock = shock or cue.id == StarterCombatRules.THERMAL_SHOCK
+			catalytic = catalytic or cue.id == StarterCombatRules.CATALYTIC_REACTION
 	if not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
 	var expected_hp := {61: 73, 121: 65, 181: 57, 191: 57}
 	if _sustained:
 		expected_hp = {1: 280, 61: 253, 121: 225, 181: 197, 191: 197}
 		var damage := 12 * (int(tick >= 61) + int(tick >= 181)) if _paired else 0
-		_observations.append([tick, hp, burning, target.chilled, shock])
+		if _alchemist:
+			if _paired:
+				damage += 15 * (int(tick >= 61) + int(tick >= 121) + int(tick >= 181))
+			_observations.append([tick, hp, burning, target.chilled, shock, catalytic])
+		else:
+			_observations.append([tick, hp, burning, target.chilled, shock])
+		if catalytic != (_alchemist and _paired and tick in [61, 121, 181]):
+			return false
 		return (hp == expected_hp[tick] - damage and burning == (tick in [61, 121, 181])
 			and target.chilled == _paired and shock == (_paired and tick in [61, 181]))
 	_observations.append([tick, hp, burning])
@@ -209,6 +229,8 @@ func _finish(passed: bool) -> void:
 	set_physics_process(false)
 	var receipt := {"passed": passed, "equipped": _equipped, "strikes": _strikes,
 		"burn_ticks": _burn_ticks, "observations": _observations}
+	if _alchemist:
+		receipt["catalytic"] = _catalytic
 	if _sustained:
 		receipt["shocks"] = _shocks
 		receipt["paired"] = _paired

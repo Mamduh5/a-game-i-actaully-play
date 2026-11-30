@@ -29,6 +29,8 @@ const VAULT := &"H02.vault"
 const CLOSE_CALL := &"H02.close_call"
 const GRAVITY_WEAVER := &"H05"
 const SINGULARITY := &"H05.singularity"
+const ALCHEMIST := &"H08"
+const CATALYTIC_REACTION := &"H08.catalytic_reaction"
 const BLOODBOUND := &"H07"
 const CRIMSON_OFFERING := &"H07.crimson_offering"
 const CONDUCTOR := &"H03"
@@ -97,6 +99,7 @@ const HARMONIC_BURST := &"H03.harmonic_burst"
 @export var burn_cap_basis_points: int = 20000
 @export var chill_basis_points: int = 3000
 @export var chill_duration: int = 120
+@export var catalytic_reaction_damage: int = 15
 @export var thermal_shock_damage: int = 12
 @export var bloodfire_damage: int = 5
 @export var bloodfire_radius: float = 28.0
@@ -147,7 +150,7 @@ func is_valid_for(catalog: DefinitionCatalog) -> bool:
 			or burn_damage <= 0 or burn_period <= 0 or burn_duration < burn_period
 			or burn_growth_basis_points_per_tick < 0 or burn_cap_basis_points < RunPreparation.BASIS_POINTS
 			or chill_basis_points <= 0 or chill_basis_points > RunPreparation.BASIS_POINTS or chill_duration <= 0
-			or thermal_shock_damage <= 0 or thermal_shock_cooldown_ticks <= 0
+			or catalytic_reaction_damage <= 0 or thermal_shock_damage <= 0 or thermal_shock_cooldown_ticks <= 0
 			or bloodfire_damage <= 0 or not is_finite(bloodfire_radius) or bloodfire_radius <= 0.0
 			or bloodfire_period <= 0 or bloodfire_duration < bloodfire_period or bloodfire_duration > RunAuthority.MAX_TICK
 			or thermal_shock_cooldown_ticks > RunAuthority.MAX_TICK

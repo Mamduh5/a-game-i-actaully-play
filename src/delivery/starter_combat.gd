@@ -134,6 +134,12 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._rules.harmonic_cooldown = RunPreparation.rate_period(rules.harmonic_cooldown, recovery)
 	result._rules.fracture_cooldown = RunPreparation.rate_period(rules.fracture_cooldown, recovery)
 	result._hero = preparation.hero
+	if result._hero == StarterCombatRules.ALCHEMIST:
+		var damage := Quantity.from_count(rules.catalytic_reaction_damage)
+		if result._damage_multiplier != null:
+			damage = damage.multiply(result._damage_multiplier)
+		if not kernel.equip_catalytic_reaction(actor, damage):
+			return null
 	result._force_equipped = &"R03" in preparation.runes()
 	result._lightning_equipped = &"R02" in preparation.runes()
 	result._bleed_equipped = &"R01" in preparation.runes()
@@ -588,7 +594,8 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
-		if hit.source == _actor and hit.family in [CombatBurn.FAMILY, StarterCombatRules.THERMAL_SHOCK] and hit.dealt_hostile_damage():
+		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY,
+				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION]):
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
 				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10

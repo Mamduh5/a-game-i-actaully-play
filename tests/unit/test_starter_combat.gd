@@ -1020,6 +1020,55 @@ func test_thermal_shock_requires_accepted_status_and_owns_both_trigger_direction
 			assert_eq(hits[1].origin.owner, &"partner")
 
 
+func test_alchemist_requires_personal_prior_status_and_successful_complementary_application() -> void:
+	for burn_first: bool in [false, true]:
+		var arena := Arena.new(&"W01", &"H08", false, &"", &"", {&"H08": true})
+		assert_false(&"H08" in RunPreparation.available(arena.catalog, CatalogEntry.Kind.HERO, {}))
+		assert_true(arena.add(&"own", 30, 0, 500))
+		assert_true(arena.add(&"other", 40, 0, 500))
+		assert_true(arena.add(&"partner", 0, 3, 100, FRIEND))
+		assert_true(_elemental_hit(arena, HERO, &"own", 1, burn_first, 0))
+		assert_true(_elemental_hit(arena, HERO, &"own", 1, not burn_first, 1))
+		assert_true(_elemental_hit(arena, &"partner", &"other", 1, burn_first, 0))
+		assert_eq(arena.settle(1).size(), 3)
+		assert_true(_elemental_hit(arena, HERO, &"own", 2, not burn_first, 0, false))
+		assert_true(_elemental_hit(arena, HERO, &"other", 2, not burn_first, 1))
+		assert_eq(arena.settle(2).size(), 2)
+		# No rune-pair rule on this action. A real refresh still qualifies.
+		var hit := arena.swing_action(HERO, 2, 3)
+		if burn_first:
+			hit.chill = arena.rules.chill_application()
+		else:
+			hit.burn = arena.rules.burn_application([])
+		assert_true(arena.admit_swing(hit, &"own", 3))
+		var hits := arena.settle(3)
+		assert_eq(hits.size(), 2)
+		if hits.size() == 2:
+			assert_eq(hits[1].family, StarterCombatRules.CATALYTIC_REACTION)
+			assert_eq(hits[1].origin.owner, HERO)
+			assert_eq(hits[1].parent, hits[0].event)
+			assert_eq(hits[1].components[0].kind, CombatAction.Damage.MAGICAL)
+			assert_eq(hits[1].components[0].hp_removed.native_at_scale(0), 15)
+
+
+func test_alchemist_and_thermal_shock_share_contact_but_keep_independent_cadence() -> void:
+	var arena := Arena.new(&"W01", &"H08", false, &"R04", &"R05",
+		{&"H08": true, &"R04": true, &"R05": true}, HERO, {&"base_damage": 1000})
+	assert_true(arena.add(&"aim", 30, 0, 500))
+	var catalytic: Array[int] = []
+	var thermal: Array[int] = []
+	for tick: int in [1, 61, 121, 181]:
+		assert_eq(arena.attack(tick), Committed)
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == StarterCombatRules.CATALYTIC_REACTION:
+				catalytic.append(tick)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(1), 165)
+			elif hit.family == StarterCombatRules.THERMAL_SHOCK:
+				thermal.append(tick)
+	assert_eq(catalytic, [61, 121, 181])
+	assert_eq(thermal, [61, 181])
+
+
 func test_same_instant_elemental_siblings_cannot_prime_thermal_shock() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(&"aim", 30, 0, 500))
