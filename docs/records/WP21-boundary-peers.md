@@ -23,3 +23,5 @@ Challenge caster reversal, tie to the original activation and single-recipient d
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `8160244a5a609ec839e23371ec853a47fe3f4ad6`. The original Sword and Staff activations earned the personal fact only from three actual damage contacts.
 
 [Independent evidence and scope](R19-independent-review.md#boundary)
+
+**INTEGRATED** at `a9340a4e144bd0986ab143a71f09ffdcfb2ab59b` after both caster roles, three-contact eligibility and screened controls reproduced the prior receipts. [Merged regression](DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration)

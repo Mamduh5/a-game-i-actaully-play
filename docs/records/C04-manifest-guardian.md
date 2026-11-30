@@ -27,3 +27,9 @@ Challenge competing shields at a tie, the guard's retirement and owner-life tran
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `27c237d743f313d6820c96477b769a767c90bd1b`. An independent body intercepts the certified front path and leaves flank and area releases intact.
 
 [Independent evidence and scope](R19-independent-review.md#guardian)
+
+## Arena transfer writer claim
+
+**IN PROGRESS.** Codex owns composition of the reviewed Manifest Guardian with the verified playable gateway, from `3b7a777bc08b629710cd53e0fc2ab1d2b63b4c8d` on `work/r20-guardian-gateway`. The isolated Guardian review leaves arena transfer open. The playable gateway retires the controlled actor while the older Guardian still expects its overworld geometry and live body. Verify the existing cleanup and owner cooldown at transfer, a held settlement, and a later valid cast in arena geometry. Antigravity/Gemini or the assigned non-writing reviewer examines the exact new transition behavior. [Final gateway policy](../GDS.md#pr04)
+
+The isolated composition is `67ce63e2cd5a89fe1c096450c87ade40b6994ebc`. The writer correction `ee7fc73f1d2ce3faee005d657fd2ee4c9d97c02d` is undergoing pinned verification. It stages shape retirement with the gateway transfer, preserves the paid cooldown and allows only the original controller to start the next life under the stable Guardian identity.

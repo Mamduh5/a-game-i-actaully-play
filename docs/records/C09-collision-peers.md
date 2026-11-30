@@ -23,3 +23,5 @@ The 148-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/collision
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `bc26086fcdc15210952307fd7b84ccc59e0be30b`. Both caster roles agreed on actual damage and each recipient's protected view.
 
 [Independent evidence and scope](R19-independent-review.md#collision)
+
+**INTEGRATED** at `a9340a4e144bd0986ab143a71f09ffdcfb2ab59b` after both caster roles and their cover and unlearned controls reproduced the prior receipts. [Merged regression](DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration)

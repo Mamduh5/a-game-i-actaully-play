@@ -564,8 +564,9 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C09 Recovery Surge authenticated roles | `1763492485ce8d177bc2345fddbfebc84ebfeed1` on `work/c09-recovery-surge-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both roles, opposing HP and rank controls, and recipient readback](records/C09-recovery-surge.md#authenticated-recovery-surge-review-handoff) |
 | C08 approved Sword Echo | `38361bf41b495601f804a5c21d7b9684e7e02107` on `dev` | **INTEGRATED.** [Idempotency, current targets, cadence and packet regression](records/DEV-INTEGRATION-R19.md#c08-sword-echo-integration) |
 | C08 Peak Performance and C10 Lingering Tempo retention | `ce6a09605d9e7f42f8433c73aa7961c972cd23de` on `dev` | **INTEGRATED.** [Approved scopes, held split volleys and gateway regression](records/DEV-INTEGRATION-R19.md#c08-peak-performance-and-c10-tempo-retention) |
+| C09 Collision Burst and WP21 Beyond the Boundary witnesses | `a9340a4e144bd0986ab143a71f09ffdcfb2ab59b` on `dev` | **INTEGRATED.** [Both authenticated matrices and the shared fixture regression](records/DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration) |
 
-Codex owns the [approved Collision Burst and Beyond the Boundary witness integration](records/DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration) on `work/r20-authenticated-witnesses`.
+Codex owns the [Manifest Guardian gateway composition](records/C04-manifest-guardian.md#arena-transfer-writer-claim) on `work/r20-guardian-gateway`. The isolated H06 approval leaves the new arena lifecycle for independent review.
 
 ### R12 review queue
 
