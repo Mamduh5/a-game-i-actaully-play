@@ -508,6 +508,8 @@ Continue eligible work on the approved `dev` interfaces. Return the three correc
 
 Continue WP25 playable composition on the approved clock and gateway paths. Resolve WP25-GT2 before integrating registered trial party binding. Compose and retest the shared fixture with the approved countdown witness. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. C08 Peak Performance needs commitment-time damage for each compatible automatic source. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. WP21 production signed issuance and recovery still require the replayable frontier.
 
+Codex is [integrating four approved isolated candidates](records/DEV-INTEGRATION-R17-R18.md#writer-claim) and owns the [WP25-GT2 correction](records/WP25-gateway-trials.md#wp25-gt2-writer-claim) in its existing isolated branch.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

@@ -60,3 +60,7 @@ Use the same import, export and native steps from each record on that combined a
 ## Temporary Codex R17 disposition
 
 **CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `c1885d15b1f90696a389bfb0b22090e9f24e3cef` → `0912981c74ec8bbf22bd10c4a573ed5d49836efb`. WP25-GT2. Rejected gateway assembly can retain a foreign party and block legitimate registration. [Independent evidence and scope](R17-R18-independent-review.md#trials)
+
+## WP25-GT2 writer claim
+
+**IN PROGRESS.** Codex owns gateway assembly, party binding, and the affected tests on `work/wp25-gateway-trials` from `0912981c74ec8bbf22bd10c4a573ed5d49836efb`. Reproduce the reservation conflict in both gateway adapters, leave the authority and existing route reservation intact on refusal, and retain the WP25-GT1 exact-party guard. Verify compatibility with the two approved countdown paths in isolation.
