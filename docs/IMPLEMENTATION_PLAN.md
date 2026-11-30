@@ -506,6 +506,8 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 
 WP21 production signed issuance and recovery still require the replayable frontier. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. Continue WP25 arena preparation and playable composition on the approved clock and gateway paths. Keep the registered trial party binding on its assigned R17 review.
 
+Writer verification of the WP18 Silent Garden role correction at `de6222f` and the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) are in progress.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
