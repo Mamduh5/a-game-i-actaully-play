@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -27,6 +28,20 @@ RETURN_ROUTE = {
     "hall_of_echoes": [(384, 384), (128, 384), (128, 128), (384, 128)],
     "fractured_beyond": [(128, 128), (384, 128), (640, 128), (640, 384)],
 }
+
+
+def valid_capture(path):
+    """Decode the PNG with the approved native media tool."""
+    if not path.is_file():
+        return False
+    try:
+        result = subprocess.run(
+            ["magick", "-regard-warnings", f"PNG:{path.resolve()}", "null:"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
 
 
 def valid_walk_return(evidence, host, guest, realm, rendered):
@@ -63,8 +78,8 @@ def valid_walk_return(evidence, host, guest, realm, rendered):
         actors = world["actors"]
         if (host["spawned_while_empty"] != spawned or host["reentry_tick"] != end + 61
                 or world["tick"] != host["reentry_tick"] or world["opportunities"]["after_exit"] != spawned + 60
-                or host["reentry_hp"] != hp or actors["host"][0] != "overworld" or actors["guest"][0] != realm
-                or actors["guest"][4:7] != [*RETURN_ROUTE[realm][0], "entry"]):
+                or host["reentry_hp"] != hp or actors["host"][0] != "overworld"
+                or actors["guest"][:7] != [realm, 1, "20", 0, *RETURN_ROUTE[realm][0], "entry"]):
             return False
         for actor, amount in hp.items():
             if actors[actor][:4] != [realm, 1, str(amount), 0]:
@@ -72,7 +87,7 @@ def valid_walk_return(evidence, host, guest, realm, rendered):
         return (host["stale_exit_refused"] is True and host["resident_retained"] is True
                 and host["later_resident"] is True and guest["returned"] is True
                 and guest["exit_cell_retained"] is True
-                and (not rendered or (evidence / "guest-scope" / "overworld-return.png").is_file()))
+                and (not rendered or valid_capture(evidence / "guest-scope" / "overworld-return.png")))
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return False
 

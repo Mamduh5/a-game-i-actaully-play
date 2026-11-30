@@ -4,6 +4,8 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -43,6 +45,18 @@ class ReturnTraceTests(unittest.TestCase):
         self.assertTrue(self.passes())
         self.assertFalse(valid_walk_return(self.evidence, self.host, self.guest, self.realm, True))
 
+    @unittest.skipUnless(shutil.which("magick"), "The approved ImageMagick decoder is required")
+    def test_rendered_capture_requires_a_complete_png_decode(self):
+        output = self.evidence / "guest-scope" / "overworld-return.png"
+        output.parent.mkdir()
+        subprocess.run(["magick", "-size", "16x9", "xc:cyan", output], check=True)
+        self.assertTrue(valid_walk_return(self.evidence, self.host, self.guest, self.realm, True))
+        original = output.read_bytes()
+        for invalid in (b"", original[:32], original[:-12]):
+            with self.subTest(length=len(invalid)):
+                output.write_bytes(invalid)
+                self.assertFalse(valid_walk_return(self.evidence, self.host, self.guest, self.realm, True))
+
     def test_matching_peer_claims_must_match_the_saved_host_facts(self):
         self.host["legs"][1][0] += 1
         self.guest["legs"] = copy.deepcopy(self.host["legs"])
@@ -59,7 +73,8 @@ class ReturnTraceTests(unittest.TestCase):
 
     def test_rehashed_world_must_corroborate_life_health_realm_position_and_clock(self):
         for actor, index, wrong in [(self.later, 2, "20"), (self.resident, 1, 2),
-                                    (self.resident, 0, "overworld"), ("guest", 4, 0)]:
+                                    (self.resident, 0, "overworld"), ("guest", 4, 0),
+                                    ("guest", 2, "0"), ("guest", 1, 0), ("guest", 3, 1)]:
             with self.subTest(actor=actor, index=index):
                 row = self.world["actors"][actor]
                 old, row[index] = row[index], wrong
