@@ -32,3 +32,11 @@ Export Windows Dev with `res://dev/fixtures/c08_orbit_probe.tscn`. Run each arm 
 | momentum | Rank five hit at 1, 25, 64, 98 and 128. Orbital speed reached twice its base. Removing the enemy at 155 allowed the speed to return to base. |
 
 The 78-file manifest at `.qa-evidence/C08/orbit-9c7a1ff-r14/evidence.sha256` has SHA-256 `c158390714cf866ab9e3ee2e2b254840351da8629b26587235c0d69bde0c6e83`. The fixture uses a prepared reward queue and one process encoding and reading a guest view. Complete weapon/rune inheritance, the conditional Sword third-attack counter, the Battle Tempo bridge, evolutions, ordinary acquisition, independent peers and balance evaluation remain open. Retain the existing P05 and P10 review assignments when preparing eventual integration.
+
+## C08-SB1 correction
+
+**REVIEW REQUIRED.** Codex released `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb..bc82c14c827491841f93916b2bc414513f5d9000` on `work/c08-spinning-blade`. The feature uses the common byte correction with its established optional Blade cue and physical delivery. Review the shared packing correction and this exact feature range together.
+
+Pinned import, 491/491 GUT with 21,808 assertions, the 283-file Player exclusions and boot passed. `orbit_review.gd` kept the near-cap 4,093-byte snapshot available. All nine headless/rendered native receipt pairs matched the earlier evidence. The viewed Twin capture still contained both blades and the ordinary Sword sector. Repeat the packet probe and all geometry and payment controls above, including a paid revolution with lost control and a same-target contact interval across blades.
+
+The 54-file manifest at `.qa-evidence/C08/cue-budget-bc82c14/evidence.sha256` hashes to `8917560fab2a27a89e583e8b98a72693545b87710bf8433d60f4ba3c7f9fc464`. The remaining P01 and C08 conditions still apply. [Shared correction](recipient-optional-cue-budget.md#shared-correction-review-handoff)

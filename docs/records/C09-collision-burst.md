@@ -29,3 +29,11 @@ Evidence directory `.qa-evidence/C09/collision-887eac7-r14/`. The 64-file `evide
 ### Glacial Impact regression
 
 The exact P11 source also ran the previously approved C07 Glacial Impact fixture. Export Windows Dev with `res://dev/fixtures/c07_glacial_probe.tscn` and repeat the same capture procedure for `solid`, `creature`, `tangent`, `open`, `half`, `force` and `first`. All seven headless and seven rendered trials passed. Every full receipt matched its corresponding independent R12 headless receipt under `.qa-evidence/r12-review/c07-glacial-creature/`. This covers the existing consumer of the changed forced-contact ordering. The 50-file manifest in `.qa-evidence/C09/impact-regression-887eac7-r14/evidence.sha256` has SHA-256 `92edf0efb3d9d8171775b4b2c4cf56ecc270102823c6b6a201860e8cc4582d59`.
+
+## C09-CB1 correction
+
+**REVIEW REQUIRED.** Codex released `887eac7ddf037b03d598819e55f131dae22c2058..4ca92e3b194230107a5c62c3cb364bd08d91583d` on `work/c09-collision-burst`. The feature uses the common byte correction with its established optional Collision Burst cue. Review the shared packing correction and this exact feature range together.
+
+Pinned import, 491/491 GUT with 21,490 assertions, the 283-file Player exclusions and boot passed. `collision_packet_review.gd` preserved the 4,093-byte near-cap snapshot when the optional impact cue was included in the input. All seven headless/rendered P11 pairs and all seven headless Glacial controls reproduced their earlier receipts. The rendered solid arm shows the impact ring on the incident side and the ordinary Sword sector.
+
+Repeat the packet probe and the seven native arms above. Challenge two opposing cover views, compound and tied contacts, and receipt equality for the ordinary Glacial consumer. The 59-file manifest at `.qa-evidence/C09/cue-budget-4ca92e3/evidence.sha256` hashes to `ac6bdc2f5d1f1af0ff1643b776d080a86a5f081cd57a03b145a5bd724abfb00d`. The remaining P11 and C09 conditions still apply. [Shared correction](recipient-optional-cue-budget.md#shared-correction-review-handoff)

@@ -25,3 +25,11 @@ Use a clean archive, pinned import, GUT, Player export/audit/boot and isolated l
 Evidence under `.qa-evidence/C05/catalytic-9cfd8f4` includes `evidence.sha256` (49 files, SHA-256 `43460ece602ec385816c6775af2b96fdb1c58c0bf72d343cc6711f3805162802`). Rehash each listed file before replay.
 
 For eventual integration, Git's three-way merge of this source with the archived R12 composition at `5fa6837` found overlapping edits in `starter_roster.tres`, `combat_kernel.gd` and `encounter_view_codec.gd`. Reconcile the catalog revision, both combat paths and cue encoding after the respective dispositions, then rerun their witnesses on the merged revision.
+
+## C05-CR1 correction
+
+**REVIEW REQUIRED.** Codex released `9cfd8f4ce026c120712cb2129d93e7e625470f13..5289febd759478d47895edd662280e5a4bf201de` on `work/c05-catalytic-reaction`. The common encoder now preserves the essential view when the optional H08 cue would exceed the byte cap. The source keeps the original Catalytic Reaction cue classification and gameplay. Review the shared packing correction and this exact feature range together.
+
+Pinned import, 464/464 GUT with 20,244 assertions, the 277-file Player exclusions and boot passed. `catalyst_packet_review.gd` preserved the original 4,033-byte valid view with the optional cue present in the input. The original independent zero-potency probe passed its refusal and legitimate-reaction control. All three native headless/rendered receipt pairs matched their earlier evidence, including Catalytic hits at 61, 121 and 181 and separate Thermal Shock at 61 and 181.
+
+Repeat the independent packet and targeted GUT probes from the original evidence root and the three native arms above. Recheck the near-cap snapshot with the optional cue crossing the limit and confirm that ordinary cue and ownership behavior survives when the packet fits. The 38-file manifest at `.qa-evidence/C05/cue-budget-5289feb/evidence.sha256` hashes to `55f5f81aa5f2647a13a2b0b8e6fdbb91f81e4b469497c50ad38d283ff55621a1`. The integration overlaps and the rest of H08 remain open. [Shared correction](recipient-optional-cue-budget.md#shared-correction-review-handoff)

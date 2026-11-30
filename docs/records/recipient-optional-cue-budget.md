@@ -18,6 +18,14 @@ Repeat the three near-cap probes from the original independent evidence using th
 
 The 9-file manifest under `.qa-evidence/R17-cue-budget/candidate-32b7b9b/` hashes to `9537f30d1950fe5243751f998b586a21ec41336339f7e2ca976f66871a66bfbc`. The 33-file manifest under `.qa-evidence/R17-cue-budget/composition-32b7b9b/` hashes to `5310c7b1bbd0725d3b2b3ae549f1f122cb43a674308e57c78b9b4648319de12d`. `composition.json` identifies the three original heads and the hash of each transplanted packing source. The compositions are writer retests. Each original **CHANGES REQUIRED** disposition and its feature-specific gates remain in effect pending review of a corrected feature candidate.
 
-## Feature candidate writer claim
+## Feature candidate review handoff
 
-**IN PROGRESS.** Codex owns the recipient serializer, the existing feature cue catalog and the packing regression tests in the three isolated feature branches `work/c05-catalytic-reaction`, `work/c08-spinning-blade` and `work/c09-collision-burst`. Carry the tested common packer and each scope's own optional cues into exact commits. Repeat pinned cold import, full GUT, Player audit and boot, the original packet probe and the original native controls on each candidate. The common review gate applies to all three.
+**REVIEW REQUIRED.** Codex released the three exact feature corrections below for the non-writing independent reviewer. Each carries the tested common packing source, its own optional cue list and the two focused packing regressions. The common review gate applies to all three. Cold imports, full GUT, Windows Player exclusions and boot, the packet counterexamples and the original native controls all passed on the exact archives.
+
+| Finding | Corrected candidate | GUT | Native headless/rendered receipt pairs |
+|---|---|---:|---:|
+| [C05-CR1](C05-catalytic-reaction.md#c05-cr1-correction) | `5289febd759478d47895edd662280e5a4bf201de` | 464/464 | 3 |
+| [C08-SB1](C08-spinning-blade.md#c08-sb1-correction) | `bc82c14c827491841f93916b2bc414513f5d9000` | 491/491 | 9 |
+| [C09-CB1](C09-collision-burst.md#c09-cb1-correction) | `4ca92e3b194230107a5c62c3cb364bd08d91583d` | 491/491 | 7 |
+
+The original verdicts and the full feature qualifications remain in their individual records. If these ranges are accepted, integrate a single packing correction with the combined optional cue list, then rerun the three near-cap controls and feature receipts on the combined tree.
