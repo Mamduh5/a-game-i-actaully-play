@@ -379,6 +379,21 @@ func sample_wave(center: RealmSweep.Point, contacts: RealmGeometry.SweepCandidat
 	return true
 
 
+func has_wave_impulses() -> bool:
+	return not _wave_impulses.is_empty()
+
+
+func next_wave_impulse() -> CombatInstant:
+	var first: CombatInstant
+	for pulse: WaveImpulse in _wave_impulses:
+		var order := pulse.at.order_against(first if first != null else pulse.at)
+		if order == RealmCircleTime.Order.UNRESOLVED:
+			return null
+		if first == null or order == RealmCircleTime.Order.BEFORE:
+			first = pulse.at
+	return first.after_ticks(0) if first != null else null
+
+
 func settle_wave_impulses(through: CombatInstant) -> bool:
 	if _wave_impulses.is_empty():
 		return true

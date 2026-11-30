@@ -126,7 +126,7 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	if encounter._objects == null:
 		return null
 	encounter._activity = WorldActivity.new(encounter._kernel, setup.seed)
-	if not encounter._activity.register_realm(floor):
+	if not encounter._activity.register_realm(floor, encounter._objects):
 		return null
 	var draft := encounter._geometry.fork()
 	var actors: Dictionary[StringName, StringName] = {}
@@ -432,9 +432,6 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 
 
 func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
-	var now := CombatInstant.at_tick(tick)
-	if not _objects.settle_wave_impulses(now):
-		return false
 	for id: StringName in _seats:
 		var seat := _seats[id]
 		var request := seat.reward_request
@@ -501,7 +498,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				or not seat.mines.advance(tick) or not seat.lance.advance(tick, targets[id])
 				or not seat.tether.advance(tick, targets[id])):
 			return false
-	return _objects.settle_wave_impulses(now)
+	return true
 
 
 func _movement_speed(id: StringName, tick: int) -> float:

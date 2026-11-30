@@ -30,6 +30,7 @@ class Frame:
 var _kernel: CombatKernel
 var _random: RunRandom
 var _realms: Dictionary[StringName, WorldExploration] = {}
+var _object_fields: Dictionary[StringName, WorldObjectField] = {}
 var _enemies: Dictionary[StringName, WorldEnemy] = {}
 var _players: Dictionary[StringName, float] = {}
 var _sites: Dictionary[StringName, Schedule] = {}
@@ -48,14 +49,17 @@ func _init(kernel: CombatKernel, seed_value: int) -> void:
 	_random = RunRandom.new(seed_value)
 
 
-func register_realm(exploration: WorldExploration) -> bool:
+func register_realm(exploration: WorldExploration, objects: WorldObjectField = null) -> bool:
 	if (_kernel == null or exploration == null or exploration.geometry() == null
 			or _frame != null or not _fault.is_empty()):
 		return false
 	var geometry := exploration.geometry()
-	if _realms.has(geometry.realm_id) or not _kernel.attach_geometry(geometry, WorldExploration.BLOCKER):
+	if (_realms.has(geometry.realm_id) or (objects != null and not objects.uses_geometry(geometry))
+			or not _kernel.attach_geometry(geometry, WorldExploration.BLOCKER)):
 		return false
 	_realms[geometry.realm_id] = exploration
+	if objects != null:
+		_object_fields[geometry.realm_id] = objects
 	return true
 
 
@@ -189,18 +193,37 @@ func _finish_frame(tick: int) -> Frame:
 func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settled: Callable) -> bool:
 	while true:
 		var due := _kernel.next_due()
-		if due == null:
-			if _kernel.pending_count() > 0:
-				_fault = &"world_combat_order"
+		if due == null and _kernel.pending_count() > 0:
+			_fault = &"world_combat_order"
+			return false
+		var object_field: WorldObjectField
+		for field: WorldObjectField in _object_fields.values():
+			if not field.has_wave_impulses():
+				continue
+			var arrival := field.next_wave_impulse()
+			var order := arrival.order_against(due) if arrival != null and due != null else RealmCircleTime.Order.BEFORE
+			if arrival == null or order == RealmCircleTime.Order.UNRESOLVED:
+				_fault = &"world_object_order"
 				return false
+			# On a tie, publish the already sampled impulse before combat.
+			# It changes momentum without resampling poses or advancing a body.
+			if order in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
+				due = arrival
+				object_field = field
+		if due == null:
 			return true
-		if not inclusive:
-			match due.order_against(now):
-				RealmCircleTime.Order.UNRESOLVED:
-					_fault = &"world_combat_order"
-					return false
-				RealmCircleTime.Order.SAME, RealmCircleTime.Order.AFTER:
-					return true
+		var boundary := due.order_against(now)
+		if boundary == RealmCircleTime.Order.UNRESOLVED:
+			_fault = &"world_object_order" if object_field != null else &"world_combat_order"
+			return false
+		if boundary == RealmCircleTime.Order.AFTER or (not inclusive and object_field == null
+				and boundary == RealmCircleTime.Order.SAME):
+			return true
+		if object_field != null:
+			if not object_field.settle_wave_impulses(due):
+				_fault = &"world_object_impulse"
+				return false
+			continue
 		var closed := _kernel.resolve_next(now, 8, authority)
 		match closed.result:
 			CombatKernel.Result.CLOSED:

@@ -12,7 +12,7 @@ class Room:
 	var world := WorldActivity.new(kernel, 122)
 	var center := layout.center(WorldTopology.ENTRY)
 
-	func enter() -> bool:
+	func enter(objects: WorldObjectField = null) -> bool:
 		var hero := CombatantState.new()
 		hero.id = Hero
 		hero.owner = Hero
@@ -20,7 +20,7 @@ class Room:
 		hero.life = 1
 		hero.max_hp = Quantity.from_count(20)
 		hero.hp = QuantityLayerLedger.Pool.new(hero.max_hp, QuantityErrorBounds.new())
-		return (world.register_realm(exploration) and kernel.add_actor(hero)
+		return (world.register_realm(exploration, objects) and kernel.add_actor(hero)
 			and exploration.geometry().add_circle(Hero, 0, point(0, 0), 4, WorldActivity.ACTORS)
 			and world.track_player(Hero))
 
@@ -50,7 +50,8 @@ class Room:
 		return world.introduce_enemy(id, Realm, rules, point(x, 0))
 
 	func hit(source: StringName, target_life: int, ordinal: int, commit_tick: int, due: int,
-			chill: CombatChillLedger.Application = null) -> bool:
+			chill: CombatChillLedger.Application = null, contact: RealmGeometry.Contact = null,
+			damage: int = 10) -> bool:
 		var state := kernel.actor_snapshot(source)
 		var action := CombatAction.new()
 		action.source = source
@@ -62,18 +63,67 @@ class Room:
 		action.origin.activation = ordinal
 		action.origin.committed_at = CombatInstant.at_tick(commit_tick)
 		var component := CombatAction.Component.new()
-		component.base = Quantity.from_count(10)
+		component.base = Quantity.from_count(damage)
 		action.components = [component]
 		action.chill = chill
 		var delivery := CombatDelivery.activate(kernel, action, Realm)
 		if delivery == null:
 			return false
-		var floor := exploration.geometry()
-		var where := floor.circle_center(Enemy, 0)
-		var sample := floor.certify_circle_snapshot(Realm, where, 0.0, WorldActivity.ACTORS, source)
-		return (sample.contacts.size() == 1 and sample.contacts[0].entity == Enemy
-			and delivery.admit(due, sample.contacts[0], target_life, true) == CombatDelivery.Result.ADMITTED
+		if contact == null:
+			var floor := exploration.geometry()
+			var where := floor.circle_center(Enemy, 0)
+			var sample := floor.certify_circle_snapshot(Realm, where, 0.0, WorldActivity.ACTORS, source)
+			if sample.contacts.size() != 1:
+				return false
+			contact = sample.contacts[0]
+		return (contact.entity == Enemy
+			and delivery.admit(due, contact, target_life, true) == CombatDelivery.Result.ADMITTED
 			and delivery.finish())
+
+
+func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries() -> void:
+	for fraction: float in [0.5, 1.0]:
+		var room := Room.new()
+		var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+		var objects := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+		assert_true(room.enter(objects))
+		assert_true(room.add(Enemy, 30))
+		var floor := room.exploration.geometry()
+		var crate := room.point(0, 47)
+		assert_true(objects.place(&"crate", &"loose_crate", crate))
+		var gap := 47.0 - floor.circle_radius(&"crate", 0)
+		var start := gap - fraction * 16.0
+		var wave := floor.certify_expanding_front(Realm, room.center, start, start + 16.0, WorldExploration.BLOCKER, Hero)
+		var origin := CombatOrigin.new()
+		origin.owner = Hero
+		origin.provenance = CombatOrigin.Provenance.SEAT
+		origin.activation = 1
+		origin.committed_at = CombatInstant.at_tick(1)
+		assert_true(objects.sample_wave(room.center, wave, 1, 20.0, origin, {}))
+		assert_not_null(objects.next_wave_impulse())
+		# Admit the later hit first. Each proof comes from a real crossing
+		# of the same target at x=26 relative to the room center.
+		var index := 0
+		for x: float in [2.0, 10.0, 18.0]:
+			index += 1
+			var sweep := floor.certify_circle_sweep(Realm, room.point(x, 0), room.point(x + 32.0, 0),
+				0.0, WorldActivity.ACTORS, Hero)
+			assert_eq(sweep.contacts.size(), 1)
+			assert_true(room.hit(Hero, 1, index, 1, 1, null, sweep.contacts[0], 1))
+		var observations: Array[bool] = []
+		assert_not_null(room.world.advance(1))
+		assert_true(objects.has_wave_impulses())
+		var play := func() -> bool:
+			observations.append(objects.preview_movable(&"crate", 2).motion.finish.y > crate.y)
+			return true
+		var inspect := func(_closed: CombatKernel.WaveResult) -> bool:
+			observations.append(objects.preview_movable(&"crate", 2).motion.finish.y > crate.y)
+			return true
+		assert_not_null(room.world.advance(2, null, play, inspect))
+		assert_eq(observations, [false, fraction == 0.5, fraction == 0.5, true])
+		assert_false(objects.has_wave_impulses())
+		assert_eq(floor.circle_center(&"crate", 0).y, crate.y)
+		assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 7)
 
 
 func test_frost_does_not_interrupt_a_committed_world_strike() -> void:
