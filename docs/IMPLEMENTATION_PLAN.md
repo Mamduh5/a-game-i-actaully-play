@@ -546,13 +546,19 @@ The [R19 independent record](records/R19-independent-review.md) closes the scope
 
 The reviewed C10 base and C09 Collision Burst scopes may advance through their integration checks, including the [four-power rehearsal](records/C10.md#expanded-base-catalog-rehearsal). The WP21 discovery producers retain their individual dispositions. WP21-SO1 applies to the solo opening and [combined progression rehearsal](records/WP21.md#r19-solo-opening-and-discovery-rehearsal) at `273cbf3fe864e0c161f1e39d64b9d059dd0689ed`.
 
-Convergent Aim and Bloom Convergence passed their scoped exact checks and the [rank-five compatibility rehearsal](records/C09-bloom-convergence.md#r19-rank-five-compatibility-rehearsal) at `23c226ae9d9805ef3a88983f4688b068971ec4ce`.
+Convergent Aim and Bloom Convergence are **INTEGRATED** on `dev` at `b75babdaf42bfe57c34fd8a6574a6d8b6a8c7970`, after their exact R19 approvals and the merged retest. [Integration checks](records/DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
 
 Resolve WP21-SO1 before building the live issued-discovery frontier. The accepted-input suffix and original signer custody retain their gates. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition may proceed from the approved normal gateway scope, with the applicable integration retests.
 
-Codex owns the isolated [solo opening fence correction](records/WP21-solo-opening-frontier.md#wp21-so1-correction-claim) and [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim).
+### R19 follow-up corrections and integration
 
-Codex owns the isolated [Living Formation and Pillar load correction](records/C05-living-formation.md#c05-lf3-correction-claim) and the integration retest for the reviewed C08 and C09 rank-five pair.
+| Scope | Exact source | Disposition |
+|---|---|---|
+| WP21-SO1 solo opening attempt and input fence | `920f365340010478012aa6ad16f1c9a31aa5187b` on `work/wp21-solo-opening-frontier` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Competing authority, first input and cold readback](records/WP21-solo-opening-frontier.md#wp21-so1-correction-handoff) |
+
+Codex owns the isolated [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim) and [Living Formation and Pillar load correction](records/C05-living-formation.md#c05-lf3-correction-claim). The solo opening's corrected compatibility rehearsal is undergoing verification.
+
+Codex owns the [WP25 approved gateway integration retest](records/DEV-INTEGRATION-R19.md#wp25-gateway-composition) on `work/r20-gateway-integration`. The newly corrected solo opening stays outside that scope pending review.
 
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 

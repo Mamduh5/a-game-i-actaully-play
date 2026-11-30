@@ -27,3 +27,5 @@ The isolated head `23c226ae9d9805ef3a88983f4688b068971ec4ce` on `work/r19-aim-bl
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `e61904ba2f94b0b952b6912f9a479693ee56cb42`. One extra posting requires the same primary point inside both visible disks and preserves original hits.
 
 [Independent evidence and scope](R19-independent-review.md#bloom)
+
+**INTEGRATED** on `dev` at `b75babdaf42bfe57c34fd8a6574a6d8b6a8c7970`. [Exact integration checks](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
