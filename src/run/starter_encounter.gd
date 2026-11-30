@@ -277,6 +277,16 @@ func fault() -> StringName:
 	return _fault
 
 
+func enemies_defeated(ids: Array[StringName]) -> bool:
+	if ids.is_empty() or has_unpublished_tick():
+		return false
+	for id: StringName in ids:
+		var vitals := _kernel.actor_vitals(id)
+		if id not in _enemies or vitals == null or vitals.hp.sign_value > 0:
+			return false
+	return true
+
+
 func reward_ordinals(seat: StringName) -> Array[int]:
 	if _progression == null or has_unpublished_tick() or not _seats.has(seat):
 		return []

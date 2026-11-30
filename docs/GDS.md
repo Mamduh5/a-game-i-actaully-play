@@ -2141,7 +2141,9 @@ The actual coefficients are delegated balancing. No extra penalty is triggered m
 
 The WP19 prototype implementation uses provisional coefficients under OWNER-T04 and D1. They are recorded with the posting and transition witnesses and await owner playtesting. [WP19 tuning record](records/WP19.md#preparation-shared-experience-and-ordinary-offers-checkpoint)
 
-**WP21 starter encounter XP under OWNER-T04 and D1.** The two placed enemies in the short solo encounter yield 100 and 110 shared XP on their first eligible party-attributed defeat. The first enemy can reach level two before the player engages the second. Excess XP carries at the ordinary level threshold. Exact yields are adjustable in `SoloStarterRun` and await owner playtesting. [WP21 starter reward evidence](records/WP21-starter-rewards.md)
+**WP21 starter encounter XP under OWNER-T04 and D1.** The two placed enemies in the opening solo encounter yield 100 and 110 shared XP on their first eligible party-attributed defeat. The first enemy can reach level two before the player engages the second. Excess XP carries at the ordinary level threshold. Exact yields are adjustable in `SoloStarterRun` and await owner playtesting. [WP21 starter reward evidence](records/WP21-starter-rewards.md)
+
+**WP21 optional starter follow-up under OWNER-T04 and D1.** A connected ring module beyond the opening encounter contains two ordinary enemies along the approach through its open seam. Either can be reached through movement and defeated with the usual combat rules. Each follows the existing rear enemy's 40 HP, attack profile, three common and 110 XP. The player can return to preparation after the opening encounter. The follow-up offers a real alignment for an ordinarily learned Spectral Lance. Its placement and provisional reward reuse live in `SoloStarterRun` and await owner playtesting. [WP21 route evidence](records/WP21-ordinary-piercing.md)
 
 ### 21.3 Bounded overflow
 

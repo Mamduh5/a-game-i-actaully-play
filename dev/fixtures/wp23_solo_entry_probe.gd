@@ -46,25 +46,29 @@ func _exercise() -> void:
 	var first_id: StringName = authority.checkpoint().identity.run
 	var view := authority.view_for(SoloStarterRun.SEAT)
 	var from := view.player.at
-	if view.others.size() < 2:
+	var target: RealmSweep.Point
+	for fighter: StarterEncounter.Fighter in view.others:
+		if fighter.id == SoloStarterRun.OPENING_ENEMIES[1]:
+			target = fighter.at
+			break
+	if target == null:
 		_fail("start view")
 		return
-	var target := view.others[1].at
 	_click(run._stage.to_global(Vector2(target.x, target.y)), MOUSE_BUTTON_RIGHT)
 	var maximum_tick := authority.next_tick() + 225
 	var warned := false
-	while view != null and not view.cleared and not view.defeated and authority.next_tick() < maximum_tick:
+	while view != null and not run.opening_encounter_cleared() and not view.defeated and authority.next_tick() < maximum_tick:
 		await get_tree().physics_frame
 		view = authority.view_for(SoloStarterRun.SEAT)
 		if view != null and not warned and not view.threats.is_empty():
 			warned = true
 			await _capture("combat.png")
 	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
-	if (view == null or not view.cleared or not warned or ack < 1 or view.player.at.x <= from.x
+	if (view == null or not run.opening_encounter_cleared() or not warned or ack < 1 or view.player.at.x <= from.x
 			or run._earnings.pending_amount().native_at_scale(0) != 6
 			or shell._profile.balance(StarterEncounter.COMMON_CURRENCY).sign_value != 0):
 		print("WP23_SOLO_DIAGNOSTIC ", JSON.stringify({"tick": authority.next_tick(),
-			"cleared": view != null and view.cleared, "warned": warned, "ack": ack,
+			"cleared": run.opening_encounter_cleared(), "warned": warned, "ack": ack,
 			"moved": view != null and view.player.at.x > from.x,
 			"pending": run._earnings.pending_amount().native_at_scale(0)}))
 		_fail("live encounter and earnings")
