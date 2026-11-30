@@ -560,7 +560,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the isolated [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim). The solo opening's corrected compatibility rehearsal is undergoing verification.
 
-Codex owns the [C10 base-power integration retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-integration`. The integrated normal gateway is the baseline for the next playable Observatory scope.
+Codex owns the [C10 base-power integration retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-integration` and the [playable solo Observatory](records/WP25-live-observatory.md#writer-claim) on `work/wp25-live-observatory`.
 
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 
