@@ -546,6 +546,8 @@ Review the C10 bases and C09 Collision Burst peer witness together, with the [fo
 
 Codex owns [WP21 Beyond the Boundary native seats](records/WP21-boundary-peers.md#writer-claim) in an isolated worktree. Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
 
+Codex owns the [WP18 unshielded damage posting experiment](records/WP18-unlayered-damage.md#writer-claim) in an isolated worktree. Compare with same-binary timing controls before proposing adoption. NF-04 remains open.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
