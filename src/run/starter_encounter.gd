@@ -28,6 +28,7 @@ class RewardRequest:
 class Seat:
 	var weapon: StarterWeapon
 	var manual: StringName
+	var rhythm: RelentlessRhythm
 	var targeting := PlayerTargeting.new()
 	var selected: StringName
 	var combat: StarterCombat
@@ -183,6 +184,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.speed = PlayerControlState.REFERENCE_SPEED * (1.0 + movement_bonus)
 	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
 	seat.powers = build.powers
+	seat.rhythm = RelentlessRhythm.new(id, seat.weapon.id)
 	match build.preparation.hero:
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
@@ -379,6 +381,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					if not discovery.is_empty():
 						outcome["discovery"] = discovery
 				outcomes.append(outcome)
+				if _seats.has(hit.source) and _enemies.has(hit.target):
+					var attacker: Seat = _seats[hit.source]
+					var fact := attacker.rhythm.observe(hit, closed.due)
+					if not fact.is_empty():
+						outcomes.append({"discovery": fact})
 	for id: StringName in frame.near_misses:
 		if not _party.can_control(id):
 			continue
