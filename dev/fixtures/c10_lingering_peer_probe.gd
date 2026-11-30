@@ -122,6 +122,10 @@ func _start_run() -> bool:
 	enemy.slow_resistance_basis_points = _target_slow_resistance
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
+	return _place_targets(enemy)
+
+
+func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128))
 
 
