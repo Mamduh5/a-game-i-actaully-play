@@ -38,13 +38,23 @@ static func activate(kernel: CombatKernel, action: CombatAction, realm: StringNa
 
 static func _commit_delivery(kernel: CombatKernel, action: CombatAction, realm: StringName,
 		target_interval: int, once_per_target: bool) -> CombatDelivery:
-	var key := kernel.commit(action)
+	return _from_commitment(kernel, kernel.commit(action), action.source, realm, target_interval, once_per_target)
+
+
+static func release_sword_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
+		tick: int) -> CombatDelivery:
+	var key := kernel.release_sword_echo(commitment, actor, realm, tick)
+	return _from_commitment(kernel, key, actor, realm, 0, true)
+
+
+static func _from_commitment(kernel: CombatKernel, key: String, source: StringName, realm: StringName,
+		target_interval: int, once_per_target: bool) -> CombatDelivery:
 	if key.is_empty():
 		return null
 	var result := CombatDelivery.new()
 	result._kernel = kernel
 	result._realm = realm
-	result._source = action.source
+	result._source = source
 	result._commitment = key
 	result._target_interval = target_interval
 	result._once_per_target = once_per_target

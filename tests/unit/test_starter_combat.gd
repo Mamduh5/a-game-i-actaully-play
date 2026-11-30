@@ -774,6 +774,208 @@ func test_chakram_checks_its_active_limit_before_paying_for_a_recast() -> void:
 
 
 
+func _echo_arena(rank: int = 1) -> Arena:
+	var arena := Arena.new(&"W01")
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = StarterCombat.ECHO_STRIKE
+	var preparation := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var rewards := RunRewardQueue.begin(preparation, RunRandom.new(3207), HERO)
+	for tick: int in range(20):
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(StarterCombat.ECHO_STRIKE):
+			assert_eq(rewards.select(offer.ordinal, StarterCombat.ECHO_STRIKE), RunRewardQueue.Selection.APPLIED)
+			if rewards.rank(StarterCombat.ECHO_STRIKE) == rank:
+				break
+	assert_eq(rewards.rank(StarterCombat.ECHO_STRIKE), rank)
+	arena.combat = StarterCombat.create(arena.rules, arena.catalog, preparation, arena.kernel, arena.geometry,
+		HERO, HOSTILE | OBJECT, HOSTILE, BLOCKER, rewards)
+	return arena
+
+
+func test_echo_sword_captures_payment_and_source_then_charges_once_for_multiple_bodies() -> void:
+	var arena := _echo_arena()
+	assert_true(arena.add(&"front", 30, 0, 100))
+	assert_true(arena.add(&"edge", 36, 8, 100))
+	var prices: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(2)}
+	assert_eq(arena.attack(1, prices), Committed)
+	prices[MANA] = Quantity.from_count(9)
+	var echoed: Array[CombatKernel.Hit] = []
+	for tick: int in range(1, 53):
+		assert_true(arena.combat.advance(tick))
+		var hits := arena.settle(tick)
+		if tick == 1:
+			assert_eq(hits.size(), 2)
+		elif tick == 25:
+			echoed = hits
+		else:
+			assert_true(hits.is_empty())
+	assert_eq(echoed.size(), 2)
+	for hit: CombatKernel.Hit in echoed:
+		assert_eq(hit.family, &"W01")
+		assert_eq(hit.origin.owner, HERO)
+		assert_eq(hit.origin.source_slot, StarterCombat.ECHO_SLOT)
+		assert_eq(hit.origin.committed_at.tick, 25)
+		assert_true(hit.dealt_hostile_damage())
+	assert_eq(arena.hp(&"front").native_at_scale(0), 70)
+	assert_eq(arena.hp(&"edge").native_at_scale(0), 70)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6)
+
+
+func test_sword_echo_reservation_consumes_the_parent_even_after_release_or_refused_payment() -> void:
+	for cost: int in [2, 6]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"front", 30, 0, 100))
+		assert_true(arena.add(&"edge", 36, 8, 100))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(cost)}), Committed)
+		assert_true(arena.combat.advance(1))
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 2)
+		assert_eq(arena.combat._sword_echoes.size(), 1)
+		if hits.size() != 2 or arena.combat._sword_echoes.size() != 1:
+			return
+		var echo := arena.combat._sword_echoes[0]
+		var alternate := echo.action.copy()
+		alternate.origin.delivery_part += 1
+		assert_eq(arena.kernel.schedule_sword_echo(alternate, hits[0], REALM), "")
+		var released := arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25)
+		assert_eq(released, echo.commitment if cost == 2 else "")
+		for hit: CombatKernel.Hit in hits:
+			assert_eq(arena.kernel.schedule_sword_echo(echo.action, hit, REALM), "")
+		assert_eq(arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25), "")
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 6 if cost == 2 else 4)
+
+
+func test_discarded_sword_echo_cannot_reserve_its_parent_again() -> void:
+	var arena := _echo_arena()
+	assert_true(arena.add(&"target", 30, 0, 100))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+	assert_true(arena.combat.advance(1))
+	var hits := arena.settle(1)
+	assert_eq(hits.size(), 1)
+	assert_eq(arena.combat._sword_echoes.size(), 1)
+	if hits.size() != 1 or arena.combat._sword_echoes.size() != 1:
+		return
+	var echo := arena.combat._sword_echoes[0]
+	arena.kernel.discard_sword_echo(echo.commitment)
+	assert_eq(arena.kernel.schedule_sword_echo(echo.action, hits[0], REALM), "")
+	assert_eq(arena.kernel.release_sword_echo(echo.commitment, HERO, REALM, 25), "")
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8)
+
+
+func test_resonant_fidelity_counts_creatures_once_and_caps_four_parent_hits_at_three() -> void:
+	for count: int in [1, 2, 3, 4]:
+		var arena := _echo_arena(3)
+		for slot: int in count:
+			var id := StringName("target_%d" % slot)
+			assert_true(arena.add(id, 30 + slot * 5, slot - 1, 100))
+		assert_true(arena.geometry.add_circle(&"target_0", 1, RealmSweep.Point.new(32, 0), 3, HOSTILE))
+		assert_eq(arena.attack(1), Committed)
+		for tick: int in range(1, 26):
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+		var damage := 11 + mini(3, count)
+		for slot: int in count:
+			assert_eq(arena.hp(StringName("target_%d" % slot)).native_at_scale(0), 80 - damage)
+
+
+func test_echo_sword_requires_payment_again_and_a_solid_object_cannot_earn_a_wave() -> void:
+	for target_mask: int in [HOSTILE, OBJECT]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"target", 26, 0, 100, target_mask))
+		var cost := 6 if target_mask == HOSTILE else 2
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(cost)}), Committed)
+		for tick: int in range(1, 27):
+			assert_true(arena.combat.advance(tick))
+			var hits := arena.settle(tick)
+			if tick > 1:
+				assert_true(hits.is_empty())
+		assert_false(arena.combat.cues().any(func(cue: StarterCombat.Cue) -> bool: return cue.id == StarterCombat.ECHO_SWORD))
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 10 - cost)
+
+
+func test_committed_sword_echo_after_death_preserves_payment_and_fences_new_actions() -> void:
+	for cost: int in [0, 2, 6]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"target", 30, 0, 100))
+		assert_true(arena.add(&"foe", 160, 0, 100))
+		assert_true(arena.add(&"survivor", -160, 0, 100, FRIEND))
+		assert_true(arena.kernel.configure_terminal(&"foe", [HERO, &"survivor"]))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(cost)}), Committed)
+		assert_true(arena.combat.advance(1))
+		assert_eq(arena.settle(1).size(), 1)
+		var commitment := arena.combat._sword_echoes[0].commitment
+		assert_eq(arena.kernel.release_sword_echo(commitment, HERO, REALM, 2), "")
+		for tick: int in range(2, 27):
+			if tick == 2:
+				assert_true(arena.swing_from(&"foe", HERO, 1000, tick))
+			if tick == 25:
+				assert_eq(arena.kernel.commit(arena.swing_action(HERO, 100, tick)), "")
+				assert_eq(arena.kernel.release_sword_echo(commitment, &"survivor", REALM, tick), "")
+			assert_true(arena.combat.advance(tick))
+			var hits := arena.settle(tick)
+			if tick == 25 and cost <= 2:
+				assert_eq(hits.size(), 1)
+				assert_eq(hits[0].source_life, 1)
+				assert_eq(hits[0].origin.owner, HERO)
+				assert_eq(hits[0].origin.source_slot, StarterCombat.ECHO_SLOT)
+				assert_eq(hits[0].origin.committed_at.tick, 25)
+			elif tick != 2:
+				assert_true(hits.is_empty())
+			if tick == 25:
+				assert_eq(arena.kernel.release_sword_echo(commitment, HERO, REALM, tick), "")
+		assert_eq(arena.hp(HERO).native_at_scale(0), 0)
+		assert_eq(arena.hp(&"target").native_at_scale(0), 70 if cost <= 2 else 80)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0),
+			10 - (cost * 2 if cost <= 2 else cost))
+
+
+func test_replaced_sword_echo_life_drops_the_old_wave_and_preserves_new_life_resources() -> void:
+	var arena := _echo_arena()
+	assert_true(arena.add(&"target", 30, 0, 100))
+	assert_true(arena.add(&"foe", 160, 0, 100))
+	assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+	assert_true(arena.combat.advance(1))
+	assert_eq(arena.settle(1).size(), 1)
+	assert_true(arena.swing_from(&"foe", HERO, 1000, 2))
+	assert_true(arena.combat.advance(2))
+	assert_eq(arena.settle(2).size(), 1)
+	assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(3), Quantity.from_count(1, 1), 12))
+	for tick: int in range(3, 27):
+		assert_true(arena.combat.advance(tick))
+		assert_true(arena.settle(tick).is_empty())
+	assert_eq(arena.hp(&"target").native_at_scale(0), 80)
+	assert_eq(arena.kernel.actor_snapshot(HERO).life, 2)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8)
+	assert_true(arena.combat._sword_echoes.is_empty())
+
+
+func test_committed_sword_echo_survives_lost_control_but_terminal_cleanup_retires_it() -> void:
+	for terminal: bool in [false, true]:
+		var arena := _echo_arena()
+		assert_true(arena.add(&"target", 30, 0, 100))
+		assert_true(arena.add(&"foe", 160, 0, 100))
+		assert_true(arena.kernel.configure_terminal(&"foe", [HERO]))
+		assert_eq(arena.attack(1, {MANA: Quantity.from_count(2)}), Committed)
+		assert_true(arena.combat.advance(1))
+		assert_eq(arena.settle(1).size(), 1)
+		var key := arena.combat._sword_echoes[0].commitment
+		assert_true(arena.kernel.set_player_control(HERO, 1, false))
+		if terminal:
+			assert_true(arena.swing_from(&"foe", HERO, 1000, 2))
+			assert_eq(arena.settle(2).size(), 1)
+			assert_eq(arena.kernel.terminal, CombatKernel.Terminal.DEFEAT)
+			assert_eq(arena.kernel.pending_count(), 0)
+			assert_eq(arena.kernel.release_sword_echo(key, HERO, REALM, 25), "")
+		else:
+			for tick: int in range(2, 26):
+				assert_true(arena.combat.advance(tick))
+				assert_eq(arena.settle(tick).size(), 1 if tick == 25 else 0)
+		assert_eq(arena.hp(&"target").native_at_scale(0), 80 if terminal else 70)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 8 if terminal else 6)
+
+
 func test_sword_cleaves_each_intersecting_enemy_while_moving_and_pays_once() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(&"aim", 30, 0, 100))
