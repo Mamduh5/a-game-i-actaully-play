@@ -41,6 +41,7 @@ func _draw() -> void:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
 			&"W01": _fan(center, cue)
+			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
 			&"W02":
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				draw_line(center - axis * 17.0, center, ARROW, 2.0, true)

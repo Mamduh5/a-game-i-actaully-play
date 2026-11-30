@@ -1,0 +1,237 @@
+extends Node2D
+## Compare the paid Sword sector and its delayed spectral copy against live geometry.
+
+const SEAT := &"player"
+const SURVIVOR := &"survivor"
+const TARGET := &"first"
+const RUN := &"c08-echo-strike"
+const REALM := WorldTopology.OVERWORLD
+const P10 := StarterCombat.ECHO_STRIKE
+const SEED := 3207
+const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1, "dead": 1,
+	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5}
+
+var _encounter: StarterEncounter
+var _replica := GuestReplica.new()
+var _display := StarterEncounterView.new()
+var _mode: String
+var _rank: int
+var _capture: String
+var _captured: bool
+var _hits: Array = []
+var _cue_ticks: Array[int] = []
+var _headings: Array = []
+var _floor: WorldExploration
+var _samples: Array[Array] = []
+var _recipient := SEAT
+var _owner_hp_after_strike := -1
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 2 or not RANKS.has(args[0]) or not DirAccess.dir_exists_absolute(args[1]):
+		_finish(false, "arguments")
+		return
+	_mode = args[0]
+	_rank = RANKS[_mode]
+	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
+	var members: Array[StringName] = [SEAT]
+	if _mode == "dead":
+		_recipient = SURVIVOR
+		members.append(SURVIVOR)
+	_floor = WorldExploration.create(WorldTopology.generate(SEED), members)
+	if _floor == null or not _assemble(_floor):
+		_finish(false, "assembly")
+		return
+	_display.position = Vector2(233, 22)
+	_display.scale = Vector2(2.0, 2.0)
+	add_child(_display)
+	_display.prepare([Vector2i.ZERO], _floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
+	var title := Label.new()
+	title.position = Vector2(355, 36)
+	title.add_theme_font_size_override("font_size", 22)
+	title.text = "Echo Strike  /  " + _mode.capitalize()
+	add_child(title)
+
+
+func _assemble(floor: WorldExploration) -> bool:
+	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
+	var catalog := roster.compile()
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = P10
+	var build := StarterEncounter.Build.new()
+	var hero := &"H04" if _mode == "compressed" else &"H01"
+	build.preparation = RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, {hero: true})
+	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
+	if build.powers == null:
+		return false
+	for tick: int in range(20):
+		if build.powers.rank(P10) == _rank:
+			break
+		var offer := build.powers.read_offer(build.powers.earn(tick))
+		if offer.options.has(P10) and build.powers.select(offer.ordinal, P10) != RunRewardQueue.Selection.APPLIED:
+			return false
+	if build.powers.rank(P10) != _rank:
+		return false
+	build.start = RealmSweep.Point.new(70, 128)
+	build.maximum_hp = Quantity.from_count(100)
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.SOLO
+	setup.run_id = RUN
+	setup.authority_id = SEAT
+	setup.epoch = 1
+	setup.seed = SEED
+	setup.rules_revision = &"V42.6/R1"
+	setup.catalog_revision = catalog.revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {SEAT: REALM}
+	var builds: Dictionary[StringName, StarterEncounter.Build] = {SEAT: build}
+	if _mode == "dead":
+		var survivor := StarterEncounter.Build.new()
+		survivor.preparation = build.preparation
+		survivor.powers = RunRewardQueue.begin(survivor.preparation, RunRandom.new(SEED), SURVIVOR)
+		survivor.start = RealmSweep.Point.new(197, 196)
+		survivor.maximum_hp = Quantity.from_count(100)
+		builds[SURVIVOR] = survivor
+		setup.role = RunSetup.Role.HOST
+		setup.initial_realms[SURVIVOR] = REALM
+	_encounter = StarterEncounter.assemble(setup, SEAT, floor, builds)
+	var enemy := WorldEnemy.Rules.new()
+	enemy.faction = &"duelists"
+	enemy.family = &"fixture/armored"
+	enemy.hp = Quantity.from_count(400)
+	enemy.damage = Quantity.from_count(16)
+	enemy.radius = 10.0
+	enemy.sight = 5.0
+	enemy.attack_range = 5.0
+	enemy.attack_radius = 8.0
+	enemy.windup_ticks = 18
+	enemy.recovery_ticks = 300
+	if _mode == "dead":
+		enemy.foes = [WorldEnemy.PARTY]
+		enemy.damage = Quantity.from_count(1000)
+		enemy.sight = 65.0
+		enemy.attack_range = 55.0
+		enemy.windup_ticks = 1
+	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128)):
+		return false
+	if _mode in ["pair", "fidelity", "newcomer", "fixed", "adaptive", "hidden"]:
+		var y := 150 if _mode in ["pair", "fidelity"] else 213
+		if not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, y)):
+			return false
+	return _mode != "covered" or _add_wall()
+
+
+func _add_wall() -> bool:
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(96, 100)
+	wall.last = RealmSweep.Point.new(96, 165)
+	return _floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
+
+
+func _physics_process(_delta: float) -> void:
+	var tick := _encounter.next_tick()
+	if tick == 2 and _mode == "compressed":
+		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
+		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, command.action, command)
+		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
+			_finish(false, "manual")
+			return
+	if tick == 10:
+		if _mode == "late-wall" and not _add_wall():
+			_finish(false, "wall")
+			return
+		if _mode in ["fixed", "adaptive", "hidden"]:
+			if not _move(TARGET, 120, 210) or not _move(&"second", 33, 128):
+				_finish(false, "adaptive motion")
+				return
+			if _mode == "hidden":
+				var edge := RealmOutline.Edge.new()
+				edge.first = RealmSweep.Point.new(51, 107)
+				edge.last = RealmSweep.Point.new(51, 149)
+				if not _floor.geometry().add_segment(&"screen", 0, edge, WorldExploration.SEALED_BLOCKER, true):
+					_finish(false, "adaptive screen")
+					return
+		if _mode in ["moved", "newcomer"]:
+			if not _move(TARGET, 120, 213) or (_mode == "newcomer" and not _move(&"second", 118, 144)):
+				_finish(false, "motion")
+				return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "tick")
+		return
+	if tick == 2 and _mode == "dead":
+		_owner_hp_after_strike = _hp(SEAT)
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W01":
+			_hits.append([tick, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_SWORD and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_headings.append([cue.heading.x, cue.heading.y])
+	var due := 13 if _mode == "compressed" else 25
+	if tick in [1, due]:
+		_samples.append([tick, _hp(TARGET), _hp(&"second") if _encounter._kernel.actor_snapshot(&"second") != null else -1])
+	if tick == due + 1 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 28:
+		var expected: Array = [] if _mode == "covered" else [[1, "first"]]
+		if _mode in ["pair", "fidelity"]:
+			expected.append([1, "second"])
+		if _mode in ["sword", "pair", "compressed", "two", "four", "fidelity", "dead"]:
+			expected.append([due, "first"])
+		if _mode in ["pair", "fidelity", "newcomer", "adaptive"]:
+			expected.append([due, "second"])
+		var cues: Array = [] if _mode in ["covered", "plain"] else [due]
+		var expected_hp := {"plain": [380,-1], "sword": [370,-1], "pair": [370,370],
+			"moved": [380,-1], "newcomer": [380,390], "late-wall": [380,-1], "covered": [400,-1],
+			"compressed": [370,-1], "two": [369,-1], "fidelity": [367,367], "four": [367,-1], "dead": [370,-1],
+			"fixed": [380,400], "adaptive": [380,387], "hidden": [380,400]}
+		var expected_axis: Array = [] if cues.is_empty() else [[-1.0,0.0] if _mode == "adaptive" else [1.0,0.0]]
+		var survivor_kept_run := (_mode != "dead" or (_owner_hp_after_strike == 0 and _hp(SEAT) == 0
+			and _hp(SURVIVOR) == 100 and _encounter.party_statuses()[SEAT] == &"down"))
+		_finish(survivor_kept_run and _hits == expected and _cue_ticks == cues and _samples[1].slice(1) == expected_hp[_mode]
+			and _headings == expected_axis and (_capture.is_empty() or _captured), "complete")
+
+
+func _hp(id: StringName) -> int:
+	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(0)
+
+
+func _move(id: StringName, x: int, y: int) -> bool:
+	var result := _floor.geometry().displace_circle(id, 0, RealmSweep.Point.new(x, y), WorldExploration.BLOCKER)
+	return result != null and result.finish.x == x and result.finish.y == y
+
+
+func _read_view(tick: int) -> StarterEncounter.View:
+	var state := _encounter.movement_state(_recipient, 1, tick)
+	if tick == 1 and not _replica.install_scope(REALM, state):
+		return null
+	var body := RecipientView.pack_encounter(_encounter.view_for(_recipient), state, REALM, _encounter.party_statuses(), null)
+	var kind := ReplicationMessage.Kind.VIEW_STATE
+	var lane := ReplicationMessage.transport_kind(kind)
+	var packet := NativeSessionFrame.pack(lane, 1, tick, ReplicationMessage.pack(kind, body))
+	if _replica.receive_frame(NativeSessionFrame.read(packet, NativeSessionFrame.channel(lane))) != GuestReplica.Acceptance.APPLIED:
+		return null
+	return _replica.encounter_view(_recipient, tick)
+
+
+func _save() -> void:
+	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("echo.png")) == OK
+
+
+func _finish(passed: bool, stage: String) -> void:
+	set_physics_process(false)
+	var receipt := {"passed": passed, "stage": stage, "arm": _mode,
+		"hits": _hits, "cue_ticks": _cue_ticks, "headings": _headings, "hp": _samples}
+	if _mode == "dead" and _owner_hp_after_strike >= 0:
+		receipt["owner_hp_at_tick_2"] = _owner_hp_after_strike
+		receipt["survivor_hp"] = _hp(SURVIVOR)
+	print("C08_ECHO ", JSON.stringify(receipt))
+	get_tree().quit(0 if passed else 1)
