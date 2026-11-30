@@ -506,7 +506,7 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 
 WP21 production signed issuance and recovery still require the replayable frontier. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. Continue WP25 arena preparation and playable composition on the approved clock and gateway paths. Keep the registered trial party binding on its assigned R17 review.
 
-Writer verification of the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) is in progress.
+Writer verification of the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) and implementation of [Battle Tempo ranks three and four](records/C08-tempo-rank-milestones.md#writer-claim) are in progress.
 
 ### R12 review queue
 
