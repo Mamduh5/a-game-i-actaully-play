@@ -77,7 +77,7 @@ def valid_walk_return(evidence, host, guest, realm, rendered):
         return False
 
 
-def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False):
+def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False, early_gateway=False):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
     offered, ready = host / "offered", host / "ready"
@@ -86,6 +86,15 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
     children = []
     try:
         host_env, guest_env = (dict(peer_env(role / "run"), AGIP_WP06_BIND="127.0.0.1") for role in (host, guest))
+        for environment in (host_env, guest_env):
+            environment["AGIP_WP25_EARLY_GATEWAY"] = "1" if early_gateway else "0"
+        if gateway or early_gateway:
+            for environment in (host_env, guest_env):
+                environment.pop("AGIP_WP25_GATEWAY_CAPTURE", None)
+            if rendered:
+                captures = evidence / "guest-scope"
+                captures.mkdir()
+                guest_env["AGIP_WP25_GATEWAY_CAPTURE"] = str(captures)
         if world or rescue:
             for role, environment in (("host", host_env), ("guest", guest_env)):
                 captures = evidence / f"{role}-scope"
@@ -110,11 +119,17 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
     if rescue:
         expected_host = {}
         expected_guest = {}
-    elif gateway:
+    elif gateway or early_gateway:
         expected_host = {"arena_movement_ack": 2, "body_wait_preserved": True, "gated_before_rebaseline": True,
                          "generation": 1, "settled": 17, "stale_refused": True}
-        expected_guest = {"arena_epoch": 3, "arena_movement_ack": 2, "arrival_tick": 90000,
+        expected_guest = {"arena_epoch": 3, "arena_movement_ack": 2, "arrival_tick": 8 if early_gateway else 90000,
                           "party": {"guest": "living", "host": "down"}, "visible": ["guest", "host"]}
+        if early_gateway:
+            gate = host_facts.get("visible_gate")
+            if not isinstance(gate, list) or len(gate) != 2 or not all(type(n) in (int, float) for n in gate):
+                raise ValueError("Missing host-visible Observatory gateway position")
+            expected_host.update(early_marker=8, premature_refused=True, turns=4, visible_gate=gate)
+            expected_guest["clicked_visible_gate"] = gate
     else:
         expected_host = {"crossed_tick": 1, "source_moved_one_unit": True, "stale_refused": True,
                          "guest_realm": realm, "host_realm": "overworld", "movement_ack": 2}
@@ -130,6 +145,9 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
               and not guest_session["diagnostics"] and host_facts == expected_host and guest_facts == expected_guest)
     result = {"passed": passed, "exits": exits, "host": host_facts, "guest": guest_facts,
               "native_sessions": [host_session, guest_session]}
+    if (gateway or early_gateway) and rendered:
+        result["passed"] = result["passed"] and all((evidence / "guest-scope" / name).is_file()
+                                                    for name in ("approach.png", "arena.png"))
     if world:
         host_world, guest_world = (passage_facts(path, "WP18_SPLIT ") for path in (host_log, guest_log))
         battle = "garden" if realm == "inverted_archive" else "archive"
@@ -174,6 +192,7 @@ def main():
     parser.add_argument("evidence", type=Path)
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--gateway", action="store_true")
+    target.add_argument("--early-gateway", action="store_true", help="Two-peer entry through the aligned Silent Observatory")
     target.add_argument("--world", action="store_true")
     target.add_argument("--walk-return", action="store_true")
     target.add_argument("--rescue", action="store_true")
@@ -193,8 +212,8 @@ def main():
         return 0 if passed else 1
     if options.exe is None:
         parser.error("a new run requires the executable and evidence directory")
-    if options.rendered and not (options.world or options.walk_return or options.rescue):
-        parser.error("--rendered requires --world, --walk-return or --rescue")
+    if options.rendered and not (options.world or options.walk_return or options.rescue or options.gateway or options.early_gateway):
+        parser.error("--rendered requires a gateway, world, walk-return or rescue scenario")
     if options.realm != "silent_garden" and not options.walk_return:
         parser.error("--realm requires --walk-return")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
@@ -206,7 +225,7 @@ def main():
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
         fingerprint = enroll(exe, secrets, evidence)
         result = run_peers(exe, evidence, secrets, fingerprint, options.gateway, options.world or options.walk_return,
-                           options.rendered, options.walk_return, options.realm, options.rescue)
+                           options.rendered, options.walk_return, options.realm, options.rescue, options.early_gateway)
     body = json.dumps(result, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
     print(body)

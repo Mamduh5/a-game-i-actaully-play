@@ -43,6 +43,7 @@ var _setup: RunSetup
 var _passages: RunRealmPassages
 var _party: RunParty
 var _rooms: Dictionary[StringName, WorldExploration] = {}
+var _layout_seed := SEED
 var _visit_realm := GARDEN
 var _movement := GuestMovement.new()
 var _replica := GuestReplica.new()
@@ -63,8 +64,8 @@ func _ready() -> void:
 
 
 func _start_run() -> bool:
-	_rooms[OUTSIDE] = WorldExploration.create(WorldTopology.generate(SEED), [HOST, GUEST])
-	_rooms[_visit_realm] = WorldExploration.create(WorldTopology.generate_optional(SEED, _visit_realm), [HOST, GUEST])
+	_rooms[OUTSIDE] = WorldExploration.create(WorldTopology.generate(_layout_seed), [HOST, GUEST])
+	_rooms[_visit_realm] = WorldExploration.create(WorldTopology.generate_optional(_layout_seed, _visit_realm), [HOST, GUEST])
 	_kernel = CombatKernel.new()
 	var floors: Dictionary[StringName, RealmGeometry] = {}
 	for id: StringName in _rooms:
@@ -89,7 +90,7 @@ func _start_run() -> bool:
 	setup.run_id = RUN
 	setup.authority_id = HOST
 	setup.epoch = EPOCH
-	setup.seed = SEED
+	setup.seed = _layout_seed
 	setup.rules_revision = &"V42.6/R1"
 	setup.catalog_revision = _catalog_revision()
 	setup.challenge_id = &"normal"
@@ -196,7 +197,7 @@ func _publish_scope() -> bool:
 	scope.seat = GUEST
 	scope.realm = baseline.realm
 	scope.actors = {HOST: true, GUEST: true}
-	var actors := _seat_actors(now)
+	var actors := _actors_for_scope(scope, now)
 	var encounter := _arrival_fighters(scope, actors, state.tick)
 	var view_bytes := RecipientView.pack(scope, _world_epoch, _baseline, state.tick, 1, "0", _party.status_ids(),
 		actors, [], _rooms.get(scope.realm), ReplicationMessage.MAX_BODY, &"", {}, encounter)
@@ -205,6 +206,10 @@ func _publish_scope() -> bool:
 
 func _arrival_fighters(_scope: RecipientView.Scope, _actors: Array[RecipientView.Actor], _tick: int) -> StarterEncounter.View:
 	return null
+
+
+func _actors_for_scope(_scope: RecipientView.Scope, now: CombatInstant) -> Array[RecipientView.Actor]:
+	return _seat_actors(now)
 
 
 func _seat_actors(now: CombatInstant) -> Array[RecipientView.Actor]:
