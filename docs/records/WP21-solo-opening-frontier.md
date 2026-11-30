@@ -17,3 +17,13 @@ Export Windows Dev with `res://dev/fixtures/wp21_solo_opening_probe.tscn`. With 
 The 56-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/solo-opening-final/` hashes to `ccd25284d3d04446c83717a18861453745c2e9061f9877879e2b735a19848518`. The prior writer candidate `37e9402df13616c92cf253cb87411d2504901e1f` allowed the legacy start call to open a reconstructed run without passing its image. The revised cold-rebuild test reproduced one failing case on that source, with a new activity marked at generation three instead of two. The exact new head refused the restart and passed both native rebuilds. Earlier writer evidence is retained under `.qa-evidence/R17-R18-integration/solo-opening/` with 54-file manifest SHA-256 `6feefc05528e4d998b51e246b35185389f83ac034a5c05fdf1c4e574259e19a7`.
 
 Challenge a lost opening acknowledgement, both entry signatures for the same run, a replaced catalog, and a profile with an older marker. The image covers tick zero. Durable accepted input suffixes, production signer custody and binding, atomic live discovery issuance and full WP24 original-host recovery remain open. The normal gateway candidate needs a composition check when its review allows integration.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `4cc214e997eeb5a08528be29e12d7107395d5f6d`. WP21-SO1. Two authorities can share a durable opening receipt and both publish tick one.
+
+Rehearsal `273cbf3fe864e0c161f1e39d64b9d059dd0689ed` · **CHANGES REQUIRED**.
+
+[Independent evidence and scope](R19-independent-review.md#opening)

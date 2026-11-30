@@ -72,3 +72,13 @@ The isolated composition `e3cac87c92a0542b2e454c60178824cfb72fc427` on `work/wp2
 Repeat pinned import, GUT and the Player audit. Run the reviewer-owned `gateway_binding.gd` and `trial_review.gd` against the new archive. On the composition, export `wp25_native_gateway_probe.tscn` and repeat `verify_wp25_native_passage.py` in both gateway modes. Export `wp25_native_countdown_probe.tscn` and run `verify_wp25_native_countdown.py` for the native countdown matrix. Check `WP25_GATEWAY_TRIALS` and the ordinary peer receipts. The correction and its composition remain isolated pending disposition. Authored event rules, playable entry and terminal integration retain their gates.
 
 Evidence is under `.qa-evidence/R17-R18-integration/`. The 26-file `gt2/evidence.sha256` hashes to `1b7f44296f6a253a748b4b88d3ca5a4de73b52b03333f77e587031e70e44d7bc`. The 77-file `gt2-composition/evidence.sha256` hashes to `670c5f0d2814a6cca5ca416e3720139febf1749cc2d2479108b2d5cc9deb00ce`. `gt2/gateway_binding.log` hashes to `ec5b253677c47fc085d3615c1aca576ef4372cb9b375d6f9da15e895148e77dc`.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED**, temporary independent Codex reviewer, 2026-11-30. Tested `0912981c74ec8bbf22bd10c4a573ed5d49836efb` → `46442908233713b4b72af3fa381114cc8afd4349`. The original wrong-party binding failure and the partial reservation case both passed independent retest.
+
+Rehearsal `e3cac87c92a0542b2e454c60178824cfb72fc427` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#gt2)

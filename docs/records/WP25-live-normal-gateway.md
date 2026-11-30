@@ -23,3 +23,11 @@ The separate ordinary Lance regression on this exact tree passed both earned and
 Cold-import the exact archive, run GUT and audit the Player. Export Windows Dev with `res://dev/fixtures/wp25_live_normal_gateway_probe.tscn` as the disposable entry. Run headless with `--fixed-fps 60` and rendered at 960×540 using `-- --capture=<fresh-directory>`. Repeat each arm with `--headless -- read-solo` and the same profile root. Compare the reviewed native countdown verifiers separately. The 47-file manifest at `.qa-evidence/R17-R18-integration/gateway-handoff/evidence.sha256` hashes to `a9aa548478230ebf25fbecd6f1ddacca1652c65d9425540a539a32290e52a355`. `gateway-native-summary.json` hashes to `662259b970217f126d423ef2cd9d6be729d46386fd23be57da131fbb24372657`.
 
 This checkpoint covers the normal solo path with a controlled pre-Collapse clock. The live early Observatory path, full elapsed runtime witness, authored arena and Creator outcome, native playable peer composition and registered trial acceptance retain separate gates. WP25 remains in progress.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `fa6f7147a4df3ccc15d60542763c1f7b83219d98` → `b527552eb8c74051d4aa9021420b5557fb49dd40`. The normal shell reached the gateway by movement and carried its scope through settlement and arena readiness.
+
+[Independent evidence and scope](R19-independent-review.md#gate)

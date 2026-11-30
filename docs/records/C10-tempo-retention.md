@@ -20,3 +20,13 @@ The isolated rehearsal `317ab541f5ff11667ea56d8ec6d0cacbde4f9fdc..57cc527991b668
 | `tempo-retention-composed/evidence.sha256` | 78 | `93cac4253bc9c85cc3e6220c057e19062667266b7248ae866918723523207972` |
 
 Challenge rank changes between hits, duplicate source observations and the inclusive peak edge in composition. The native fixtures use controlled ownership and one process per presentation mode. Ordinary acquisition, separate peer verification of this consumer, other duration consumers, upper ranks and evolutions remain open. C08 and C10 retain their package gates.
+
+<a id="temporary-codex-r19-disposition"></a>
+
+## Temporary Codex R19 disposition
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `bbdce9015a6a559ffb0c6bff2380bfd46145e02e`. Newly earned Tempo takes the current duration rank and keeps its inclusive expiry and decay intervals.
+
+Rehearsal `57cc527991b66842f8cc6d4d0cfcdaf9550e41be` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
+
+[Independent evidence and scope](R19-independent-review.md#retain)
