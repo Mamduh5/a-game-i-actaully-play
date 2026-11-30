@@ -3,6 +3,7 @@ extends RefCounted
 ## One seat's Death Bloom tuning and last active rank.
 
 const ID := &"P09"
+const CONVERGENCE := &"P09.convergence"
 const RADIUS := 40.0
 const MAX_CASCADE_STEP := 3
 const MAX_RADIUS_STEP := 4
@@ -11,6 +12,7 @@ const RADIUS_STEP_FOUR := 6.0
 const DAMAGE_FIRST := 12
 const DAMAGE_SECOND := 16
 const STEP_PERCENT := 25
+const CONVERGENCE_PERCENT := 50
 
 var actor: StringName
 var hostiles: int
@@ -41,6 +43,10 @@ func record_closed_rank(rank: int) -> void:
 func damage_at(rank: int, step: int) -> Quantity:
 	var base := _first if rank == 1 else _second
 	return base.multiply(Quantity.from_count(100 + STEP_PERCENT * mini(step, MAX_CASCADE_STEP), 2))
+
+
+func convergence_damage() -> Quantity:
+	return _second.multiply(Quantity.from_count(CONVERGENCE_PERCENT, 2))
 
 
 static func radius_at(rank: int, step: int) -> float:

@@ -227,6 +227,7 @@ class BarrierCredit:
 class ReactionClaim:
 	var arc_start: RealmSweep.Point
 	var arc_end: RealmSweep.Point
+	var contact_position: RealmSweep.Point
 	var bloom_step := -1
 	var rule: CombatFollowUp
 	var posting: Posting
@@ -2506,6 +2507,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		var failure := _gather_claims(group, claims, target, source, posting, true)
 		if not failure.is_empty():
 			return failure
+	if not claims.is_empty() and 5 in group.death_bloom_ranks.values() and not _queue_bloom_convergence(group, claims):
+		return &"bloom_convergence_geometry"
 	for claim: ReactionClaim in claims:
 		var failure := _choose_descendant(group, claim)
 		if not failure.is_empty():
@@ -2689,6 +2692,51 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 			reached[target.id] = true
 	hit.bloom_at = center
 	hit.bloom_radius = radius
+	return true
+
+
+func _queue_bloom_convergence(group: Group, claims: Array[ReactionClaim]) -> bool:
+	var first: Dictionary[Array, ReactionClaim] = {}
+	var completed: Dictionary[Array, bool] = {}
+	var extra: Array[ReactionClaim] = []
+	var geometry_test := RealmCircleTime.new()
+	for bloom: ReactionClaim in claims:
+		var cause := bloom.posting.hit
+		if bloom.rule.id != CombatDeathBloom.ID or group.death_bloom_ranks.get(cause.origin.owner, 0) != 5:
+			continue
+		var key := [cause.origin.owner, bloom.target.id]
+		if completed.has(key):
+			continue
+		var realm := bloom.target.realm
+		var floor: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+		var at := floor.circle_center(bloom.target.id, 0)
+		if at == null:
+			continue
+		var overlap := geometry_test.measure(cause.bloom_at, cause.bloom_at, cause.bloom_radius, at, at, 0.0)
+		if overlap.outcome == RealmCircleTime.Result.UNRESOLVED:
+			return false
+		if overlap.outcome != RealmCircleTime.Result.HIT:
+			continue
+		var path := floor.certify_frozen_path(realm, cause.bloom_at, at, 0.0, _blocker_masks[realm], cause.target)
+		if path == null or not path.unresolved.is_empty():
+			return false
+		if not path.contacts.is_empty():
+			continue
+		var earlier: ReactionClaim = first.get(key)
+		if earlier == null:
+			first[key] = bloom
+			continue
+		var damage := _death_bloom_rules[cause.origin.owner].convergence_damage()
+		if damage == null:
+			return false
+		var impact := _queue_damage_reaction(extra, bloom.posting, bloom.actor, bloom.target,
+			CombatDeathBloom.CONVERGENCE, damage, 0)
+		impact.rule.family = CombatDeathBloom.ID
+		impact.rule.priority = -1
+		impact.bloom_step = maxi(earlier.bloom_step, bloom.bloom_step)
+		impact.contact_position = at
+		completed[key] = true
+	claims.append_array(extra)
 	return true
 
 
@@ -2961,6 +3009,7 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 	action.consume_status = rule.consume_status
 	var child := Impact.new()
 	child.bloom_step = claim.bloom_step
+	child.contact_position = claim.contact_position
 	if rule.id == StarterCombatRules.GLACIAL_IMPACT:
 		child.contact_position = claim.posting.glacial_position
 	if rule.id == &"R02.lightning":
