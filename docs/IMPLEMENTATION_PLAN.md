@@ -470,7 +470,7 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 | WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. Require the exact role labels when repeating the native evidence. [Disposition](records/WP18-host-rescue.md#independent-disposition-2026-11-30) |
 | C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C10-lingering-peers.md#independent-disposition-2026-11-30) |
 
-The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats and C10 native Bleed are separate eligible checks.
+The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats stays eligible. The [C10 native Bleed witness](records/C10-lingering-bleed-peers.md#writer-claim) is in progress on `dev`.
 
 ### R17 correction and integration review
 
