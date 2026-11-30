@@ -4,6 +4,7 @@ extends RefCounted
 ## penetration allowance while both quills share the paid source activation.
 
 const FAMILY := &"P02"
+const SLOT := 3
 const REACH := 240.0
 const DART_STEP := 12.0
 const FOLLOW_STEP := 3.0
@@ -132,7 +133,7 @@ func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: i
 	action.origin = CombatOrigin.new()
 	action.origin.owner = actor.owner
 	action.origin.provenance = actor.provenance
-	action.origin.source_slot = 3
+	action.origin.source_slot = SLOT
 	action.origin.activation = tick
 	action.origin.committed_at = CombatInstant.at_tick(tick)
 	var part := CombatAction.Component.new()

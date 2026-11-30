@@ -535,6 +535,8 @@ Force, Collision Burst, mines, Death Bloom grouping, piercing alignment and mova
 
 Summon damage belongs to the player, and only explicitly compatible runes/powers inherit. The Guardian cannot revive players, collect pickups or pass sealed boundaries. Destruction/expiration is not a hostile-creature reward event. After owner death it cannot start new attacks. **Discovery:** companion mastery with Sketch Familiar or its Evolutions.
 
+**WP21 provisional Companion Mastery under OWNER-T04.** In one run, three separate paid volleys of original Sketch Familiar must each directly eliminate a previously uncounted hostile creature. The same opponent contributes once across its lives, and all darts from one paid volley share its one contribution. Use the summoning seat's own closed damage and attribution. The initial witness covers original P02. Evolved-family eligibility and career settlement retain their separate gates. Adjust the count in `CompanionMastery` after owner playtesting. [WP21](IMPLEMENTATION_PLAN.md#wp21)
+
 ### H07. The Bloodbound - unlockable
 <a id="catalog-h07"></a>
 
