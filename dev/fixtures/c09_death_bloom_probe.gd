@@ -6,7 +6,9 @@ const RUN := &"c09-death-bloom"
 const REALM := WorldTopology.OVERWORLD
 const P09 := CombatDeathBloom.ID
 const SEED := 3207
-const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1}
+const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1, "fixed": 2, "expanding": 3, "four": 4}
+const SPACED_POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(201, 96), Vector2(201, 146),
+	Vector2(201, 200), Vector2(143, 200), Vector2(85, 200)]
 const POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(190, 96), Vector2(225, 96),
 	Vector2(225, 131), Vector2(225, 166), Vector2(225, 201)]
 
@@ -15,6 +17,7 @@ var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _arm: String
 var _rank: int
+var _poses: Array
 var _capture: String
 var _captured: bool
 var _eliminations: Array[Array] = []
@@ -28,6 +31,7 @@ func _ready() -> void:
 		return
 	_arm = args[0]
 	_rank = ARMS[_arm]
+	_poses = SPACED_POSES if _arm in ["fixed", "expanding", "four"] else POSES
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
@@ -82,8 +86,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 4.0
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 60
-	for index: int in POSES.size():
-		var point: Vector2 = POSES[index]
+	for index: int in _poses.size():
+		var point: Vector2 = _poses[index]
 		if not _encounter.place_enemy(_creature(index), enemy, RealmSweep.Point.new(point.x, point.y)):
 			return false
 	if _arm == "covered":
@@ -133,17 +137,22 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_first_group(view: StarterEncounter.View) -> bool:
-	var total := 1 if _arm in ["plain", "covered"] else POSES.size()
+	var total := 1 if _arm in ["plain", "covered"] else _poses.size()
+	if _arm == "fixed":
+		total = 2
 	var cues := 0 if _rank == 0 else total
-	if (view.cleared != (total == POSES.size()) or _eliminations.size() != total or _centers.size() != cues):
+	if (view.cleared != (total == _poses.size()) or _eliminations.size() != total or _centers.size() != cues):
 		return false
 	for index: int in total:
 		var family := &"W01" if index == 0 else P09
 		if _eliminations[index] != [1, family, _creature(index)]:
 			return false
 	for index: int in cues:
-		var point: Vector2 = POSES[index]
-		if _centers[index] != [point.x, point.y, CombatDeathBloom.RADIUS]:
+		var point: Vector2 = _poses[index]
+		var expected_radius := 40.0
+		if _rank >= 3:
+			expected_radius += mini(index, 4) * (4.0 if _rank == 3 else 6.0)
+		if _centers[index] != [point.x, point.y, expected_radius]:
 			return false
 	return true
 

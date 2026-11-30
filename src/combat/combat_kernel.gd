@@ -87,6 +87,7 @@ class Hit:
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
 	var bloom_at: RealmSweep.Point
+	var bloom_radius: float
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -2509,10 +2510,11 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 	if (floor.circle_category(victim.id, 0) & rule.hostiles) == 0:
 		return true
 	var center := floor.circle_center(victim.id, 0)
-	var area := floor.certify_circle_snapshot(realm, center, CombatDeathBloom.RADIUS, rule.hostiles, victim.id)
+	var step := mini(posting.impact.bloom_step + 1, maxi(CombatDeathBloom.MAX_CASCADE_STEP, CombatDeathBloom.MAX_RADIUS_STEP))
+	var radius := CombatDeathBloom.radius_at(rank, step)
+	var area := floor.certify_circle_snapshot(realm, center, radius, rule.hostiles, victim.id)
 	if area == null or not area.unresolved.is_empty():
 		return false
-	var step := mini(posting.impact.bloom_step + 1, CombatDeathBloom.MAX_CASCADE_STEP)
 	var damage := rule.damage_at(rank, step)
 	if damage == null:
 		return false
@@ -2532,6 +2534,7 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 			claim.bloom_step = step
 			reached[target.id] = true
 	hit.bloom_at = center
+	hit.bloom_radius = radius
 	return true
 
 

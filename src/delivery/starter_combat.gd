@@ -568,7 +568,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	for hit: CombatKernel.Hit in group.hits:
 		if hit.bloom_at != null and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
-			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, CombatDeathBloom.RADIUS, group.due.tick, through))
+			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, hit.bloom_radius, group.due.tick, through))
 		if hit.fracture_applied and hit.origin.owner == _actor:
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
