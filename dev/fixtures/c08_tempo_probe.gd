@@ -7,9 +7,12 @@ const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2,
 	"lance-plain": 0, "lance-two": 2, "prepared": 0, "prepared-two": 2, "essence": 0, "essence-tempo": 2,
-	"five": 5, "lance-five": 5}
+	"five": 5, "lance-five": 5, "retention-base": 3, "retention-one": 3, "retention-two": 3}
 const PEAK_LEAVE := 138
 const PEAK_RETURN := 240
+const LINGERING := StarterCombatRules.LINGERING_ESSENCE
+const RETENTION_RANK := {"retention-base": 0, "retention-one": 1, "retention-two": 2}
+const OPPONENT_LEAVES := 68
 
 var _authority: StarterEncounter
 var _floor: WorldExploration
@@ -29,6 +32,9 @@ var _travel: Array[float] = []
 var _peak: bool
 var _last_hp := 40000
 var _damage: Array[Array] = []
+var _lingering_rank: int
+var _retention_ends: int
+var _retention: Array[Array] = []
 
 
 func _ready() -> void:
@@ -38,6 +44,7 @@ func _ready() -> void:
 		return
 	_arm = args[0]
 	_peak = RANKS[_arm] == 5
+	_lingering_rank = RETENTION_RANK.get(_arm, 0)
 	if _arm.begins_with("lance-"):
 		_family = SpectralLance.FAMILY
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
@@ -63,15 +70,21 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	slots[0] = _family
 	slots[1] = BattleTempo.ID
+	if _lingering_rank > 0:
+		slots[2] = LINGERING
 	var build := StarterEncounter.Build.new()
 	var upgrades: Dictionary[StringName, int] = {}
 	if _arm.begins_with("prepared"):
 		upgrades[&"automatic_attack_frequency"] = 2500
 	var hero := SharedEssence.HERO if _arm.begins_with("essence") else &"H01"
-	build.preparation = RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, {hero: true}, upgrades)
+	var access: Dictionary[StringName, bool] = {hero: true}
+	if _lingering_rank > 0:
+		access[LINGERING] = true
+	build.preparation = RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, access, upgrades)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	for tick: int in range(40):
-		if build.powers.rank(_family) == 1 and build.powers.rank(BattleTempo.ID) == RANKS[_arm]:
+		if (build.powers.rank(_family) == 1 and build.powers.rank(BattleTempo.ID) == RANKS[_arm]
+				and build.powers.rank(LINGERING) == _lingering_rank):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
 		if offer == null:
@@ -81,9 +94,12 @@ func _assemble(floor: WorldExploration) -> bool:
 			pick = _family
 		elif build.powers.rank(BattleTempo.ID) < RANKS[_arm] and offer.options.has(BattleTempo.ID):
 			pick = BattleTempo.ID
+		elif build.powers.rank(LINGERING) < _lingering_rank and offer.options.has(LINGERING):
+			pick = LINGERING
 		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
 			return false
-	if build.powers.rank(_family) != 1 or build.powers.rank(BattleTempo.ID) != RANKS[_arm]:
+	if (build.powers.rank(_family) != 1 or build.powers.rank(BattleTempo.ID) != RANKS[_arm]
+			or build.powers.rank(LINGERING) != _lingering_rank):
 		return false
 	build.start = RealmSweep.Point.new(70, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -126,6 +142,12 @@ func _physics_process(_delta: float) -> void:
 				RealmSweep.Point.new(380 if tick == PEAK_LEAVE else 133, 128)):
 			_finish(false, "target pose")
 			return
+	if RETENTION_RANK.has(_arm) and tick == OPPONENT_LEAVES:
+		if (_contacts.size() != 2 or _swings.size() != 2 or not _floor.geometry().commit_circle_pose(
+				TARGET, 0, RealmSweep.Point.new(400, 128))):
+			_finish(false, "retention setup")
+			return
+		_retention_ends = maxi(_contacts[-1], _swings[-1]) + [90, 112, 135][_lingering_rank]
 	if not _authority.close_tick() or not _authority.fault().is_empty():
 		_finish(false, "tick")
 		return
@@ -167,6 +189,10 @@ func _physics_process(_delta: float) -> void:
 	_previous_dart = dart
 	_title.text = "Battle Tempo  /  Rank %d   Sword %d   %s %d" % [RANKS[_arm], _swings.size(),
 		"Lance" if _family == SpectralLance.FAMILY else "Dart", _contacts.size()]
+	if RETENTION_RANK.has(_arm):
+		if _retention_ends > 0:
+			_sample_retention(tick)
+		return
 	if (dart and _launches.size() == 2 and tick == _launches[1] + 1) or (_arm == "covered" and tick == 55):
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
@@ -174,6 +200,19 @@ func _physics_process(_delta: float) -> void:
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if (not _peak and tick == 180) or (_peak and tick == PEAK_RETURN + 9):
 		_finish(_matches() and (_capture.is_empty() or _saved), "complete")
+
+
+func _sample_retention(tick: int) -> void:
+	var rate: int = _authority._seats[SEAT].tempo_bonus
+	_title.text = "Lingering Essence %d  /  Tempo +%.1f%%" % [_lingering_rank, float(rate) / 100.0]
+	if tick in [_retention_ends, _retention_ends + 1, _retention_ends + 30, _retention_ends + 31]:
+		_retention.append([tick - _retention_ends, rate])
+	if tick == _retention_ends and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == _retention_ends + 32:
+		var expected := [[0, 3000], [1, 2250], [30, 2250], [31, 1500]]
+		var matched := _retention == expected and _swings == [1, 54] and _contacts.size() == 2 and _launches == [1, 54]
+		_finish(matched and (_capture.is_empty() or _saved), "complete")
 
 
 func _matches() -> bool:
@@ -258,5 +297,8 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["target_hp_centi"] = _essence_hp
 	if _peak:
 		receipt["damage"] = _damage
+	if RETENTION_RANK.has(_arm):
+		receipt["retention_ends"] = _retention_ends
+		receipt["rates"] = _retention
 	print("C08_TEMPO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

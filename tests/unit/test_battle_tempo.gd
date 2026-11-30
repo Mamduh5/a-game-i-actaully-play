@@ -60,6 +60,28 @@ func test_unbroken_rhythm_decays_at_exact_steps_and_a_hit_refreshes_only_remaini
 	assert_eq(pool.bonus(276, 1, 4), 0)
 
 
+func test_lingering_essence_only_extends_the_window_earned_by_the_qualifying_hit() -> void:
+	var hit := _weapon_contact()
+	for rank: int in [0, 1, 2]:
+		var pool := BattleTempo.new()
+		for tick: int in range(1, 5):
+			pool.observe(hit, &"hero", &"W01", 1, tick, 3, rank)
+		var deadline: int = 4 + [90, 112, 135][rank]
+		assert_eq(pool.bonus(deadline, 1, 3), 3000)
+		assert_eq(pool.bonus(deadline + 1, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 30, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 31, 1, 3), 1500)
+		assert_eq(pool.bonus(deadline, 2, 3), 0)
+		pool.observe(hit, &"hero", &"W01", 1, deadline + 31, 3, 2)
+		pool.observe(hit, &"hero", &"W01", 1, deadline + 31, 3, 0)
+		assert_eq(pool.bonus(deadline + 31 + 135, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 31 + 136, 1, 3), 1500)
+	var early := BattleTempo.new()
+	early.observe(hit, &"hero", &"W01", 1, 2, 1, 1)
+	assert_eq(early.bonus(114, 1, 1), 500)
+	assert_eq(early.bonus(115, 1, 1), 0)
+
+
 func test_learning_unbroken_rhythm_extends_a_live_pool_and_leaves_expired_beats_retired() -> void:
 	var live := BattleTempo.new()
 	var expired := BattleTempo.new()
@@ -92,6 +114,15 @@ func test_peak_damage_requires_four_beats_on_the_current_life_and_rank_five() ->
 	assert_null(BattleTempo.peak_damage(pool.bonus(95, 1, 5), 5))
 	pool.observe(hit, &"hero", &"W01", 1, 95, 5)
 	assert_eq(BattleTempo.peak_damage(pool.bonus(96, 1, 5), 5).native_at_scale(4), 2000)
+
+
+func test_peak_damage_can_be_committed_at_the_extended_retention_boundary() -> void:
+	var pool := BattleTempo.new()
+	var hit := _weapon_contact()
+	for tick: int in range(1, 5):
+		pool.observe(hit, &"hero", &"W01", 1, tick, 5, 2)
+	assert_eq(BattleTempo.peak_damage(pool.bonus(139, 1, 5), 5).native_at_scale(4), 2000)
+	assert_null(BattleTempo.peak_damage(pool.bonus(140, 1, 5), 5))
 
 
 func test_peak_damage_stays_with_a_paid_arrow_and_leaves_manual_and_next_aim_at_base() -> void:

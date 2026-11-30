@@ -15,6 +15,7 @@ var _life: int
 var _last_hit := -1
 var _stacks: int
 var _progressive_decay := false
+var _retention := DURATION
 
 
 ## Remainder from rounding the prepared period up to a whole step. Keep it
@@ -40,7 +41,8 @@ static func snapshot_peak_damage(component: CombatAction.Component, bonus: Quant
 	component.categories.append(category)
 
 
-func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life: int, tick: int, rank: int = 1) -> void:
+func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life: int, tick: int,
+		rank: int = 1, lingering_rank: int = 0) -> void:
 	if (rank < 1 or hit == null or hit.origin == null or hit.source != owner or hit.origin.owner != owner
 			or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.source_life != life
 			or hit.parent != 0 or not hit.dealt_hostile_damage()
@@ -54,6 +56,7 @@ func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life:
 	_last_hit = tick
 	_stacks = mini(available + 1, MAX_STACKS)
 	_progressive_decay = rank >= 3
+	_retention = StarterCombatRules.lingering_duration(DURATION, lingering_rank)
 
 
 ## A rank learned during the active window applies to its remaining beats.
@@ -61,13 +64,13 @@ func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life:
 func bonus(tick: int, life: int, rank: int) -> int:
 	if rank < 1 or life != _life or tick <= _last_hit:
 		return 0
-	if rank >= 3 and tick - _last_hit <= DURATION:
+	if rank >= 3 and tick - _last_hit <= _retention:
 		_progressive_decay = true
 	return _stacks_at(tick) * BEAT_BASIS_POINTS[mini(rank, BEAT_BASIS_POINTS.size()) - 1]
 
 
 func _stacks_at(tick: int) -> int:
-	var overdue := tick - _last_hit - DURATION
+	var overdue := tick - _last_hit - _retention
 	if overdue <= 0:
 		return _stacks
 	if not _progressive_decay:
