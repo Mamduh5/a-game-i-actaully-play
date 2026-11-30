@@ -1,5 +1,17 @@
 # WP25 Registered trials at final gateway transfer
 
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `4f40b2c6903f96609b8cee3a9038b5e691de08da`, tested head `c1885d15b1f90696a389bfb0b22090e9f24e3cef`.
+
+PR11 and [QA49](../QAS.md#qas-scenarios) require a closed transfer and retained declared activity outcomes. The exact archive passed 489/489 declared GUT cases, Windows Player audit and boot. Headless and rendered native gateway receipts matched. At tick 90,000 the registered active trial stayed in the old scope while the transfer waited, then reset once on commit. The authority component reopened the same outcome. The candidate's GUT tests also covered the old snapshot form and a refused SQLite write.
+
+**WP25-GT1 (High, trial ownership and gateway availability).** The trial registration verifies run and epoch. Two independent fixture parties sharing the restored run and epoch satisfied that check. The exact candidate accepted the other party's trial into its registry, then rejected a valid local final-gateway interaction because the trial belonged to a different party instance. With the same route and interaction and no mismatched registration, the gateway entered and advanced the epoch. The accepted mismatch left the existing authority at epoch 1 with result REFUSED. There is no public way to remove the accepted mismatched trial from that roster. Reject the mismatched owner before it enters the registry, or otherwise ensure that a stale registry reference cannot strand the legitimate transfer.
+
+See `wp25-trials/adversarial.log`, `trial_review.gd` and `wp25-trials/native-summary.json`. The registered trial checkpoint awaits correction and independent retest. WP25 remains in progress.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp25-registered-realm-trials-at-final-gateway)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the final-gateway treatment and retained outcome of registered PR11 realm trials on `work/wp25-gateway-trials`. Scope covers the existing RunAuthority and RunRealmTrial transition, gateway regression tests and the normal-gateway native witness. The separately queued two-peer Observatory candidate retains its exact source and review.
@@ -8,7 +20,7 @@ Both gateways use the same commit. Exercise an active resettable trial that stil
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `4f40b2c6903f96609b8cee3a9038b5e691de08da..c1885d15b1f90696a389bfb0b22090e9f24e3cef`. The original authority registers each authored trial by stable ID and closes its outcome only after the party transfer succeeds. Active resettable trials return to Dormant, active non-resettable trials keep their phase, and completed trials keep completion. Dormant trials emit no outcome. The authority records the resulting map in the gateway closure and its checkpoint.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `4f40b2c6903f96609b8cee3a9038b5e691de08da..c1885d15b1f90696a389bfb0b22090e9f24e3cef`. The original authority registers each authored trial by stable ID and closes its outcome only after the party transfer succeeds. Active resettable trials return to Dormant, active non-resettable trials keep their phase, and completed trials keep completion. Dormant trials emit no outcome. The authority records the resulting map in the gateway closure and its checkpoint.
 
 Pinned Godot 4.7 stable `5b4e0cb0f` passed cold import, **489/489 GUT**, the **281-file Windows Player** exclusion audit and isolated boot. The two gateway cases in `test_run_final_gateway.gd` exercised an occupied Garden trial, a refused SQLite write, repeated retry, and acceptance through the normal and Observatory conditions. A normal-gateway retry with a stale spatial draft confirmed the older 17 common currency but preserved the old trial. The next accepted transfer reset it once. The tests also retained completed and non-resettable phases, handled a dormant trial, rejected an outcome forged into a pre-gateway checkpoint and reopened an older authority image.
 

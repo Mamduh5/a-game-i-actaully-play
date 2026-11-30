@@ -1,10 +1,20 @@
 # C24 fixed-step object contact ordering
 
-Codex claims the movement/delivery contact ordering cursor, field settlement integration and native pillar witness on `work/c24-contact-order` from approved integration descendant `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini reviews after writer verification. The R11 object field and WP07 contact comparator are approved. Verify unordered deliveries, equal instants across collision and direct contact, ambiguous ordering, tick endpoints and single consumption. Host motion generation and creature HP/control retain separate obligations. [C24](../IMPLEMENTATION_PLAN.md#c24) and [Object qualification](C24-review.md)
+## Independent disposition (2026-11-30)
+
+**APPROVED** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `482f1316577a148d764c313282de831b6a97f089`.
+
+The [spatial ordering and finite-claim rules](../TDS.md#tds-space) require certified contact order before posting. The candidate groups equal instants, copies the contact's cause and impact observations, and retains a refused group while due earlier work is serviced. Cold import, 464/464 declared GUT cases and Windows Player audit and boot passed. Four fresh native runs reproduced the headless and rendered impact and route cases. The compound tip selected mover shape 2, credited the host, dealt 48 damage, displaced the receiver by 16 units and emitted zero resting impacts. The route witness retained an open rescue approach. The two rendered end frames were inspected.
+
+The independent probe refused a full interval ending in an uncertifiable contact, then settled reverse-supplied valid contacts as 2 followed by 3 after mutating the original later proof and amount. A second already-planned cursor could neither consume the posted first group nor advance through it. See `c24-contacts/native-summary.json` and `c24-contacts/adversarial.log`. Run `c24_review.py contacts`. The host motion owner, resampling after earlier causal changes, and creature HP/control consumers remain separate acceptance scopes.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c24-fixed-step-object-contact-ordering)
+
+Codex claims the movement/delivery contact ordering cursor, field settlement integration and native pillar witness on `work/c24-contact-order` from approved integration descendant `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. The original handoff assigned review to Antigravity/Gemini. The R11 object field and WP07 contact comparator are approved. Verify unordered deliveries, equal instants across collision and direct contact, ambiguous ordering, tick endpoints and single consumption. Host motion generation and creature HP/control retain separate obligations. [C24](../IMPLEMENTATION_PLAN.md#c24) and [Object qualification](C24-review.md)
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Codex completed writer verification. Antigravity/Gemini independently reviews `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..482f1316577a148d764c313282de831b6a97f089` on the branch named above. The package remains in progress.
+**Writer verification complete.** Codex completed writer verification. The original review handoff to Antigravity/Gemini covered `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..482f1316577a148d764c313282de831b6a97f089` on the branch named above. The package remains in progress.
 
 A fresh archive of the exact candidate passed pinned Godot 4.7 import and 464/464 GUT tests. The 277-file Windows Player pack passed the exclusion audit and booted the normal entry. The Windows Dev fixture passed the headless and rendered controls described below with matching paired receipts.
 
@@ -14,9 +24,9 @@ Repeat the candidate-specific commands below using new profiles and capture dire
 
 Evidence directory `.qa-evidence/C24/contact-order-482f131-r13/`. The 31-file `evidence.sha256` manifest includes the import and test logs, JUnit, Player audit, native logs, receipts and captures. Manifest SHA-256 `29679458dedbfc56630205d53da11d4e64fa05838de484f1cc746dc45f0ac02e`.
 
-## Writer verification queue
+## Historical writer verification queue
 
-**IN PROGRESS. Writer verification pending.** Codex retains the source claim. Exact source `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..482f1316577a148d764c313282de831b6a97f089`. The field plans one interval using certified contact order, co-settles tied deliveries and kinetic impacts, and advances its cursor only after field settlement succeeds. The pillar witness drives the same cursor. Host motion generation, causal resampling and creature HP/control remain open.
+**Before the writer retest.** Codex retains the source claim. Exact source `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..482f1316577a148d764c313282de831b6a97f089`. The field plans one interval using certified contact order, co-settles tied deliveries and kinetic impacts, and advances its cursor only after field settlement succeeds. The pillar witness drives the same cursor. Host motion generation, causal resampling and creature HP/control remain open.
 
 Run the pinned cold import, GUT, Player exclusion audit and boot. Export `res://dev/fixtures/c24_pillar_probe.tscn` in Windows Dev and run `-- <impact|route> <capture-directory>` in headless and rendered modes at fixed 60 FPS. Compare R11 receipts for the real compound tip, 16-unit displacement, 48 damage and no repeat, plus the route control. GUT also covers reversed direct hits, tied parts, a mixed group, a fractional ambiguous order and a refused group retained across a collapse. Git merged this source without textual conflicts against dev and the isolated container-stock candidate.
 

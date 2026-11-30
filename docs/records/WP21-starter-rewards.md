@@ -1,5 +1,19 @@
 # WP21 Native starter encounter rewards
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `fb8d4842c489066b2ca176ed0fdebd5221216b33`, tested head `37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6`.
+
+QA01–QA04 and [GDS progression](../GDS.md#gds-xp) require a closed earning occurrence and one frozen personal choice. The source awards the shared experience from the original enemy placement at the closed frontier, draws into each initialized seat's existing queue, and feeds that same queue to combat. The exact archive cold-imported, passed 490/490 declared GUT cases and passed Windows Player exclusions and boot.
+
+Seven fresh solo shell runs included headless, fixed-rate rendering and an additional real-time render at a 60 FPS cap. The initial unseeded offer froze at tick 1. Normal viewport input moved with the panel open, dismissed and reopened the same offer and selected at the next tick. The native evidence includes a delivered Sketch Familiar and Spectral Lance from actual offers. All seven cold processes read six common currency and a clear activity marker. The original WP23 solo control still entered a second run and reopened correctly. The rendered reward panel showed the frozen choices over the running encounter.
+
+The independent compensation request while a legal option remained resolved to `STALE_OPTION`. Both frozen offers survived, no shard was granted, and a subsequent legitimate selection spent only offer two. See `wp21-rewards/native-summary.json`, `wp21-rewards/real-time-rendered/receipt.json` and `wp21-rewards/adversarial.log`. Run `progression_review.py starter` followed by the real-time reward arm in `progression_followup_review.py`.
+
+The scope is XP earning, freeze and the solo choice adapter. Several starter-catalog powers still await their delivery checkpoints. Full eligible power delivery, cooperative selection, recovery of a running offer queue and ordinary career balance remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-native-starter-rewards)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the solo starter XP source, its use of the approved WP19 personal reward queue and the native reward panel on `work/wp21-starter-rewards`. Scope covers `StarterEncounter`, the solo composition, the existing progression/offer interfaces and focused tests and native evidence.
@@ -8,7 +22,7 @@ Exercise an ordinary starter defeat awarding shared run XP and one frozen person
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `fb8d4842c489066b2ca176ed0fdebd5221216b33..37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6`. Defeats of authored XP placements are adjudicated at the closed encounter tick. A party-attributed defeat advances the shared XP curve once for that placement and freezes a personal offer in every initialized seat's queue. The solo UI stages one selection for the next tick using the same queue that feeds combat. It allows dismissal, selection of another pending offer and movement outside the panel. The local encounter's clear state keeps outstanding choices accessible.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `fb8d4842c489066b2ca176ed0fdebd5221216b33..37a92a6ee6acf07cdc6c0911254eb48b3d2e4bc6`. Defeats of authored XP placements are adjudicated at the closed encounter tick. A party-attributed defeat advances the shared XP curve once for that placement and freezes a personal offer in every initialized seat's queue. The solo UI stages one selection for the next tick using the same queue that feeds combat. It allows dismissal, selection of another pending offer and movement outside the panel. The local encounter's clear state keeps outstanding choices accessible.
 
 Pinned Godot 4.7 stable `5b4e0cb0f` passed cold import, **490/490 GUT** and the **281-file Windows Player** exclusion audit and isolated boot. The Git inventory and JUnit names agreed for all 52 test scripts and 490 cases. The expanded starter regressions covered a faction-only defeat, a repeat defeat of the same resurrected placement, a remote seat that shared XP without a local currency payment, an out-of-order selection and an XP boundary held by an earlier ordinary write. Challenge a later selection while an earlier offer is pending, invalid cards and clicks on the reward panel.
 

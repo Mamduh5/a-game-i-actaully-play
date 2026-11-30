@@ -1,5 +1,17 @@
 # WP18 Host rescue of a native guest
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `3ccfa3c72e7775e657605de8ccf07e4ed69764bd`, tested head `7f31436866f8ee31a599314d68ce6fc5a56cdf2d`.
+
+The candidate adds a Dev-only fixture that uses the existing admission, movement, authority, view and rescue owners. Its exact archive passed cold import, 489/489 declared GUT cases, Windows Player exclusions and boot. Two native processes repeated the reversed role and the ordinary control, both headless and rendered. The pairs matched byte-for-byte at `6d2e650be0309bf662daf8bf05cd3ff1bf52cd923036f11f4ae83143bdb5b951` and `6f154f0e80ffa1c4677efe904acabcebbdaee4ac009ba92ca4b71081dbe74da8`, respectively. The rendered guest captures show the guest body before rescue and revival at the same pose.
+
+The authority confirmed guest movement acknowledgement 1 before the guardian's lethal hit at tick 70. The guest decoded the living host's party state while the host's actor was hidden in the other realm. The host entered at tick 371, failed the 69-unit click, then approached to 20 units and began at 422. Both roles reported revival at 541, six HP and the original body pose. Copied-log negative controls rejected a lost range refusal, a visible remote actor and a channel shortened by one step. The common driver treats both directions as a generic rescue. It accepted a copied receipt with the target label changed in both logs. The reviewer independently required both exact role labels and guest acknowledgement on the new native receipts. Preserve that check when integrating the role-reversed fixture. Run `native_review.py rescuer` and `rescue_review.py rescuer` for a fresh reproduction.
+
+WP18 remains in progress. Neither rescue checkpoint establishes authored-world or dense host qualification, additional rescuers, or event advancement.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-host-rescue-of-a-native-guest)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the reversed-role Silent Garden Dev witness and its exact-archive evidence on `work/wp18-host-rescue`. The approved guest-rescues-host fixture supplies the realm, guardian, session and view interfaces. The interrupted-rescue and return-trace candidates keep their independent assignments. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [Survival](../GDS.md#gds-survival) · [QA43](../QAS.md#qas-scenarios)
@@ -8,7 +20,7 @@ Use a native guest's admitted movement to reach the guardian, leave the host out
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `3ccfa3c72e7775e657605de8ccf07e4ed69764bd..7f31436866f8ee31a599314d68ce6fc5a56cdf2d`. The original guardian kills the guest at tick 70 after the first authenticated movement is acknowledged. The guest sees its downed body and the host's living party status across the split. The host's actor becomes visible when the host actually enters at tick 371, after the guest becomes ready at 370. The host's first click is refused at a 69-unit gap. A real move leaves a 20-unit gap, and a new interaction starts the channel at 422. Both peers see revival at tick 541 at (197, 384) with six HP. The authority confirms life two and the original body pose.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `3ccfa3c72e7775e657605de8ccf07e4ed69764bd..7f31436866f8ee31a599314d68ce6fc5a56cdf2d`. The original guardian kills the guest at tick 70 after the first authenticated movement is acknowledged. The guest sees its downed body and the host's living party status across the split. The host's actor becomes visible when the host actually enters at tick 371, after the guest becomes ready at 370. The host's first click is refused at a 69-unit gap. A real move leaves a 20-unit gap, and a new interaction starts the channel at 422. Both peers see revival at tick 541 at (197, 384) with six HP. The authority confirms life two and the original body pose.
 
 The exact archive passed pinned Godot 4.7 stable `5b4e0cb0f` cold import, **489/489 GUT** and the **281-file Windows Player** exclusion audit and isolated boot. Both rescue roles passed headless and rendered across four native runs. Each role's two receipts matched byte for byte. The 960×540 guest captures show the distant host on entry and the same body restored beside the host. Host teardown used the established WP06 drain disposition.
 

@@ -1,10 +1,22 @@
 # WP23 guest socket lifecycle
 
-**REVIEW REQUIRED.** Codex wrote the guest socket checkpoint on `work/wp23-guest-socket` from approved R12. WP23 remains in progress. [Native transport](../TDS.md#tds-security) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `548eed76468c0b351ed44010b739be275589533c`.
+
+The TDS requires timeout fencing for native admission. The candidate passed all 489 declared GUT cases, pinned import, Windows Player exclusions and normal entry boot. Fresh separate Windows Dev processes reproduced each of the manual, scheduled, raw, earned-automatic and earned-manual exchange arms with role reversal. Native award application, replay suppression and orderly departure passed those witnesses.
+
+**WP23-GS1 (High, admission deadline).** `NativeSessionGuest.pump()` checks the deadline before polling the link. Its frame handling can then accept READY after the deadline and leaves the guest admitted. The included test checks a deadline already elapsed on entry. The review injected a local event source into the exact adapter, set a 60 ms deadline and returned a normal READY event from polling after 120 ms. The batch reported `admitted=true`, `ready=true`, and left the link open. Immediate READY passed, a deadline already elapsed before the pump failed closed, and the wrong-generation control failed closed. This was a defensive timing check on a local test double. The native runs used normal protocol messages on loopback.
+
+Keep deadline fencing active until READY is accepted. Add a regression for a poll that spans the deadline and repeat the native controls. See `wp23-guest/adversarial.log` and `guest_review.gd`. Reclaim storage, cooperative assembly, WP24 recovery and cross-host verification remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp23-pinned-guest-socket-lifecycle)
+
+**Writer verification complete.** Codex wrote the guest socket checkpoint on `work/wp23-guest-socket` from approved R12. WP23 remains in progress. [Native transport](../TDS.md#tds-security) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..548eed76468c0b351ed44010b739be275589533c`. NativeSessionGuest owns one private pinned DTLS connection and delegates admission to NativeGuestAdmission. The application can read the proposed reclaim credential and decide when to acknowledge. Check that an expired proposal cannot be acknowledged, game traffic requires READY, and deadline, loss and protocol failure fence the connection. Invalidating a connection must clear frames returned earlier by the same pump. Voluntary departure sends authenticated LEAVE and waits for host disconnect.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..548eed76468c0b351ed44010b739be275589533c`. NativeSessionGuest owns one private pinned DTLS connection and delegates admission to NativeGuestAdmission. The application can read the proposed reclaim credential and decide when to acknowledge. Check that an expired proposal cannot be acknowledged, game traffic requires READY, and deadline, loss and protocol failure fence the connection. Invalidating a connection must clear frames returned earlier by the same pump. Voluntary departure sends authenticated LEAVE and waits for host disconnect.
 
 Cold import with Godot 4.7. The full GUT suite passed **489/489 tests and 21,337 assertions**. The 283-file Windows Player pack passed its exclusion audit and booted. Unit cases include an unopened guest, loss following a valid frame in the same batch and a late READY at the deadline.
 

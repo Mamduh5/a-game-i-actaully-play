@@ -1,10 +1,18 @@
 # C10 Lingering Essence on hero abilities
 
-**REVIEW REQUIRED.** Codex completed writer qualification for P16 ranks one and two on H04 Time Fracture and H07 Crimson Empowerment. C10 remains in progress. [P16](../GDS.md#catalog-p16) and [C10](../IMPLEMENTATION_PLAN.md#c10).
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `5cc5e2e821948832fe2cefcb86928eae71357a7f`.
+
+Exact cold import, 487/487 declared GUT cases and Windows Player exclusions and boot passed. All twelve headless/rendered pairs matched for the three ranks and both arrival times on Time Fracture and Crimson Empowerment. The late rank-two Staff sigil landed at 129 with the same 24 damage as the unextended 141-tick control. The late rank-two Empowerment strike dealt 27 instead of 22 with 75 owner HP and the original cooldown. The inspected late field capture showed the active field and pending sigil. An independent duration check verified floor rounding for a seven-tick lifetime and saturation near the supported maximum. See `combat-manual/native-summary.json` and `combat-manual/adversarial.log`. Run `combat_review.py manual`. Preserve the duration snapshot and ordinary cooldown while composing deployments. Separate seats, ordinary acquisition and later P16 ranks remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c10-lingering-essence-on-hero-abilities)
+
+**Writer verification complete.** Codex completed writer qualification for P16 ranks one and two on H04 Time Fracture and H07 Crimson Empowerment. C10 remains in progress. [P16](../GDS.md#catalog-p16) and [C10](../IMPLEMENTATION_PLAN.md#c10).
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..5cc5e2e821948832fe2cefcb86928eae71357a7f` on `work/c10-lingering-manual`. Challenge a P16 upgrade between H07 commitment and settlement, a lethal payment, a cast while the cooldown is active and a delayed sigil placed after the base field expires. The duration uses the rank at activation. The following eligible cast uses the new rank. Check HP paid, empowerment potency, compression rate, and each ordinary cooldown. For the existing H04 and H07 authority tests, use the original GDS rules together with the candidate's P16 provisional rule.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..5cc5e2e821948832fe2cefcb86928eae71357a7f` on `work/c10-lingering-manual`. Challenge a P16 upgrade between H07 commitment and settlement, a lethal payment, a cast while the cooldown is active and a delayed sigil placed after the base field expires. The duration uses the rank at activation. The following eligible cast uses the new rank. Check HP paid, empowerment potency, compression rate, and each ordinary cooldown. For the existing H04 and H07 authority tests, use the original GDS rules together with the candidate's P16 provisional rule.
 
 Godot 4.7 cold archive import and **487/487 GUT with 21,933 assertions** passed. An upgrade immediately after commitment preserved the first 90- or 180-tick duration. Recasting at the ordinary 240- or 360-tick deadline obtained the full rank-two duration. Two successful Crimson payments left 75 and then 50 HP from 100. Windows Player passed its 281-file exclusion audit and booted the normal application.
 

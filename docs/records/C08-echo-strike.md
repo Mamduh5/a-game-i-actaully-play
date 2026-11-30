@@ -1,10 +1,22 @@
 # C08 Echo Strike on Sword attacks
 
-**REVIEW REQUIRED.** Codex implemented P10 Sword delivery through rank five on `work/c08-echo-strike`. C08 remains in progress. [Echo Strike](../GDS.md#catalog-p10) and [C08](../IMPLEMENTATION_PLAN.md#c08).
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `feeaf5af9906757ba9820d8a868c8722a8162443`.
+
+The [GDS committed-effect rule](../GDS.md#gds-combat) keeps a scheduled Echo Strike eligible after death under its committed rules. The provisional [Sword copy](../GDS.md#catalog-p10) repeats the release payment and discards a replaced life. The exact archive passed 489/489 declared GUT cases and Windows Player audit and boot. Seven headless/rendered native pairs matched for ordinary and paired Sword, unlearned and late-wall controls, fixed and adaptive aim, and Time Fracture compression.
+
+**C08-ES1 (High, committed attack lost on death).** The reviewer used the exact Sword path, selected rank-one Echo and supplied no release resource cost. A successful attack at tick 1 queued a copy for tick 25. In the living control the target went from 80 to 70 HP. With only a lethal hit to the owner at tick 2 added, the owner remained at zero HP in the original life, and the same reachable target stayed at 80 HP. `StarterCombat._advance_sword_echoes()` discards the scheduled copy when `actor.is_alive()` is false, before any release checks. Preserve same-life committed eligibility and its release-payment contract. Recheck dead-owner delivery, an explicit payment refusal, and replacement-life retirement independently. Keep the original-weapon occurrence checks when composing with Tempo or discovery.
+
+See `combat-echo/independent-gut.log` and the reviewer-owned `echo_review_probe.gd`. Run `combat_review.py echo` for a cold rerun. C08 remains in progress.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c08-echo-strike-sword-delivery)
+
+**Writer verification complete.** Codex implemented P10 Sword delivery through rank five on `work/c08-echo-strike`. C08 remains in progress. [Echo Strike](../GDS.md#catalog-p10) and [C08](../IMPLEMENTATION_PLAN.md#c08).
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..feeaf5af9906757ba9820d8a868c8722a8162443`. Inspect the candidate GDS entry for OWNER-T04 values. A paid Sword sweep earns one copy from a settled hostile HP or barrier debit. The copy retains the Sword family, captured pre-mitigation damage inputs, owner and source life. It has its own occurrence, activation payment and recipient cue. Challenge a compound target, four distinct bodies, an object-only hit, exhausted resources and a life change. Check that both sweeps use current geometry and only the original can prime another copy. During later composition, distinguish the W01 source family from an original main-weapon occurrence for Shared Essence, Battle Tempo and discovery triggers.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..feeaf5af9906757ba9820d8a868c8722a8162443`. Inspect the candidate GDS entry for OWNER-T04 values. A paid Sword sweep earns one copy from a settled hostile HP or barrier debit. The copy retains the Sword family, captured pre-mitigation damage inputs, owner and source life. It has its own occurrence, activation payment and recipient cue. Challenge a compound target, four distinct bodies, an object-only hit, exhausted resources and a life change. Check that both sweeps use current geometry and only the original can prime another copy. During later composition, distinguish the W01 source family from an original main-weapon occurrence for Shared Essence, Battle Tempo and discovery triggers.
 
 Cold-import an archive of the exact candidate using Godot 4.7. Full GUT **489/489 with 21,693 assertions**. Two qualifying parent contacts produced one paid copy affecting both bodies. A changed caller cost map preserved the captured price. One through four distinct creatures with a compound first body yielded 12, 13, 14 and 14 copy damage at rank three. With insufficient resources the copy produced zero damage and consumed zero additional resources. The normal 283-file Windows Player exclusion audit and boot passed.
 

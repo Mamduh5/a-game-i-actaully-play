@@ -1,10 +1,23 @@
 # WP18 native return trace verification
 
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `ef04b1eadcbc0851b8e69476d29ceb1ed864b92c`, tested head `84f681aec6e799b72971245a5de5543f4e5a32f2`.
+
+WP18's acceptance and [QAS offscreen evidence](../QAS.md#qas-offscreen) require authoritative health and state at return. The fixture independently requires the re-entered guest to be living. The changed checker is shared by the live native driver and offline replay. All five candidate unit cases and 16 archived two-peer runs replayed successfully (four realms in headless and rendered modes, from both the original writer and R9 independent evidence sets). Independent copied-trace controls rejected a missing resident, a wrong entry position and a digest mismatch.
+
+- **WP18-TR1 (High, evidence integrity).** The exact verifier returned exit 0 and `passed: true` after the authoritative guest row's HP was changed from `"20"` to `"0"` while preserving its arrival pose and updating the report's digest to the modified bytes. The verifier compares resident health but only the guest's realm and position. This contradicts the fixture's successful living return. Require the recorded guest state to corroborate the living return and add a rehashed-state negative control.
+- **WP18-TR2 (Medium, rendered evidence).** A zero-byte `guest-scope/overworld-return.png` also returned exit 0 in rendered replay. Require a valid, decodable capture and exercise the corrupt-capture control. Visual inspection remains a separate evidence requirement.
+
+Run the reviewer-owned `python -B .qa-evidence/temporary-codex-review-2026-11-30/wp18_return_review.py` in a fresh evidence directory. The review retained source file hashes for each original replay and never altered those inputs. See the reviewer evidence manifest below. This finding holds `84f681a` as a verifier checkpoint. The original R9 native dispositions stand. NF-04 and the WP18 package gate remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-return-trace-verifier)
+
 Codex claims the walk-return verdict in `tools/qualification/verify_wp25_native_passage.py`, its offline regression controls and this record on `dev` from `3d6209812d93fb350cc789c14afba0b9e9925470`. The four R9-approved two-process walk-return cases at `dfd3697` supply saved evidence. Challenge agreement between both peer reports and the authoritative trace, a changed route or clock, a copied actor HP claim and a missing resident. This is a verification-only change. NF-04 and the WP18 package gate remain open.
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Codex releases the verifier to Antigravity/Gemini. Review `ef04b1eadcbc0851b8e69476d29ceb1ed864b92c..84f681aec6e799b72971245a5de5543f4e5a32f2`. The normal two-peer walk-return command and its offline replay share the same check. Compare the two roles with the hashed host return record, the seed-2507 route centers and acknowledgments, tick sequence, actual resident and later spawn in the returned world, guest arrival position, host realm and spawn schedule.
+**Writer verification complete.** Codex originally released the verifier to Antigravity/Gemini. Review `ef04b1eadcbc0851b8e69476d29ceb1ed864b92c..84f681aec6e799b72971245a5de5543f4e5a32f2`. The normal two-peer walk-return command and its offline replay share the same check. Compare the two roles with the hashed host return record, the seed-2507 route centers and acknowledgments, tick sequence, actual resident and later spawn in the returned world, guest arrival position, host realm and spawn schedule.
 
 The old verdict accepted two reports with all three waypoints zeroed, two empty HP reports, a repeated movement tick and an out-of-order acknowledgment. All four now fail against the same original Garden trace. The unmodified control passes both versions. The five Python regression tests also cover coherently edited and rehashed state, malformed bytes, absent evidence and the rendered capture requirement.
 
@@ -14,4 +27,4 @@ Run `python -B -m unittest discover -s tools/qualification -p test_wp18_return_t
 
 Evidence under `.qa-evidence/WP18/return-trace-84f681a/` includes `unit.log`, eight replay outputs, the input hashes in `replays.json` and the old/new comparisons in `negative.json`. The 11-file `evidence.sha256` digest is `00fdf8c67eb3ed4beaa75d335cc9e8c3f20cd1a3f75063681e55385cd4740b7b`.
 
-The revised checker also passed the eight previously captured R9 independent native pairs under `.qa-evidence/r9-review/wp18-realms/` and `wp18-beyond/`. The offline replay list `.qa-evidence/WP18/return-trace-84f681a/r9-replay/checks.json` has SHA-256 `0e8f6d7ea1af4cbed7390a7a738d65d75fd2dfbedd5f5970a27414670c75e336`. Independent review of the changed checker remains pending.
+The revised checker also passed the eight previously captured R9 independent native pairs under `.qa-evidence/r9-review/wp18-realms/` and `wp18-beyond/`. The offline replay list `.qa-evidence/WP18/return-trace-84f681a/r9-replay/checks.json` has SHA-256 `0e8f6d7ea1af4cbed7390a7a738d65d75fd2dfbedd5f5970a27414670c75e336`. WP18-TR1 and WP18-TR2 require correction and independent retest of the changed checker. [Disposition](#independent-disposition-2026-11-30)

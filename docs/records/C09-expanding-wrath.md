@@ -1,12 +1,20 @@
 # C09 Expanding Wrath
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `02b548e070c4418b10ea0b439f4814cf672e9a9e`.
+
+Exact cold import, 487/487 declared GUT cases and Windows Player audit and boot passed. Five native pairs verified the cooldown hit, actual extended reach, rank-four and resting controls. Only ticks 19 and 79 released pulses, and the outer creature was reached only at the 64-unit radius at 79. The rendered frame showed the outer target on the expanded ring. The independent fractional test held the accumulated reach just before the inactivity boundary, decayed one stack at the exact boundary and retained the 72-unit cap. See `combat-wrath/native-summary.json` and `combat-wrath/adversarial.log`. Run `combat_review.py wrath`. Composition with the other C09 changes and ordinary acquisition and peer proof remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c09-expanding-wrath)
+
 Codex owns P12 rank-five hit stock, decay, pulse geometry and its focused witnesses on isolated `work/c09-expanding-wrath` from `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The approved R12 rank-four checkpoint supplies Proportional Wrath. [P12](../GDS.md#catalog-p12) · [C09](../IMPLEMENTATION_PLAN.md#c09)
 
 Exercise a real pulse beyond the original radius, retained hit stock during cooldown, maximum reach, inactivity, revival and a fourth-rank control. Compare serialized recipient cue reach with actual hit receipts. The delegated values await owner playtesting. Evolutions, native peer qualification and sustained ordinary acquisition remain open.
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..02b548e070c4418b10ea0b439f4814cf672e9a9e`. C09 remains in progress. Challenge a qualifying hit during cooldown, non-damaging contact, decay across a fractional boundary, cap saturation, and stock across a downed player's revival. The provisional rate, cap and inactivity interval await owner playtesting.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..02b548e070c4418b10ea0b439f4814cf672e9a9e`. C09 remains in progress. Challenge a qualifying hit during cooldown, non-damaging contact, decay across a fractional boundary, cap saturation, and stock across a downed player's revival. The provisional rate, cap and inactivity interval await owner playtesting.
 
 The fresh candidate archive passed pinned Godot 4.7 import, **487/487 GUT tests with 21,342 assertions**, a 281-file Windows Player exclusion audit and isolated boot. The focused test reached 72 units, continued at the cap, decayed to 64 and then 48 after longer gaps, and restarted at 48 after revival.
 

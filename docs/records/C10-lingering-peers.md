@@ -1,5 +1,13 @@
 # C10 Lingering Essence Burn and Chill across native seats
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `c6f0830cc4c91f823aebb0c6c5b4f1e195177c1c`, tested head `395698631dbbe24ad2441e4598e3c324fb02b150`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. All twelve fresh authenticated runs paired exactly across render modes. One owned Sword hit at tick 1 preceded the retreat. The guest-caster path acknowledged the retreat. Ranks zero, one and two kept Chill through ticks 121, 151 and 181, respectively. Burn kept its first three pulses at 61, 121 and 181. Rank two received the last legal pulse at 241 and left the target at 149 HP versus 157 HP in the lower-rank controls. The inspected frames show the rank contrast at tick 161 and the rank-two Burn cue at 241. Copied-log checks rejected a missing final sample and incorrect caster. See `peer-lingering/native-summary.json` and `peer-lingering/matrix/`. Run `peers_review.py lingering`. Native Bleed, the remaining duration scopes and ordinary career acquisition remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c10-lingering-essence-burn-and-chill-across-native-seats)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the P16 rank-zero through rank-two native peer witness on `work/c10-lingering-peers`. The Dev fixture and driver use the approved weapon-status and WP32 interfaces. The manual, deployment and Fracture candidates keep their exact review assignments. [C10](../IMPLEMENTATION_PLAN.md#c10) · [Approved P16 weapon-status checkpoint](C10.md#independent-r12-lingering-essence-review-446e74f)
@@ -8,7 +16,7 @@ Exercise one real Sword hit using Flame and Frost and a retreat from either auth
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `c6f0830cc4c91f823aebb0c6c5b4f1e195177c1c..395698631dbbe24ad2441e4598e3c324fb02b150`. Each controlled caster uses the ordinary offer queue to reach the requested rank. The host closes one attributed Sword hit at tick 1 and the caster starts a retreat at tick 2. In the guest role, the guest issues the retreat and receives the authoritative acknowledgement.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `c6f0830cc4c91f823aebb0c6c5b4f1e195177c1c..395698631dbbe24ad2441e4598e3c324fb02b150`. Each controlled caster uses the ordinary offer queue to reach the requested rank. The host closes one attributed Sword hit at tick 1 and the caster starts a retreat at tick 2. In the guest role, the guest issues the retreat and receives the authoritative acknowledgement.
 
 The exact archive passed pinned Godot 4.7 stable `5b4e0cb0f` cold import, **489/489 GUT** and the **281-file Windows Player** exclusion audit and isolated boot. All **12 native peer runs** passed and the six headless/rendered receipt pairs matched byte for byte. Chill held through ticks 121, 151 and 181 for ranks zero, one and two. Each rank kept the Burn pulses at 61, 121 and 181. Rank two added the scheduled pulse at 241, leaving 149 HP against the 157 HP controls. Both modes matched the approved solo timelines.
 

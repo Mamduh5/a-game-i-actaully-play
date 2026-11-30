@@ -1,5 +1,19 @@
 # WP18 Dense full-step timing and combat scheduling
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `f441a783d56587246533a4fb37af4659a6c36866`, tested head `fa1513c4512e0723b065f7aea996c70c4839492c`.
+
+The [numeric posting rules](../TDS.md#tds-quantities) require exact branch outcomes at the thresholds. The specialized mitigation ratio cancels only when the recorded operands make that exact. Exact zero-error whole pools compare their whole debit directly. The reviewer checked 196 formula vectors and 81 threshold vectors against a Python rational oracle on both Git trees. Cases straddled the int64 limit, used widened coefficients and 100-digit quantities, tested quarter-unit adjustments on either side of equality, and checked that exact debits preserve an existing signed error and its earlier snapshot. Both trees matched all expectations.
+
+The exact head had 491/491 declared GUT passes, clean Windows Player exclusions and boot. The WP04 amount, ledger, workload and mixed-layer validators passed, including 2,223 headless and 360 rendered mixed-layer histories. The exported WP09 driver produced the same 99 postings at budgets 180, 1 and 11, with the established trace `e7817cb5bc1fbac22d27b8ca9f4b0ef7131e39ef795cc7d123c5d756bb003924`.
+
+Four native base/head pairs and four interleaved same-binary pairs on this host preserved the 54-body, 120-tick trace `c862244bf06de589712aa71df3a93c89a85e0b933206c853c13cb7668cb23cce`. Median run p95 went from 22.643 ms to 17.578 ms. Median paired gain was 5.493 ms and the median absolute same-binary p95 difference was 0.479 ms. All candidate run p95s exceeded 16.667 ms. The largest candidate step was 23.432 ms. Headless, rendered full-view and switched-view traces matched, with both 960 × 540 rendered captures inspected. See `wp18-posting/oracle-summary.json` and `wp18-posting/dense-summary.json`. Run `numeric_review.py` for a fresh paired run.
+
+Approval covers the arithmetic and measured controlled workload on this exact source. Recheck the relevant numeric and timing cases on the resulting integration. NF-04 full-load native qualification and event advancement retain their existing gates.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-exact-integral-damage-posting)
+
 ## Dense phase capture
 
 Codex profiled exact `dev` `248cdc62c0ceec1bfae014e33215672208d6b6b8` in an uncontested Godot window. Two Windows Dev builds used pinned 4.7 stable `5b4e0cb0f`, isolated profiles, MCP off, seed 18061, 54 bodies in three active realms and 120 full steps. The first used the exact source. The disposable instrumented build measured stages inside each step and added the same fixture's three-pane rendering for the rendered arm. The host was an i5-12400F with an RTX 3060 and Windows build 26200. All 23 runs, including three warmups, reproduced the approved `trace.json` SHA-256 `c862244bf06de589712aa71df3a93c89a85e0b933206c853c13cb7668cb23cce`.
@@ -28,7 +42,7 @@ From the exact archive apply `instrument_world.py` and then `instrument_combat.p
 
 ## Exact damage posting experiment
 
-**REVIEW REQUIRED.** Codex releases `work/wp18-exact-posting` `f441a783d56587246533a4fb37af4659a6c36866..fa1513c4512e0723b065f7aea996c70c4839492c` to Antigravity/Gemini. The guarded damage formula cancels the mitigation constant for native whole damage with neutral defense, reduction, penetration and vulnerability. A zero-error native whole pool can compare its exact debit directly, including lethal equality. An exact represented change reuses the immutable compact error state when the existing scalar guards prove a zero discrepancy. The fractional and widened paths retain their existing computations. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP04 adoption](WP04.md#numeric-adoption-disposition-budget-and-risks)
+**Writer verification complete.** Codex releases `work/wp18-exact-posting` `f441a783d56587246533a4fb37af4659a6c36866..fa1513c4512e0723b065f7aea996c70c4839492c` to Antigravity/Gemini. The guarded damage formula cancels the mitigation constant for native whole damage with neutral defense, reduction, penetration and vulnerability. A zero-error native whole pool can compare its exact debit directly, including lethal equality. An exact represented change reuses the immutable compact error state when the existing scalar guards prove a zero discrepancy. The fractional and widened paths retain their existing computations. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP04 adoption](WP04.md#numeric-adoption-disposition-budget-and-risks)
 
 - Cold import on Godot 4.7 stable `5b4e0cb0f` passed **491/491 GUT** with exact discovery across 52 test scripts. The 281-file Windows Player exclusion audit and isolated boot passed. Focused cases cover a neutral formula with maximum native operands, fractional vulnerability, immunity, survival and lethal equality, corrected overkill and retained fractional error.
 - The approved numeric drivers matched **101 amount pairs**, **432 ledger vectors**, **100,000 compact postings**, **100,035 mixed-layer postings headless** and **16,200 mixed-layer postings rendered**. The WP09 exported combat fixture kept all 99 postings and the approved causal trace at wave budgets 180, 1 and 11. The WP18 standard headless, full-view and switched-view arms retained the approved trace, and all 34 dense measurements including two warmups matched `c862244b…`.

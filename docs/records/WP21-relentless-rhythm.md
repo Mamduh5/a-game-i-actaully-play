@@ -1,10 +1,20 @@
 # WP21 Relentless Rhythm eligibility
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97`.
+
+The [W06 rule](../GDS.md#catalog-w06) requires four distinct personal automatic activations that commit and deal actual hostile damage in the provisional inclusive 90-tick window. The exact archive passed 463/463 declared GUT cases and Windows Player exclusions and boot. All three native pairs matched. Sword plus Familiar qualified on four distinct commitments, while Sword alone and the blocked control earned no fact. The paired rendering showed the Sword sector and independent dart. The adversarial engine probe counted several damage pulses of one committed Tether only once, accepted the fourth activation at exactly +90 ticks, and refused it one eighth of a tick later. See `wp21-rhythm/native-summary.json` and `wp21-rhythm/adversarial.log`. Run `discovery_review.py rhythm`.
+
+At composition, preserve original weapon-slot identity when Echo Strike shares W01. The scoped personal discovery does not settle a signed award or purchase.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-relentless-rhythm)
+
 Codex owns the W06 personal discovery predicate, closed encounter consumption and native witnesses on `work/wp21-relentless-rhythm` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini independently reviews the exact candidate. WP19, WP20, WP32 and the baseline weapon/Familiar deliveries are approved. GDS W06 delegates the hit count and window. Use a starter loadout, successful personal activations, the exact inclusive deadline and a second source life. Observe the closed eligibility fact. Durable award, purchase and ownership are separate steps. WP21 stays in progress.
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Codex completed writer verification. Antigravity/Gemini independently reviews `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97` on the branch named above. The package remains in progress.
+**Writer verification complete.** Codex completed writer verification. The original review handoff to Antigravity/Gemini covered `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97` on the branch named above. The package remains in progress.
 
 A fresh archive of the exact candidate passed pinned Godot 4.7 import and 463/463 GUT tests. The 279-file Windows Player pack passed the exclusion audit and booted the normal entry. The Windows Dev fixture passed the headless and rendered controls described below with matching paired receipts.
 
@@ -14,9 +24,9 @@ Repeat the candidate-specific commands below using new profiles and capture dire
 
 Evidence directory `.qa-evidence/WP21/rhythm-cffbfa0-r13/`. The 36-file `evidence.sha256` manifest includes the import and test logs, JUnit, Player audit, native logs, receipts and captures. Manifest SHA-256 `35dfa9cbe65d99f6ebeea4d8f6b979b5ab1670fe91bb1e7679db01cb59f8012a`.
 
-## Writer verification queue
+## Historical writer verification queue
 
-**IN PROGRESS. Writer verification pending.** Codex retains the W06 source and witness claim on `work/wp21-relentless-rhythm`. The exact range is `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97`. The source stays isolated from the WP21 Piercing Mastery and recipe reader candidates. Antigravity/Gemini takes the W06 review after writer verification.
+**Before the writer retest.** Codex retains the W06 source and witness claim on `work/wp21-relentless-rhythm`. The exact range is `1d7476fddd4d6352c07f0766d80f39e6584b8b8b..cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97`. The source stays isolated from the WP21 Piercing Mastery and recipe reader candidates. Antigravity/Gemini takes the W06 review after writer verification.
 
 The encounter observes accepted, direct personal hits on encounter enemies after the party closes the tick. Four distinct automatic commitments must land within an inclusive 90-tick span. Either hostile HP removal or barrier absorption qualifies. The fact includes the owner, source life and four contributing attacks. The W06 GDS entry on the branch records this delegated threshold. This scope produces eligibility. Durable award, purchase and cold profile preparation remain open.
 

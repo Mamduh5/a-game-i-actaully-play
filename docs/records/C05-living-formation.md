@@ -1,10 +1,20 @@
 # C05 Architect Living Formation
 
-**REVIEW REQUIRED.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) and [C05](../IMPLEMENTATION_PLAN.md#c05)
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `2965728439c22119dacc4ca2d1d0009262d3e6b6`.
+
+The exact archive passed 488/488 declared GUT cases, Windows Player exclusions and boot. Six native pairs agreed on placement, blocked and protected placement controls, cooldown and recast. The rendered view showed only the two unobstructed discs from the original three physical members.
+
+**C05-LF1 (Medium, formation checkpoint validation).** The reviewer placed a legitimate formation at tick 1 and changed only its saved expiry from 181 to 301. The exact realm reader accepted it and the formation persisted at the original expiry. A second copied checkpoint changed one member to `vaultable=true`. The reader accepted that copy and restored the physical member as a vaultable blocker instead of its authored sealed category. The unaltered checkpoint expired correctly at 181. Validate the saved duration and collider category against the supported formation rules when restoring. Retest retained durability, missing destroyed members and both opposing checkpoint cases. See `combat-formation/adversarial.log` and `formation_review.gd`.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c05-living-formation)
+
+**Writer verification complete.** Codex implemented the H09 manual on `work/c05-living-formation` from approved R12. C05 remains in progress. [The Architect](../GDS.md#catalog-h09) and [C05](../IMPLEMENTATION_PLAN.md#c05)
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..2965728439c22119dacc4ca2d1d0009262d3e6b6`. Inspect the candidate GDS entry for the OWNER-T04 placement dimensions, range, durability, cooldown and lifetime. The H09 seat activates Living Formation through normal manual input. The floor owns three destructible colliders and their expiry. Validate all three on draft geometry, preserve protected routes, and commit once. A rejected cast must preserve geometry, durability and readiness. Check that a second seat cannot replace the first seat's formation, that a rejected replacement preserves the original expiry, and that a broken member remains absent after reopening the floor.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..2965728439c22119dacc4ca2d1d0009262d3e6b6`. Inspect the candidate GDS entry for the OWNER-T04 placement dimensions, range, durability, cooldown and lifetime. The H09 seat activates Living Formation through normal manual input. The floor owns three destructible colliders and their expiry. Validate all three on draft geometry, preserve protected routes, and commit once. A rejected cast must preserve geometry, durability and readiness. Check that a second seat cannot replace the first seat's formation, that a rejected replacement preserves the original expiry, and that a broken member remains absent after reopening the floor.
 
 Cold-import an archive of the candidate with Godot 4.7 and run the full GUT suite. Writer result **488/488 tests and 21,359 assertions**. The two formation tests cover passage between members, a blocked sweep into a member, independent damage and destruction, checkpoint restore and expiry, invalid markers, a route-sealing placement, rejected payment and a reserved rescue approach. The route-sealing center (150,128) on seed 3207 has clear sight but fails placement. The legal center (190,133) on the same floor preserves the route.
 

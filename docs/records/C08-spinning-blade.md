@@ -1,10 +1,22 @@
 # C08 Spinning Blade orbit
 
-**REVIEW REQUIRED.** Codex completed writer qualification of P01 physical delivery through rank five. C08 remains in progress. The implementation and provisional O08 values are on the isolated branch. [P01](../GDS.md#catalog-p01) and [C08](../IMPLEMENTATION_PLAN.md#c08)
+## Independent disposition (2026-11-30)
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb`.
+
+The exact archive passed 489/489 declared GUT cases and Windows Player audit and boot. Nine headless/rendered native pairs matched. Controlled physical motion, cover, paid cycles, shared per-target contact interval and rank-five speed matched the P01 scope. The Twin render shows both blades and the independent Sword sector.
+
+**C08-SB1 (High, recipient snapshot availability).** A synthetic but valid closed view with 18 visible enemies and 31 mandatory cues serialized and decoded at 4,093 bytes under the 4,094-byte encounter payload cap. Adding one optional Blade cue made `RecipientView.pack_encounter()` return an empty payload. The candidate limits optional cues by record count in `EncounterViewCodec.fields()` but does not shed them when the serialized byte cap is reached. Keep the valid scoped snapshot and its essential geometry available when a Blade cue crosses the byte limit. Repeat the optional-cue tolerance and byte-boundary controls as well as the native physical witnesses.
+
+See `combat-orbit/adversarial.log` and `orbit_review.gd`. Run `combat_review.py orbit`. The packet finding holds this checkpoint. The Sword counter, other inheritance and full P01 qualification remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c08-spinning-blade-physical-orbit)
+
+**Writer verification complete.** Codex completed writer qualification of P01 physical delivery through rank five. C08 remains in progress. The implementation and provisional O08 values are on the isolated branch. [P01](../GDS.md#catalog-p01) and [C08](../IMPLEMENTATION_PLAN.md#c08)
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` on `work/c08-spinning-blade`. Challenge a compound target overlapping both blades, a denied payment at the next revolution, owner death and revival while a surviving target is still cooling down, and guest disconnection during a paid revolution. The same target life has one exact contact interval across both blades and successive revolutions. Test cover, personal movement, two distinct recipients and the capped speed gain and decay. Independently confirm the Blade cue yields at the recipient packet budget.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` on `work/c08-spinning-blade`. Challenge a compound target overlapping both blades, a denied payment at the next revolution, owner death and revival while a surviving target is still cooling down, and guest disconnection during a paid revolution. The same target life has one exact contact interval across both blades and successive revolutions. Test cover, personal movement, two distinct recipients and the capped speed gain and decay. Independently confirm the Blade cue yields at the recipient packet budget.
 
 Fresh archive, pinned Godot 4.7, cold import, **489/489 GUT and 21,792 assertions**. Two overlapping compound enemies each took one hit on ticks 1, 25, 49, 73 and 97 when 10 mana funded two four-mana revolutions. Increasing the price to six funded one revolution and left four mana. Revival at tick 8 preserved the first eligible repeat at 25. With control lost on tick 2 and restored on 85, the first paid cycle completed and the next attack occurred at 121. The 283-file Windows Player passed pack audit and boot.
 

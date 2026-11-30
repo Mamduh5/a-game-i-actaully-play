@@ -1,10 +1,22 @@
 # WP23 sealed local identity publication
 
-**REVIEW REQUIRED.** Codex wrote the selected-image checkpoint on `work/wp23-identity-publication` from approved R12. WP23 remains in progress. [R12 identity](WP23-local-identity.md) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `d68a235565cc8b1744e0e1a61a3ce311151ca7ee`.
+
+The [native pairing policy](../TDS.md#tds-security) requires a persistent original signer and an independently pinned certificate. `ProfileIdentityFile` authenticates the sealed image before staging, reads back the written bytes and uses the ciphertext digest as the selection. Reopen checks this exact digest and the external profile, signer and certificate. Its full exact archive passed 488/488 declared GUT cases, Windows Player exclusions and normal entry boot.
+
+Two independent Windows Dev repetitions each launched two same-image publishers and a separate cold reader. Each pair produced one exact selected image. A changed selected file refused cold reopen and repeat publication with the existing bytes preserved. Both authenticated seat roles completed the established private-loopback exchange. Both receipts matched `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc`. The reviewer-owned probe separately refused wrong signer, certificate and wrapping key, and rejected an authenticated reseal of the same identity substituted at the earlier digest. Republication preserved the substituted bytes. See `wp23-identity/adversarial.log` and both native receipt directories. Run `native_review.py identity` for a fresh independent run.
+
+This is a local selected-image checkpoint. The caller still owns trusted reference selection and wrapping-key custody. Production credential custody, power-loss durability, and whole cooperative entry and original-host recovery retain their existing gates.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp23-sealed-local-identity-publication)
+
+**Writer verification complete.** Codex wrote the selected-image checkpoint on `work/wp23-identity-publication` from approved R12. WP23 remains in progress. [R12 identity](WP23-local-identity.md) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
 
 ## Independent review handoff
 
-Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..d68a235565cc8b1744e0e1a61a3ce311151ca7ee`. ProfileIdentityFile authenticates the existing sealed image against the caller's wrapping key, expected profile, signer and certificate before publication. It stages the verified ciphertext in the destination directory, flushes and reads back the bytes, then publishes under their SHA-256. Reading accepts only the exact lowercase digest, a bounded matching file and the independently supplied identity tuple. A retry with the same bytes must reopen the same file. Resealing the same identity creates a different selection and preserves the earlier image.
+The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..d68a235565cc8b1744e0e1a61a3ce311151ca7ee`. ProfileIdentityFile authenticates the existing sealed image against the caller's wrapping key, expected profile, signer and certificate before publication. It stages the verified ciphertext in the destination directory, flushes and reads back the bytes, then publishes under their SHA-256. Reading accepts only the exact lowercase digest, a bounded matching file and the independently supplied identity tuple. A retry with the same bytes must reopen the same file. Resealing the same identity creates a different selection and preserves the earlier image.
 
 Cold-import a Git archive using Godot 4.7. Full GUT **488/488 with 21,333 assertions**. The publication tests cover retry, two selected sealed images for one identity, wrong profile, invalid selection, an abandoned stage and preservation of a damaged destination. The 283-file Windows Player pack passed audit and boot.
 

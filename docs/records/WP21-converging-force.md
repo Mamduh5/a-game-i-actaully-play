@@ -1,10 +1,20 @@
 # WP21 Converging Force
 
+## Independent disposition (2026-11-30)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `9ed1755ce4291388370fabe08ad43db6c2b318d4`.
+
+The [W08 ability route](../GDS.md#catalog-w08) requires two distinct hostile bodies actually moving toward one Singularity center. Exact cold import, 488/488 declared GUT cases and Windows Player exclusions and boot passed. Six headless/rendered pairs matched. The independent distance check confirmed both bodies moved toward (160, 128), with the rear body moving 20.8 units in the normal case and 10.4 with resistance. The four opposing arms emitted no fact. The native qualified capture showed both bodies alongside the anomaly. The added engine probe rejected overshoot, a changed center and a derived delivery, then accepted the distinct second body at the original center only once. See `wp21-converging/native-summary.json` and `wp21-converging/adversarial.log`. Run `discovery_review.py converging`.
+
+This qualifies the controlled H05 eligibility producer. Environmental Gravity Wells, legal acquisition, signed settlement, independent peers and the C46 gate remain open.
+
+Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-converging-force)
+
 Codex implemented the ability path to W08 discovery eligibility on `work/wp21-converging-force` from approved R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. Exercise one personal H05 Singularity that actually pulls two distinct hostile creatures, a blocked or wholly resisted target, radial reversal alone, different owners and separate activations. WP21 owns the occurrence. The C46 content gate, environmental Gravity Wells, durable awards and purchase remain open. [Chain Whip](../GDS.md#catalog-w08) and [WP21](../IMPLEMENTATION_PLAN.md#wp21)
 
 ## Independent review handoff
 
-**REVIEW REQUIRED.** Antigravity/Gemini reviews `8c690f79beed63ec735a208b1c2ce61250eb35fc..9ed1755ce4291388370fabe08ad43db6c2b318d4`. The combat kernel carries the inward center only on a settled radial pull that actually moves a living spawned creature. The per-seat tracker requires two distinct hostile creature IDs from the same paid H05 slot, activation, source life and center. Its outcome retains both bodies' lives and before/after coordinates. Challenge compound shapes, replacement lives, a different center or owner, an outward/overshooting segment, a later cast, full and partial resistance, and reversal damage on a body that never moved inward.
+**Writer verification complete.** The original review handoff to Antigravity/Gemini covered `8c690f79beed63ec735a208b1c2ce61250eb35fc..9ed1755ce4291388370fabe08ad43db6c2b318d4`. The combat kernel carries the inward center only on a settled radial pull that actually moves a living spawned creature. The per-seat tracker requires two distinct hostile creature IDs from the same paid H05 slot, activation, source life and center. Its outcome retains both bodies' lives and before/after coordinates. Challenge compound shapes, replacement lives, a different center or owner, an outward/overshooting segment, a later cast, full and partial resistance, and reversal damage on a body that never moved inward.
 
 Cold-import an archive of the exact candidate with Godot 4.7. The full suite passed **488/488 tests and 21,332 assertions**. Windows Player passed the 283-file export exclusion audit and booted normally. Export Windows Dev with `res://dev/fixtures/wp21_converging_probe.tscn` and run `--fixed-fps 60 -- <arm> <capture-directory>` headless and rendered with fresh profiles. Each of the six receipt pairs matched.
 
