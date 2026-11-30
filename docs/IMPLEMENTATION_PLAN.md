@@ -561,10 +561,10 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | WP25 approved normal shell and registered trial binding | `06d8333fbe14605b2f55937b81c215100f336f12` on `dev` | **INTEGRATED.** Scoped R19 approvals and merged regression. [Deadlines, trial and cold profile](records/DEV-INTEGRATION-R19.md#wp25-gateway-composition) |
 | WP25 playable solo Observatory | `b88d74a23feef96b6175f0ab12e4c6c5138a0c61` on `work/wp25-live-observatory` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Physical approach, opposing layout, early entry and native regressions](records/WP25-live-observatory.md#playable-observatory-review-handoff) |
 | H08 approved Transmutation | `848b5fd6e49d381edd5b3ffdfbf8d557fec0978c` on `dev` | **INTEGRATED.** [Scoped approval, packet caps and arena field retirement](records/DEV-INTEGRATION-R19.md#h08-transmutation-integration) |
+| C09 Recovery Surge authenticated roles | `1763492485ce8d177bc2345fddbfebc84ebfeed1` on `work/c09-recovery-surge-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both roles, opposing HP and rank controls, and recipient readback](records/C09-recovery-surge.md#authenticated-recovery-surge-review-handoff) |
+| C08 approved Sword Echo | `38361bf41b495601f804a5c21d7b9684e7e02107` on `dev` | **INTEGRATED.** [Idempotency, current targets, cadence and packet regression](records/DEV-INTEGRATION-R19.md#c08-sword-echo-integration) |
 
-Codex owns the [approved Sword Echo integration](records/C08-echo-strike.md#verified-dev-integration-claim) on `work/r20-sword-echo`.
-
-Codex owns the [authenticated Recovery Surge witness](records/C09-recovery-surge.md#authenticated-recovery-surge-writer-claim) on `work/c09-recovery-surge-peers`. Exercise both caster roles, the rank-four and threshold controls, and the recipient health views on the approved runtime.
+Codex owns the [Peak Performance and Lingering Tempo integration](records/C10-tempo-retention.md#dev-integration-writer-claim) on `work/r20-tempo-landing`.
 
 ### R12 review queue
 
