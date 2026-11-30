@@ -508,7 +508,15 @@ Continue eligible work on the approved `dev` interfaces. Return the three correc
 
 Continue WP25 playable composition on the approved clock and gateway paths. Resolve WP25-GT2 before integrating registered trial party binding. Compose and retest the shared fixture with the approved countdown witness. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. C08 Peak Performance needs commitment-time damage for each compatible automatic source. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. WP21 production signed issuance and recovery still require the replayable frontier.
 
-Eight independently approved isolated candidates are integrated on local `dev`. The [first batch](records/DEV-INTEGRATION-R17-R18.md#approved-branch-integration) is at `faf1be4` and the [shared cue composition](records/DEV-INTEGRATION-R17-R18.md#shared-cue-composition) is at `43e7a43`. The tied creature order and the remaining R18 checkpoints with sources already on `dev` retain their recorded review scopes. The isolated WP25-GT2, C05-LF2 and C08-ES2 corrections are in writer verification. Codex owns the [Battle Tempo orbit bridge](records/C08-blade-tempo.md#writer-claim) on `dev`.
+Eight independently approved isolated candidates are integrated on local `dev`. The [first batch](records/DEV-INTEGRATION-R17-R18.md#approved-branch-integration) is at `faf1be4` and the [shared cue composition](records/DEV-INTEGRATION-R17-R18.md#shared-cue-composition) is at `43e7a43`. The tied creature order and the remaining R18 checkpoints with sources already on `dev` retain their recorded review scopes.
+
+### R19 correction and cadence review
+
+| Scope | Exact source | Independent assignment |
+|---|---|---|
+| WP25-GT2 Atomic gateway binding and approach reservation | `46442908233713b4b72af3fa381114cc8afd4349`, isolated rehearsal `e3cac87c92a0542b2e454c60178824cfb72fc427` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Gateway refusal, valid retry and both native deadlines](records/WP25-gateway-trials.md#wp25-gt2-writer-claim) |
+
+The C05-LF2 and C08-ES2 sources are isolated for writer verification. The [Battle Tempo orbit bridge](records/C08-blade-tempo.md#writer-claim) is in writer verification on `dev`. Codex owns the [three-seat native rescue witness](records/WP18-two-native-rescuers.md#writer-claim).
 
 ### R12 review queue
 
