@@ -2,6 +2,16 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns rank-five Death Bloom overlap, tests and the Windows Dev witness on `work/c09-bloom-convergence` from `43e7a431546bdca4182a3d0477961bda6b88bec0`. The base includes the independently reviewed R13 Expanding Bloom integration at `291d9402facc92dfa7bf1e48e9dc7039e299e306`. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [C09](../IMPLEMENTATION_PLAN.md#c09) · [P09](../GDS.md#catalog-p09) · [Expanding Bloom](C09-expanding-bloom.md#independent-disposition-2026-11-30)
+**RELEASED FOR REVIEW.** Codex owned rank-five Death Bloom overlap, tests and the Windows Dev witness. The base includes the independently reviewed R13 Expanding Bloom integration at `291d9402facc92dfa7bf1e48e9dc7039e299e306`. [C09](../IMPLEMENTATION_PLAN.md#c09) · [P09](../GDS.md#catalog-p09) · [Expanding Bloom](C09-expanding-bloom.md#independent-disposition-2026-11-30)
 
-Test actual shared area and solid cover, a different time and owner, multi-bloom accounting, preserved original damage and continued eligible eliminations. Keep ordinary acquisition and subsequent forms at their owning gates.
+<a id="independent-review-handoff"></a>
+
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `43e7a431546bdca4182a3d0477961bda6b88bec0..e61904ba2f94b0b952b6912f9a479693ee56cb42` on `work/c09-bloom-convergence`. The provisional OWNER-T04 rule pairs instantaneous blooms from one owner in one causal wave. The target's settled primary center must be inside both certified disks with clear paths from both centers. Each target and owner gets one 50%-base-damage posting after the original blooms. An extra hit remains in the P09 source family. A credited elimination advances using the stronger of the paired amplification steps. Challenge reversed arrival order, a third simultaneous bloom, a compound body with its primary center screened, and tangent overlap.
+
+Pinned Godot 4.7 cold import, **545/545 GUT** with 26,207 assertions, the 299-resource Windows Player exclusion audit and isolated boot passed. Focused tests cover separate times, different owners, rank four, preserved original damage and a yielded elimination that settles its descendant before closing. An adapted R17 packet probe decoded all 48 near-limit snapshots with a 4,093-byte maximum baseline. It kept the new cue in 32 and omitted it with byte-identical mandatory data in 16.
+
+Export Windows Dev with `res://dev/fixtures/c09_death_bloom_probe.tscn`. Run `--headless --fixed-fps 60 -- <arm> <capture-dir>` and repeat rendered at 960×540 for `overlap`, `screen`, `rank-four`, `triple` and `convergent-kill`. All five pairs matched. Open overlap left the shared target at 60 HP and the fringe at 68. The screen left both at 84 HP. Rank four left both at 68 HP. Three blooms left the shared target at 44 HP and the fringe at 52, with a single extra hit. A 40-HP shared target died to the extra hit and produced a 46-unit descendant ring, leaving the fringe at 48. The inspected rendered frames show the localized contact and descendant ring, and the screened frame shows the short wall with no added contact cue. The five earlier Expanding Bloom pairs reproduced their exact receipts.
+
+The 70-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/bloom-convergence-final/` hashes to `de82405fc0f989c8b6cfb0b9ab1991c2df6183d505d1794dd39e7dd53017fd60`. See `fixture-native-summary.json`, `bloom_budget_probe.gd` and `bloom-budget.log`. The preparation and layout are controlled. Authenticated peers, ordinary acquisition and evolved forms remain open.

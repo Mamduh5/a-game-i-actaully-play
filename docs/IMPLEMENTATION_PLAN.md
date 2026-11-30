@@ -540,6 +540,7 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | WP21 P17 Unbroken Motion on settled ground travel | `6343ced964a65899b988ba9445a8519c5b22460f` on `work/wp21-unbroken-motion` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [All starter heroes, certified windups and five opposing controls](records/WP21-unbroken-motion.md#independent-review-handoff) |
 | C08 P06 Convergent Aim on original Twin Quill | `503f2eb432eff232bc9f2625efba9f67f73a5e8d` on `work/c08-convergent-aim` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Independent paths, one-target convergence, evasion and legacy controls](records/C08-convergent-aim.md#independent-review-handoff) |
 | WP21 Beyond the Boundary on authenticated native seats | `8160244a5a609ec839e23371ec853a47fe3f4ad6` on `work/wp21-boundary-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both caster roles, Sword and Staff cover, and recipient views](records/WP21-boundary-peers.md#independent-review-handoff) |
+| C09 P09 Rank-five Bloom Convergence | `e61904ba2f94b0b952b6912f9a479693ee56cb42` on `work/c09-bloom-convergence` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Certified shared point, original damage, cascade and cue exclusions](records/C09-bloom-convergence.md#independent-review-handoff) |
 
 The exact R17 finding verdicts remain in their owning records. The [WP18 fixed-grid posting](records/WP18-fixed-grid-posting.md) and [unshielded damage posting](records/WP18-unlayered-damage.md) experiments closed without an established performance gain. The [Transmutation and Bloodfire duration rehearsal](records/C05-transmutation.md#transmutation-and-bloodfire-compatibility) passed writer verification.
 
@@ -547,7 +548,7 @@ Review the C10 bases and C09 Collision Burst peer witness together, with the [fo
 
 Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
 
-Codex owns [C09 Bloom Convergence](records/C09-bloom-convergence.md#writer-claim) on the approved Expanding Bloom base, using an isolated worktree.
+The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 
 ### R12 review queue
 
