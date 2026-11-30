@@ -82,10 +82,14 @@ func _ready() -> void:
 			return
 		_host_id = pin.issuer
 		_invitation = FileAccess.get_file_as_bytes(args[5])
-		if _guest_key.load(args[4]) != OK or _link.dial(_address, port, pin.name, pin.certificate()) != OK:
+		if _guest_key.load(args[4]) != OK or _dial_guest(pin, port) != OK:
 			_finish(false)
 			return
 		print("WP06_SESSION_PHASE guest-ready")
+
+
+func _dial_guest(pin: NativeHostPin, port: int) -> Error:
+	return _link.dial(_address, port, pin.name, pin.certificate())
 
 
 func _setup_host() -> void:

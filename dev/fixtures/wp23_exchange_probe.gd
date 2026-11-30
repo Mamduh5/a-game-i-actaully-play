@@ -23,7 +23,10 @@ var _dropped_ack: bool
 var _host_grants: ProfileGrantHost
 var _grant_connection: int
 var _scheduled_first := false
-var _guest_admission: NativeGuestAdmission
+var _socket: NativeSessionGuest
+var _retained := PackedByteArray()
+var _fenced_leave := false
+var _fenced_before_ack := false
 var _paired_public: CryptoKey
 var _admission_matched := false
 
@@ -60,11 +63,6 @@ func _ready() -> void:
 		_finish(false)
 		return
 	_exchange = ProfileGrantExchange.new(_store, _identity_key)
-	if _role == "guest" and OS.get_environment("AGIP_WP23_GUEST_OWNED") == "1":
-		_guest_admission = NativeGuestAdmission.create(EPOCH, 1, INITIAL, _host_id, _run_id, _invitation, _guest_key)
-		if _guest_admission == null:
-			_finish(false)
-			return
 	if _role == "host" and OS.get_environment("AGIP_WP23_HOST_BOUND") == "1":
 		var paired := _load_peer_key(_host_args[4])
 		_host_grants = ProfileGrantHost.create(_session, _store, _identity_key)
@@ -73,6 +71,13 @@ func _ready() -> void:
 			return
 	if _reverse and _store.grant_binding(Original, "bob") == null:
 		_finish(false)
+
+
+func _dial_guest(pin: NativeHostPin, port: int) -> Error:
+	if OS.get_environment("AGIP_WP23_GUEST_OWNED") != "1":
+		return super._dial_guest(pin, port)
+	_socket = NativeSessionGuest.new()
+	return _socket.dial(_address, port, pin, EPOCH, _run_id, 1, INITIAL, _invitation, _guest_key, TIMEOUT)
 
 
 func _load_peer_key(path: String) -> CryptoKey:
@@ -255,7 +260,7 @@ func _host_command(command: NativeSessionHost.Command) -> bool:
 func _guest_ready(peer: ENetPacketPeer) -> bool:
 	if not _reverse:
 		return (_retain_original()
-			and _link.send(peer, RELIABLE, EPOCH, 1, PackedByteArray(Start)) == OK)
+			and _send_payload(peer, 1, PackedByteArray(Start)) == OK)
 	if _background:
 		var key := _load_peer_key(OS.get_environment("AGIP_WP23_DISPATCH_PEER"))
 		if key == null:
@@ -274,14 +279,14 @@ func _guest_ready(peer: ENetPacketPeer) -> bool:
 		wrong_run[ProfileGrantExchange.HEADER + index] = route[index]
 	for packet: PackedByteArray in [damaged, wrong_run, deliveries[0], deliveries[1]]:
 		_sent += 1
-		if _link.send(peer, RELIABLE, EPOCH, _sent, packet) != OK:
+		if _send_payload(peer, _sent, packet) != OK:
 			return false
 	return true
 
 
 func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 	if frame.kind == ADMISSION:
-		return _accept_owned(peer, frame) if _guest_admission != null else super._accept(peer, frame)
+		return super._accept(peer, frame)
 	if _guest_stage != 3 or frame.generation != EPOCH or frame.sequence != _received.size() + 1:
 		return false
 	var result := _exchange.receive(frame)
@@ -299,32 +304,53 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 			return false
 	elif _received.size() < 3:
 		return result.receipt.status in [Commit.COMMITTED, Commit.DUPLICATE]
-	var leave := _guest_admission.leave() if _guest_admission != null else NativeAdmissionMessage.leave()
-	_left = _link.send(peer, ADMISSION, EPOCH, 4, leave) == OK
+	if _socket != null:
+		_left = _socket.leave() == OK
+		_fenced_leave = _socket.send(RELIABLE, _sent + 1, PackedByteArray(Start)) == ERR_UNAUTHORIZED
+	else:
+		_left = _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK
 	return _left
 
 
-func _accept_owned(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
-	if not _guest_admission.receive(frame):
-		return false
-	match _guest_admission.state:
-		NativeGuestAdmission.State.PROOF_AVAILABLE:
-			return _link.send(peer, ADMISSION, EPOCH, 2, _guest_admission.prove()) == OK
-		NativeGuestAdmission.State.ACCEPTED:
-			return (_guest_admission.proposed_credential().size() == NativeJoinChallenge.DIGEST_SIZE
-				and _link.send(peer, ADMISSION, EPOCH, 3, _guest_admission.acknowledge()) == OK)
-		NativeGuestAdmission.State.READY:
-			_guest_stage = 3
-			return _guest_ready(peer)
-	return false
+func _send_payload(peer: ENetPacketPeer, sequence: int, payload: PackedByteArray) -> Error:
+	if _socket != null:
+		return _socket.send(RELIABLE, sequence, payload)
+	return _link.send(peer, RELIABLE, EPOCH, sequence, payload)
+
+
+func _pump_socket() -> void:
+	var batch := _socket.pump()
+	if batch.ended:
+		_finish(_left and not batch.failure)
+		return
+	if batch.proposal:
+		_retained = _socket.proposed_credential()
+		_fenced_before_ack = _socket.send(RELIABLE, 1, PackedByteArray(Start)) == ERR_UNAUTHORIZED
+		if (_retained.size() != NativeJoinChallenge.DIGEST_SIZE or not _fenced_before_ack
+				or _socket.acknowledge() != OK):
+			_finish(false)
+			return
+	if batch.admitted:
+		_guest_stage = 3
+		if not _guest_ready(null):
+			_finish(false)
+			return
+	for frame: NativeSessionFrame in batch.frames:
+		if not _accept(null, frame):
+			_finish(false)
+			return
 
 
 func _run_guest() -> void:
+	if _socket != null:
+		_pump_socket()
+		if is_processing():
+			_poll_dispatch()
+		return
 	for event: NativeDtlsLink.Event in _link.pump():
 		match event.kind:
 			NativeDtlsLink.EventKind.CONNECT:
-				var payload := _guest_admission.open() if _guest_admission != null else (
-					NativeAdmissionMessage.open_for(1, INITIAL, _invitation))
+				var payload := NativeAdmissionMessage.open_for(1, INITIAL, _invitation)
 				if _link.send(event.peer, ADMISSION, EPOCH, 1, payload) == OK:
 					continue
 			NativeDtlsLink.EventKind.FRAME:
@@ -335,6 +361,10 @@ func _run_guest() -> void:
 				return
 		_finish(false)
 		return
+	_poll_dispatch()
+
+
+func _poll_dispatch() -> void:
 	if _dispatch != null and not _left:
 		if _dispatch.poll(Time.get_ticks_msec(), _send_dispatch) != OK:
 			_finish(false)
@@ -342,7 +372,7 @@ func _run_guest() -> void:
 
 func _send_dispatch(payload: PackedByteArray) -> Error:
 	_sent += 1
-	return _link.send(_dispatch_peer, RELIABLE, EPOCH, _sent, payload)
+	return _send_payload(_dispatch_peer, _sent, payload)
 
 
 func _finish(passed: bool) -> void:
@@ -351,9 +381,11 @@ func _finish(passed: bool) -> void:
 	if _paired_public != null and _role == "host":
 		print("WP23_PROFILE_ADMISSION ", JSON.stringify({"matched": _admission_matched}))
 		passed = passed and _admission_matched
-	if _guest_admission != null:
-		var orderly := _left and _guest_admission.state == NativeGuestAdmission.State.CLOSED
+	if _socket != null:
+		var orderly := _left and _fenced_leave and not _socket.ready() and not _socket.is_open()
 		var admitted := _guest_stage == 3
+		print("WP23_GUEST_SOCKET ", JSON.stringify({"before_ack_fenced": _fenced_before_ack,
+			"after_leave_fenced": _fenced_leave, "link_closed": not _socket.is_open()}))
 		print("WP23_GUEST_ADMISSION ", JSON.stringify({"admitted": admitted, "orderly": orderly}))
 		passed = passed and admitted and orderly
 	if _host_grants != null:
