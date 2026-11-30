@@ -68,6 +68,17 @@ func test_sibling_mines_share_a_commitment_and_absorbed_barrier_counts() -> void
 	assert_eq(fact.get("attacks", []).size(), 4)
 
 
+func test_spectral_weapon_copy_cannot_complete_a_fourth_direct_commitment() -> void:
+	var rhythm := RelentlessRhythm.new(SEAT, &"W01")
+	for tick: int in [1, 20, 40]:
+		assert_true(rhythm.observe(_rhythm_hit(&"W01", tick), CombatInstant.at_tick(tick)).is_empty())
+	var copy := _rhythm_hit(&"W01", 50)
+	copy.origin.source_slot = 8
+	assert_true(rhythm.observe(copy, CombatInstant.at_tick(50)).is_empty())
+	var direct := rhythm.observe(_rhythm_hit(&"W01", 60), CombatInstant.at_tick(60))
+	assert_eq(direct.get("discovery"), &"W06")
+
+
 func _rhythm_hit(family: StringName, tick: int) -> CombatKernel.Hit:
 	var hit := CombatKernel.Hit.new()
 	hit.source = SEAT

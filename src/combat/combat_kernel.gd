@@ -110,6 +110,7 @@ class Hit:
 	var fracture_before: int
 	var exposure_before: int
 	var fracture_applied: bool
+	var inward_center: RealmSweep.Point
 	var displacement: RealmGeometry.Displacement
 	var creature_contacts: CombatCreatureContact
 	var hp_restored: Quantity
@@ -2127,6 +2128,8 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			hit.creature_contacts = CombatCreatureContact.certify(geometry, target.id, member_starts, creature_mask, group.actors)
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
+			if action.radial_pull and action.push_center != null and target.provenance == CombatOrigin.Provenance.SPAWN:
+				hit.inward_center = PlayerControlState.copy_point(action.push_center)
 			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
 				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):

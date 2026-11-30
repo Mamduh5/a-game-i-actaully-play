@@ -45,6 +45,7 @@ class Seat:
 	var reward_request: RewardRequest
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
+	var convergence: ConvergingForce
 
 class EnemyEarning:
 	var amount: Quantity
@@ -203,6 +204,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.piercing_mastery = PiercingMastery.new(id)
+	seat.convergence = ConvergingForce.new(id)
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
 			or seat.lance == null or seat.tether == null):
 		return false
@@ -380,6 +382,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					var discovery := _seats[hit.origin.owner].piercing_mastery.observe(hit, closed.due.tick)
 					if not discovery.is_empty():
 						outcome["discovery"] = discovery
+				if hit.inward_center != null and _seats.has(hit.origin.owner):
+					var convergence := _seats[hit.origin.owner].convergence.observe(hit, closed.due.tick)
+					if not convergence.is_empty():
+						outcome["discovery"] = convergence
 				outcomes.append(outcome)
 				if _seats.has(hit.source) and _enemies.has(hit.target):
 					var attacker: Seat = _seats[hit.source]

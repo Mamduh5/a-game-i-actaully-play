@@ -25,6 +25,7 @@ func observe(hit: CombatKernel.Hit, due: CombatInstant) -> Dictionary:
 			or hit.parent != 0 or hit.source != _owner or hit.source_life < 1
 			or hit.target.is_empty() or hit.target_life < 1
 			or hit.origin.owner != _owner or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+			or (hit.family == _weapon and hit.origin.source_slot != 0)
 			or (hit.family != _weapon and hit.family not in POWER_FAMILIES) or not hit.dealt_hostile_damage()
 			or hit.source_life < _life or not hit.origin.valid_for(due)):
 		return {}
