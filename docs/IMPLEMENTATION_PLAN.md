@@ -520,7 +520,7 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | C08 Battle Tempo and physical Spinning Blade cadence | `30382d3bacde36aa46726d2c23623eb6f8adf318` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [P05/P01 step, contact and payment evidence](records/C08-blade-tempo.md#independent-review-handoff) |
 | WP18 Two rescuers across three authenticated native seats | `cd4bcb323dc581ee78a1ec6dfb535393e6313d96` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both join orders, rescue interruption and two recipient views](records/WP18-two-native-rescuers.md#independent-review-handoff) |
 
-The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns [Peak Performance commitment-time damage](records/C08-peak-performance.md#writer-claim) on its separate candidate.
+The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns [Peak Performance commitment-time damage](records/C08-peak-performance.md#writer-claim) on its separate candidate and the [C24 certified wave-impulse order](records/C24-wave-impulse-order.md#writer-claim) on local `dev`.
 
 ### R12 review queue
 
