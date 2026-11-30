@@ -2,4 +2,16 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns the W06 eligibility consumer for original paid P01 revolutions. Work on `work/wp21-rhythm-orbit` from `43e7a431546bdca4182a3d0477961bda6b88bec0`, which includes the approved base orbit and the earlier W06 predicate. Verify the distinct Sword and orbit sources, repeated contacts and both blades sharing the same paid activation, and rejection of a copied delivery. Retain the original W06 window and owner rules. [GDS W06](../GDS.md#catalog-w06) · [GDS P01](../GDS.md#catalog-p01) · [Reviewed orbit scope](C08-spinning-blade.md#temporary-codex-r17-disposition)
+**REVIEW REQUIRED.** Codex released the W06 eligibility consumer for original paid P01 revolutions. [GDS W06](../GDS.md#catalog-w06) · [GDS P01](../GDS.md#catalog-p01) · [Reviewed orbit scope](C08-spinning-blade.md#temporary-codex-r17-disposition)
+
+<a id="independent-review-handoff"></a>
+
+## Independent review handoff
+
+The exact range is `43e7a431546bdca4182a3d0477961bda6b88bec0..c3d9a11431dac91608e35cfa27791b8c83594b16` on `work/wp21-rhythm-orbit`. Assigned to the non-writing reviewer. The qualifying source set now includes the original P01 slot. Reuse the existing activation identity across both blade parts and repeated hostile damage on one paid revolution. The established W06 window and ownership filter apply. The relative attack phase, costs, per-target recontact time and authored P01 cadence retain their existing values.
+
+Pinned cold import passed with 544/544 GUT tests and 26,119 assertions. The 299-file Player passed audit and boot. The focused regression receives several different contact parts and targets during one revolution, rejects a different source slot, then qualifies on one new original paid revolution and two Sword commitments.
+
+Export Windows Dev with `res://dev/fixtures/wp21_rhythm_orbit_probe.tscn` and run `twin`, `plain` and `covered` headless and rendered at fixed 60. Six runs produced three matched pairs. In the twin arm at seed 3207, the first paid orbit recorded contacts at logical instants in ticks 1, 27 and 57. The second orbit, committed at tick 61, contacted in tick 87 and finished the one W06 fact alongside the Sword activations at ticks 1 and 61. Plain Sword and full cover earned zero facts. The inspected frame shows both blades and the reached target. The three earlier Familiar, Sword and screened pairs matched the independent W06 review summaries.
+
+Challenge a different owner slot, more than one target on a revolution and the exact inclusive deadline. The 49-file manifest at `.qa-evidence/R17-R18-integration/rhythm-orbit/evidence.sha256` hashes to `2ec8dab280ddecc8e71e5a52174d1a4a0753a96c7bc5e49c7f30c73540a6f6b7`. Ordinary Blade acquisition, separate peer evidence, signed W06 issue and purchase, and the separate Sword third-attack perk retain their own gates.
