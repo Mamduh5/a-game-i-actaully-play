@@ -24,3 +24,7 @@ Reproduce on the exact archive with the two countdown and gateway Dev variants a
 ## C10 expanded base powers
 
 **IN PROGRESS.** Codex owns the integration retest of the approved `29152fe9534189e895e2f4c6df34ed04a0bc0e79` rehearsal on `work/r20-c10-landing`. The merge first retained all existing and new cue registrations. Inspection of the playable gateway found that Ricochet Shard and Momentum Charge still held overworld geometry after transfer. Correction `4b21258964ad1a8ea4be89fb1a1dc8bcb1b098a5` retires the paid flights, binds arena geometry and carries the personal meter. Its focused transition case acquires both powers from offers, verifies a held store commit, and checks old flights and current meter after arrival. The transition behavior requires independent review before this composition can land. [Four-power review](R19-independent-review.md#converge)
+
+## H08 Transmutation integration
+
+**IN PROGRESS.** Codex owns the integration of the independently approved `8784c7017d28a5929c1b33d16c6a5a862774e186` on `work/r20-h08-dev-test`. Check its world-field retirement on arena entry, keep all existing and new optional cue registrations, and repeat the field and prior status witnesses. The C10-BF1 native handoff remains separate. [H08 disposition](C05-transmutation.md#temporary-codex-r19-disposition)
