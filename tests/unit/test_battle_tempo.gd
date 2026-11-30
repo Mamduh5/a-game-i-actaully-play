@@ -110,7 +110,7 @@ func test_peak_damage_stays_with_a_paid_arrow_and_leaves_manual_and_next_aim_at_
 		assert_true(arena.combat.advance(tick))
 		for hit: CombatKernel.Hit in arena.settle(tick):
 			damages.append([hit.family, hit.components[0].hp_removed.native_at_scale(2)])
-	assert_empty(bonuses)
+	assert_true(bonuses.is_empty())
 	assert_eq(damages, [[StarterCombatRules.SIPHON, 2400], [&"W02", 2880], [&"W02", 2400]])
 	assert_eq(arena.kernel.actor_snapshot(&"hero").resources[&"mana"].native_at_scale(0), 6)
 
