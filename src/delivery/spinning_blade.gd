@@ -54,6 +54,15 @@ func positions() -> Array[RealmSweep.Point]:
 	return result
 
 
+func enter_arena(geometry: RealmGeometry) -> void:
+	_geometry = geometry
+	_delivery = null
+	_previous.clear()
+	_visible.clear()
+	_ready_at.clear()
+	_target_lives.clear()
+
+
 func observe(group: CombatKernel.WaveResult) -> void:
 	if group == null or group.due == null or _rewards.rank(ID) < 5 or group.due.tick <= _last_hit:
 		return

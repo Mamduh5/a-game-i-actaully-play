@@ -15,9 +15,50 @@ const SECOND_ENEMY_XP := 110
 const FOLLOWUP_DISTANCE := [278.0, 338.0]
 const DIRECTIONS := ["north", "east", "south", "west"]
 
+class CollapseMap extends Node2D:
+	const SIZE := Vector2(240, 146)
+	const EXPLORED := Color("#415550")
+	const CONNECTION := Color("#75887f")
+	var _seen: Array[Vector2i] = []
+	var _links: Array[RealmSweep.Point] = []
+	var _gateway: Vector2
+	var _player: Vector2
+
+	func display(gateway: RealmSweep.Point, player: Vector2, seen: Array[Vector2i],
+			connections: Array[RealmSweep.Point]) -> void:
+		_gateway = Vector2(gateway.x, gateway.y)
+		_player = player
+		_seen = seen
+		_links = connections
+		show()
+		queue_redraw()
+
+	func _draw() -> void:
+		var world := Rect2(_gateway, Vector2.ZERO).expand(_player)
+		for point: RealmSweep.Point in _links:
+			world = world.expand(Vector2(point.x, point.y))
+		var cell_size := float(WorldExploration.EXPLORATION_CELL)
+		for cell: Vector2i in _seen:
+			var at := Vector2(cell) * cell_size
+			world = world.expand(at).expand(at + Vector2.ONE * cell_size)
+		world = world.grow(cell_size)
+		var factor := minf((SIZE.x - 16.0) / world.size.x, (SIZE.y - 28.0) / world.size.y)
+		var offset := SIZE * 0.5 + Vector2(0, 9) - world.get_center() * factor
+		draw_rect(Rect2(Vector2.ZERO, SIZE), Color("#263330"))
+		draw_string(ThemeDB.fallback_font, Vector2(10, 19), "Collapse — final gateway", HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			StarterEncounterView.INK)
+		for cell: Vector2i in _seen:
+			draw_rect(Rect2(Vector2(cell) * cell_size * factor + offset, Vector2.ONE * cell_size * factor), EXPLORED)
+		for point: RealmSweep.Point in _links:
+			draw_circle(Vector2(point.x, point.y) * factor + offset, 3, CONNECTION, true, -1, true)
+		draw_circle(_gateway * factor + offset, 6, StarterEncounterView.POWER, false, 2, true)
+		draw_circle(_player * factor + offset, 3, StarterEncounterView.PLAYER, true, -1, true)
+
+
 var authority: StarterEncounter
 var _setup: RunSetup
 var _floor: WorldExploration
+var _arena: RealmGeometry
 var _profile: ProfileStore
 var _earnings: OrdinaryCurrency
 var _stage: StarterEncounterView
@@ -28,6 +69,7 @@ var _recipes_button: Button
 var _recipes: ProfileCodexPanel
 var _reward_button: Button
 var _reward_panel: RunProgressionPanel
+var _collapse_map: CollapseMap
 var _shown_reward: int
 var _shown_ordinals: Array[int] = []
 var _progression: ProfileProgression
@@ -38,6 +80,8 @@ var _retry_at: int
 var _saved: Quantity
 var _finished: bool
 var _followup_direction: Vector2i
+var _active_realm := REALM
+var _world_epoch: int
 
 
 static func assemble(profile: ProfileStore, preparation: RunPreparation) -> SoloStarterRun:
@@ -72,7 +116,9 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	build.maximum_hp = Quantity.from_count(100)
 	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
 	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
-	if encounter == null or earnings == null or not encounter.bind_enemy_currency({SEAT: earnings}):
+	var arena := _preparation_floor()
+	if (encounter == null or earnings == null or arena == null or not encounter.bind_enemy_currency({SEAT: earnings})
+			or not encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)})):
 		return null
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), 3, FIRST_ENEMY_XP)
@@ -87,13 +133,29 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
+	run._world_epoch = setup.epoch
 	run._floor = floor
+	run._arena = arena
 	run._profile = profile
 	run._catalog = preparation.catalog
 	run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
 	run._followup_direction = followup_direction
 	return run
+
+
+static func _preparation_floor() -> RealmGeometry:
+	var geometry := RealmGeometry.new(RunSetup.FINAL_REALM)
+	var size := float(WorldTopology.MODULE_SIZE)
+	var corners: Array[RealmSweep.Point] = [RealmSweep.Point.new(0, 0), RealmSweep.Point.new(size, 0),
+		RealmSweep.Point.new(size, size), RealmSweep.Point.new(0, size)]
+	for slot: int in corners.size():
+		var edge := RealmOutline.Edge.new()
+		edge.first = corners[slot]
+		edge.last = corners[(slot + 1) % corners.size()]
+		if not geometry.add_segment(&"arena_perimeter", slot, edge, WorldExploration.SEALED_BLOCKER, true):
+			return null
+	return geometry
 
 
 static func _enemy(hp: int, damage: int) -> WorldEnemy.Rules:
@@ -126,6 +188,10 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_status)
+	_collapse_map = CollapseMap.new()
+	_collapse_map.position = Vector2(1000, 84)
+	_collapse_map.hide()
+	add_child(_collapse_map)
 	_end = Button.new()
 	_end.text = "End run"
 	_end.position = Vector2(1030, 30)
@@ -255,7 +321,7 @@ func _physics_process(_delta: float) -> void:
 		var tick := authority.next_tick()
 		for command: PlayerCommand in _router.drain():
 			_sequence += 1
-			var intent := RunIntent.new(_setup.run_id, _setup.epoch, REALM, SEAT, tick, _sequence, command.action, command)
+			var intent := RunIntent.new(_setup.run_id, _world_epoch, _active_realm, SEAT, tick, _sequence, command.action, command)
 			authority.submit(SEAT, intent)
 	if not authority.close_tick():
 		_router.clear_focus()
@@ -274,14 +340,24 @@ func _present() -> void:
 	var view := authority.view_for(SEAT)
 	if view == null:
 		return
+	if _world_epoch != view.epoch:
+		_world_epoch = view.epoch
+		_active_realm = view.realm
+		_cells.clear()
+		_router.clear_focus()
 	var point := Vector2(view.player.at.x, view.player.at.y)
 	var cell := Vector2i((point / WorldTopology.MODULE_SIZE).floor())
 	if _cells.is_empty() or _cells[0] != cell:
 		_cells.assign([cell])
 		var offscreen := point + Vector2(0, 16384)
-		_stage.prepare_floor(_cells, StarterEncounterView.section_edges(_cells, _floor.geometry()), offscreen, offscreen)
+		var geometry := _arena if _active_realm == RunSetup.FINAL_REALM else _floor.geometry()
+		_stage.prepare_floor(_cells, StarterEncounterView.section_edges(_cells, geometry), offscreen, offscreen)
 	_stage.position = get_viewport_rect().size * 0.5 - point * _stage.scale
 	_stage.display(view)
+	if view.gateway != null:
+		_collapse_map.display(view.gateway, point, _floor.view(SEAT)["explored"], _floor.collapse_connections())
+	else:
+		_collapse_map.hide()
 	if view.defeated:
 		_saved = _profile.balance(StarterEncounter.COMMON_CURRENCY)
 	var pending := _earnings.pending_amount()
@@ -292,13 +368,17 @@ func _present() -> void:
 		var verdict := "Run interrupted" if not authority.fault().is_empty() else ("Defeated" if view.defeated else "Encounter cleared")
 		_status.text += "\n" + verdict
 		_end.text = "Return to preparation"
-		_finished = (view.defeated or not authority.fault().is_empty()
-			or authority.reward_ordinals(SEAT).is_empty())
+		_finished = view.defeated or not authority.fault().is_empty()
 	elif opening_encounter_cleared():
 		if _floor.module_at(view.player.at) == WorldTopology.ANCHORS[0]:
 			var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
 			_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
 		_end.text = "Return to preparation"
+	if view.gateway != null:
+		_status.text += "\nCollapse · Approach the final gateway and interact."
+	if view.preparation != null:
+		var seconds := ceili(float(view.preparation.remaining_ticks) / 60.0)
+		_status.text += "\nFinal arena · Preparing for %d s" % seconds if seconds > 0 else "\nFinal arena · Preparation complete"
 	if _finished:
 		_reward_button.hide()
 		_reward_panel.hide()

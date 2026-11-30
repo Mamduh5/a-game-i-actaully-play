@@ -65,6 +65,12 @@ func dart_positions() -> Array[RealmSweep.Point]:
 	return result
 
 
+func enter_arena(geometry: RealmGeometry) -> void:
+	_geometry = geometry
+	_position = null
+	_volleys.clear()
+
+
 func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonus: int = 0) -> bool:
 	if tick <= 0 or tick >= RunAuthority.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false

@@ -6,6 +6,8 @@ const PLAYER_BODY := 4
 const SIGHT := 420.0
 const COMMON_CURRENCY := ProfileShop.COMMON
 const TUNING: StarterCombatRules = preload("res://src/catalog/starter_combat.tres")
+const GATEWAY_REACH := 36.0
+const GATEWAY_PICK := 10.0
 
 class Build:
 	var preparation: RunPreparation
@@ -87,6 +89,10 @@ class View:
 	var tethers: Array[Array] = []
 	var familiars: Array[RealmSweep.Point] = []
 	var tick: int
+	var epoch: int
+	var realm: StringName
+	var gateway: RealmSweep.Point
+	var preparation: RunAuthority.ArenaPreparation
 	var barrier: Quantity
 	var selected: StringName
 	var manual_ready: bool
@@ -108,6 +114,9 @@ var _progression: PartyProgression
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
+var _normal_gateway: RunFinalGateway
+var _final_floor: RealmGeometry
+var _gateway_inputs: Array[RunIntent] = []
 
 
 ## The run owner supplies already prepared builds and their own reward queues.
@@ -252,6 +261,17 @@ func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> 
 		and _objects.place(id, profile, at))
 
 
+func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
+	if _normal_gateway != null or next_tick() != 1 or has_unpublished_tick():
+		return false
+	_normal_gateway = RunFinalGateway.register(self, _party, _floor, arena, arrivals,
+		GATEWAY_REACH, GATEWAY_PICK, _progression)
+	if _normal_gateway == null:
+		return false
+	_final_floor = arena
+	return true
+
+
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		common_reward: int = 0, experience_reward: int = 0) -> bool:
 	if (_party == null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
@@ -353,6 +373,49 @@ func _supports_action(action: StringName) -> bool:
 	return action in PlayerCommand.ACTIONS
 
 
+func close_tick() -> bool:
+	if _gateway != null:
+		return _finish_gateway(retry_gateway())
+	if not super.close_tick():
+		return false
+	var interactions := _gateway_inputs
+	_gateway_inputs = []
+	if _fault.is_empty() and not _party.defeated:
+		for intent: RunIntent in interactions:
+			var result := _normal_gateway.interact(intent)
+			if result != GatewayResult.REFUSED:
+				return _finish_gateway(result)
+	return true
+
+
+func _finish_gateway(result: GatewayResult) -> bool:
+	if result == GatewayResult.SETTLEMENT_WAIT:
+		return false
+	if result != GatewayResult.ENTERED:
+		return true
+	_geometry = _final_floor
+	_objects = null
+	_enemies.clear()
+	_enemy_earnings.clear()
+	_enemy_experience.clear()
+	for id: StringName in _seats:
+		var seat := _seats[id]
+		_floor.observe_seat(id, &"", null)
+		seat.vault = null
+		seat.selected = &""
+		seat.targeting = PlayerTargeting.new()
+		seat.aim_samples.clear()
+		seat.combat.enter_arena(_geometry)
+		seat.orbit.enter_arena(_geometry)
+		seat.familiar.enter_arena(_geometry)
+		seat.mines.enter_arena(_geometry)
+		seat.lance.enter_arena(_geometry)
+		seat.tether.enter_arena(_geometry)
+	if not _activity.enter_arena():
+		_fault = &"arena_transition"
+	return true
+
+
 func _resolve_tick(_tick: int, accepted: Array[RunIntent], _streams: RunRandom) -> Array[Dictionary]:
 	_staged_inputs = accepted
 	return []
@@ -425,9 +488,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 			outcomes.assign([{"fault": _fault}])
 			return true
 		outcomes.append({"seat": id, "close_call": true})
-	for id: StringName in _seats:
-		var state := _party.view(id, CombatInstant.at_tick(tick))
-		_floor.observe_seat(id, state.realm if state.alive else &"", state.position)
+	if not _kernel.arena_started():
+		for id: StringName in _seats:
+			var state := _party.view(id, CombatInstant.at_tick(tick))
+			_floor.observe_seat(id, state.realm if state.alive else &"", state.position)
 	return true
 
 
@@ -482,7 +546,9 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			PlayerCommand.TARGET:
 				seat.selected = seat.targeting.select(at, pointer, seat.weapon.reach, targets[id])
 			PlayerCommand.INTERACT:
-				_party.apply_input(id, command)
+				if (not _party.apply_input(id, command) and _normal_gateway != null
+						and intent.realm_id == WorldTopology.OVERWORLD and intent.tick >= RunParty.COLLAPSE_TICK):
+					_gateway_inputs.append(intent)
 	for id: StringName in _seats:
 		var seat := _seats[id]
 		if seat.vault != null and not _activity.mark_airborne(id):
@@ -666,6 +732,11 @@ func view_for(id: StringName) -> View:
 	var pose := _geometry.circle_center(id, 0)
 	var view := View.new()
 	view.tick = _party.closed_tick
+	view.realm = actor.realm
+	view.epoch = _epoch
+	if _normal_gateway != null:
+		view.gateway = _normal_gateway.revealed_location()
+		view.preparation = _normal_gateway.preparation()
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
 	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null

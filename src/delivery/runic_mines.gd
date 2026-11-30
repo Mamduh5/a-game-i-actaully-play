@@ -68,6 +68,11 @@ func advance_tempo(tick: int, basis_points: int) -> void:
 		_tempo_credit -= rate
 
 
+func enter_arena(geometry: RealmGeometry) -> void:
+	_geometry = geometry
+	_mines.clear()
+
+
 func advance(tick: int) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false

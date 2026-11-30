@@ -3,7 +3,7 @@ extends RefCounted
 ## Normal gateway interaction over the generated Overworld landmark. The
 ## authority supplies the arena floor and arrival layout, never the peer.
 
-var _authority: RunAuthority
+var _authority: WeakRef
 var _party: RunParty
 var _progression: PartyProgression
 var _floor: RealmGeometry
@@ -30,7 +30,7 @@ static func register(authority: RunAuthority, party: RunParty, world: WorldExplo
 	var at := world.module_center(WorldTopology.GATEWAY)
 	if at == null or not world.reserve_route_approach(WorldTopology.GATEWAY, at):
 		return null
-	gateway._authority = authority
+	gateway._authority = weakref(authority)
 	gateway._party = party
 	gateway._progression = progression
 	gateway._floor = world.geometry()
@@ -48,17 +48,20 @@ static func register(authority: RunAuthority, party: RunParty, world: WorldExplo
 
 ## The map can show this position after the closed Collapse boundary.
 func revealed_location() -> RealmSweep.Point:
-	if _authority.next_tick() <= RunParty.COLLAPSE_TICK or not _party.has_realm(_floor.realm_id):
+	var authority: RunAuthority = _authority.get_ref() if _authority != null else null
+	if authority == null or authority.next_tick() <= RunParty.COLLAPSE_TICK or not _party.has_realm(_floor.realm_id):
 		return null
 	return PlayerControlState.copy_point(_handle.position)
 
 
 func preparation() -> RunAuthority.ArenaPreparation:
-	return _authority.arena_preparation(_progression) if _authority != null else null
+	var authority: RunAuthority = _authority.get_ref() if _authority != null else null
+	return authority.arena_preparation(_progression) if authority != null else null
 
 
 func interact(intent: RunIntent) -> RunAuthority.GatewayResult:
-	if (intent == null or intent.tick < RunParty.COLLAPSE_TICK or intent.realm_id != _floor.realm_id
+	var authority: RunAuthority = _authority.get_ref() if _authority != null else null
+	if (authority == null or intent == null or intent.tick < RunParty.COLLAPSE_TICK or intent.realm_id != _floor.realm_id
 			or intent.action != PlayerCommand.INTERACT or not intent.valid_payload()):
 		return RunAuthority.GatewayResult.REFUSED
 	var entrant := _party.view(intent.seat_id, CombatInstant.at_tick(intent.tick))
@@ -70,4 +73,4 @@ func interact(intent: RunIntent) -> RunAuthority.GatewayResult:
 	var sight := _floor.certify_frozen_path(_floor.realm_id, entrant.position, _handle.position, 0.0, WorldExploration.BLOCKER)
 	if sight == null or not sight.contacts.is_empty() or not sight.unresolved.is_empty():
 		return RunAuthority.GatewayResult.REFUSED
-	return _authority.request_gateway(intent, _party, _arena, _arrivals, _progression)
+	return authority.request_gateway(intent, _party, _arena, _arrivals, _progression)

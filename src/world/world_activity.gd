@@ -42,6 +42,7 @@ var _tick: int
 var _fault: StringName
 var _storage_wait: bool
 var _terminal: CombatKernel.Terminal
+var _arena_phase := false
 
 
 func _init(kernel: CombatKernel, seed_value: int) -> void:
@@ -51,7 +52,7 @@ func _init(kernel: CombatKernel, seed_value: int) -> void:
 
 func register_realm(exploration: WorldExploration, objects: WorldObjectField = null) -> bool:
 	if (_kernel == null or exploration == null or exploration.geometry() == null
-			or _frame != null or not _fault.is_empty()):
+			or _kernel.arena_started() or _frame != null or not _fault.is_empty()):
 		return false
 	var geometry := exploration.geometry()
 	if (_realms.has(geometry.realm_id) or (objects != null and not objects.uses_geometry(geometry))
@@ -60,6 +61,21 @@ func register_realm(exploration: WorldExploration, objects: WorldObjectField = n
 	_realms[geometry.realm_id] = exploration
 	if objects != null:
 		_object_fields[geometry.realm_id] = objects
+	return true
+
+
+## Preserve the fixed-step and storage cursors. The kernel has already
+## committed the transfer and retired the old realm's deliveries.
+func enter_arena() -> bool:
+	if (_kernel == null or not _kernel.arena_started() or _arena_phase
+			or _frame != null or _terminal != CombatKernel.Terminal.ACTIVE or not _fault.is_empty()):
+		return false
+	_realms.clear()
+	_object_fields.clear()
+	_enemies.clear()
+	_sites.clear()
+	_defeated_lives.clear()
+	_arena_phase = true
 	return true
 
 
@@ -132,7 +148,8 @@ func schedule_spawn(site: SpawnSite) -> bool:
 func advance(tick: int, authority: RunAuthority = null, play: Callable = Callable(),
 		settled: Callable = Callable()) -> Frame:
 	_storage_wait = false
-	if (_kernel == null or _kernel.arena_started() or not _fault.is_empty() or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
+	if (_kernel == null or _kernel.arena_started() != _arena_phase or not _fault.is_empty()
+			or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
 			or _terminal != CombatKernel.Terminal.ACTIVE):
 		return null
 	if authority != null and not authority.can_open_earning_group():

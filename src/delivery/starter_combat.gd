@@ -723,6 +723,22 @@ func advance(tick: int) -> bool:
 	return true
 
 
+## The committed arena transfer retired these spatial commitments in the kernel.
+## Keep the seat's recovery, current resources and timed personal modifiers.
+func enter_arena(geometry: RealmGeometry) -> void:
+	_geometry = geometry
+	_objects = null
+	_arrows.clear()
+	_chakrams.clear()
+	_sigils.clear()
+	_beams.clear()
+	_hammers.clear()
+	_effects.clear()
+	_fracture = null
+	_gravity = null
+	_linked_lives.clear()
+
+
 func cues() -> Array[Cue]:
 	var visible: Array[Cue] = []
 	if _gravity != null:
