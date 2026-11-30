@@ -108,7 +108,7 @@ func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmS
 			match target.proof.order_against(plan.blocker.proof):
 				RealmCircleTime.Order.SAME, RealmCircleTime.Order.AFTER: continue
 				RealmCircleTime.Order.UNRESOLVED: return null
-		if not _insert_contact(plan.contacts, target):
+		if not insert_ordered_contact(plan.contacts, target):
 			return null
 	return plan
 
@@ -179,7 +179,7 @@ func offer_mine_entry(tick: int, contact: RealmGeometry.Contact) -> bool:
 	return true
 
 
-static func _insert_contact(ordered: Array[RealmGeometry.Contact], candidate: RealmGeometry.Contact) -> bool:
+static func insert_ordered_contact(ordered: Array[RealmGeometry.Contact], candidate: RealmGeometry.Contact) -> bool:
 	var lower := 0
 	var upper := ordered.size()
 	while lower < upper:

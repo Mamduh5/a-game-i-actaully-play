@@ -37,6 +37,9 @@ func _draw() -> void:
 	for cue: StarterCombat.Cue in _cues:
 		var center := Vector2(cue.position.x, cue.position.y)
 		match cue.id:
+			SpinningBlade.ID:
+				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
+					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
 			&"W01": _fan(center, cue)
 			&"W02":
 				var axis := Vector2(cue.heading.x, cue.heading.y)

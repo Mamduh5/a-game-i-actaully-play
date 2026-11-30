@@ -2607,3 +2607,79 @@ func test_siphon_rejects_weaker_replacement_decays_and_preserves_miss_cooldown()
 		assert_true(arena.combat.advance(tick))
 		arena.settle(tick)
 	assert_eq(arena.layer(StarterCombatRules.SIPHON).pool.amount.native_at_scale(0), 35)
+
+
+func _make_orbit(arena: Arena, rank: int) -> SpinningBlade:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = SpinningBlade.ID
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var powers := RunRewardQueue.begin(prep, RunRandom.new(3207), HERO)
+	for tick: int in range(20):
+		if powers.rank(SpinningBlade.ID) == rank:
+			break
+		var offer := powers.read_offer(powers.earn(tick))
+		if offer.options.has(SpinningBlade.ID):
+			assert_eq(powers.select(offer.ordinal, SpinningBlade.ID), RunRewardQueue.Selection.APPLIED)
+	assert_eq(powers.rank(SpinningBlade.ID), rank)
+	return SpinningBlade.new(HERO, arena.kernel, arena.geometry, powers, arena.combat, HOSTILE, BLOCKER)
+
+
+func test_spinning_blades_share_target_life_interval_and_once_per_revolution_cost() -> void:
+	for price: int in [4, 6]:
+		var arena := Arena.new(&"W01")
+		var orbit := _make_orbit(arena, 3)
+		for id: StringName in [&"first", &"second"]:
+			assert_true(arena.add(id, 42, 0, 500))
+			assert_true(arena.geometry.add_circle(id, 1, RealmSweep.Point.new(0, 0), 65.0, HOSTILE))
+		var ticks := {}
+		for tick: int in range(1, 122):
+			assert_true(orbit.advance(tick, {MANA: Quantity.from_count(price)}))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.family, SpinningBlade.ID)
+				var contacts: Array = ticks.get_or_add(hit.target, [])
+				contacts.append(tick)
+			if tick in [1, 60, 61, 120, 121]:
+				assert_eq(orbit.positions().size(), 2 if tick <= (120 if price == 4 else 60) else 0)
+		var expected := [1, 25, 49, 73, 97] if price == 4 else [1, 25, 49]
+		assert_eq(ticks, {&"first": expected, &"second": expected})
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 2 if price == 4 else 4)
+
+
+func test_spinning_blade_suspends_on_death_and_retains_surviving_target_interval() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1)
+	assert_true(arena.add(&"foe", 42, 0, 500))
+	assert_true(arena.geometry.add_circle(&"foe", 1, RealmSweep.Point.new(0, 0), 65.0, HOSTILE))
+	assert_true(arena.add(&"survivor", 100, 0, 100, FRIEND))
+	assert_true(arena.kernel.configure_terminal(&"foe", [HERO, &"survivor"]))
+	var hits: Array[Array] = []
+	for tick: int in range(1, 27):
+		if tick == 2:
+			assert_true(arena.swing_from(&"foe", HERO, 250, tick))
+		if tick == 8:
+			assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(tick), Quantity.from_count(50, 2), 1))
+		assert_true(orbit.advance(tick))
+		assert_eq(orbit.positions().size(), 0 if tick >= 3 and tick < 8 else 1)
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == SpinningBlade.ID:
+				hits.append([tick, hit.source_life])
+	assert_eq(hits, [[1, 1], [25, 2]])
+
+
+func test_spinning_blade_finishes_paid_cycle_on_disconnect_and_skips_unpaid_cycles() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1)
+	assert_true(arena.add(&"foe", 42, 0, 500))
+	assert_true(arena.geometry.add_circle(&"foe", 1, RealmSweep.Point.new(0, 0), 65.0, HOSTILE))
+	var contacts: Array[int] = []
+	for tick: int in range(1, 123):
+		if tick == 2 or tick == 85:
+			assert_true(arena.kernel.set_player_control(HERO, 1, tick == 85))
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == SpinningBlade.ID:
+				contacts.append(tick)
+	assert_eq(contacts, [1, 25, 49, 121])
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
