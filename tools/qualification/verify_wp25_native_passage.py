@@ -77,6 +77,22 @@ def valid_walk_return(evidence, host, guest, realm, rendered):
         return False
 
 
+def valid_rescue_scope(host, guest, realm, host_rescue_expected):
+    x, y = RETURN_ROUTE[realm][0]
+    reports = (host, guest)
+    if any(facts.get("realm", "silent_garden") != realm or facts.get("body") != [x + 69, y]
+           for facts in reports):
+        return False
+    if realm == "silent_garden" and not host_rescue_expected:
+        # The original guest-rescue receipt predates explicit role labels.
+        reverse_fields = {"target", "rescuer", "guest_move_ack", "guest_entry"}
+        return all(reverse_fields.isdisjoint(facts) for facts in reports)
+    target, rescuer = ("guest", "host") if host_rescue_expected else ("host", "guest")
+    if any(facts.get("target") != target or facts.get("rescuer") != rescuer for facts in reports):
+        return False
+    return not host_rescue_expected or (host.get("guest_move_ack") == 1 and guest.get("guest_entry") == 1)
+
+
 def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False,
               early_gateway=False, interrupt_rescue=False, host_rescue_expected=False):
     host, guest = secrets / "host", secrets / "guest"
@@ -179,7 +195,7 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
             and host_rescue.get("lethal_source") == "rescue-guardian"
             and host_rescue.get("initial_gap", 0) > 32 and host_rescue.get("approach_gap") == 20
             and host_rescue.get("life") == 2 and host_rescue.get("hp") == guest_rescue.get("hp") == 6
-            and host_rescue.get("body") == guest_rescue.get("body")
+            and valid_rescue_scope(host_rescue, guest_rescue, realm, host_rescue_expected)
             and host_rescue.get("channel_tick") == guest_rescue.get("channel_tick")
             and host_rescue.get("revived_tick") == guest_rescue.get("revived_tick")
             and host_rescue["ready_tick"] == host_rescue["death_tick"] + 300
@@ -187,20 +203,6 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
             and host_rescue["revived_tick"] == host_rescue["channel_tick"] + 119 + (12 if interrupt_rescue else 0)
             and (not rendered or all((evidence / "guest-scope" / image).is_file() for image in ("downed.png", "revived.png")))
         )
-        if host_rescue_expected:
-            result["passed"] = (
-                result["passed"] and all(
-                    facts.get("target") == "guest" and facts.get("rescuer") == "host"
-                    for facts in (host_rescue, guest_rescue)
-                ) and host_rescue.get("guest_move_ack") == 1 and guest_rescue.get("guest_entry") == 1
-            )
-        if realm != "silent_garden":
-            target, rescuer = ("guest", "host") if host_rescue_expected else ("host", "guest")
-            x, y = RETURN_ROUTE[realm][0]
-            result["passed"] = result["passed"] and all(
-                facts.get("realm") == realm and facts.get("target") == target and facts.get("rescuer") == rescuer
-                and facts.get("body") == [x + 69, y] for facts in (host_rescue, guest_rescue)
-            )
         if interrupt_rescue:
             interrupted = host_rescue.get("interrupted_tick")
             result["passed"] = (result["passed"] and interrupted == guest_rescue.get("interrupted_tick")
