@@ -49,28 +49,8 @@ func _ready() -> void:
 
 
 func _assemble(floor: WorldExploration) -> bool:
-	if _mode != "open" and _mode not in RECEIVER_MODES:
-		var x := 139.0
-		if _mode == "half":
-			x = 127.0
-		elif _mode == "first":
-			x = 119.0
-		var wall := RealmOutline.Edge.new()
-		wall.first = RealmSweep.Point.new(x, 100)
-		wall.last = RealmSweep.Point.new(x, 156)
-		if not floor.geometry().add_segment(&"fixture-wall", 0, wall, WorldExploration.SEALED_BLOCKER, true):
-			return false
 	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 	var catalog := roster.compile()
-	var slots: Array[StringName] = []
-	slots.resize(RunPreparation.CANDIDATE_SLOTS)
-	slots.fill(&"")
-	var frost := &"" if _mode == "force" else &"R05"
-	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"R03", frost], slots, {&"R05": true})
-	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
-	build.start = RealmSweep.Point.new(70, 128)
-	build.maximum_hp = Quantity.from_count(100)
 	var setup := RunSetup.new()
 	setup.role = RunSetup.Role.SOLO
 	setup.run_id = RUN
@@ -81,23 +61,60 @@ func _assemble(floor: WorldExploration) -> bool:
 	setup.catalog_revision = catalog.revision
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
-	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	_encounter = assemble_lane(floor, setup, SEAT, catalog, _mode)
+	return _encounter != null
+
+
+static func add_lane_cover(floor: WorldExploration, mode: String) -> bool:
+	if mode == "open" or mode in RECEIVER_MODES:
+		return true
+	var x := 139.0
+	if mode == "half":
+		x = 127.0
+	elif mode == "first":
+		x = 119.0
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(x, 100)
+	wall.last = RealmSweep.Point.new(x, 156)
+	return floor.geometry().add_segment(&"fixture-wall", 0, wall, WorldExploration.SEALED_BLOCKER, true)
+
+
+static func assemble_lane(floor: WorldExploration, setup: RunSetup, caster: StringName,
+		catalog: DefinitionCatalog, mode: String) -> StarterEncounter:
+	if not add_lane_cover(floor, mode):
+		return null
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
+	for seat: StringName in setup.initial_realms:
+		var cast := seat == caster
+		var runes: Array[StringName] = [&"R03" if cast else &"", &"R05" if cast and mode != "force" else &""]
+		var build := StarterEncounter.Build.new()
+		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots, {&"R05": true})
+		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(setup.seed), seat)
+		build.start = RealmSweep.Point.new(70, 128 if cast else 220)
+		build.maximum_hp = Quantity.from_count(100)
+		builds[seat] = build
+	var encounter := StarterEncounter.assemble(setup, setup.authority_id, floor, builds)
 	var enemy := WorldEnemy.Rules.new()
 	enemy.faction = &"foes"
 	enemy.family = &"fixture/foe"
 	enemy.hp = Quantity.from_count(100)
 	enemy.damage = Quantity.from_count(1)
 	enemy.radius = 8.0
-	enemy.displacement_resistance = 0.5 if _mode == "half" else 0.0
+	enemy.displacement_resistance = 0.5 if mode == "half" else 0.0
 	enemy.sight = 240.0
 	enemy.attack_range = 10.0
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = 6
 	enemy.recovery_ticks = 30
-	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(100, 128)):
-		return false
-	return _mode not in RECEIVER_MODES or _encounter.place_enemy(RECEIVER, enemy,
-		RealmSweep.Point.new(155, 144 if _mode == "tangent" else 128))
+	if encounter == null or not encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(100, 128)):
+		return null
+	if mode in RECEIVER_MODES and not encounter.place_enemy(RECEIVER, enemy,
+			RealmSweep.Point.new(155, 144 if mode == "tangent" else 128)):
+		return null
+	return encounter
 
 
 func _physics_process(_delta: float) -> void:
