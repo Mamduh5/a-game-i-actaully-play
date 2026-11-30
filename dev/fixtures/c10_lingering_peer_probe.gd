@@ -89,6 +89,7 @@ func _start_run() -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {HOST: OUTSIDE, GUEST: OUTSIDE}
 	var floor := WorldExploration.create(WorldTopology.generate(LANE_SEED), [HOST, GUEST])
+	var power := _prepared_power()
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
 	for seat: StringName in [HOST, GUEST]:
 		var casting := seat == _caster
@@ -96,10 +97,10 @@ func _start_run() -> bool:
 		slots.resize(RunPreparation.CANDIDATE_SLOTS)
 		slots.fill(&"")
 		if casting:
-			slots[0] = POWER
+			slots[0] = power
 		var build := StarterEncounter.Build.new()
 		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", _runes_for(seat), slots,
-			{&"R01": true, &"R04": true, &"R05": true, POWER: true})
+			{&"R01": true, &"R04": true, &"R05": true, power: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (casting and not _select_rank(build.powers)):
 			return false
@@ -141,15 +142,20 @@ func _start_for(seat: StringName) -> RealmSweep.Point:
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
+	var power := _prepared_power()
 	for _attempt: int in 20:
-		if queue.rank(POWER) == _rank:
+		if queue.rank(power) == _rank:
 			return true
 		var offer := queue.read_offer(queue.earn(0))
 		if offer == null:
 			return false
-		if offer.options.has(POWER) and queue.select(offer.ordinal, POWER) != RunRewardQueue.Selection.APPLIED:
+		if offer.options.has(power) and queue.select(offer.ordinal, power) != RunRewardQueue.Selection.APPLIED:
 			return false
-	return queue.rank(POWER) == _rank
+	return queue.rank(power) == _rank
+
+
+func _prepared_power() -> StringName:
+	return POWER
 
 
 func _publish_scope() -> bool:
