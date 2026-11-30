@@ -17,3 +17,9 @@ Export Windows Dev with `res://dev/fixtures/c05_transmutation_probe.tscn`. Run `
 The earlier Catalytic Reaction, Flame-only and Thermal Shock pairs retained their full independent combat receipts. All eight original Bloodfire peer runs matched across both caster roles and render modes, with unchanged host and recipient combat receipts. The 127-file `evidence.sha256` manifest under `.qa-evidence/R17-R18-integration/transmutation/` hashes to `2f7c1d7be1c4a291fde32e1f493fac4526cb334e53189f01675048b20db2c53d`.
 
 Challenge simultaneous owned and foreign pulses, cast-time power selection, and the optional mark cue at the packet cap. The H08 witness uses a controlled entitlement, ordinary manual input and local recipient codec. Distinct native H08 peers, profile discovery, expanded recipes and C05 integration remain open.
+
+## Transmutation and Bloodfire compatibility
+
+The isolated rehearsal `8784c7017d28a5929c1b33d16c6a5a862774e186..e140453bba9ccde6eac2658e1ad188f391d5899e` on `work/r19-field-rehearsal` combines the exact Transmutation and [Bloodfire duration](C10-bloodfire-duration.md#independent-review-handoff) sources. It passed **547/547 GUT** with 26,275 assertions, the 301-file Player audit and boot, and all three matched Transmutation pairs. A fresh full pass of 20 Bloodfire peer runs reproduced their respective isolated combat receipts. Both candidates retain their own review and integration gates.
+
+The first rendered host-caster Flame-only rank-two control logged all 13 expected combat samples in both processes and failed the host teardown verdict. The same binary passed that arm in the fresh matrix. The evidence preserves the first host/guest receipts under `native/rendered-host-flame-two/` and the successful complete matrix at `native-rerun/matrix.json`. The 275-file `evidence.sha256` at `.qa-evidence/R17-R18-integration/field-rehearsal/` hashes to `69c5baa158b31e2800be2c10b2182b72401bd2b51fc5936bfb823773305cee2c`.

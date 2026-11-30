@@ -20,3 +20,5 @@ Export Windows Dev with `res://dev/fixtures/c07_bloodfire_peer_probe.tscn`. Run 
 | `native/matrix.json` | `dde99d35c89fd01207998fec86a483fb319f9a9bcc7ed329c4abac499e4b295b` |
 
 Challenge rank changes across a yielded combat group, source ownership among seats and the Flame-only rank-two control. The fixture uses controlled rune and power ownership. Ordinary P16 acquisition, other compatible consumers, higher ranks and C10 integration remain open.
+
+The isolated [Transmutation compatibility rehearsal](C05-transmutation.md#transmutation-and-bloodfire-compatibility) at `e140453bba9ccde6eac2658e1ad188f391d5899e` repeated the full Bloodfire matrix. That record preserves the initial rendered teardown failure and the successful fresh run on the same binary.
