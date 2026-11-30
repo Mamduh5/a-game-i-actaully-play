@@ -569,6 +569,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the [authenticated Transmutation witness](records/C05-transmutation.md#authenticated-transmutation-writer-claim) on `work/r20-transmutation-peers`.
 
+Codex owns the [C24 partial motion contact-time checkpoint](records/C24-motion-interval.md#writer-claim) on `work/r20-c24-motion-interval`. The host's chronological stepping, creature posting and pickups retain separate gates.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
