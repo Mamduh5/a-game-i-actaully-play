@@ -7,6 +7,7 @@ const REALM := WorldTopology.OVERWORLD
 const P09 := CombatDeathBloom.ID
 const SEED := 3207
 const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1, "fixed": 2, "expanding": 3, "four": 4}
+const CONVERGENCE_ARMS := {"overlap": 5, "screen": 5, "rank-four": 4, "triple": 5, "convergent-kill": 5}
 const SPACED_POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(201, 96), Vector2(201, 146),
 	Vector2(201, 200), Vector2(143, 200), Vector2(85, 200)]
 const POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(190, 96), Vector2(225, 96),
@@ -22,16 +23,26 @@ var _capture: String
 var _captured: bool
 var _eliminations: Array[Array] = []
 var _centers: Array[Array] = []
+var _convergence := false
+var _overlap_cues: Array[Array] = []
+var _remaining: Dictionary = {}
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or not ARMS.has(args[0]) or not DirAccess.dir_exists_absolute(args[1]):
+	if (args.size() != 2 or (not ARMS.has(args[0]) and not CONVERGENCE_ARMS.has(args[0]))
+			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_arm = args[0]
-	_rank = ARMS[_arm]
-	_poses = SPACED_POSES if _arm in ["fixed", "expanding", "four"] else POSES
+	_convergence = CONVERGENCE_ARMS.has(_arm)
+	_rank = CONVERGENCE_ARMS[_arm] if _convergence else ARMS[_arm]
+	if _convergence:
+		_poses = [Vector2(130, 110), Vector2(130, 146), Vector2(157, 128), Vector2(167, 128)]
+		if _arm == "triple":
+			_poses.append(Vector2(130, 128))
+	else:
+		_poses = SPACED_POSES if _arm in ["fixed", "expanding", "four"] else POSES
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
@@ -60,7 +71,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null or not _select_rank(build.powers):
 		return false
-	build.start = RealmSweep.Point.new(56, 96)
+	build.start = RealmSweep.Point.new(70, 128) if _convergence else RealmSweep.Point.new(56, 96)
 	build.maximum_hp = Quantity.from_count(100)
 	var setup := RunSetup.new()
 	setup.run_id = RUN
@@ -88,12 +99,17 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 60
 	for index: int in _poses.size():
 		var point: Vector2 = _poses[index]
+		if _convergence:
+			var hp := 10
+			if index in [2, 3]:
+				hp = 40 if index == 2 and _arm == "convergent-kill" else 100
+			enemy.hp = Quantity.from_count(hp)
 		if not _encounter.place_enemy(_creature(index), enemy, RealmSweep.Point.new(point.x, point.y)):
 			return false
-	if _arm == "covered":
+	if _arm in ["covered", "screen"]:
 		var wall := RealmOutline.Edge.new()
-		wall.first = RealmSweep.Point.new(137, 66)
-		wall.last = RealmSweep.Point.new(137, 134)
+		wall.first = RealmSweep.Point.new(144, 106) if _convergence else RealmSweep.Point.new(137, 66)
+		wall.last = RealmSweep.Point.new(144, 123) if _convergence else RealmSweep.Point.new(137, 134)
 		return floor.geometry().add_segment(&"bloom_cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
 	return true
 
@@ -127,13 +143,45 @@ func _physics_process(_delta: float) -> void:
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == P09:
 				_centers.append([cue.position.x, cue.position.y, cue.reach])
-		if not _check_first_group(view):
+			elif cue.id == CombatDeathBloom.CONVERGENCE:
+				_overlap_cues.append([cue.position.x, cue.position.y, cue.reach])
+		if not (_check_convergence(view) if _convergence else _check_first_group(view)):
 			_finish(false, "cascade")
 			return
 	if tick == 2 and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if tick == 6:
 		_finish(_capture.is_empty() or _captured, "complete")
+
+
+func _check_convergence(view: StarterEncounter.View) -> bool:
+	for fighter: StarterEncounter.Fighter in view.others:
+		if fighter.enemy:
+			_remaining[fighter.id] = fighter.hp.native_at_scale(0)
+	var expected := {"lane_2": 60, "lane_3": 68}
+	var kills: Array[Array] = [[1, &"W01", &"lane_0"], [1, &"W01", &"lane_1"]]
+	var centers: Array[Array] = [[130.0, 110.0, 40.0], [130.0, 146.0, 40.0]]
+	var cues: Array[Array] = [[157.0, 128.0, 5.0]]
+	match _arm:
+		"screen":
+			cues.clear()
+			expected = {"lane_2": 84, "lane_3": 84}
+		"rank-four":
+			cues.clear()
+			expected = {"lane_2": 68, "lane_3": 68}
+		"triple":
+			kills.append([1, &"W01", &"lane_4"])
+			centers.append([130.0, 128.0, 40.0])
+			expected = {"lane_2": 44, "lane_3": 52}
+		"convergent-kill":
+			kills.append([1, P09, &"lane_2"])
+			centers.append([157.0, 128.0, 46.0])
+			expected = {"lane_3": 48}
+	var health := {}
+	for id: StringName in _remaining:
+		if _remaining[id] > 0:
+			health[String(id)] = _remaining[id]
+	return health == expected and _eliminations == kills and _centers == centers and _overlap_cues == cues
 
 
 func _check_first_group(view: StarterEncounter.View) -> bool:
@@ -181,6 +229,10 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C09_DEATH_BLOOM ", JSON.stringify({"passed": passed, "stage": stage, "rank": _rank, "arm": _arm,
-		"eliminations": _eliminations, "centers": _centers}))
+	var receipt := {"passed": passed, "stage": stage, "rank": _rank, "arm": _arm,
+		"eliminations": _eliminations, "centers": _centers}
+	if _convergence:
+		receipt["overlap"] = _overlap_cues
+		receipt["remaining"] = _remaining
+	print("C09_DEATH_BLOOM ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

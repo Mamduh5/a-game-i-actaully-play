@@ -117,6 +117,101 @@ func test_committed_bleed_during_spectating_uses_the_last_active_rank() -> void:
 		assert_eq(arena.hp(&"bystander").native_at_scale(0), 100 - 12 * rank_at_death)
 
 
+func test_rank_five_overlap_certifies_the_shared_center_and_posts_original_blooms_first() -> void:
+	for mode: String in ["overlap", "three", "late", "covered", "rank-four", "other-seat"]:
+		var arena := Arena.new(&"W01")
+		var rank := 4 if mode == "rank-four" else 5
+		var prepared := PowerRanks._earn(arena, rank, P09)
+		assert_true(arena.kernel.bind_death_bloom(HERO, prepared, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"a", 30, -24, 8))
+		assert_true(arena.add(&"b", 30, 24, 8))
+		assert_true(arena.add(&"shared", 58, 0, 100))
+		assert_true(arena.add(&"fringe", 64, 0, 100))
+		if mode == "covered":
+			assert_true(arena.wall(40, -24, -8))
+		if mode == "three":
+			assert_true(arena.add(&"c", 30, 0, 8))
+			assert_true(_swing(arena, HERO, &"c", 1, 2))
+		var second: StringName = HERO
+		if mode == "other-seat":
+			second = &"ally"
+			assert_true(arena.add(second, -18, 18, 100, StarterHarness.FRIEND))
+			assert_true(arena.kernel.bind_death_bloom(second, _other_rewards(arena, second), StarterHarness.HOSTILE))
+		assert_true(_swing(arena, second, &"b", 2 if mode == "late" else 1, 1))
+		assert_true(_swing(arena, HERO, &"a", 1, 0))
+		var posts := arena.settle(2)
+		var extra := 0
+		var original := 0
+		for hit: CombatKernel.Hit in posts:
+			if hit.target != &"shared" or hit.family != P09:
+				continue
+			if hit.reaction == CombatDeathBloom.CONVERGENCE:
+				extra += 1
+				assert_eq(hit.wave, 2)
+				assert_eq(original, 3 if mode == "three" else 2)
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.components[0].incoming.native_at_scale(0), 8)
+				assert_not_null(hit.contact_position)
+				if hit.contact_position != null:
+					assert_eq(hit.contact_position.x, 58.0)
+			else:
+				original += 1
+		assert_eq(extra, int(mode in ["overlap", "three"]), mode)
+		var original_blooms := 3 if mode == "three" else (1 if mode == "covered" else 2)
+		var original_damage := 16 * original_blooms
+		assert_eq(original, original_blooms, mode)
+		assert_eq(arena.hp(&"shared").native_at_scale(0), 100 - original_damage - 8 * extra, mode)
+		assert_eq(arena.hp(&"fringe").native_at_scale(0), 100 - original_damage, mode)
+
+
+func test_convergence_elimination_continues_the_original_cascade() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.kernel.bind_death_bloom(HERO, PowerRanks._earn(arena, 5, P09), StarterHarness.HOSTILE))
+	assert_true(arena.add(&"a", 30, -24, 8))
+	assert_true(arena.add(&"b", 30, 24, 8))
+	assert_true(arena.add(&"shared", 58, 0, 40))
+	assert_true(arena.add(&"next", 100, 0, 100))
+	assert_true(_swing(arena, HERO, &"a", 1, 0))
+	assert_true(_swing(arena, HERO, &"b", 1, 1))
+	var result := arena.kernel.resolve_next(CombatInstant.at_tick(1), 1)
+	assert_eq(result.result, CombatKernel.Result.YIELDED)
+	assert_eq(arena.hp(&"shared").native_at_scale(0), 40)
+	result = arena.kernel.resolve_next(CombatInstant.at_tick(1), 64)
+	assert_eq(result.result, CombatKernel.Result.CLOSED)
+	assert_eq(result.waves, 3)
+	assert_eq(result.eliminations.size(), 3)
+	assert_eq(arena.hp(&"next").native_at_scale(0), 80)
+	var decisive := result.hits.filter(func(hit: CombatKernel.Hit) -> bool:
+		return hit.reaction == CombatDeathBloom.CONVERGENCE and hit.eliminated)
+	assert_eq(decisive.size(), 1)
+	if decisive.size() == 1:
+		assert_eq(decisive[0].bloom_radius, 46.0)
+		assert_eq(decisive[0].source_life, 1)
+		assert_eq(result.hits.back().parent, decisive[0].event)
+
+
+static func _swing(arena: Arena, seat: StringName, target: StringName, tick: int, slot: int) -> bool:
+	var action := arena.swing_action(seat, 8, tick)
+	action.origin.source_slot = slot
+	return arena.admit_swing(action, target, tick)
+
+
+static func _other_rewards(arena: Arena, seat: StringName) -> RunRewardQueue:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = P09
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), seat)
+	for tick: int in range(1, 40):
+		if rewards.rank(P09) == 5:
+			break
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(P09):
+			rewards.select(offer.ordinal, P09)
+	return rewards
+
+
 func test_last_seat_defeat_waits_for_the_immediate_bloom() -> void:
 	for rank: int in [0, 1]:
 		var arena := Arena.new(&"W01")
