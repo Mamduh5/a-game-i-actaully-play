@@ -33,4 +33,4 @@ Rehearsal `57cc527991b66842f8cc6d4d0cfcdaf9550e41be` · **APPROVED WITH NON-BLOC
 
 ## Dev integration writer claim
 
-**IN PROGRESS.** Codex owns integration of the independently approved `57cc527991b66842f8cc6d4d0cfcdaf9550e41be` rehearsal on `work/r20-tempo-landing` from the verified Sword Echo line `38361bf41b495601f804a5c21d7b9684e7e02107`. Preserve the arena lifecycle of paid deliveries and the existing Sword Echo target path while carrying the approved Peak damage snapshots and Lingering retention. Test the three duration ranks, five eligible Peak commitments, the prior physical cadence and frozen delivery retirement on gateway transfer. The source approvals apply to their exact checkpoint scopes.
+**INTEGRATED** at `ce6a09605d9e7f42f8433c73aa7961c972cd23de` after the existing independent disposition and local regression of three duration ranks, physical cadence, current targeting and arena transfer. [Merged regression](DEV-INTEGRATION-R19.md#c08-peak-performance-and-c10-tempo-retention)

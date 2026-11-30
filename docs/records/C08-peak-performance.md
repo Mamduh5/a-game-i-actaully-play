@@ -25,3 +25,5 @@ The isolated rehearsal `441f91656403271049062c7e27429299f0d6d12a..317ab541f5ff11
 Rehearsal `317ab541f5ff11667ea56d8ec6d0cacbde4f9fdc` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
 
 [Independent evidence and scope](R19-independent-review.md#peak)
+
+**INTEGRATED** on `dev` at `ce6a09605d9e7f42f8433c73aa7961c972cd23de`. [Merged verification of Peak, Lingering duration, split darts and arena transfer](DEV-INTEGRATION-R19.md#c08-peak-performance-and-c10-tempo-retention)
