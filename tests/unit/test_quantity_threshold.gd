@@ -1,6 +1,31 @@
 extends GutTest
 
 
+func test_integral_debits_preserve_exact_branches_and_existing_fractional_error() -> void:
+	var hp := Quantity.from_count(5)
+	var exact := QuantityErrorBounds.new()
+	for count: int in [4, 5, 6]:
+		var posted := QuantityThresholdDebit.resolve(hp, exact, _fraction(count, 1), Quantity.from_count(count))
+		assert_not_null(posted)
+		if posted != null:
+			assert_eq(posted.remaining.compare(Quantity.from_count(maxi(5 - count, 0))), 0)
+			assert_eq(posted.overkill.compare(Quantity.from_count(maxi(count - 5, 0))), 0)
+			assert_eq(posted.adjustment.sign_value, 0)
+			assert_eq(posted.error.snapshot(), exact.snapshot())
+	var deficit := QuantityErrorBounds.new(_fraction(-1, 4))
+	var survivor := QuantityThresholdDebit.resolve(hp, deficit, _fraction(4, 1), Quantity.from_count(4))
+	assert_not_null(survivor)
+	if survivor != null:
+		assert_eq(survivor.error.snapshot(), deficit.snapshot())
+		assert_eq(survivor.remaining.compare(Quantity.from_count(1)), 0)
+	var lethal := QuantityThresholdDebit.resolve(hp, deficit, _fraction(5, 1), hp)
+	assert_not_null(lethal)
+	if lethal != null:
+		assert_eq(lethal.remaining.sign_value, 0)
+		assert_eq(lethal.overkill.compare(Quantity.from_count(25, 2)), 0)
+		assert_eq(lethal.adjustment.compare(Quantity.from_count(25, 2)), 0)
+
+
 func test_mixed_rate_pool_keeps_survival_equality_and_overkill_distinct() -> void:
 	var hp := Quantity.from_count(1)
 	var error := QuantityErrorBounds.new()

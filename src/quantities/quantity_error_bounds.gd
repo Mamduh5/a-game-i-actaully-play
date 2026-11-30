@@ -75,7 +75,7 @@ func _after_change(ideal: QuantityFraction, represented: Quantity, direction: in
 	if _exact != null:
 		var fast := _exact.add_compact_error(ideal, represented, direction)
 		if fast != null:
-			return QuantityErrorBounds.new(fast)
+			return self if fast == _exact else QuantityErrorBounds.new(fast)
 	elif _anchor == null and represented.scale <= BOUND_SCALE:
 		# Translation by an exact grid amount commutes with directed rounding.
 		# After replay expires, no reduced fraction needs to be kept for this term.
@@ -106,6 +106,10 @@ func _accumulate_directed(ideal: QuantityFraction, represented: Quantity, direct
 func certify_after(remaining: Quantity, incoming: QuantityFraction) -> Sign:
 	if remaining == null or incoming == null or incoming.numerator.sign_value < 0:
 		return Sign.UNKNOWN
+	if (_exact != null and _exact.numerator.sign_value == 0 and remaining.scale == 0
+			and not remaining.uses_limbs and not incoming.numerator.uses_limbs
+			and incoming.divisor.native_at_scale(0) == 1):
+		return remaining.compare(incoming.numerator) as Sign
 	if _certifies_above_native(remaining, incoming):
 		return Sign.ABOVE
 	if _exact != null:
