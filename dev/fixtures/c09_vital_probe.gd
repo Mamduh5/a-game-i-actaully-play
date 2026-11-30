@@ -7,7 +7,8 @@ const RUN := &"c09-vital-exchange"
 const REALM := WorldTopology.OVERWORLD
 const P07 := &"P07"
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "critical": 3}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "critical": 3,
+	"surge": 5, "above": 5, "no-surge": 4, "wrath-surge": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -20,6 +21,7 @@ var _captured := false
 var _strikes: Array[int] = []
 var _wounds: Array[int] = []
 var _bleeds: Array[int] = []
+var _retaliations: Array[int] = []
 var _samples: Array[Array] = []
 
 
@@ -51,17 +53,31 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = P07
+	var wrath_rank := 5 if _mode == "wrath-surge" else 0
+	if wrath_rank > 0:
+		slots[1] = StarterCombatRules.REPRISAL_PULSE
 	var build := StarterEncounter.Build.new()
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"R01", &""], slots, {})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
-	for tick: int in range(20):
-		if build.powers.rank(P07) == _rank:
+	var wrath := StarterCombatRules.REPRISAL_PULSE
+	for tick: int in range(40):
+		if build.powers.rank(P07) == _rank and build.powers.rank(wrath) == wrath_rank:
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
-		if offer.options.has(P07) and build.powers.select(offer.ordinal, P07) != RunRewardQueue.Selection.APPLIED:
+		if offer == null:
 			return false
-	if build.powers.rank(P07) != _rank:
+		var pick: StringName
+		if build.powers.rank(P07) < _rank and offer.options.has(P07):
+			pick = P07
+		elif build.powers.rank(wrath) < wrath_rank and offer.options.has(wrath):
+			pick = wrath
+		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
+			return false
+	if build.powers.rank(P07) != _rank or build.powers.rank(wrath) != wrath_rank:
 		return false
+	for family: StringName in build.powers.ranks():
+		if family != P07 and family != wrath:
+			return false
 	build.start = RealmSweep.Point.new(70, 128)
 	build.maximum_hp = Quantity.from_count(100)
 	var setup := RunSetup.new()
@@ -81,6 +97,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.family = &"fixture/duelist"
 	enemy.hp = Quantity.from_count(400)
 	enemy.damage = Quantity.from_count(70 if _mode == "critical" else 20)
+	if _mode in ["surge", "no-surge", "above", "wrath-surge"]:
+		enemy.damage = Quantity.from_count(74 if _mode == "above" else 75)
 	enemy.radius = 8.0
 	enemy.sight = 240.0
 	enemy.attack_range = 45.0
@@ -98,6 +116,7 @@ func _physics_process(_delta: float) -> void:
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
 		if outcome.get("damage"):
 			match outcome.get("family"):
+				StarterCombatRules.REPRISAL_PULSE: _retaliations.append(outcome.at)
 				&"W01": _strikes.append(outcome.at)
 				&"R01.bleed": _bleeds.append(outcome.at)
 				&"fixture/duelist": _wounds.append(outcome.at)
@@ -114,10 +133,20 @@ func _physics_process(_delta: float) -> void:
 		var expected := 10000 if tick < 7 else 8000
 		if _rank >= 3:
 			expected = 1000000 if tick < 7 else (300000 if _mode == "critical" else 800000)
+			if tick >= 7 and _mode in ["surge", "no-surge", "above", "wrath-surge"]:
+				expected = 260000 if _mode == "above" else 250000
+			if tick >= 7 and _mode == "wrath-surge":
+				expected = 355000
 			if tick >= 61:
-				expected = {"three": 847922, "four": 852348, "critical": 369000}[_mode]
+				expected = {"three": 847922, "four": 852348, "critical": 369000,
+					"wrath-surge": 470000, "surge": 365000, "no-surge": 330500, "above": 340500}[_mode]
 		elif tick >= 61:
 			expected += 23 * [0, 10, 15][_rank]
+		if _mode == "wrath-surge":
+			var expected_target := 380 if tick < 7 else (359 if tick < 61 else 336)
+			if view.others[0].hp.native_at_scale(0) != expected_target:
+				_finish(false, "retaliation damage")
+				return
 		if hp != expected:
 			_finish(false, "hp")
 			return
@@ -125,6 +154,7 @@ func _physics_process(_delta: float) -> void:
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if tick == 70:
 		_finish(_strikes == [1, 61] and _bleeds == [61] and _wounds == [7]
+			and (_retaliations == [7] if _mode == "wrath-surge" else _retaliations.is_empty())
 			and (_capture.is_empty() or _captured), "complete")
 
 

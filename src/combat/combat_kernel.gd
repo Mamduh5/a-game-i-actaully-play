@@ -334,11 +334,37 @@ class GlacialImpactRule:
 	var min_approach_distance: float
 
 class VitalExchangeBinding:
+	const SURGE_DURATION := 120
+	const SURGE_COOLDOWN := 600
+	const CRITICAL_HP_DIVISOR := 4
+	const SURGE_PERCENT_POINTS := 15
 	var rewards: RunRewardQueue
 	var first: CombatAction.DamageRecovery
 	var second: CombatAction.DamageRecovery
 
-	func for_health(rank: int, actor: CombatantState) -> CombatAction.DamageRecovery:
+	static func observe_loss(group: Group, before: CombatantState, after: CombatantState) -> bool:
+		if (not after.is_alive() or not after.controller.is_empty() or after.provenance != CombatOrigin.Provenance.SEAT
+				or group.vital_exchange_ranks.get(after.owner, 0) < 5 or before.hp == after.hp):
+			return true
+		var threshold := QuantityFraction.create(after.max_hp, Quantity.from_count(CRITICAL_HP_DIVISOR))
+		if threshold == null:
+			return false
+		var prior := before.hp.error.certify_after(before.hp.amount, threshold)
+		var current := after.hp.error.certify_after(after.hp.amount, threshold)
+		if prior == QuantityErrorBounds.Sign.UNKNOWN or current == QuantityErrorBounds.Sign.UNKNOWN:
+			return false
+		if prior != QuantityErrorBounds.Sign.ABOVE or current == QuantityErrorBounds.Sign.ABOVE:
+			return true
+		if after.last_recovery_surge != null:
+			var elapsed := group.receipt.due.completed_ticks_since(after.last_recovery_surge)
+			if elapsed < 0:
+				return false
+			if elapsed < SURGE_COOLDOWN:
+				return true
+		after.last_recovery_surge = group.receipt.due
+		return true
+
+	func for_health(rank: int, actor: CombatantState, now: CombatInstant) -> CombatAction.DamageRecovery:
 		if rank < 3:
 			return first if rank == 1 else second
 		var missing := actor.max_hp.subtract(actor.hp.amount)
@@ -354,6 +380,12 @@ class VitalExchangeBinding:
 			extra = extra.times(weight) if weight != null else null
 		var result := second.copy()
 		result.rate = second.rate.plus(extra) if extra != null else null
+		if rank >= 5 and actor.last_recovery_surge != null and result.rate != null:
+			var elapsed := now.completed_ticks_since(actor.last_recovery_surge)
+			if elapsed < 0:
+				return null
+			if elapsed < SURGE_DURATION:
+				result.rate = result.rate.plus(QuantityFraction.from_amount(Quantity.from_count(SURGE_PERCENT_POINTS, 2)))
 		return result if result.rate != null else null
 
 class ReprisalRule:
@@ -665,6 +697,7 @@ func revive_player(id: StringName, life: int, now: CombatInstant,
 	actor.revival_protected_until = protection
 	actor.last_wrath_hit = null
 	actor.wrath_hits = 0
+	actor.last_recovery_surge = null
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
 
@@ -1694,6 +1727,8 @@ static func _settle_hp_activation(group: Group, held: Commitment) -> ActivationR
 	group.actors[actor.id] = draft
 	group.touched[actor.id] = true
 	draft.hp = QuantityLayerLedger.Pool.new(debit.remaining, debit.error)
+	if not VitalExchangeBinding.observe_loss(group, actor, draft):
+		return null
 	receipt.hp_paid = debit.debit
 	receipt.outcome = ActivationOutcome.LETHAL if lethal else ActivationOutcome.PAID
 	if lethal:
@@ -1768,6 +1803,8 @@ func _resolve_wave(group: Group) -> StringName:
 				posting.hit = hit
 				posting.impact = impact
 				postings.append(posting)
+		if not VitalExchangeBinding.observe_loss(group, before, after):
+			return &"recovery_surge_threshold"
 		group.actors[id] = after
 		group.touched[id] = true
 	for posting: Posting in postings:
@@ -2235,7 +2272,7 @@ func _recover(group: Group, postings: Array[Posting]) -> bool:
 			if owner != null and owner.is_alive() and owner.max_hp != null:
 				if owner.owner != hit.origin.owner:
 					passive_rank = 0
-				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive_rank):
+				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive_rank, group.receipt.due):
 					return false
 		if not source.is_alive():
 			continue
@@ -2288,7 +2325,7 @@ static func _earn_elimination_barrier(group: Group, hit: Hit) -> bool:
 	return _grant_barrier(group, _edit_actor(group, owner.id), hit, owner.barrier_on_elimination)
 
 
-func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank: int) -> bool:
+func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank: int, now: CombatInstant) -> bool:
 	var hit := posting.hit
 	var action := posting.impact.action
 	var eligible := Quantity.from_count(0)
@@ -2301,7 +2338,7 @@ func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank:
 			return false
 	if passive_rank == 0 or eligible.sign_value == 0:
 		return true
-	var passive := _vital_exchange[actor.owner].for_health(passive_rank, actor)
+	var passive := _vital_exchange[actor.owner].for_health(passive_rank, actor, now)
 	return passive != null and _post_recovery(actor, hit, eligible, passive)
 
 

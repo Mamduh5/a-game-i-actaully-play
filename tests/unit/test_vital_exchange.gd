@@ -54,6 +54,58 @@ func test_vital_exchange_posts_capped_actual_damage_recovery_to_missing_hp() -> 
 			assert_eq(arena.hp(HERO).native_at_scale(0), 100 - injury + restoration)
 
 
+func test_recovery_surge_needs_a_fresh_crossing_and_obeys_both_deadlines() -> void:
+	for crossing: int in [600, 601]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(FOE, 20, 0, 2000))
+		assert_true(arena.kernel.set_defense(HERO, 1, CombatAction.Damage.PHYSICAL, CombatantState.Defense.new()))
+		assert_true(arena.kernel.bind_vital_exchange(HERO, PowerRanks._earn(arena, 5, P07), arena.rules))
+		assert_true(arena.swing_from(FOE, HERO, 75, 1))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_eq(arena.hp(HERO).native_at_scale(0), 25)
+		for tick: int in [120, 121]:
+			assert_true(arena.swing_from(HERO, FOE, 20, tick))
+			var hits := arena.settle(tick)
+			assert_eq(hits[0].damage_recovery[0].offered.native_at_scale(0), 10 if tick == 120 else 7)
+		assert_eq(arena.hp(HERO).native_at_scale(0), 42)
+		assert_true(arena.swing_from(FOE, HERO, 17, crossing))
+		assert_eq(arena.settle(crossing).size(), 1)
+		assert_true(arena.swing_from(HERO, FOE, 20, crossing + 1))
+		var after := arena.settle(crossing + 1)
+		assert_eq(after[0].damage_recovery[0].offered.native_at_scale(0), 7 if crossing == 600 else 10)
+
+
+func test_recovery_surge_crossing_distinguishes_equal_displayed_hp_and_handles_hp_payment() -> void:
+	var arena := Arena.new(&"W01")
+	var prior := arena.kernel.actor_snapshot(HERO)
+	var current := prior.copy()
+	var fraction := QuantityFraction.create(Quantity.from_count(1), Quantity.from_count(3))
+	prior.hp = QuantityLayerLedger.Pool.new(Quantity.from_count(25), QuantityErrorBounds.new(fraction))
+	current.hp = QuantityLayerLedger.Pool.new(Quantity.from_count(25), QuantityErrorBounds.new())
+	var group := CombatKernel.Group.new()
+	group.receipt = CombatKernel.WaveResult.new()
+	group.receipt.due = CombatInstant.at_tick(1)
+	group.vital_exchange_ranks[HERO] = 5
+	assert_true(CombatKernel.VitalExchangeBinding.observe_loss(group, prior, current))
+	assert_eq(current.last_recovery_surge, group.receipt.due)
+	assert_true(arena.add(FOE, 20, 0, 100))
+	assert_true(arena.kernel.bind_vital_exchange(HERO, PowerRanks._earn(arena, 5, P07), arena.rules))
+	var paid := arena.swing_action(HERO, 0, 1)
+	paid.hp_cost = Quantity.from_count(75)
+	assert_true(arena.admit_swing(paid, FOE, 1))
+	assert_eq(arena.settle(1).size(), 1)
+	assert_eq(arena.hp(HERO).native_at_scale(0), 25)
+	assert_true(arena.swing_from(HERO, FOE, 20, 2))
+	assert_eq(arena.settle(2)[0].damage_recovery[0].offered.native_at_scale(0), 10)
+	assert_true(arena.swing_from(FOE, HERO, 1000, 3))
+	assert_eq(arena.settle(3).size(), 1)
+	assert_eq(arena.hp(HERO).sign_value, 0)
+	assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(4), Quantity.from_count(25, 2), 1))
+	assert_null(arena.kernel.actor_snapshot(HERO).last_recovery_surge)
+	assert_true(arena.swing_from(HERO, FOE, 20, 5))
+	assert_eq(arena.settle(5)[0].damage_recovery[0].offered.native_at_scale(0), 7)
+
+
 func test_survival_instinct_uses_owner_hp_after_independent_recovery_and_ignores_barriers() -> void:
 	for rank: int in [3, 4]:
 		var arena := Arena.new(&"W01")
