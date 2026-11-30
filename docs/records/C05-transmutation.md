@@ -41,3 +41,5 @@ The [Bloodfire timing follow-up](C10-bloodfire-duration.md#c10-bf1-correction-ha
 ## Authenticated Transmutation writer claim
 
 **IN PROGRESS.** Codex owns the Development-only native H08 witness on `work/r20-transmutation-peers` from `738eae0bc5b93d8f20df8f54a4078c0178427909`. Exercise both authenticated caster roles, a scoped reliable manual command, the bounded two-status spread, the isolated paired and lone controls, and the recipient field expiry. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact witness. [Integrated H08](DEV-INTEGRATION-R19.md#h08-transmutation-integration)
+
+Writer head `7c87ca3c68bb70784e41e5eb3864fc26ac8abb4a` is undergoing pinned verification. The first native spread run matched pulse ticks and recipient status. The fixture now serializes the receiver's full quantity for comparison after the Burn posting uses finer than hundredths precision.
