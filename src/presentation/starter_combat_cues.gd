@@ -37,6 +37,9 @@ func _draw() -> void:
 	for cue: StarterCombat.Cue in _cues:
 		var center := Vector2(cue.position.x, cue.position.y)
 		match cue.id:
+			SpinningBlade.ID:
+				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
+					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
 			&"W01": _fan(center, cue)
 			&"W02":
 				var axis := Vector2(cue.heading.x, cue.heading.y)
@@ -80,6 +83,7 @@ func _draw() -> void:
 				var radius := cue.reach + 5.0
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
 				draw_arc(center, radius, PI / 2.0, 3.0 * PI / 2.0, 20, Color("#9de8ff"), 2.0, true)
+			StarterCombatRules.CATALYTIC_REACTION: _circle(center, cue.reach + 9.0, Color("#b6ed8f"), false)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)
@@ -88,6 +92,7 @@ func _draw() -> void:
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
 			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
+			CombatCollisionBurst.ID: _circle(center, cue.reach, Color("#edac65"), false)
 			CombatDeathBloom.ID: _circle(center, cue.reach, Color("#d86da2"), true)
 			CombatFracture.ID:
 				var radius := cue.reach + 3.0

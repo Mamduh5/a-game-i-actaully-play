@@ -86,6 +86,8 @@ class Hit:
 	var contact_position: RealmSweep.Point
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
+	var burst: CombatCollisionBurst.Contact
+	var burst_radius: float
 	var bloom_at: RealmSweep.Point
 	var bloom_radius: float
 	var reprisal_at: RealmSweep.Point
@@ -212,7 +214,8 @@ class Posting:
 	var before_bleed: CombatBleedLedger.Prestate
 	var burn_before: bool
 	var chill_before: bool
-	var thermal_shock: bool
+	var applied_elemental_pair: bool
+	var catalytic_damage: Quantity
 	var impact: Impact
 	var hit: Hit
 
@@ -237,6 +240,7 @@ class Group:
 	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
+	var burst_ranks: Dictionary[StringName, int] = {}
 	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
@@ -449,7 +453,9 @@ var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _burst_rules: Dictionary[StringName, CombatCollisionBurst] = {}
 var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
+var _catalytic_damage: Dictionary[StringName, Quantity] = {}
 var _bloodfire_rules: Dictionary[StringName, BloodfireRule] = {}
 var _bloodfire: Array[BloodfireField] = []
 var _echoes: Array[Echo] = []
@@ -519,6 +525,24 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 	return true
 
 
+func bind_collision_burst(actor: StringName, rewards: RunRewardQueue, hostiles: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or hostiles <= 0 or _burst_rules.has(source.owner)):
+		return false
+	var rule := CombatCollisionBurst.new()
+	rule.actor = actor
+	rule.rewards = rewards
+	rule.hostiles = hostiles
+	rule.first = rewards.prepared_base_damage(12)
+	rule.second = rewards.prepared_base_damage(16)
+	if rule.first == null or rule.second == null:
+		return false
+	_burst_rules[source.owner] = rule
+	return true
+
+
 func bind_death_bloom(actor: StringName, rewards: RunRewardQueue, hostiles: int) -> bool:
 	var source: CombatantState = _actors.get(actor)
 	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
@@ -584,6 +608,16 @@ func equip_cinder_transfer(actor: StringName, share_basis_points: int) -> bool:
 			or share_basis_points >= RunPreparation.BASIS_POINTS):
 		return false
 	_cinder_transfer_shares[source.owner] = share_basis_points
+	return true
+
+
+func equip_catalytic_reaction(actor: StringName, damage: Quantity) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or damage == null or damage.sign_value <= 0
+			or _catalytic_damage.has(source.owner)):
+		return false
+	_catalytic_damage[source.owner] = damage
 	return true
 
 
@@ -1305,6 +1339,9 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
+	for owner: StringName in _burst_rules:
+		var rule := _burst_rules[owner]
+		_group.burst_ranks[owner] = rule.rewards.rank(CombatCollisionBurst.ID) if _actors[rule.actor].is_alive() else rule.last_active_rank
 	for owner: StringName in _death_bloom_rules:
 		var rule := _death_bloom_rules[owner]
 		var actor: CombatantState = _actors.get(rule.actor)
@@ -1787,7 +1824,10 @@ func _resolve_wave(group: Group) -> StringName:
 					posting.rime_chilled = _rime_prestate(group, impact, before)
 				if impact.flashfire != null:
 					posting.flashfire_burned = _flashfire_prestate(group, impact)
-				if impact.action.thermal_shock_damage > 0:
+				if (hit.origin.provenance == CombatOrigin.Provenance.SEAT
+						and (impact.action.burn != null or impact.action.chill != null)):
+					posting.catalytic_damage = _catalytic_damage.get(hit.origin.owner)
+				if impact.action.thermal_shock_damage > 0 or posting.catalytic_damage != null:
 					var now := group.receipt.due
 					var prior := _owned_burn(group, impact)
 					posting.burn_before = prior != null and prior.active_for(hit.origin, now, true)
@@ -1832,11 +1872,11 @@ func _resolve_wave(group: Group) -> StringName:
 				var applied := _apply_burn(group, hit, burn)
 				if applied == StatusApplication.FAULT:
 					return &"burn_application"
-				posting.thermal_shock = applied == StatusApplication.APPLIED and posting.chill_before
+				posting.applied_elemental_pair = applied == StatusApplication.APPLIED and posting.chill_before
 			if chill != null:
 				if not _apply_chill(group, hit, chill):
 					return &"chill_application"
-				posting.thermal_shock = posting.thermal_shock or posting.burn_before
+				posting.applied_elemental_pair = posting.applied_elemental_pair or posting.burn_before
 		var application := posting.impact.action.bleed
 		if application == null or not hit.hostile or not group.actors[hit.target].is_alive():
 			continue
@@ -2035,6 +2075,8 @@ func _publish_group() -> WaveResult:
 	for realm: StringName in group.geometry:
 		_geometry[realm].adopt(group.geometry[realm])
 	_actors = group.actors
+	for owner: StringName in group.burst_ranks:
+		_burst_rules[owner].last_active_rank = group.burst_ranks[owner]
 	for owner: StringName in group.death_bloom_ranks:
 		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner])
 	_bleeds = group.bleeds
@@ -2179,9 +2221,17 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		var glacial := _glacial_rule(hit, target, group.receipt.due) if not _glacial_rules.is_empty() else null
 		var minimum_approach := glacial.min_approach_distance if glacial != null else 0.0
 		var creature_mask := 0
-		if (not _forced_creature_masks.is_empty() and hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
+		var burst := false
+		if (hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
 				and target.provenance == CombatOrigin.Provenance.SPAWN):
 			creature_mask = _forced_creature_masks.get(hit.origin.owner, 0)
+			if group.burst_ranks.get(hit.origin.owner, 0) > 0:
+				var mask := _burst_rules[hit.origin.owner].hostiles
+				burst = (geometry.circle_category(target.id, hit.shape) & mask) != 0
+				if burst:
+					creature_mask |= mask
+					minimum_approach = CombatCreatureContact.MIN_NORMAL_APPROACH if glacial == null else minf(
+						minimum_approach, CombatCreatureContact.MIN_NORMAL_APPROACH)
 		var member_starts: Dictionary[int, RealmSweep.Point] = {}
 		if creature_mask != 0:
 			member_starts = CombatCreatureContact.capture(geometry, target.id, creature_mask)
@@ -2194,6 +2244,10 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		if settled.x != start.x or settled.y != start.y:
 			if action.radial_pull and action.push_center != null and target.provenance == CombatOrigin.Provenance.SPAWN:
 				hit.inward_center = PlayerControlState.copy_point(action.push_center)
+			if burst:
+				if hit.creature_contacts == null or not hit.creature_contacts.certified:
+					return false
+				hit.burst = CombatCollisionBurst.measure(hit, geometry, finish)
 			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
 				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
@@ -2226,7 +2280,10 @@ func _glacial_rule(hit: Hit, target: CombatantState, due: CombatInstant) -> Glac
 static func _measure_glacial_impact(group: Group, posting: Posting, target: CombatantState,
 		rule: GlacialImpactRule, requested: RealmSweep.Point) -> bool:
 	var hit := posting.hit
-	var solid_speed := hit.displacement.solid_approach
+	var solid_speed := 0.0
+	for blocker: RealmGeometry.Contact in hit.displacement.stopped_by:
+		if blocker.normal_approach * blocker.proof.earliest >= rule.min_approach_distance:
+			solid_speed = maxf(solid_speed, blocker.normal_approach)
 	var strongest := (0.5 * target.effective_mass * solid_speed) * solid_speed
 	var position := hit.displacement.finish
 	var evidence := hit.creature_contacts
@@ -2421,8 +2478,12 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			if posting.glacial_damage != null:
 				_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.GLACIAL_IMPACT,
 					posting.glacial_damage, posting.hit.shape, CombatAction.Damage.PHYSICAL)
-			if posting.thermal_shock and target.is_alive():
-				if not _queue_thermal_shock(group, claims, posting, source, target):
+			if posting.applied_elemental_pair and target.is_alive():
+				if posting.catalytic_damage != null:
+					_queue_damage_reaction(claims, posting, source, target, StarterCombatRules.CATALYTIC_REACTION,
+						posting.catalytic_damage)
+				if (posting.impact.action.thermal_shock_damage > 0
+						and not _queue_thermal_shock(group, claims, posting, source, target)):
 					return &"thermal_shock_cooldown"
 			var activation := posting.impact.flashfire
 			if activation != null and flashes.get(activation) == posting:
@@ -2436,6 +2497,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 			var attacker_failure := _gather_claims(group, claims, source, target, posting, false)
 			if not attacker_failure.is_empty():
 				return attacker_failure
+		if posting.hit.burst != null and not _queue_collision_burst(group, claims, posting, target.realm):
+			return &"collision_burst_geometry"
 		if group.reprisal_ranks.has(target.owner) and not _queue_reprisal(group, claims, posting, target):
 			return &"reprisal"
 		if posting.hit.eliminated and not _queue_death_bloom(group, claims, posting, target):
@@ -2551,6 +2614,38 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	owner.last_reprisal = due
 	hit.reprisal_at = center
 	hit.reprisal_radius = radius
+	return true
+
+
+func _queue_collision_burst(group: Group, claims: Array[ReactionClaim], posting: Posting, realm: StringName) -> bool:
+	var hit := posting.hit
+	var burst := hit.burst
+	var rule := _burst_rules[hit.origin.owner]
+	var source := group.actors[rule.actor]
+	var rank := group.burst_ranks[hit.origin.owner]
+	var radius := CombatCollisionBurst.RADIUS
+	if burst.solid and rank >= 5:
+		radius += CombatCollisionBurst.SOLID_RADIUS_BONUS
+	var damage := rule.damage(rank, burst)
+	var floor := group.geometry[realm]
+	var area := floor.certify_circle_snapshot(realm, burst.at, radius, rule.hostiles)
+	if damage == null or area == null or not area.unresolved.is_empty():
+		return false
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or target.realm != realm or not target.is_alive()
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(realm, burst.sight_from, at, 0.0, _blocker_masks[realm], target.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			_queue_damage_reaction(claims, posting, source, target, CombatCollisionBurst.ID, damage,
+				contact.shape, CombatAction.Damage.PHYSICAL)
+			reached[target.id] = true
+	hit.burst_radius = radius
 	return true
 
 
@@ -2809,7 +2904,8 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
 				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
-				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION]
+				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION,
+				StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated
 			CombatFollowUp.Cause.SOLID_IMPACT:
 				return posting.hit.displacement != null and not posting.hit.displacement.stopped_by.is_empty()
@@ -2843,11 +2939,10 @@ static func _choose_descendant(group: Group, claim: ReactionClaim) -> StringName
 			return &"reaction_payment"
 		_edit_actor(group, claim.actor.id).resources[rule.resource] = remainder
 	var action := CombatAction.new()
-	# An explosion credits the commitment that caused the defeat. Its
-	# bound seat may be dead, revived or currently in a different realm.
-	var carries_bloom := claim.bloom_step >= 0
-	action.source = receipt.source if carries_bloom else claim.actor.id
-	action.source_life = receipt.source_life if carries_bloom else claim.actor.life
+	# A credited burst can outlive the attacker's original life or realm visit.
+	var keeps_source := claim.bloom_step >= 0 or rule.id == CombatCollisionBurst.ID
+	action.source = receipt.source if keeps_source else claim.actor.id
+	action.source_life = receipt.source_life if keeps_source else claim.actor.life
 	action.family = rule.family
 	if rule.id == &"R02.lightning":
 		action.rupture_per_stack = cause.action.rupture_per_stack

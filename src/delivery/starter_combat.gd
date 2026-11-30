@@ -8,6 +8,7 @@ const WEAPON_COOLDOWN := &"main_weapon"
 const GRAVITY_PULL_SLOT := 2
 
 class Cue:
+	var visibility_sample: RealmSweep.Point
 	var radius: float
 	var id: StringName
 	var position: RealmSweep.Point
@@ -134,6 +135,12 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._rules.harmonic_cooldown = RunPreparation.rate_period(rules.harmonic_cooldown, recovery)
 	result._rules.fracture_cooldown = RunPreparation.rate_period(rules.fracture_cooldown, recovery)
 	result._hero = preparation.hero
+	if result._hero == StarterCombatRules.ALCHEMIST:
+		var damage := Quantity.from_count(rules.catalytic_reaction_damage)
+		if result._damage_multiplier != null:
+			damage = damage.multiply(result._damage_multiplier)
+		if not kernel.equip_catalytic_reaction(actor, damage):
+			return null
 	result._force_equipped = &"R03" in preparation.runes()
 	result._lightning_equipped = &"R02" in preparation.runes()
 	result._bleed_equipped = &"R01" in preparation.runes()
@@ -202,16 +209,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
-	var lingering := _lingering_rank()
-	if _bleed_equipped:
-		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
-	if _flame_equipped:
-		action.burn = _rules.burn_application(bonuses, lingering)
-	if _frost_equipped:
-		action.chill = _rules.chill_application(lingering)
-		if _flame_equipped:
-			action.thermal_shock_damage = _rules.thermal_shock_damage
-			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
+	_apply_contact_statuses(action, bonuses)
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
@@ -256,6 +254,29 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
 			_weapon_rate_tick = tick
 	return result
+
+
+func spinning_blade_action(source: CombatantState, tick: int, rank: int,
+		prices: Dictionary[StringName, Quantity]) -> CombatAction:
+	var damage := 10 + (2 if rank >= 2 else 0) + (2 if rank >= 4 else 0)
+	var action := _action(source, tick, SpinningBlade.SLOT, SpinningBlade.ID, damage, 0, CombatAction.Damage.PHYSICAL)
+	action.cooldown = &""
+	action.activation_costs = prices
+	_apply_contact_statuses(action, [])
+	return action
+
+
+func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormula.BonusCategory]) -> void:
+	var lingering := _lingering_rank()
+	if _bleed_equipped:
+		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
+	if _flame_equipped:
+		action.burn = _rules.burn_application(bonuses, lingering)
+	if _frost_equipped:
+		action.chill = _rules.chill_application(lingering)
+		if _flame_equipped:
+			action.thermal_shock_damage = _rules.thermal_shock_damage
+			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
 
 
 ## Account for each interval at its active rate. Each new paid activation
@@ -566,6 +587,11 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_last_observed_group = group.due
 	_observe_offering(group)
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.burst_radius > 0.0 and hit.origin.owner == _actor:
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			var cue := _ring(CombatCollisionBurst.ID, hit.burst.at, hit.burst_radius, group.due.tick, through)
+			cue.visibility_sample = hit.burst.sight_from
+			_effects.append(cue)
 		if hit.bloom_at != null and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			_effects.append(_ring(CombatDeathBloom.ID, hit.bloom_at, hit.bloom_radius, group.due.tick, through))
@@ -588,7 +614,8 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
-		if hit.source == _actor and hit.family in [CombatBurn.FAMILY, StarterCombatRules.THERMAL_SHOCK] and hit.dealt_hostile_damage():
+		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY,
+				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION]):
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
 				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
@@ -1122,6 +1149,8 @@ static func _ring(id: StringName, at: RealmSweep.Point, radius: float, impact: i
 
 static func _copy_cue(cue: Cue) -> Cue:
 	var result := _ring(cue.id, PlayerControlState.copy_point(cue.position), cue.reach, cue.impact, cue.ends)
+	if cue.visibility_sample != null:
+		result.visibility_sample = PlayerControlState.copy_point(cue.visibility_sample)
 	result.half_angle = cue.half_angle
 	result.radius = cue.radius
 	result.heading = PlayerControlState.copy_point(cue.heading) if cue.heading != null else null

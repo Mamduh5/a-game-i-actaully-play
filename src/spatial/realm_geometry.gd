@@ -15,6 +15,7 @@ class Contact:
 	var entity: StringName
 	var shape: int
 	var mover_shape := -1
+	var normal_approach: float
 	var category: int
 	var time: float
 	var proof: RealmCircleTime.Contact
@@ -432,8 +433,8 @@ func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point,
 				contact.mover_shape = slot
 				result.stopped_by.append(contact)
 				if minimum_approach_distance > 0.0:
-					var approach := _solid_approach(contact, start, requested, minimum_approach_distance)
-					result.solid_approach = maxf(approach, result.solid_approach)
+					contact.normal_approach = _solid_approach(contact, start, requested, minimum_approach_distance)
+					result.solid_approach = maxf(contact.normal_approach, result.solid_approach)
 		result.stopped_by.sort_custom(_compare_shape_ids)
 		result.finish = _verify_clipped_pose(start, requested, first.proof.earliest, mover.radius,
 			blockers, entity, certifier)
@@ -484,8 +485,8 @@ func displace_body(entity: StringName, slot: int, requested: RealmSweep.Point, b
 			if minimum_approach_distance > 0.0:
 				var center := circle_center(entity, contact.mover_shape)
 				var finish := RealmSweep.Point.new(center.x + dx, center.y + dy)
-				var approach := _solid_approach(contact, center, finish, minimum_approach_distance)
-				result.solid_approach = maxf(approach, result.solid_approach)
+				contact.normal_approach = _solid_approach(contact, center, finish, minimum_approach_distance)
+				result.solid_approach = maxf(contact.normal_approach, result.solid_approach)
 			result.stopped_by.append(contact)
 		result.stopped_by.sort_custom(_compare_shape_ids)
 		limit = first.proof.earliest

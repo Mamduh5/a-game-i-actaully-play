@@ -555,6 +555,8 @@ Summon damage belongs to the player, and only explicitly compatible runes/powers
 
 Propagation respects resistance, ownership, same-hit ordering and stack limits; it cannot manufacture unlimited duration/intensity through repeated transfers. **Discovery:** multiple status interactions plus a relevant combat mastery accomplishment.
 
+**C05 provisional Catalytic Reaction under OWNER-T04/O21.** An Alchemist applying or refreshing Burn on a creature already carrying that Alchemist's Chill, or Chill on one already carrying their Burn, produces one 15-base magical hit per qualifying source hit. Both directions sample the state before the instant. A hit applying both can earn one reaction. Use the prepared base damage bonus and live magical defense. The child carries ownership and applies damage only. Thermal Shock evaluates its own rune requirement and cooldown. Tune the pair and damage after owner playtesting. [C05 record](records/C05-catalytic-reaction.md)
+
 ### H09. The Architect - unlockable
 <a id="catalog-h09"></a>
 
@@ -827,6 +829,8 @@ Every standard recipe below requires **the base power at Rank 5** plus the named
 
 Razor Momentum is source-specific; Battle Tempo is shared offensive momentum. Both can operate where compatible without redefining every rotation/contact as an activation.
 
+**O08 provisional orbital cadence under OWNER-T04.** On acquisition begin a radius-42 physical orbit, sweeping a radius-5 blade along each successive fixed-step chord while following the owner's movement. Start one paid activation per revolution, including empty space. Initial revolution length is 60 steps. Full-price activation covers both blades and every contact that revolution. Each target life has one shared 24-step contact interval across both blades and consecutive revolutions. Base physical damage progresses 10, 12, 12, 14, 14. Twin Blades are opposite on the same ring. At rank five, a personally settled hostile blade debit grants one speed increment per step up to four. Each increment adds 25% of base orbital speed. Retain for 60 steps after the last qualifying hit and lose one increment every 30 steps thereafter, starting at step 61. Tune orbital dimensions, damage and timings after owner play. Compatible Bleed, Burn and Chill applications use their existing attack rules. Full weapon/property inheritance, shared third-attack bonus production and evolutions retain their qualification work.
+
 <a id="evolution-e01a"></a>
 **E01A - Blade Tempest. Recipe: Spinning Blade 5 + Battle Tempo.** Multiple interlocking, counter-rotating orbital formations follow the player. Real blade paths and contact timing determine hits; intersections do not imply unlimited duplicate damage. Preserve compatible Twin Blades/Razor Momentum and Sword interactions. This concentrates offense around the hero, unlike a stationary field. Catalyst remains active.
 
@@ -1064,6 +1068,8 @@ The base shockwave does not inherently displace surrounding creatures. Force is 
 | 3 - Impact Velocity | Damage increases with actual impact speed to a cap; does not itself expand radius. |
 | 4 | Further compatible scaling. |
 | 5 - Compression Burst | Solid-environment obstacle impacts gain damage and radius; enemy-to-enemy collisions keep ordinary behavior. |
+
+**C09 provisional Collision Burst under OWNER-T04 (§§3.5, 9).** A qualifying forced step emits one physical shockwave from the surface contact. Ranks one and two use 12 and 16 prepared damage and a 36-unit radius. Rank three adds 1% per unit of resisted incoming speed along the contact normal per logical tick. From rank four the rate is 2%. Both use a 32-unit speed cap. Rank five multiplies solid-impact damage by 1.25 and extends that radius by eight units. Use the first new certified creature contact along the settled path, otherwise the qualifying stopping solid. Among tied contacts select the strongest normal speed with stable shape or creature order. Retain the existing minimum normal approach of 1/64 unit. The shockwave respects solid cover and hits each living enemy body once. Adjust the provisional values in `CombatCollisionBurst` after owner playtesting. [P11 record](records/C09-collision-burst.md)
 
 <a id="evolution-e11a"></a>
 **E11A - Momentum Relay. Recipe: Collision Burst 5 + Force Rune.** Shockwaves gain outward displacement. Each genuinely displaced enemy that subsequently collides can create another valid Collision Burst. Preserve resistance, physical geometry, attenuation and source ownership. No automatic chain length cutoff, but each new impact must actually occur. This is an explicit force-producing mechanic, unlike passive collisions that cannot create energy.
