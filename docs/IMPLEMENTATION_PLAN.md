@@ -522,7 +522,7 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | C08 Peak Performance commitment-time damage | `c688d9e887ed9f5643db812cc761b91478581d00`, isolated rehearsal `317ab541f5ff11667ea56d8ec6d0cacbde4f9fdc` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Rank-five damage and five delivery commitments](records/C08-peak-performance.md#independent-review-handoff) |
 | C24 Certified object wave impulses on the live combat frontier | `57292203525b641a88bf51fa36365762193b95fb` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Interleaved arrival, certified tie and retained storage](records/C24-wave-impulse-order.md#independent-review-handoff) |
 
-The three finding corrections, Peak Performance and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns the [playable normal gateway and arena preparation](records/WP25-live-normal-gateway.md#writer-claim) in its own worktree.
+The three finding corrections, Peak Performance and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns the [playable normal gateway](records/WP25-live-normal-gateway.md#writer-claim) and the [WP18 fixed-grid posting experiment](records/WP18-fixed-grid-posting.md#writer-claim) in disjoint worktrees.
 
 ### R12 review queue
 
