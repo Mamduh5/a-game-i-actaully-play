@@ -502,7 +502,7 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | C07 Frozen Wounds resistance and Chill expiry across native seats | `0b424b65218b0776e82cdbb740069e528ea6a214` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Four arms and shared fixture regressions](records/C07-frozen-peers.md#independent-review-handoff) |
 | C07 Flashfire and Conductive Rime across native seats | `ebb28a1cf006556fe3ae64361f522e9982a9b968` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Six arms, both caster roles, and shared fixture regressions](records/C07-lightning-pair-peers.md#independent-review-handoff) |
 
-WP21 production signed issuance and recovery still require the replayable frontier. The [WP18 generated-realm rescue checks](records/WP18-rescue-realms.md#writer-claim) are in progress on `dev`. Offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
+WP21 production signed issuance and recovery still require the replayable frontier. The [WP18 generated-realm rescue checks](records/WP18-rescue-realms.md#writer-claim) and [C24 certified motion preview](records/C24-motion-preview.md#writer-claim) are in progress on `dev`. Offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
 
 ### R12 review queue
 
