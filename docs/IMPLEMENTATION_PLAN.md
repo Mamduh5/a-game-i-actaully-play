@@ -541,13 +541,11 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | C08 P06 Convergent Aim on original Twin Quill | `503f2eb432eff232bc9f2625efba9f67f73a5e8d` on `work/c08-convergent-aim` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Independent paths, one-target convergence, evasion and legacy controls](records/C08-convergent-aim.md#independent-review-handoff) |
 | WP21 Beyond the Boundary on authenticated native seats | `8160244a5a609ec839e23371ec853a47fe3f4ad6` on `work/wp21-boundary-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both caster roles, Sword and Staff cover, and recipient views](records/WP21-boundary-peers.md#independent-review-handoff) |
 
-The exact R17 finding verdicts remain in their owning records. The [WP18 fixed-grid posting experiment](records/WP18-fixed-grid-posting.md) closed with no established performance gain. The [Transmutation and Bloodfire duration rehearsal](records/C05-transmutation.md#transmutation-and-bloodfire-compatibility) passed writer verification.
+The exact R17 finding verdicts remain in their owning records. The [WP18 fixed-grid posting](records/WP18-fixed-grid-posting.md) and [unshielded damage posting](records/WP18-unlayered-damage.md) experiments closed without an established performance gain. The [Transmutation and Bloodfire duration rehearsal](records/C05-transmutation.md#transmutation-and-bloodfire-compatibility) passed writer verification.
 
-Review the C10 bases and C09 Collision Burst peer witness together, with the [four-power compatibility evidence](records/C10.md#expanded-base-catalog-rehearsal). Review the three WP21 candidates on their individual heads with the [combined progression rehearsal](records/WP21.md#r19-solo-opening-and-discovery-rehearsal) at `3b1c3f3454b7020f845012a693e0a3283537fd1f`. Each handoff supplies its exact range and opposing controls.
+Review the C10 bases and C09 Collision Burst peer witness together, with the [four-power compatibility evidence](records/C10.md#expanded-base-catalog-rehearsal). Review the solo opening and three WP21 discovery producers on their individual heads with the [combined progression rehearsal](records/WP21.md#r19-solo-opening-and-discovery-rehearsal) at `273cbf3fe864e0c161f1e39d64b9d059dd0689ed`. Each handoff supplies its exact range and opposing controls.
 
 Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
-
-Codex owns the [WP18 unshielded damage posting experiment](records/WP18-unlayered-damage.md#writer-claim) in an isolated worktree. Compare with same-binary timing controls before proposing adoption. NF-04 remains open.
 
 Codex owns [C09 Bloom Convergence](records/C09-bloom-convergence.md#writer-claim) on the approved Expanding Bloom base, using an isolated worktree.
 
