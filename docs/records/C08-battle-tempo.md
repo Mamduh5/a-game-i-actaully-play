@@ -1,5 +1,7 @@
 # C08 Battle Tempo
 
+The [Unbroken Rhythm and rank-four handoff](C08-tempo-rank-milestones.md#independent-review-handoff) extends the approved personal pool and automatic cadence on `dev`.
+
 ## Independent disposition (2026-11-30)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `55a0438b7b295e79d4656a424dcb464ab52c7fb1`.
