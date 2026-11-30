@@ -5,7 +5,7 @@ extends RefCounted
 
 const REQUIRED := 4
 const WINDOW_TICKS := 90
-const POWER_FAMILIES := [SketchFamiliar.FAMILY, RunicMines.FAMILY, SpectralLance.FAMILY, ArcaneTether.FAMILY]
+const POWER_FAMILIES := [SpinningBlade.ID, SketchFamiliar.FAMILY, RunicMines.FAMILY, SpectralLance.FAMILY, ArcaneTether.FAMILY]
 
 var _owner: StringName
 var _weapon: StringName
@@ -26,6 +26,7 @@ func observe(hit: CombatKernel.Hit, due: CombatInstant) -> Dictionary:
 			or hit.target.is_empty() or hit.target_life < 1
 			or hit.origin.owner != _owner or hit.origin.provenance != CombatOrigin.Provenance.SEAT
 			or (hit.family == _weapon and hit.origin.source_slot != 0)
+			or (hit.family == SpinningBlade.ID and hit.origin.source_slot != SpinningBlade.SLOT)
 			or (hit.family != _weapon and hit.family not in POWER_FAMILIES) or not hit.dealt_hostile_damage()
 			or hit.source_life < _life or not hit.origin.valid_for(due)):
 		return {}
