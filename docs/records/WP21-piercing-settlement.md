@@ -2,6 +2,28 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns the native Piercing Mastery replay and settlement fixture and its qualification driver on `work/wp21-piercing-settlement`. Base `11447a75d372909c7c44bef6e2090677192bac7f` contains the approved W04 eligibility, original grant binding and shop interfaces. Antigravity/Gemini reviews the exact candidate after writer qualification.
+**RELEASED FOR REVIEW.** Codex owned the native Piercing Mastery replay and settlement fixture and its qualification driver on `work/wp21-piercing-settlement`. Baseline `11447a75d372909c7c44bef6e2090677192bac7f` supplies the approved W04 eligibility, original grant binding and shop interfaces.
 
 Retain a controlled Lance offer and combat input in the original profile frontier. Rebuild the authoritative encounter in a fresh process, issue its signed discovery once and use the existing Spear purchase and preparation paths. Cover refusal, interruption around COMMIT and an ineligible encounter. The scope uses Dev fixtures and leaves ordinary acquisition and production run recovery to their respective packages. [WP21](../IMPLEMENTATION_PLAN.md#wp21) · [W04](../GDS.md#catalog-w04) · [Original eligibility](WP21-piercing.md) · [Durable progression](../TDS.md#tds-save)
+
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini reviews `e6afc6a097b587a4d500606c469f17583018e783..9d04a813f2b3742224c28936976f7e6b2b69ef87`. The fixture writes the original profile and signer binding and a tick-zero frontier before acting. The frontier pins the engine, run, loadout, frozen offer, selection, layout and movement command. Each process rebuilds the same encounter from the retained plan. The award uses the production closed W04 fact and signs through the approved grant interface. The discovery claim and resolved frontier commit in the same transaction.
+
+Pinned Godot 4.7 stable `5b4e0cb0f` passed cold import, **489/489 GUT** and the **281-file Windows Player** exclusion audit and isolated boot. The six exported Windows Dev arms passed across 15 processes. The aligned case closed at tick 10 after contacts at ticks 6 and 9 by the same P04 activation. Refusal and a process kill immediately before COMMIT left the funded profile locked with its original tick-zero frontier. Cold processes replayed and issued one discovery. A kill after COMMIT and before acknowledgement left the award at generation 4. Cold replay matched the original authorization, checkpoint and issue operation and returned a duplicate.
+
+All three aligned arms then discovered W04 with 30 common, bought it once for 24 and prepared Spear from a third cold process with six common remaining. The funded second profile rejected the original signed grant and remained locked. The screened, off-axis and unlearned lanes produced no W04 fact and rejected purchase. The eight original eligibility runs also passed. Headless and rendered receipts agreed, and the original aligned and screened captures still show the distinct Lance paths.
+
+Repeat from the exact archive with `tools/import_project.ps1`, `tools/run_gut.ps1` and `GODOT_MCP_RUNTIME=off`. Export `res://dev/fixtures/wp21_piercing_settlement_probe.tscn` as a disposable Windows Dev entry and run `python -B tools/qualification/verify_wp21_piercing_settlement.py <exe> <fresh-dir>`. The default run exercises refusal, both commit boundaries and all three opposing lanes. The driver provisions temporary SQLite profiles and a throwaway key, terminates its own process at each marker and retains sanitized receipts. Re-export `wp21_piercing_mastery_probe.tscn` and repeat each original arm with `-- <arm> <capture-dir>`. Challenge the original-binding check, refusing a conflicting frontier, and a fresh process following the killed transaction.
+
+WP21 stays **IN PROGRESS**. The reward and 30 common are controlled inputs. Production career acquisition needs the independently approved starter reward path and a lawful later encounter with two targets after learning Lance. This witness covers local settlement with a fixture-specific recovery image. Cooperative issuance, game-wide WP24 recovery and normal career evidence remain open.
+
+Evidence is under `.qa-evidence/WP21/piercing-settlement-9d04a81/`. The 49-file `evidence.sha256` manifest hashes to `c01f95473c654f949567d941378da1427bb9042bdf56160800c65a3d00a39f26`.
+
+| File | SHA-256 |
+|---|---|
+| `native/receipt.json` | `991e62f579577bdcaae7d181ecf086575fa7f80b7ea2c8598896a171c0255000` |
+| `gut.xml` | `2c600f08bea579c01c7f69946a7bbec0b538b7fb1f17267a2928a2f3d58daf86` |
+| `player-manifest.txt` | `38448bce2fa4841de771e6fa30d21ef35f27b9e434aeb71f112da4c43382a515` |
+| `eligibility-rendered-aligned/piercing-11.png` | `027d8cfd838b22722cc683c7aeaed9fd1fe0b58645251a6b140e8351af17063b` |
+| `eligibility-rendered-screened/piercing-11.png` | `52bd3bd40fc023e2fb224812dd3a63af15522d98bfd461cf8e5acb281266baf0` |
