@@ -27,16 +27,22 @@ static func amplified_damage(base: Quantity, categories: Array[BonusCategory]) -
 static func damage_component(base_with_flat_terms: Quantity, categories: Array[BonusCategory],
 		defense: Quantity, reduction: Quantity, penetration: Quantity, mitigation_constant: Quantity,
 		vulnerability: Quantity, immune: bool) -> QuantityFraction:
-	var zero := Quantity.from_count(0)
 	if immune:
-		return QuantityFraction.from_amount(zero)
-	var one := Quantity.from_count(1)
+		return QuantityFraction.from_amount(Quantity.from_count(0))
 	if (base_with_flat_terms == null or defense == null or reduction == null or penetration == null
 			or vulnerability == null or mitigation_constant == null or mitigation_constant.sign_value <= 0):
 		return null
 	var offense := base_with_flat_terms if categories.is_empty() else amplified_damage(base_with_flat_terms, categories)
 	if offense == null:
 		return null
+	# For these whole native operands the two mitigation constants cancel
+	# exactly. Their product fits the widened range even at int64 limits.
+	if (defense.sign_value == 0 and reduction.sign_value == 0 and penetration.sign_value == 0
+			and vulnerability.native_at_scale(0) == 1
+			and offense.scale == 0 and not offense.uses_limbs
+			and mitigation_constant.scale == 0 and not mitigation_constant.uses_limbs):
+		return QuantityFraction.from_amount(offense)
+	var one := Quantity.from_count(1)
 	var reduction_factor := one.subtract(reduction)
 	var penetration_factor := one.subtract(penetration)
 	if reduction_factor == null or penetration_factor == null:
@@ -47,7 +53,7 @@ static func damage_component(base_with_flat_terms: Quantity, categories: Array[B
 	effective = effective.multiply(penetration_factor)
 	if effective == null:
 		return null
-	var denominator := (effective if effective.sign_value > 0 else zero).add(mitigation_constant)
+	var denominator := (effective if effective.sign_value > 0 else Quantity.from_count(0)).add(mitigation_constant)
 	var numerator := offense.multiply(mitigation_constant)
 	if numerator == null:
 		return null

@@ -3,13 +3,21 @@ extends "res://dev/fixtures/wp06_session_probe.gd"
 
 const VALID_FROM := 1577836800
 const VALID_UNTIL := 2051222400
-const SEALED_FILE := "profile.sealed"
+const SELECTION_FILE := "selected-image.sha256"
 const WRAP_FILE := "fixture.wrap"
 const PUBLIC_FILE := "public.json"
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 4 and args[0] == "republish-local":
+		set_process(false)
+		get_tree().quit(0 if _republish(args[1], args[2], args[3]) else 1)
+		return
+	if args.size() == 3 and args[0] == "inspect-local":
+		set_process(false)
+		get_tree().quit(0 if _reopen_local(args[1], args[2]) != null else 1)
+		return
 	if args.size() == 3 and args[0] == "provision-local":
 		set_process(false)
 		get_tree().quit(0 if _provision_local(args[1], args[2]) else 1)
@@ -72,19 +80,34 @@ static func _provision_local(profile: String, directory: String) -> bool:
 		return false
 	var wrap := Crypto.new().generate_random_bytes(ProfileLocalIdentity.WRAPPING_KEY_BYTES)
 	var sealed := identity.seal(wrap)
+	var selection := ProfileIdentityFile.publish(directory, sealed, wrap, profile,
+		identity.signing_fingerprint(), identity.certificate_fingerprint())
 	var key := identity.signing_key()
 	var public := {"name": identity.paired_name(), "signer": identity.signing_fingerprint(),
 		"certificate": identity.certificate_fingerprint().hex_encode()}
-	return (not sealed.is_empty() and key != null and key.save(directory.path_join("signer.pub"), true) == OK
+	return (not selection.is_empty() and key != null and key.save(directory.path_join("signer.pub"), true) == OK
 		and _write(directory.path_join("host.crt"), identity.certificate_pem())
 		and _write(directory.path_join(PUBLIC_FILE), JSON.stringify(public).to_ascii_buffer())
-		and _write(directory.path_join(SEALED_FILE), sealed) and _write(directory.path_join(WRAP_FILE), wrap))
+		and _write(directory.path_join(SELECTION_FILE), selection.to_ascii_buffer()) and _write(directory.path_join(WRAP_FILE), wrap))
 
 
 static func _reopen_local(profile: String, directory: String) -> ProfileLocalIdentity:
 	var public: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(PUBLIC_FILE)))
 	if not public is Dictionary or not public.get("signer") is String or not public.get("certificate") is String:
 		return null
-	return ProfileLocalIdentity.reopen(FileAccess.get_file_as_bytes(directory.path_join(SEALED_FILE)),
+	return ProfileIdentityFile.reopen(directory, FileAccess.get_file_as_string(directory.path_join(SELECTION_FILE)),
 		FileAccess.get_file_as_bytes(directory.path_join(WRAP_FILE)), profile, public["signer"],
 		String(public["certificate"]).hex_decode())
+
+
+static func _republish(profile: String, source: String, destination: String) -> bool:
+	var identity := _reopen_local(profile, source)
+	if identity == null:
+		return false
+	var selection := FileAccess.get_file_as_string(source.path_join(SELECTION_FILE))
+	if not ProfileMutation.valid_digest(selection):
+		return false
+	var image := FileAccess.get_file_as_bytes(source.path_join(selection + ".sealed-identity"))
+	var key := FileAccess.get_file_as_bytes(source.path_join(WRAP_FILE))
+	return ProfileIdentityFile.publish(destination, image, key, profile,
+		identity.signing_fingerprint(), identity.certificate_fingerprint()) == selection

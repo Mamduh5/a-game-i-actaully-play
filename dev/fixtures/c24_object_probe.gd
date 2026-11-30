@@ -24,6 +24,12 @@ var _capture_ok := true
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] in ["release", "collect", "spent"]:
+		set_physics_process(false)
+		var passed := _stock_phase(args[0], args[1])
+		print("C24_STOCK ", JSON.stringify({"phase": args[0], "passed": passed, "facts": _facts}))
+		get_tree().quit(0 if passed else 1)
+		return
 	if args.size() != 1 or not DirAccess.dir_exists_absolute(args[0]):
 		_finish(false)
 		return
@@ -37,6 +43,62 @@ func _ready() -> void:
 			or not _world.place_route_solid(Cover, _point(-16, 42), 5.0)
 			or not _body(Escaping, -42, 15) or not _body(Occluded, 2, 42)):
 		_finish(false)
+
+
+## Each stock phase is a separate native process sharing only a Variant file.
+func _stock_phase(phase: String, directory: String) -> bool:
+	if not DirAccess.dir_exists_absolute(directory):
+		return false
+	if phase == "release":
+		_world = WorldExploration.create(WorldTopology.generate_optional(7, Realm), [&"host"])
+	else:
+		var prior := "released.bin" if phase == "collect" else "spent.bin"
+		var input := FileAccess.open(directory.path_join(prior), FileAccess.READ)
+		if input == null:
+			return false
+		var saved: Variant = input.get_var(false)
+		if not saved is Dictionary:
+			return false
+		_world = WorldExploration.restore(saved, [&"host"])
+	if _world == null:
+		return false
+	_field = WorldObjectField.create(_world, Catalog, CreatureMask)
+	_entry = _world.module_center(WorldTopology.ENTRY)
+	if _field == null:
+		return false
+	var id := &"garden_cache"
+	if phase == "release":
+		if not _field.place(id, &"sealed_cache", _point(48, 0)) or not _field.discover(id):
+			return false
+		var proof := _world.geometry().certify_circle_snapshot(Realm, _point(48, 0), 0.0, WorldExploration.BLOCKER)
+		if proof == null or not proof.unresolved.is_empty() or proof.contacts.size() != 1:
+			return false
+		var strike := WorldObjectField.ContactDamage.new()
+		strike.contact = proof.contacts[0]
+		strike.kind = CombatAction.Damage.PHYSICAL
+		strike.amount = Quantity.from_count(20)
+		strike.neutral_cause = &"fixture"
+		var posted := _field.settle_contacts(Realm, CombatInstant.at_tick(1), 1, [strike])
+		if posted == null or posted.damage.size() != 1 or not posted.damage[0].destroyed:
+			return false
+		_facts.append(["destroyed", String(id)])
+	else:
+		if _field.place(id, &"sealed_cache", _point(48, 0)) or not _body(&"host", 18, 0):
+			return false
+		if not _world.place_route_solid(Cover, _point(32, 0), 5.0):
+			return false
+		if _field.take_contents(id, &"host", 0, 30.0) != null or not _world.remove_route_solid(Cover):
+			return false
+		var contents := _field.take_contents(id, &"host", 0, 30.0)
+		if phase == "spent":
+			_facts.append(["spent", contents == null])
+			return contents == null
+		if contents == null or contents.item != &"ordinary_currency" or contents.amount.native_at_scale(0) != 8:
+			return false
+		_facts.append(["collected", String(contents.item), contents.amount.native_at_scale(0)])
+	var filename := "released.bin" if phase == "release" else "spent.bin"
+	var output := FileAccess.open(directory.path_join(filename), FileAccess.WRITE)
+	return output != null and output.store_var(_world.checkpoint(), false)
 
 
 func _physics_process(_delta: float) -> void:

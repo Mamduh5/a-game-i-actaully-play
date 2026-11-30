@@ -78,9 +78,107 @@ func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> voi
 	fail_test("The committed Bow shot never hit the target.")
 
 
-func _equip(arena: Arena, weapon: StringName, runes: Array[StringName]) -> RunRewardQueue:
+func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
+	var slots := _candidate_slots()
+	slots[1] = family
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {P16: true, family: true})
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
+	for tick: int in range(20):
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(family):
+			assert_eq(rewards.select(offer.ordinal, family), RunRewardQueue.Selection.APPLIED)
+			break
+	assert_eq(rewards.rank(family), 1)
+	return rewards
+
+
+func test_armed_mine_accepts_exact_extended_expiry_and_refuses_the_next_step() -> void:
+	for rank: int in range(3):
+		for late: bool in [false, true]:
+			var arena := Arena.new(&"W01")
+			assert_true(arena.add(TARGET, 200, 0, 200))
+			var rewards := _deployment_rewards(arena, RunicMines.FAMILY)
+			_learn(rewards, rank)
+			var mines := RunicMines.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+			var expiry: int = 1 + [150, 184, 219][rank]
+			var contacts: Array[int] = []
+			for tick: int in range(1, expiry + 2):
+				if tick == 2:
+					assert_true(arena.kernel.set_player_control(HERO, 1, false))
+					_learn(rewards, 2)
+				if tick == expiry + int(late):
+					assert_true(arena.move(TARGET, 0, 0))
+				assert_true(mines.advance(tick))
+				for hit: CombatKernel.Hit in arena.settle(tick):
+					contacts.append(tick)
+					assert_eq(hit.origin.activation, 1)
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 16)
+			assert_eq(contacts, [] if late else [expiry])
+			assert_true(mines.positions().is_empty())
+
+
+func test_extended_link_reconnects_once_and_keeps_each_due_pulse_until_original_expiry() -> void:
+	for rank: int in range(3):
+		var arena := Arena.new(&"W01")
+		for pair: Array in [[&"first", 25], [&"second", 55], [&"replacement", 100]]:
+			assert_true(arena.add(pair[0], pair[1], 0, 500))
+		var rewards := _deployment_rewards(arena, ArcaneTether.FAMILY)
+		_learn(rewards, rank)
+		var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+		var end: int = 1 + [90, 112, 135][rank]
+		var ticks: Array[int] = []
+		for tick: int in range(1, end + 2):
+			if tick == 2:
+				assert_true(arena.kernel.set_player_control(HERO, 1, false))
+				_learn(rewards, 2)
+			if tick == 84:
+				assert_true(arena.swing_from(&"first", &"second", 550, tick))
+			assert_true(tether.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == ArcaneTether.FAMILY and hit.target == &"first":
+					ticks.append(tick)
+					assert_eq(hit.origin.activation, 1)
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 8)
+			if tick == 85:
+				assert_eq(tether.endpoints()[1].x, 100.0)
+			assert_eq(tether.visible_segment().size(), 2 if tick < end and tick != 84 else 0)
+		assert_eq(ticks, range(16, end + 1, 15))
+
+
+func test_manual_duration_is_snapshotted_before_learning_and_next_cast_uses_new_rank() -> void:
+	for hero: StringName in [&"H04", &"H07"]:
+		var arena := Arena.new(&"W01", hero, false, &"", &"", {hero: true})
+		var rewards := _equip(arena, &"W01", [&"", &""], hero)
+		var fracture := hero == &"H04"
+		var id := StarterCombatRules.TIME_FRACTURE if fracture else StarterCombatRules.CRIMSON_OFFERING
+		var cooldown := 240 if fracture else 360
+		var point := RealmSweep.Point.new(30, 0)
+		for tick: int in range(1, cooldown + 3):
+			if tick == 1:
+				assert_eq(arena.combat.try_manual(tick, point), COMMITTED)
+				_learn(rewards, 2)
+			if tick == cooldown:
+				assert_eq(arena.combat.try_manual(tick, point), StarterCombat.Attempt.REJECTED)
+			if tick == cooldown + 1:
+				assert_eq(arena.combat.try_manual(tick, point), COMMITTED)
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+			if tick in [1, cooldown + 1]:
+				var ends: Array[int] = []
+				for cue: StarterCombat.Cue in arena.combat.cues():
+					if cue.id == id:
+						ends.append(cue.ends)
+				var first_duration := 90 if fracture else 180
+				var second_duration := 135 if fracture else 270
+				assert_eq(ends, [tick + (first_duration if tick == 1 else second_duration)])
+				if not fracture:
+					assert_eq(arena.hp(HERO).native_at_scale(0), 75 if tick == 1 else 50)
+
+
+func _equip(arena: Arena, weapon: StringName, runes: Array[StringName], hero: StringName = &"H01") -> RunRewardQueue:
 	var ownership: Dictionary[StringName, bool] = {P16: true, &"R04": true, &"R05": true}
-	var prep := RunPreparation.select(arena.catalog, &"H01", weapon, runes, _candidate_slots(), ownership)
+	ownership[hero] = true
+	var prep := RunPreparation.select(arena.catalog, hero, weapon, runes, _candidate_slots(), ownership)
 	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 	var targets := StarterHarness.HOSTILE | StarterHarness.OBJECT
 	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,

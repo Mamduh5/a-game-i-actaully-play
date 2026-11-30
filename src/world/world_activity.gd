@@ -83,6 +83,10 @@ func introduce_enemy(id: StringName, realm: StringName, rules: WorldEnemy.Rules,
 
 ## An authorized resurrection names the specific closed corpse. Retain
 ## faction, stable spawn identity and any old paid delivery.
+func has_enemy(id: StringName) -> bool:
+	return _enemies.has(id)
+
+
 func reanimate(id: StringName, life: int, fraction: Quantity, recovery_ticks: int) -> bool:
 	if (_kernel == null or _kernel.arena_started() or _frame != null or not _fault.is_empty() or _tick == 0 or not _enemies.has(id)
 			or _defeated_lives.get(id, 0) != life or recovery_ticks <= 0

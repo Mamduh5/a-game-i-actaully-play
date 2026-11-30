@@ -1,14 +1,14 @@
 extends Node2D
 ## Compare closed results from one base Spectral Lance through a controlled lane.
 
-const SEAT := &"player"
-const FRONT := &"front"
-const REAR := &"rear"
-const RUN := &"wp21-piercing-mastery"
-const REALM := WorldTopology.OVERWORLD
-const LANCE := SpectralLance.FAMILY
-const SEED := 3207
-const ARMS := ["aligned", "screened", "off-axis", "unlearned"]
+const LANE := preload("res://dev/fixtures/wp21_piercing_mastery_lane.gd")
+const SEAT := LANE.SEAT
+const FRONT := LANE.FRONT
+const REAR := LANE.REAR
+const REALM := LANE.REALM
+const LANCE := LANE.LANCE
+const SEED := LANE.SEED
+const ARMS := LANE.ARMS
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -44,51 +44,13 @@ func _ready() -> void:
 
 
 func _assemble(floor: WorldExploration) -> bool:
-	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
-	var catalog := roster.compile()
-	var slots: Array[StringName] = []
-	slots.resize(RunPreparation.CANDIDATE_SLOTS)
-	slots.fill(&"")
-	slots[0] = LANCE
-	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
-	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
-	if build.powers == null or not _select_lance(build.powers):
+	var catalog := LANE.ROSTER.compile()
+	var preparation := RunPreparation.select(catalog, LANE.HERO, LANE.WEAPON, [&"", &""], LANE.slots(), {})
+	var powers := RunRewardQueue.begin(preparation, RunRandom.new(SEED), SEAT)
+	if powers == null or not _select_lance(powers):
 		return false
-	build.start = RealmSweep.Point.new(70, 128)
-	build.maximum_hp = Quantity.from_count(100)
-	var setup := RunSetup.new()
-	setup.role = RunSetup.Role.SOLO
-	setup.run_id = RUN
-	setup.authority_id = SEAT
-	setup.epoch = 1
-	setup.seed = SEED
-	setup.rules_revision = &"V42.6/R1"
-	setup.catalog_revision = catalog.revision
-	setup.challenge_id = &"normal"
-	setup.initial_realms = {SEAT: REALM}
-	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
-	var enemy := WorldEnemy.Rules.new()
-	enemy.faction = &"fixture"
-	enemy.family = &"fixture/piercing_mastery"
-	enemy.hp = Quantity.from_count(100)
-	enemy.damage = Quantity.from_count(1)
-	enemy.radius = 8.0
-	enemy.sight = 180.0
-	enemy.attack_range = 30.0
-	enemy.attack_radius = 8.0
-	enemy.windup_ticks = 20
-	enemy.recovery_ticks = 80
-	var rear_y := 174.0 if _arm == "off-axis" else 128.0
-	if (_encounter == null or not _encounter.place_enemy(FRONT, enemy, RealmSweep.Point.new(170, 128))
-			or not _encounter.place_enemy(REAR, enemy, RealmSweep.Point.new(210, rear_y))):
-		return false
-	if _arm == "screened":
-		var screen := RealmOutline.Edge.new()
-		screen.first = RealmSweep.Point.new(189, 99)
-		screen.last = RealmSweep.Point.new(189, 157)
-		return floor.geometry().add_segment(&"screen", 0, screen, WorldExploration.SEALED_BLOCKER, true)
-	return true
+	_encounter = LANE.assemble(LANE.setup(catalog), floor, preparation, powers, _arm)
+	return _encounter != null
 
 
 func _select_lance(queue: RunRewardQueue) -> bool:

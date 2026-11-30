@@ -8,8 +8,10 @@ const REALM := WorldTopology.OVERWORLD
 const P12 := StarterCombatRules.REPRISAL_PULSE
 const SEED := 3207
 const IMPACT := 19
+const SERIES := ["series", "series-four", "rested"]
+const EDGE := &"outer"
 const RANKS := {"plain": 0, "one": 1, "two": 2, "evade": 1,
-	"three": 3, "four": 4, "mixed": 3, "capped": 3, "wrath-evade": 3}
+	"three": 3, "four": 4, "mixed": 3, "capped": 3, "wrath-evade": 3, "series": 5, "series-four": 4, "rested": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -21,6 +23,7 @@ var _captured: bool
 var _strikes: Array[int] = []
 var _retaliation: Array[int] = []
 var _sample: Array = []
+var _outer_hits: Array[int] = []
 
 
 func _ready() -> void:
@@ -96,7 +99,16 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = IMPACT - 1
 	enemy.recovery_ticks = 300
-	return _encounter != null and _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(102, 128))
+	if _encounter == null:
+		return false
+	if _mode in SERIES:
+		enemy.recovery_ticks = 162 if _mode == "rested" else 12
+		var outer := enemy.copy()
+		outer.foes.clear()
+		outer.radius = 3.0
+		if not _encounter.place_enemy(EDGE, outer, RealmSweep.Point.new(70, 190)):
+			return false
+	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(102, 128))
 
 
 func _physics_process(_delta: float) -> void:
@@ -114,8 +126,15 @@ func _physics_process(_delta: float) -> void:
 		if outcome.get("damage"):
 			match outcome.get("family"):
 				&"fixture/duelist": _strikes.append(outcome.at)
-				P12: _retaliation.append(outcome.at)
+				P12:
+					if outcome.get("target") == EDGE:
+						_outer_hits.append(outcome.at)
+					else:
+						_retaliation.append(outcome.at)
 	var view := _read_view(tick)
+	if _mode in SERIES:
+		_observe_series(tick, view)
+		return
 	if view == null or view.others.size() != 1 or view.others[0].id != TARGET:
 		_finish(false, "view")
 		return
@@ -141,6 +160,26 @@ func _physics_process(_delta: float) -> void:
 			and _retaliation == ([IMPACT] if triggers else []) and (_capture.is_empty() or _captured), "complete")
 
 
+func _observe_series(tick: int, view: StarterEncounter.View) -> void:
+	if view == null or view.others.size() != 2:
+		_finish(false, "series view")
+		return
+	_display.display(view)
+	var last := 199 if _mode == "rested" else 79
+	if tick in _retaliation:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == P12:
+				_sample.append([tick, cue.reach])
+	if tick == last and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
+	if tick == last + 2:
+		var expected_strikes := [19, 199] if _mode == "rested" else [19, 49, 79]
+		var radius := 64.0 if _mode == "series" else 48.0
+		var expected_outer := [79] if _mode == "series" else []
+		_finish(_strikes == expected_strikes and _retaliation == [19, last] and _outer_hits == expected_outer
+			and _sample == [[19, 48.0], [last, radius]] and (_capture.is_empty() or _captured), "series complete")
+
+
 func _submit(tick: int, command: PlayerCommand) -> bool:
 	var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, tick, command.action, command)
 	return _encounter.submit(SEAT, intent) == RunAuthority.Admission.QUEUED
@@ -159,12 +198,15 @@ func _read_view(tick: int) -> StarterEncounter.View:
 	return _replica.encounter_view(SEAT, tick)
 
 
-func _save() -> void:
-	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("reprisal-19.png")) == OK
+func _save(tick: int = IMPACT) -> void:
+	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("reprisal-%d.png" % tick)) == OK
 
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C09_REPRISAL ", JSON.stringify({"passed": passed, "stage": stage, "mode": _mode,
-		"strikes": _strikes, "retaliation": _retaliation, "sample": _sample}))
+	var receipt := {"passed": passed, "stage": stage, "mode": _mode,
+		"strikes": _strikes, "retaliation": _retaliation, "sample": _sample}
+	if _mode in SERIES:
+		receipt["outer_hits"] = _outer_hits
+	print("C09_REPRISAL ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

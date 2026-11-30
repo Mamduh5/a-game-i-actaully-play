@@ -87,6 +87,7 @@ class Hit:
 	var flashfire_at: RealmSweep.Point
 	var flashfire_radius: float
 	var bloom_at: RealmSweep.Point
+	var bloom_radius: float
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -110,6 +111,7 @@ class Hit:
 	var fracture_before: int
 	var exposure_before: int
 	var fracture_applied: bool
+	var inward_center: RealmSweep.Point
 	var displacement: RealmGeometry.Displacement
 	var creature_contacts: CombatCreatureContact
 	var hp_restored: Quantity
@@ -332,11 +334,37 @@ class GlacialImpactRule:
 	var min_approach_distance: float
 
 class VitalExchangeBinding:
+	const SURGE_DURATION := 120
+	const SURGE_COOLDOWN := 600
+	const CRITICAL_HP_DIVISOR := 4
+	const SURGE_PERCENT_POINTS := 15
 	var rewards: RunRewardQueue
 	var first: CombatAction.DamageRecovery
 	var second: CombatAction.DamageRecovery
 
-	func for_health(rank: int, actor: CombatantState) -> CombatAction.DamageRecovery:
+	static func observe_loss(group: Group, before: CombatantState, after: CombatantState) -> bool:
+		if (not after.is_alive() or not after.controller.is_empty() or after.provenance != CombatOrigin.Provenance.SEAT
+				or group.vital_exchange_ranks.get(after.owner, 0) < 5 or before.hp == after.hp):
+			return true
+		var threshold := QuantityFraction.create(after.max_hp, Quantity.from_count(CRITICAL_HP_DIVISOR))
+		if threshold == null:
+			return false
+		var prior := before.hp.error.certify_after(before.hp.amount, threshold)
+		var current := after.hp.error.certify_after(after.hp.amount, threshold)
+		if prior == QuantityErrorBounds.Sign.UNKNOWN or current == QuantityErrorBounds.Sign.UNKNOWN:
+			return false
+		if prior != QuantityErrorBounds.Sign.ABOVE or current == QuantityErrorBounds.Sign.ABOVE:
+			return true
+		if after.last_recovery_surge != null:
+			var elapsed := group.receipt.due.completed_ticks_since(after.last_recovery_surge)
+			if elapsed < 0:
+				return false
+			if elapsed < SURGE_COOLDOWN:
+				return true
+		after.last_recovery_surge = group.receipt.due
+		return true
+
+	func for_health(rank: int, actor: CombatantState, now: CombatInstant) -> CombatAction.DamageRecovery:
 		if rank < 3:
 			return first if rank == 1 else second
 		var missing := actor.max_hp.subtract(actor.hp.amount)
@@ -352,9 +380,18 @@ class VitalExchangeBinding:
 			extra = extra.times(weight) if weight != null else null
 		var result := second.copy()
 		result.rate = second.rate.plus(extra) if extra != null else null
+		if rank >= 5 and actor.last_recovery_surge != null and result.rate != null:
+			var elapsed := now.completed_ticks_since(actor.last_recovery_surge)
+			if elapsed < 0:
+				return null
+			if elapsed < SURGE_DURATION:
+				result.rate = result.rate.plus(QuantityFraction.from_amount(Quantity.from_count(SURGE_PERCENT_POINTS, 2)))
 		return result if result.rate != null else null
 
 class ReprisalRule:
+	const RADIUS_STEP := 8.0
+	const MAX_WRATH_HITS := 4
+	const DECAY_TICKS := 120
 	const WRATH_LOSS_LIMIT := 50
 	const WRATH_RATE_BP := 100
 	const WRATH_RANK_FOUR_RATE_BP := 150
@@ -365,6 +402,19 @@ class ReprisalRule:
 	var radius: float
 	var cooldown: int
 	var hostiles: int
+
+	func radius_for_hit(owner: CombatantState, due: CombatInstant, rank: int) -> float:
+		if rank < 5:
+			return radius
+		if owner.last_wrath_hit != null:
+			var elapsed := due.completed_ticks_since(owner.last_wrath_hit)
+			if elapsed < 0:
+				return -1.0
+			@warning_ignore("integer_division")
+			owner.wrath_hits = maxi(0, owner.wrath_hits - elapsed / DECAY_TICKS)
+		owner.wrath_hits = mini(MAX_WRATH_HITS, owner.wrath_hits + 1)
+		owner.last_wrath_hit = due
+		return radius + (owner.wrath_hits - 1) * RADIUS_STEP
 
 	func damage_for(hit: Hit, rank: int) -> Quantity:
 		if rank < 3:
@@ -582,6 +632,15 @@ func actor_vitals(id: StringName) -> ActorVitals:
 	return result
 
 
+## Called once before the seat's automatic attack decisions on this step.
+func advance_tempo(id: StringName, tick: int, basis_points: int, prepared_bonus: int, weapon_period: int) -> bool:
+	var actor: CombatantState = _actors.get(id)
+	if not _accepting() or actor == null or basis_points <= 0 or basis_points >= RunPreparation.BASIS_POINTS:
+		return false
+	actor.advance_tempo(tick, basis_points, prepared_bonus, weapon_period)
+	return true
+
+
 func voluntary_movement_multiplier(id: StringName, tick: int) -> float:
 	var actor: CombatantState = _actors.get(id)
 	if actor == null:
@@ -636,6 +695,9 @@ func revive_player(id: StringName, life: int, now: CombatInstant,
 	actor.chill = null
 	actor.thermal_shock_ready.clear()
 	actor.revival_protected_until = protection
+	actor.last_wrath_hit = null
+	actor.wrath_hits = 0
+	actor.last_recovery_surge = null
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
 
@@ -935,9 +997,15 @@ func _activation_source(action: CombatAction) -> CombatantState:
 	return source
 
 
-static func _hold(action: CombatAction, realm: StringName) -> Commitment:
+func _hold(action: CombatAction, realm: StringName) -> Commitment:
 	var held := Commitment.new()
 	held.action = action.copy()
+	held.action.fracture_duration = CombatFracture.DURATION
+	if action.origin.provenance == CombatOrigin.Provenance.SEAT and action.family in CombatFracture.PRIMARY_FAMILIES:
+		var powers: RunRewardQueue = _fracture_queues.get(action.origin.owner)
+		if powers != null:
+			held.action.fracture_duration = StarterCombatRules.lingering_duration(CombatFracture.DURATION,
+				powers.rank(StarterCombatRules.LINGERING_ESSENCE))
 	held.realm = realm
 	if action.shockwave != null:
 		held.action.shockwave = null
@@ -1659,6 +1727,8 @@ static func _settle_hp_activation(group: Group, held: Commitment) -> ActivationR
 	group.actors[actor.id] = draft
 	group.touched[actor.id] = true
 	draft.hp = QuantityLayerLedger.Pool.new(debit.remaining, debit.error)
+	if not VitalExchangeBinding.observe_loss(group, actor, draft):
+		return null
 	receipt.hp_paid = debit.debit
 	receipt.outcome = ActivationOutcome.LETHAL if lethal else ActivationOutcome.PAID
 	if lethal:
@@ -1733,6 +1803,8 @@ func _resolve_wave(group: Group) -> StringName:
 				posting.hit = hit
 				posting.impact = impact
 				postings.append(posting)
+		if not VitalExchangeBinding.observe_loss(group, before, after):
+			return &"recovery_surge_threshold"
 		group.actors[id] = after
 		group.touched[id] = true
 	for posting: Posting in postings:
@@ -1748,7 +1820,7 @@ func _resolve_wave(group: Group) -> StringName:
 			group.bleeds.erase(hit.target)
 	_apply_statuses(group, postings)
 	for posting: Posting in postings:
-		if not group.fracture_ranks.is_empty() and not _apply_fracture(group, posting.hit):
+		if not group.fracture_ranks.is_empty() and not _apply_fracture(group, posting):
 			return &"fracture_application"
 		if not _schedule_echo(group, posting):
 			return &"echo_schedule"
@@ -1853,7 +1925,8 @@ static func _flashfire_prestate(group: Group, impact: Impact) -> bool:
 	return true
 
 
-static func _apply_fracture(group: Group, hit: Hit) -> bool:
+static func _apply_fracture(group: Group, posting: Posting) -> bool:
+	var hit := posting.hit
 	if (not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.parent != 0
 			or hit.family not in CombatFracture.PRIMARY_FAMILIES):
 		return true
@@ -1867,7 +1940,8 @@ static func _apply_fracture(group: Group, hit: Hit) -> bool:
 			continue
 		if target.fracture == null:
 			target.fracture = CombatFracture.new()
-		hit.fracture_applied = target.fracture.apply(hit.origin.owner, rank, group.receipt.due)
+		hit.fracture_applied = target.fracture.apply(hit.origin.owner, rank, group.receipt.due,
+			posting.impact.action.fracture_duration)
 		return hit.fracture_applied
 	return true
 
@@ -2118,6 +2192,8 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			hit.creature_contacts = CombatCreatureContact.certify(geometry, target.id, member_starts, creature_mask, group.actors)
 		var settled := hit.displacement.finish
 		if settled.x != start.x or settled.y != start.y:
+			if action.radial_pull and action.push_center != null and target.provenance == CombatOrigin.Provenance.SPAWN:
+				hit.inward_center = PlayerControlState.copy_point(action.push_center)
 			if glacial != null and not _measure_glacial_impact(group, posting, target, glacial, finish):
 				return false
 			if hit.hostile and action.wake_targets > 0 and posting.before_bleed != null and posting.before_bleed.has_owner(hit.origin):
@@ -2196,7 +2272,7 @@ func _recover(group: Group, postings: Array[Posting]) -> bool:
 			if owner != null and owner.is_alive() and owner.max_hp != null:
 				if owner.owner != hit.origin.owner:
 					passive_rank = 0
-				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive_rank):
+				if not _recover_from_damage(_edit_actor(group, owner.id), posting, passive_rank, group.receipt.due):
 					return false
 		if not source.is_alive():
 			continue
@@ -2249,7 +2325,7 @@ static func _earn_elimination_barrier(group: Group, hit: Hit) -> bool:
 	return _grant_barrier(group, _edit_actor(group, owner.id), hit, owner.barrier_on_elimination)
 
 
-func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank: int) -> bool:
+func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank: int, now: CombatInstant) -> bool:
 	var hit := posting.hit
 	var action := posting.impact.action
 	var eligible := Quantity.from_count(0)
@@ -2262,7 +2338,7 @@ func _recover_from_damage(actor: CombatantState, posting: Posting, passive_rank:
 			return false
 	if passive_rank == 0 or eligible.sign_value == 0:
 		return true
-	var passive := _vital_exchange[actor.owner].for_health(passive_rank, actor)
+	var passive := _vital_exchange[actor.owner].for_health(passive_rank, actor, now)
 	return passive != null and _post_recovery(actor, hit, eligible, passive)
 
 
@@ -2438,6 +2514,10 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 		return true
 	var rule := _reprisal_rules[owner.owner]
 	var due := group.receipt.due
+	var rank := group.reprisal_ranks[owner.owner]
+	var radius := rule.radius_for_hit(owner, due, rank)
+	if radius < 0.0:
+		return false
 	if owner.last_reprisal != null:
 		var elapsed := due.completed_ticks_since(owner.last_reprisal)
 		if elapsed < 0:
@@ -2449,10 +2529,10 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	if geometry == null or _geometry[realm].revision != group.revisions[realm]:
 		return false
 	var center := geometry.circle_center(owner.id, 0)
-	var area := geometry.certify_circle_snapshot(realm, center, rule.radius, rule.hostiles, owner.id)
+	var area := geometry.certify_circle_snapshot(realm, center, radius, rule.hostiles, owner.id)
 	if area == null or not area.unresolved.is_empty():
 		return false
-	var damage := rule.damage_for(hit, group.reprisal_ranks[owner.owner])
+	var damage := rule.damage_for(hit, rank)
 	if damage == null:
 		return false
 	var reached: Dictionary[StringName, bool] = {}
@@ -2470,7 +2550,7 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 			_queue_damage_reaction(claims, posting, owner, target, StarterCombatRules.REPRISAL_PULSE, damage, contact.shape)
 	owner.last_reprisal = due
 	hit.reprisal_at = center
-	hit.reprisal_radius = rule.radius
+	hit.reprisal_radius = radius
 	return true
 
 
@@ -2489,10 +2569,11 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 	if (floor.circle_category(victim.id, 0) & rule.hostiles) == 0:
 		return true
 	var center := floor.circle_center(victim.id, 0)
-	var area := floor.certify_circle_snapshot(realm, center, CombatDeathBloom.RADIUS, rule.hostiles, victim.id)
+	var step := mini(posting.impact.bloom_step + 1, maxi(CombatDeathBloom.MAX_CASCADE_STEP, CombatDeathBloom.MAX_RADIUS_STEP))
+	var radius := CombatDeathBloom.radius_at(rank, step)
+	var area := floor.certify_circle_snapshot(realm, center, radius, rule.hostiles, victim.id)
 	if area == null or not area.unresolved.is_empty():
 		return false
-	var step := mini(posting.impact.bloom_step + 1, CombatDeathBloom.MAX_CASCADE_STEP)
 	var damage := rule.damage_at(rank, step)
 	if damage == null:
 		return false
@@ -2512,6 +2593,7 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 			claim.bloom_step = step
 			reached[target.id] = true
 	hit.bloom_at = center
+	hit.bloom_radius = radius
 	return true
 
 

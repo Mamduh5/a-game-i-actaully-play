@@ -50,6 +50,16 @@ func level() -> int:
 	return _level
 
 
+## Encounter assembly shares the same queue with the seat's combat consumers.
+func reward_queue(seat: StringName) -> RunRewardQueue:
+	return _queues.get(seat)
+
+
+func owns_seat(seat: StringName, preparation: RunPreparation, queue: RunRewardQueue) -> bool:
+	return (preparation != null and queue != null and queue == _queues.get(seat)
+		and preparation.checkpoint() == _preparation.get(seat))
+
+
 func carried_xp() -> Quantity:
 	return _xp
 

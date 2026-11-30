@@ -140,6 +140,9 @@ func _start(source: CombatantState, now: CombatInstant, candidates: Array[Player
 	var last := _other(_geometry.circle_center(first.actor, first.slot), candidates)
 	if last == null:
 		return true
+	var duration := StarterCombatRules.lingering_duration(LIFETIME, _rewards.rank(StarterCombatRules.LINGERING_ESSENCE))
+	if now.tick > RunAuthority.MAX_TICK - duration:
+		return false
 	var action := CombatAction.new()
 	action.source = source.id
 	action.source_life = source.life
@@ -157,7 +160,7 @@ func _start(source: CombatantState, now: CombatInstant, candidates: Array[Player
 	part.kind = CombatAction.Damage.MAGICAL
 	part.base = _rewards.prepared_base_damage(8 + 4 * int(rank >= 2) + 4 * int(rank >= 4))
 	action.components = [part]
-	_link = CombatTether.activate(_kernel, action, _geometry, first, last, LIFETIME, PERIOD, _reach, 1)
+	_link = CombatTether.activate(_kernel, action, _geometry, first, last, duration, PERIOD, _reach, 1)
 	_reconnected = false
 	return _link != null
 

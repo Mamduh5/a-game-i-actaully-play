@@ -100,3 +100,49 @@ func _reopen(image: PackedByteArray, key: PackedByteArray) -> ProfileLocalIdenti
 		return null
 	return ProfileLocalIdentity.reopen(image, key, "original", _identity.signing_fingerprint(),
 		_identity.certificate_fingerprint())
+
+
+func test_publication_is_retryable_and_each_selected_ciphertext_remains_reopenable() -> void:
+	var scratch := DirAccess.create_temp("wp23-identity-selection")
+	var root := scratch.get_current_dir()
+	var signer := _identity.signing_fingerprint()
+	var cert := _identity.certificate_fingerprint()
+	var first := ProfileIdentityFile.publish(root, _image, _wrap, "original", signer, cert)
+	assert_eq(first, ProfileMutation.sha256(_image))
+	assert_eq(ProfileIdentityFile.publish(root, _image, _wrap, "original", signer, cert), first)
+	var resealed := _identity.seal(_wrap)
+	var second := ProfileIdentityFile.publish(root, resealed, _wrap, "original", signer, cert)
+	assert_eq(second, ProfileMutation.sha256(resealed))
+	assert_ne(first, second)
+	for selected: String in [first, second]:
+		var identity := ProfileIdentityFile.reopen(root, selected, _wrap, "original", signer, cert)
+		assert_not_null(identity)
+		if identity != null:
+			assert_eq(identity.signing_fingerprint(), signer)
+	assert_eq(DirAccess.get_files_at(root).size(), 2)
+	assert_null(ProfileIdentityFile.reopen(root, first, _wrap, "other", signer, cert))
+	assert_null(ProfileIdentityFile.reopen(root, "../" + first, _wrap, "original", signer, cert))
+
+
+func test_corrupt_selected_file_is_preserved_and_an_abandoned_stage_cannot_supply_identity() -> void:
+	var scratch := DirAccess.create_temp("wp23-identity-corrupt")
+	var root := scratch.get_current_dir()
+	var signer := _identity.signing_fingerprint()
+	var cert := _identity.certificate_fingerprint()
+	var selection := ProfileMutation.sha256(_image)
+	var path := root.path_join(selection + ".sealed-identity")
+	var stage := FileAccess.open(path + ".interrupted.tmp", FileAccess.WRITE)
+	assert_true(stage.store_buffer(_image))
+	stage.close()
+	assert_null(ProfileIdentityFile.reopen(root, selection, _wrap, "original", signer, cert))
+	assert_eq(ProfileIdentityFile.publish(root, _image, _wrap, "wrong", signer, cert), "")
+	assert_false(FileAccess.file_exists(path))
+	var damaged := _image.duplicate()
+	damaged[-1] ^= 1
+	var broken := FileAccess.open(path, FileAccess.WRITE)
+	assert_true(broken.store_buffer(damaged))
+	broken.close()
+	assert_null(ProfileIdentityFile.reopen(root, selection, _wrap, "original", signer, cert))
+	assert_eq(ProfileIdentityFile.publish(root, _image, _wrap, "original", signer, cert), "")
+	assert_eq(FileAccess.get_file_as_bytes(path), damaged)
+	assert_eq(FileAccess.get_file_as_bytes(path + ".interrupted.tmp"), _image)

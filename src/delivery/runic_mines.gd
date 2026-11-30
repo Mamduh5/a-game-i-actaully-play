@@ -26,6 +26,7 @@ var _rewards: RunRewardQueue
 var _combat: StarterCombat
 var _placement_period: int
 var _next_cycle: int
+var _tempo_credit: int
 var _last_tick := -1
 var _mines: Array[Mine] = []
 
@@ -57,6 +58,16 @@ func positions() -> Array[RealmSweep.Point]:
 	return result
 
 
+func advance_tempo(tick: int, basis_points: int) -> void:
+	if _next_cycle <= tick:
+		return
+	_tempo_credit += basis_points
+	var rate := RunPreparation.BASIS_POINTS + _rewards.prepared_frequency_basis_points()
+	if _tempo_credit >= rate:
+		_next_cycle -= 1
+		_tempo_credit -= rate
+
+
 func advance(tick: int) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
@@ -65,7 +76,7 @@ func advance(tick: int) -> bool:
 		var mine := _mines[index]
 		# The exact expiry tick can still admit a trigger. Only an older
 		# deadline or an already settled detonation frees this slot now.
-		if tick > mine.placed + LIFETIME:
+		if mine.charge.ends_before(now):
 			mine.charge.expire(now)
 		if mine.charge.end_reason != CombatMineCharge.End.LIVE:
 			if not mine.delivery.finish():
@@ -77,6 +88,7 @@ func advance(tick: int) -> bool:
 		if not _place_cycle(source, tick, _rewards.ranks()[FAMILY]):
 			return false
 		_next_cycle = tick + _placement_period
+		_tempo_credit = BattleTempo.rounding_credit(PERIOD, _rewards.prepared_frequency_basis_points())
 	for index: int in range(_mines.size() - 1, -1, -1):
 		var mine := _mines[index]
 		if tick > mine.placed and _combat != null and _combat.compresses_at(_owner, _geometry.realm_id, tick, mine.center):
@@ -88,6 +100,10 @@ func advance(tick: int) -> bool:
 
 
 func _place_cycle(source: CombatantState, tick: int, rank: int) -> bool:
+	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
+	var lifetime := ARM_DELAY + StarterCombatRules.lingering_duration(LIFETIME - ARM_DELAY, lingering)
+	if tick > RunAuthority.MAX_TICK - lifetime:
+		return false
 	var owner_position := _geometry.circle_center(_owner, 0)
 	if owner_position == null:
 		return false
@@ -121,7 +137,7 @@ func _place_cycle(source: CombatantState, tick: int, rank: int) -> bool:
 		var mine := Mine.new()
 		mine.center = point
 		mine.placed = tick
-		mine.charge = CombatMineCharge.create(action.origin.committed_at, ARM_DELAY, LIFETIME,
+		mine.charge = CombatMineCharge.create(action.origin.committed_at, ARM_DELAY, lifetime,
 			part.base, Quantity.from_count(int(rank == 5)), part.base.multiply(Quantity.from_count(2)))
 		mine.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
 		if mine.delivery == null or not mine.delivery.bind_mine(mine.charge, point, TRIGGER_RADIUS, BLAST_RADIUS, _targets):
@@ -143,7 +159,7 @@ func _check_trigger(mine: Mine, tick: int) -> bool:
 		var at := CombatInstant.at_contact(tick, trigger.proof)
 		if at == null:
 			return false
-		if at.order_against(CombatInstant.at_tick(mine.placed + LIFETIME)) == RealmCircleTime.Order.AFTER:
+		if mine.charge.ends_before(at):
 			return true
 		if not mine.delivery.offer_mine_entry(tick, trigger):
 			return false

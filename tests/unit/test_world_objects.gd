@@ -16,6 +16,112 @@ func before_each() -> void:
 	_entry = _layout.center(WorldTopology.ENTRY)
 
 
+func test_contact_step_orders_reverse_deliveries_and_coalesces_tied_parts() -> void:
+	assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-10, 39)))
+	var early := _hit(&"pillar", 3, _origin(&"host", CombatOrigin.Provenance.SEAT, 1))
+	var same := _hit(&"pillar", 3, early.origin, CombatAction.Damage.PHYSICAL, 2)
+	var late := _hit(&"pillar", 4, _origin(&"host", CombatOrigin.Provenance.SEAT, 2))
+	early.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.25, 0.25)
+	same.contact.proof = early.contact.proof.copy()
+	late.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 1.0, 1.0)
+	var step := _field.plan_contact_step(2, [late, same, early], [])
+	assert_not_null(step)
+	if step == null:
+		return
+	assert_eq(step.next_due().order_against(CombatInstant.at_contact(2, early.contact.proof)), RealmCircleTime.Order.SAME)
+	# The delivery owner can reuse its input after planning the interval.
+	early.amount = Quantity.from_count(30)
+	same.origin.owner = &"rewritten"
+	late.contact.entity = &"elsewhere"
+	var first := step.settle_next()
+	assert_not_null(first)
+	if first == null:
+		return
+	assert_eq(first.damage.size(), 1)
+	assert_eq(first.damage[0].origin.owner, &"host")
+	assert_eq(first.damage[0].paid.native_at_scale(0), 3)
+	assert_eq(step.next_due().order_against(CombatInstant.at_tick(3)), RealmCircleTime.Order.SAME)
+	var last := step.settle_next()
+	assert_not_null(last)
+	if last != null:
+		assert_eq(last.damage[0].paid.native_at_scale(0), 4)
+	assert_null(step.next_due())
+	assert_null(step.settle_next())
+
+
+func test_contact_step_combines_a_direct_hit_with_a_real_compound_collision() -> void:
+	assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-10, 49)))
+	assert_true(_world.geometry().add_circle(&"foe", 0, _point(12, 78), 3.0, CREATURE))
+	var cause := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	assert_true(_field.apply_impulse(&"pillar", RealmSweep.Point.new(0, 12000), CombatInstant.at_tick(1), cause))
+	var moved := _field.advance_movable(&"pillar", 2, {&"foe": WorldMomentum.create(2.0, 0.0)})
+	assert_not_null(moved)
+	if moved == null or moved.collisions.size() != 1:
+		fail_test("Expected a certified impact at the tip")
+		return
+	# Inject a direct hit at the physical impact instant to challenge co-settlement.
+	var hit := _hit(&"pillar", 2, _origin(&"guest", CombatOrigin.Provenance.SEAT, 2))
+	hit.contact.proof = moved.collisions[0].contact.proof.copy()
+	var step := _field.plan_contact_step(2, [hit], moved.collisions)
+	assert_not_null(step)
+	if step == null:
+		return
+	moved.collisions[0].impact.strength = 0.0
+	moved.collisions[0].contact.entity = &"elsewhere"
+	var posted := step.settle_next()
+	assert_not_null(posted)
+	if posted != null:
+		assert_eq(posted.creature_impacts.size(), 1)
+		assert_eq(posted.creature_impacts[0].collision.contact.entity, &"foe")
+		assert_true(posted.damage.any(func(debit: WorldExploration.SolidDamage) -> bool:
+			return debit.origin != null and debit.origin.owner == &"guest" and debit.paid.compare(Quantity.from_count(2)) == 0))
+	assert_null(step.next_due())
+
+
+func test_contact_step_retains_refused_group_across_a_due_reaction() -> void:
+	assert_true(_field.place(&"pillar", &"brittle_pillar", _point(-42, 42)))
+	assert_true(_field.place(&"crate", &"loose_crate", _point(48, 42)))
+	var trigger := _hit(&"pillar", 30, null)
+	trigger.neutral_cause = &"collapse_fault"
+	assert_not_null(_settle(2, [trigger]))
+	var hit := _hit(&"crate", 2, _origin(&"host", CombatOrigin.Provenance.SEAT, 2))
+	hit.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
+	var step := _field.plan_contact_step(38, [hit], [])
+	assert_not_null(step)
+	if step == null:
+		return
+	var due := step.next_due()
+	assert_null(step.settle_next())
+	assert_eq(step.next_due().order_against(due), RealmCircleTime.Order.SAME)
+	assert_not_null(_field.settle_reactions(CombatInstant.at_tick(38)))
+	var posted := step.settle_next()
+	assert_not_null(posted)
+	if posted != null:
+		assert_eq(posted.damage.size(), 1)
+		assert_eq(posted.damage[0].paid.native_at_scale(0), 2)
+	assert_null(step.settle_next())
+
+
+func test_contact_step_rejects_ambiguous_order_before_any_durability_is_spent() -> void:
+	assert_true(_field.place(&"crate", &"loose_crate", _point(0, 54)))
+	var first := _hit(&"crate", 1, _origin(&"host", CombatOrigin.Provenance.SEAT, 1))
+	var other := _hit(&"crate", 1, _origin(&"host", CombatOrigin.Provenance.SEAT, 2))
+	first.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.2, 0.6)
+	other.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.4, 0.7)
+	assert_null(_field.plan_contact_step(2, [first, other], []))
+	assert_null(_field.plan_contact_step(2, [other, first], []))
+	other.contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.0, 0.0)
+	assert_null(_field.plan_contact_step(2, [first], []))
+	assert_null(_field.plan_contact_step(2, [other, first], []))
+	var step := _field.plan_contact_step(2, [other], [])
+	assert_not_null(step)
+	if step != null:
+		var result := step.settle_next()
+		assert_not_null(result)
+		if result != null:
+			assert_eq(result.damage[0].paid.native_at_scale(0), 1)
+
+
 func test_catalog_contains_twelve_base_profiles_and_functional_regional_variants() -> void:
 	assert_true(RULES.is_valid())
 	assert_eq(RULES.profiles.size(), 22)
@@ -86,6 +192,68 @@ func test_cache_contents_require_discovery_and_cannot_be_claimed_twice_on_revisi
 	assert_null(_field.take_contents(&"hidden", &"host", 0, 30.0))
 	assert_false(_field.place(&"hidden", &"sealed_cache", _point(48)))
 	assert_null(_world.geometry().circle_center(&"hidden", 0))
+
+
+
+func test_broken_container_stock_survives_reopen_and_spent_stock_stays_spent() -> void:
+	assert_true(_field.place(&"box", &"expanse_archive_storage", _point(48)))
+	var source := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	var damage := _settle(2, [_hit(&"box", 100, source)])
+	assert_not_null(damage)
+	if damage == null or damage.damage.size() != 1:
+		return
+	assert_true(damage.damage[0].destroyed)
+	var saved := _world.checkpoint()
+	var floor := WorldExploration.restore(saved, [&"host"])
+	assert_not_null(floor)
+	if floor == null:
+		return
+	var field := WorldObjectField.create(floor, RULES, CREATURE)
+	var other := WorldObjectField.create(floor, RULES, CREATURE)
+	assert_false(field.place(&"box", &"supply_container", _point(48)))
+	assert_true(floor.geometry().add_circle(&"host", 0, _point(18), 4.0, CREATURE))
+	assert_null(field.take_contents(&"box", &"host", 0, 29.99))
+	assert_true(floor.place_route_solid(&"cover", _point(32), 5.0))
+	assert_null(field.take_contents(&"box", &"host", 0, 30.0))
+	assert_true(floor.remove_route_solid(&"cover"))
+	var drop := field.take_contents(&"box", &"host", 0, 30.0)
+	assert_not_null(drop)
+	if drop == null:
+		return
+	assert_eq(drop.amount.native_at_scale(0), 5)
+	assert_eq(drop.item, &"ordinary_currency")
+	assert_null(other.take_contents(&"box", &"host", 0, 30.0))
+	var spent := WorldExploration.restore(floor.checkpoint(), [&"host"])
+	assert_not_null(spent)
+	if spent != null:
+		assert_true(spent.geometry().add_circle(&"host", 0, _point(48), 4.0, CREATURE))
+		assert_null(WorldObjectField.create(spent, RULES, CREATURE).take_contents(&"box", &"host", 0, 30.0))
+		assert_false(spent.place_route_solid(&"box", _point(80), 5.0))
+	assert_false(saved["released_containers"][0].taken)
+
+
+func test_released_stock_rejects_forged_amount_duplicate_live_placement_and_foreign_catalog() -> void:
+	assert_true(_field.place(&"cache", &"sealed_cache", _point(48)))
+	assert_true(_field.discover(&"cache"))
+	var live := _world.checkpoint()
+	assert_false(live.has("released_containers"))
+	assert_not_null(WorldExploration.restore(live, [&"host"]))
+	var result := _settle(2, [_hit(&"cache", 100, _origin(&"host", CombatOrigin.Provenance.SEAT, 1))])
+	assert_not_null(result)
+	var saved := _world.checkpoint()
+	if not saved.has("released_containers"):
+		fail_test("Missing broken stock in the realm checkpoint")
+		return
+	for change: Dictionary in [{"count": 80}, {"profile": &"loose_crate"}, {"revision": 0},
+			{"item": &"rare_currency"}, {"taken": 1}, {"x": NAN}, {"x": 1.0e20}]:
+		var altered := saved.duplicate(true)
+		altered["released_containers"][0].merge(change, true)
+		assert_null(WorldExploration.restore(altered, [&"host"]), str(change))
+	var twice := saved.duplicate(true)
+	twice["released_containers"].append(twice["released_containers"][0])
+	assert_null(WorldExploration.restore(twice, [&"host"]))
+	live["released_containers"] = saved["released_containers"]
+	assert_null(WorldExploration.restore(live, [&"host"]))
 
 
 func test_a_real_compatible_contact_and_shared_realm_are_required_for_durability() -> void:
@@ -559,7 +727,7 @@ func test_oblique_pillar_saddle_transfers_and_settles_mirrored_impacts() -> void
 	for direction: int in [1, -1]:
 		before_each()
 		# At the halfway point both circles touch the same foe exactly:
-		# 11² + 29.25² = (22 + 9.25)². One circle is tangent to the path.
+		# 11Â² + 29.25Â² = (22 + 9.25)Â². One circle is tangent to the path.
 		assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-direction * 1.828125, -40.6875)))
 		assert_true(_world.geometry().add_circle(&"foe", 0, _point(11, -10.75), 9.25, CREATURE))
 		var force := RealmSweep.Point.new(direction * velocity_x * force_scale, velocity_y * force_scale)

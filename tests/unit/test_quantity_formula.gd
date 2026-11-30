@@ -31,6 +31,27 @@ func test_qas_defense_fixture_and_source_limited_amplified_recovery() -> void:
 	assert_eq(offer.divisor.compare(Quantity.from_count(1)), 0)
 
 
+func test_unmitigated_whole_damage_and_fractional_vulnerability_use_exact_ratios() -> void:
+	var zero := Quantity.from_count(0)
+	var one := Quantity.from_count(1)
+	var maximum := Quantity.from_count(Quantity.INT_MAX)
+	var incoming := QuantityFormula.damage_component(maximum, [], zero, zero, zero, maximum, one, false)
+	assert_not_null(incoming)
+	if incoming != null:
+		assert_eq(incoming.numerator.compare(maximum), 0)
+		assert_eq(incoming.divisor.compare(one), 0)
+	var amplified := QuantityFormula.damage_component(Quantity.from_count(7), [], zero, zero, zero,
+		Quantity.from_count(100), Quantity.from_count(125, 2), false)
+	assert_not_null(amplified)
+	if amplified != null:
+		assert_eq(amplified.numerator.compare(Quantity.from_count(35)), 0)
+		assert_eq(amplified.divisor.compare(Quantity.from_count(4)), 0)
+	var negated := QuantityFormula.damage_component(maximum, [], zero, zero, zero, maximum, one, true)
+	assert_not_null(negated)
+	if negated != null:
+		assert_eq(negated.numerator.sign_value, 0)
+
+
 func test_collapse_computes_from_the_base_at_the_exact_tier() -> void:
 	var hp := QuantityFormula.collapse_factor(1, true)
 	assert_eq(hp.numerator.compare(Quantity.from_count(21)), 0)

@@ -1,11 +1,39 @@
 extends "res://dev/fixtures/wp25_native_passage_probe.gd"
-## Two native peers at a controlled Collapse boundary with the host's body
-## in an optional realm. The guest uses the ordinary reliable click.
+## An authenticated guest enters the normal or early gateway with the host down in another realm.
 
 const Arena := RunSetup.FINAL_REALM
 const Collapse := RunParty.COLLAPSE_TICK
 const Settlement := RunAuthority.GatewayResult
 const Currency := "currency/common"
+
+class GatewayView extends Node2D:
+	var sample: RecipientView.Snapshot
+
+	func _draw() -> void:
+		if sample == null:
+			return
+		var arena := sample.realm == String(RunSetup.FINAL_REALM)
+		var size := get_viewport_rect().size
+		var ink := Color("#353548") if arena else Color("#eee7d9")
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#eee9dc") if arena else Color("#233644"))
+		var font := ThemeDB.fallback_font
+		var title := "The Unfinished Canvas" if arena else "Gateway approach"
+		draw_string(font, Vector2(44, 56), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ink)
+		draw_string(font, Vector2(44, 95), "Guest view   /   Tick %d" % sample.tick, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
+		var guest := sample.actors["guest"]
+		for id: String in sample.actors:
+			var at := sample.actors[id]
+			var offset := Vector2(at.x - guest.x, at.y - guest.y)
+			var point := size * 0.5 + offset * 4.0
+			if id == String(RunObservatoryGateway.GATE):
+				draw_arc(point, 20, 0.0, TAU, 48, Color("#efc383"), 4.0, true)
+			elif sample.party[id] == "down":
+				draw_line(point - Vector2(6, 6), point + Vector2(6, 6), ink, 3.0, true)
+				draw_line(point - Vector2(-6, 6), point + Vector2(-6, 6), ink, 3.0, true)
+				draw_string(font, point + Vector2(-26, 37), "Host down", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+			else:
+				draw_circle(point, 12.0, Color("#56a994"), true, -1.0, true)
+				draw_string(font, point + Vector2(-20, -24), "Guest", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 
 class RefusedStore extends ProfileStore:
 	var first := true
@@ -16,6 +44,11 @@ class RefusedStore extends ProfileStore:
 			return false
 		return super._commit_io()
 
+var _display: GatewayView
+var _capture := OS.get_environment("AGIP_WP25_GATEWAY_CAPTURE")
+var _early := OS.get_environment("AGIP_WP25_EARLY_GATEWAY") == "1"
+var _entry_tick: int = 8 if _early else Collapse
+var _observatory: RunObservatoryGateway
 var _gateway: RunFinalGateway
 var _catalog: DefinitionCatalog
 var _store := RefusedStore.new()
@@ -26,32 +59,93 @@ var _body_wait: int
 func _start_run() -> bool:
 	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
 	_catalog = bundle.compile()
+	if _early:
+		_layout_seed = 3
 	if not super._start_run():
 		return false
-	var handle := _rooms[OUTSIDE].module_center(WorldTopology.ANCHORS[0])
-	var command := PlayerCommand.new(PlayerCommand.INTERACT, handle.x, handle.y)
-	var entry := RunIntent.new(RUN, EPOCH, OUTSIDE, HOST, 1, 1, command.action, command)
-	if (_authority.submit(HOST, entry) != Queued or not _authority.close_tick()
-			or not _authority.valid or not _passages.interact(entry)):
-		return false
-	# Fixture setup leaves one ordinary closed tick before the guest request.
-	_authority._closed_tick = Collapse - 2
-	_party._tick = Collapse - 2
 	var source := _rooms[OUTSIDE]
-	var gate := source.module_center(WorldTopology.GATEWAY)
-	if not source.geometry().commit_circle_pose(GUEST, 0, RealmSweep.Point.new(gate.x - 12.0, gate.y)):
-		return false
 	var arena := RealmGeometry.new(Arena)
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	var prepared := RunPreparation.select(_catalog, &"H02", &"W01", [&"", &""], slots, {})
 	var progression := PartyProgression.begin(_setup, {HOST: prepared, GUEST: prepared})
-	_gateway = RunFinalGateway.register(_authority, _party, source, arena,
-		{HOST: RealmSweep.Point.new(124, 128), GUEST: RealmSweep.Point.new(148, 128)}, 36.0, 10.0, progression)
-	if _gateway == null or not _create_body() or not _bind_earnings():
+	var arrivals: Dictionary[StringName, RealmSweep.Point] = {
+		HOST: RealmSweep.Point.new(124, 128), GUEST: RealmSweep.Point.new(148, 128)}
+	var handle := source.module_center(WorldTopology.ANCHORS[0])
+	var gate := source.module_center(WorldTopology.GATEWAY)
+	if _early:
+		_observatory = RunObservatoryGateway.register(_authority, _party, source, arena, arrivals, progression)
+		gate = source.early_observatory_center()
+		if _observatory == null or not _align_conduits(source, gate) or not _stage_host_at(source, handle):
+			return false
+	else:
+		_gateway = RunFinalGateway.register(_authority, _party, source, arena, arrivals, 36.0, 10.0, progression)
+		if _gateway == null:
+			return false
+	var entry := _host_click(handle)
+	if entry == null or not _passages.interact(entry):
 		return false
-	return true
+	if not _early:
+		# The ordinary-gateway control starts just before Collapse.
+		_authority._closed_tick = Collapse - 2
+		_party._tick = Collapse - 2
+	var guest_at := RealmSweep.Point.new(gate.x - 12.0, gate.y)
+	if not source.geometry().commit_circle_pose(GUEST, 0, guest_at):
+		return false
+	return _create_body() and _bind_earnings()
+
+
+func _stage_host_at(world: WorldExploration, point: RealmSweep.Point) -> bool:
+	return world.geometry().commit_circle_pose(HOST, 0, point) and world.observe_seat(HOST, OUTSIDE, point)
+
+
+func _host_click(point: RealmSweep.Point) -> RunIntent:
+	var tick := _authority.next_tick()
+	var command := PlayerCommand.new(PlayerCommand.INTERACT, point.x, point.y)
+	var intent := RunIntent.new(RUN, EPOCH, OUTSIDE, HOST, tick, tick, command.action, command)
+	if _authority.submit(HOST, intent) != Queued or not _authority.close_tick() or not _authority.valid:
+		return null
+	return intent
+
+
+func _align_conduits(world: WorldExploration, center: RealmSweep.Point) -> bool:
+	if center == null or not _stage_host_at(world, center):
+		return false
+	var premature := _host_click(center)
+	if premature == null or _observatory.enter(premature) != Settlement.REFUSED:
+		return false
+	var turns := 0
+	for id: StringName in [RunObservatoryGateway.WEST_CONDUIT, RunObservatoryGateway.EAST_CONDUIT,
+			RunObservatoryGateway.EAST_CONDUIT, RunObservatoryGateway.EAST_CONDUIT]:
+		if not _stage_host_at(world, center):
+			return false
+		var position: RealmSweep.Point
+		for mark: RunObservatoryGateway.Mark in _observatory.view_for(HOST):
+			if mark.id == RunObservatoryGateway.GATE:
+				return false
+			if mark.id == id:
+				position = mark.position
+		if position == null or not _stage_host_at(world, position):
+			return false
+		var turn := _host_click(position)
+		if turn == null or not _observatory.turn(turn) or _observatory.turn(turn):
+			return false
+		turns += 1
+	for mark: RunObservatoryGateway.Mark in _observatory.view_for(HOST):
+		if mark.id == RunObservatoryGateway.GATE and mark.position.x == center.x and mark.position.y == center.y:
+			_facts["turns"] = turns
+			_facts["premature_refused"] = true
+			return true
+	return false
+
+
+func _preparation() -> RunAuthority.ArenaPreparation:
+	return _observatory.preparation() if _early else _gateway.preparation()
+
+
+func _enter(intent: RunIntent) -> RunAuthority.GatewayResult:
+	return _observatory.enter(intent) if _early else _gateway.interact(intent)
 
 
 func _catalog_revision() -> StringName:
@@ -121,14 +215,16 @@ func _run_host() -> void:
 		if _authority.retry_gateway() != Settlement.ENTERED:
 			_finish(false)
 			return
-		var preparation := _gateway.preparation()
-		if (preparation == null or preparation.entered_at != Collapse or preparation.ready_at != Collapse + 600
+		var preparation := _preparation()
+		if (preparation == null or preparation.entered_at != _entry_tick or preparation.ready_at != _entry_tick + 600
 				or preparation.remaining_ticks != 600):
 			_finish(false)
 			return
+		if _early:
+			_facts["early_marker"] = _authority.checkpoint().get("early_gateway_tick", 0)
 		_world_epoch += 1
 		_baseline = 2
-		var corpse := _party.view(HOST, CombatInstant.at_tick(Collapse))
+		var corpse := _party.view(HOST, CombatInstant.at_tick(_entry_tick))
 		_facts["body_wait_preserved"] = not corpse.alive and corpse.realm == Arena and corpse.wait_until.tick == _body_wait
 		_facts["settled"] = _store.balance(Currency).native_at_scale(0)
 		_facts["generation"] = _store.checkpoint()["generation"]
@@ -145,14 +241,14 @@ func _close_and_publish() -> bool:
 		return false
 	var state := _snapshot()
 	if _baseline == 1:
-		if (_authority.clicks.size() != 1 or state.tick != Collapse or state.acknowledged != 1
+		if (_authority.clicks.size() != 1 or state.tick != _entry_tick or state.acknowledged != 1
 				or _kernel.advance_survival(CombatInstant.at_tick(state.tick)).result != CombatKernel.Result.CLOSED
-				or _gateway.interact(_authority.clicks[0]) != Settlement.SETTLEMENT_WAIT):
+				or _enter(_authority.clicks[0]) != Settlement.SETTLEMENT_WAIT):
 			return false
-		_facts["gated_before_rebaseline"] = (_authority.next_tick() == Collapse + 1
+		_facts["gated_before_rebaseline"] = (_authority.next_tick() == _entry_tick + 1
 			and not _authority.can_open_earning_group() and _store.balance(Currency).sign_value == 0
-			and _gateway.preparation() == null
-			and _party.view(HOST, CombatInstant.at_tick(Collapse)).realm == GARDEN)
+			and _preparation() == null
+			and _party.view(HOST, CombatInstant.at_tick(_entry_tick)).realm == GARDEN)
 		_waiting = true
 		return _facts["gated_before_rebaseline"]
 	_facts["arena_movement_ack"] = state.acknowledged
@@ -160,11 +256,22 @@ func _close_and_publish() -> bool:
 
 
 func _host_verdict() -> bool:
-	var preparation := _gateway.preparation()
+	var preparation := _preparation()
 	return (preparation != null and preparation.remaining_ticks == 599
-		and _authority.next_tick() == Collapse + 2 and _facts.get("stale_refused", false)
+		and _authority.next_tick() == _entry_tick + 2 and _facts.get("stale_refused", false)
 		and _facts.get("body_wait_preserved", false) and _facts.get("settled", 0) == 17
 		and _facts.get("generation", 0) == 1)
+
+
+func _actors_for_scope(scope: RecipientView.Scope, now: CombatInstant) -> Array[RecipientView.Actor]:
+	var actors := super._actors_for_scope(scope, now)
+	if _early and scope.realm == OUTSIDE:
+		for mark: RunObservatoryGateway.Mark in _observatory.view_for(scope.seat):
+			if mark.id == RunObservatoryGateway.GATE:
+				_facts["visible_gate"] = [mark.position.x, mark.position.y]
+				scope.actors[mark.id] = true
+				actors.append(_actor(mark.id, scope.realm, mark.position))
+	return actors
 
 
 func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: PackedByteArray) -> bool:
@@ -174,12 +281,19 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 	if view == null or view.party != {"host": "down", "guest": "living"}:
 		return false
 	if view.baseline == 1:
-		if view.epoch != EPOCH or view.realm != String(OUTSIDE) or view.tick != Collapse - 1 or _replica.actor_ids() != ["guest"]:
+		var visible := ["guest", String(RunObservatoryGateway.GATE)] if _early else ["guest"]
+		if view.epoch != EPOCH or view.realm != String(OUTSIDE) or view.tick != _entry_tick - 1 or _replica.actor_ids() != visible:
 			return false
 		var at := _movement.position()
-		_sent_click = _movement.interaction_packet(PlayerCommand.new(PlayerCommand.INTERACT, at.x + 12.0, at.y))
+		var target := RealmSweep.Point.new(at.x + 12.0, at.y)
+		if _early:
+			target = _replica.actor_pose(String(RunObservatoryGateway.GATE), view.tick)
+			if target == null:
+				return false
+			_facts["clicked_visible_gate"] = [target.x, target.y]
+		_sent_click = _movement.interaction_packet(PlayerCommand.new(PlayerCommand.INTERACT, target.x, target.y))
 	else:
-		if (view.baseline != 2 or view.epoch != EPOCH + 1 or view.realm != String(Arena) or view.tick != Collapse
+		if (view.baseline != 2 or view.epoch != EPOCH + 1 or view.realm != String(Arena) or view.tick != _entry_tick
 				or _replica.actor_ids() != ["guest", "host"] or not view.explored.is_empty()):
 			return false
 		_facts["arena_epoch"] = view.epoch
@@ -187,13 +301,32 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 		_facts["party"] = view.party
 		_facts["visible"] = _replica.actor_ids()
 		_frames[RELIABLE] = true
+	if not _capture.is_empty() and DisplayServer.get_name() != "headless":
+		_capture_and_send(peer, view)
+		return true
+	return _send_view_commands(peer, view.baseline)
+
+
+func _capture_and_send(peer: ENetPacketPeer, view: RecipientView.Snapshot) -> void:
+	if _display == null:
+		_display = GatewayView.new()
+		add_child(_display)
+	_display.sample = view
+	_display.queue_redraw()
+	await RenderingServer.frame_post_draw
+	var name := "approach.png" if view.baseline == 1 else "arena.png"
+	if get_viewport().get_texture().get_image().save_png(_capture.path_join(name)) != OK or not _send_view_commands(peer, view.baseline):
+		_finish(false)
+
+
+func _send_view_commands(peer: ENetPacketPeer, baseline: int) -> bool:
 	var movement := _movement.issue(PlayerCommand.new(PlayerCommand.MOVE_AXES, 1.0))
-	return (_link.send(peer, SEQUENCED, EPOCH, view.baseline, movement) == OK
-		and _link.send(peer, RELIABLE, EPOCH, view.baseline, _sent_click) == OK)
+	return (_link.send(peer, SEQUENCED, EPOCH, baseline, movement) == OK
+		and _link.send(peer, RELIABLE, EPOCH, baseline, _sent_click) == OK)
 
 
 func _finish_guest_move(peer: ENetPacketPeer, scope: GuestMovement.Scope) -> bool:
-	if scope.realm != Arena or scope.state.epoch != EPOCH + 1 or scope.state.acknowledged != 2 or scope.state.tick != Collapse + 1:
+	if scope.realm != Arena or scope.state.epoch != EPOCH + 1 or scope.state.acknowledged != 2 or scope.state.tick != _entry_tick + 1:
 		return false
 	_facts["arena_movement_ack"] = scope.state.acknowledged
 	_frames[SEQUENCED] = true

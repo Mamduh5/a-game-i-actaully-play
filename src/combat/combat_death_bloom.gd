@@ -5,6 +5,9 @@ extends RefCounted
 const ID := &"P09"
 const RADIUS := 40.0
 const MAX_CASCADE_STEP := 3
+const MAX_RADIUS_STEP := 4
+const RADIUS_STEP_THREE := 4.0
+const RADIUS_STEP_FOUR := 6.0
 const DAMAGE_FIRST := 12
 const DAMAGE_SECOND := 16
 const STEP_PERCENT := 25
@@ -37,4 +40,11 @@ func record_closed_rank(rank: int) -> void:
 
 func damage_at(rank: int, step: int) -> Quantity:
 	var base := _first if rank == 1 else _second
-	return base.multiply(Quantity.from_count(100 + STEP_PERCENT * step, 2))
+	return base.multiply(Quantity.from_count(100 + STEP_PERCENT * mini(step, MAX_CASCADE_STEP), 2))
+
+
+static func radius_at(rank: int, step: int) -> float:
+	if rank < 3:
+		return RADIUS
+	var increment := RADIUS_STEP_FOUR if rank >= 4 else RADIUS_STEP_THREE
+	return RADIUS + increment * mini(step, MAX_RADIUS_STEP)

@@ -8,14 +8,14 @@ const P09 := CombatDeathBloom.ID
 
 
 func test_cascade_survives_beyond_the_damage_cap_and_independent_roots_restart() -> void:
-	for rank: int in [1, 2]:
+	for rank: int in [1, 2, 3, 4]:
 		for budget: int in [1, 64]:
 			var arena := Arena.new(&"W01")
 			assert_true(arena.kernel.bind_death_bloom(HERO, PowerRanks._earn(arena, rank, P09), StarterHarness.HOSTILE))
 			for index: int in 7:
 				assert_true(arena.add(_foe(index), 65 + index * 36, 0, 10))
-			assert_true(arena.add(&"fresh", 350, 0, 10))
-			assert_true(arena.add(&"fresh_witness", 375, 0, 100))
+			assert_true(arena.add(&"fresh", 450, 0, 10))
+			assert_true(arena.add(&"fresh_witness", 475, 0, 100))
 			assert_eq(arena.attack(1), StarterCombat.Attempt.COMMITTED)
 			var now := CombatInstant.at_tick(1)
 			var result := arena.kernel.resolve_next(now, budget)
@@ -35,6 +35,10 @@ func test_cascade_survives_beyond_the_damage_cap_and_independent_roots_restart()
 			for hit: CombatKernel.Hit in result.hits:
 				assert_true(hit.eliminated)
 				assert_not_null(hit.bloom_at)
+				var growth := 0.0
+				if rank >= 3:
+					growth = mini(hit.wave - 1, 4) * (4.0 if rank == 3 else 6.0)
+				assert_eq(hit.bloom_radius, 40.0 + growth)
 				assert_eq(hit.target, _foe(hit.wave - 1))
 				if hit.family == P09:
 					assert_eq(hit.parent, hit.event - 1)
@@ -45,6 +49,7 @@ func test_cascade_survives_beyond_the_damage_cap_and_independent_roots_restart()
 			assert_true(arena.swing_from(HERO, &"fresh", 10, 2))
 			var fresh := arena.settle(2)
 			assert_eq(fresh.size(), 2)
+			assert_eq(fresh[0].bloom_radius, 40.0)
 			assert_eq(arena.hp(&"fresh_witness").native_at_scale(0), 100 - int(expected[0]))
 
 

@@ -79,7 +79,10 @@ func add_compact_error(ideal: QuantityFraction, represented: Quantity, direction
 		return null
 	var left := ideal_n * grid
 	var right := -count * ideal_d
-	return _plus_native(direction * (left + right), ideal_d * grid) if _addition_fits(left, right) else null
+	if not _addition_fits(left, right):
+		return null
+	var difference := left + right
+	return self if difference == 0 else _plus_native(direction * difference, ideal_d * grid)
 
 
 func _plus_native(right_n: int, right_d: int) -> QuantityFraction:

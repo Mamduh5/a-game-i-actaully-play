@@ -484,7 +484,7 @@ func test_active_currency_deadline_holds_input_and_resumes_world_at_the_same_tic
 func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sqlite_refusal() -> void:
 	if not OS.has_feature("windows"):
 		return
-	var encounter := _assemble({SEAT: 62.0})
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
 	assert_not_null(encounter)
 	var scratch := DirAccess.create_temp("agip-closed-earning")
 	var store := TerminalWriteStore.new()
@@ -498,12 +498,15 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 	second.hp = Quantity.from_count(24)
 	assert_false(encounter.place_enemy(&"first", first, RealmSweep.Point.new(110, 128), 7))
 	assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
-	assert_true(encounter.place_enemy(&"first", first, RealmSweep.Point.new(110, 128), 7))
-	assert_true(encounter.place_enemy(&"second", second, RealmSweep.Point.new(155, 128), 11))
+	assert_true(encounter.place_enemy(&"first", first, RealmSweep.Point.new(110, 128), 7, 100))
+	assert_true(encounter.place_enemy(&"second", second, RealmSweep.Point.new(155, 128), 11, 110))
 	assert_false(encounter.close_tick())
 	assert_true(encounter.begin_ordinary_session(store))
 	assert_true(encounter.close_tick())
 	assert_eq(_eliminations(encounter), [&"first"])
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(encounter.reward_offer(SEAT, 1).earned_at, 1)
+	assert_eq(encounter._progression.level(), 2)
 	assert_eq(ordinary.pending_amount().native_at_scale(0), 7)
 	assert_eq(ordinary.oldest_eligible_usec(), 0)
 	assert_true(encounter.close_tick())
@@ -517,6 +520,8 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 	assert_eq(encounter.closed_result(), before)
 	assert_eq(encounter.movement_acknowledgement(SEAT), 0)
 	assert_null(encounter.view_for(SEAT))
+	assert_null(encounter.reward_offer(SEAT, 1))
+	assert_eq(encounter._progression.carried_xp().native_at_scale(0), 0)
 	assert_eq(encounter._kernel.actor_vitals(&"second").hp.native_at_scale(0), 24)
 	encounter.service_ordinary_currency()
 	assert_false(encounter.close_tick())
@@ -530,11 +535,14 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 	assert_eq(encounter.movement_acknowledgement(SEAT), 2)
 	assert_eq(encounter.closed_result().accepted.size(), 2)
 	assert_true(encounter.view_for(SEAT).cleared)
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(encounter._progression.carried_xp().native_at_scale(0), 110)
 	assert_eq(ordinary.pending_amount().native_at_scale(0), 11)
 	assert_eq(ordinary.oldest_eligible_usec(), OrdinaryCurrency.MAX_AGE_USEC)
 	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
 	assert_true(encounter.close_tick())
 	assert_eq(_eliminations(encounter), [])
+	assert_eq(encounter._progression.carried_xp().native_at_scale(0), 110)
 	assert_true(encounter.settle_orderly_quit())
 	assert_true(store.close())
 	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
@@ -544,10 +552,43 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 	assert_true(store.close())
 
 
+func test_reward_is_frozen_until_one_valid_choice_reaches_the_bound_seats_combat_queue() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	var foe := _foe()
+	foe.hp = Quantity.from_count(20)
+	assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(110, 128), 0, 212))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.reward_ordinals(SEAT), [1, 2])
+	var first := encounter.reward_offer(SEAT, 1)
+	var second := encounter.reward_offer(SEAT, 2)
+	assert_not_null(first)
+	assert_not_null(second)
+	if first == null or second == null:
+		return
+	var choice: StringName = second.options.keys().front()
+	var second_options := second.options.duplicate()
+	second.options.clear()
+	var queue := encounter._seats[SEAT].powers
+	assert_true(queue.ranks().is_empty())
+	assert_false(encounter.request_local_reward(&"other-seat", 2, choice))
+	assert_false(encounter.request_local_reward(SEAT, 3, choice))
+	assert_true(encounter.request_local_reward(SEAT, 2, &"P99"))
+	assert_false(encounter.request_local_reward(SEAT, 2, choice))
+	assert_true(encounter.close_tick())
+	assert_eq(queue.rank(choice), 0)
+	assert_eq(encounter.reward_offer(SEAT, 2).options, second_options)
+	assert_true(encounter.request_local_reward(SEAT, 2, choice))
+	assert_true(encounter.close_tick())
+	assert_eq(queue.rank(choice), 1)
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(encounter.reward_offer(SEAT, 1).options, first.options)
+	assert_false(encounter.request_local_reward(SEAT, 2, choice))
+
+
 func test_gameplay_currency_issues_for_a_late_nearby_guest_and_excludes_outside_guest() -> void:
 	if not OS.has_feature("windows"):
 		return
-	var encounter := _assemble({SEAT: 62.0, &"late": 323.5, &"outside": 322.25})
+	var encounter := _assemble({SEAT: 62.0, &"late": 323.5, &"outside": 322.25}, &"H01", &"W01", true)
 	assert_not_null(encounter)
 	var scratch := DirAccess.create_temp("agip-gameplay-party-earning")
 	var issuer := ProfileStore.new()
@@ -575,7 +616,7 @@ func test_gameplay_currency_issues_for_a_late_nearby_guest_and_excludes_outside_
 	assert_true(encounter.begin_ordinary_session(issuer))
 	var foe := _foe()
 	foe.hp = Quantity.from_count(20)
-	assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(110, 128), 3))
+	assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(110, 128), 3, 100))
 	var step := PlayerCommand.new(PlayerCommand.MOVE_AXES, -1, 0)
 	var intent := RunIntent.new(RUN, 1, REALM, &"late", 1, 1, step.action, step)
 	assert_eq(encounter.submit(&"late", intent), RunAuthority.Admission.QUEUED)
@@ -585,6 +626,10 @@ func test_gameplay_currency_issues_for_a_late_nearby_guest_and_excludes_outside_
 	assert_eq(first.pending_amount().native_at_scale(0), 3)
 	assert_eq(second.pending_amount().native_at_scale(0), 3)
 	assert_eq(third.pending_amount().native_at_scale(0), 0)
+	for seat: StringName in [SEAT, &"late", &"outside"]:
+		assert_eq(encounter.reward_ordinals(seat), [1])
+		assert_true(encounter._seats[seat].powers.ranks().is_empty())
+	assert_false(encounter.request_local_reward(&"outside", 1, &"P04"))
 	assert_true(encounter.settle_orderly_quit())
 	assert_eq(issuer.balance(CURRENCY).native_at_scale(0), 3)
 	var grants := issuer.pending_grants()
@@ -609,7 +654,7 @@ func test_gameplay_currency_issues_for_a_late_nearby_guest_and_excludes_outside_
 func test_gameplay_currency_survives_faction_only_kill_and_pays_once_across_combat_lives() -> void:
 	if not OS.has_feature("windows"):
 		return
-	var encounter := _assemble({SEAT: 62.0})
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
 	var scratch := DirAccess.create_temp("agip-original-spawn-earning")
 	var store := ProfileStore.new()
 	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
@@ -628,17 +673,19 @@ func test_gameplay_currency_survives_faction_only_kill_and_pays_once_across_comb
 	striker.radius = 4
 	striker.attack_radius = 4
 	striker.windup_ticks = 1
-	assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(144, 128), 3))
+	assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(144, 128), 3, 100))
 	assert_true(encounter.place_enemy(&"faction", striker, RealmSweep.Point.new(173, 128)))
 	assert_true(encounter.close_tick())
 	assert_true(encounter.close_tick())
 	assert_eq(_eliminations(encounter), [&"reward"])
 	assert_eq(ordinary.pending_amount().sign_value, 0)
+	assert_true(encounter.reward_ordinals(SEAT).is_empty())
 	assert_true(encounter._activity.reanimate(&"reward", 1, Quantity.from_count(1), 10))
 	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 144, 128)), RunAuthority.Admission.QUEUED)
 	assert_true(encounter.close_tick())
 	assert_eq(_eliminations(encounter), [&"reward"])
 	assert_eq(ordinary.pending_amount().native_at_scale(0), 3)
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
 	assert_true(encounter._activity.reanimate(&"reward", 2, Quantity.from_count(1), 10))
 	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.MOVE_TO, 78, 128)), RunAuthority.Admission.QUEUED)
 	var later_kills: Array[StringName] = []
@@ -647,6 +694,8 @@ func test_gameplay_currency_survives_faction_only_kill_and_pays_once_across_comb
 		later_kills.append_array(_eliminations(encounter))
 	assert_eq(later_kills, [&"reward"])
 	assert_eq(ordinary.pending_amount().native_at_scale(0), 3)
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(encounter._progression.carried_xp().native_at_scale(0), 0)
 	assert_true(encounter.settle_orderly_quit())
 	assert_true(store.close())
 	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
@@ -680,6 +729,42 @@ static func _grant_binding(encounter: StarterEncounter, recipient: String, issue
 	return binding
 
 
+func test_two_seats_earn_area_discoveries_only_from_their_own_simultaneous_attacks() -> void:
+	const GUEST := &"ally"
+	for shared: bool in [false, true]:
+		var positions: Dictionary[StringName, float] = {SEAT: 40.0, GUEST: 70.0 if shared else 215.0}
+		var encounter := _assemble(positions)
+		assert_not_null(encounter)
+		if encounter == null:
+			continue
+		var enemy := _foe()
+		enemy.radius = 3.0
+		var locations := [91, 103, 115] if shared else [73, 90, 157, 175]
+		for x: int in locations:
+			assert_true(encounter.place_enemy(StringName("at%d" % x), enemy, RealmSweep.Point.new(x, 128)))
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.fault(), &"")
+		var counts := {SEAT: 0, GUEST: 0}
+		var owners: Array[StringName] = []
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			if outcome.get("family") == &"W01" and outcome.get("damage"):
+				counts[outcome.owner] += 1
+			if outcome.has("discovery"):
+				var fact: Dictionary = outcome.discovery
+				assert_eq(fact.discovery, BeyondTheBoundary.DISCOVERY)
+				assert_eq(fact.targets.size(), 3)
+				assert_eq(fact.activation, 1)
+				owners.append(fact.owner)
+		assert_eq(counts[SEAT], 3 if shared else 2)
+		assert_eq(counts[GUEST], 3 if shared else 2)
+		if shared:
+			assert_eq(owners.count(GUEST), 1)
+			assert_eq(owners.count(SEAT), 1)
+			assert_eq(owners.size(), 2)
+		else:
+			assert_true(owners.is_empty())
+
+
 static func _eliminations(encounter: StarterEncounter) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for outcome: Dictionary in encounter.closed_result().outcomes:
@@ -696,7 +781,7 @@ static func _encounter(start_x: float, hero: StringName = &"H01", weapon: String
 
 
 static func _assemble(positions: Dictionary[StringName, float], hero: StringName = &"H01",
-		weapon: StringName = &"W01") -> StarterEncounter:
+		weapon: StringName = &"W01", earn_experience: bool = false) -> StarterEncounter:
 	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
 	var catalog := bundle.compile()
 	var slots: Array[StringName] = []
@@ -712,16 +797,21 @@ static func _assemble(positions: Dictionary[StringName, float], hero: StringName
 	setup.challenge_id = &"test"
 	setup.role = RunSetup.Role.HOST if positions.size() > 1 else RunSetup.Role.SOLO
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
+	var preparations: Dictionary[StringName, RunPreparation] = {}
 	for id: StringName in positions:
 		setup.initial_realms[id] = REALM
 		var build := StarterEncounter.Build.new()
 		build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, {hero: true, weapon: true})
-		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(setup.seed), id)
+		preparations[id] = build.preparation
 		build.start = RealmSweep.Point.new(positions[id], 128.0)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[id] = build
+	var progression := PartyProgression.begin(setup, preparations) if earn_experience else null
+	for id: StringName in builds:
+		builds[id].powers = (progression.reward_queue(id) if progression != null
+			else RunRewardQueue.begin(builds[id].preparation, RunRandom.new(setup.seed), id))
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), positions.keys())
-	return StarterEncounter.assemble(setup, SEAT, floor, builds)
+	return StarterEncounter.assemble(setup, SEAT, floor, builds, progression)
 
 
 static func _foe() -> WorldEnemy.Rules:
