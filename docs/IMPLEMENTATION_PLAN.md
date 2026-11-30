@@ -542,7 +542,7 @@ The exact R17 finding verdicts remain in their owning records. The [WP18 fixed-g
 
 Review the C10 bases and C09 Collision Burst peer witness together, with the [four-power compatibility evidence](records/C10.md#expanded-base-catalog-rehearsal). Review the three WP21 candidates on their individual heads with the [combined progression rehearsal](records/WP21.md#r19-solo-opening-and-discovery-rehearsal) at `3b1c3f3454b7020f845012a693e0a3283537fd1f`. Each handoff supplies its exact range and opposing controls.
 
-Codex owns [WP21 Unbroken Motion](records/WP21-unbroken-motion.md#writer-claim) from the verified starter movement and strike interfaces. Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
+Codex owns [WP21 Unbroken Motion](records/WP21-unbroken-motion.md#writer-claim) and [C08 Convergent Aim](records/C08-convergent-aim.md#writer-claim) on separate verified bases. Live discovery issuance still requires an accepted-input suffix and original signer custody after the solo opening review. The next C24 step must preserve certified ordering while integrating concurrent body movement. Live Observatory composition can follow the normal gateway review.
 
 ### R12 review queue
 
