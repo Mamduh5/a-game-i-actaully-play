@@ -483,8 +483,9 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | WP23 guest gate after a poll that crosses the deadline | `8cee83795e88ca59f3d0b4f0cf26206c87b5de74` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP23-GS1 retest](records/WP23-guest-socket.md#wp23-gs1-correction-writer-claim) |
 | C05 Living Formation checkpoint duration and sealed colliders | `aa067c84dcaaf720b00734a485caed40858ab66c` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C05-LF1 retest](records/C05-living-formation.md#c05-lf1-correction-writer-claim) |
 | Shared byte cap for optional recipient cues | `32b7b9bef8f10bb1e6e9686cc63129b260717402` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Shared correction and C05-CR1, C08-SB1 and C09-CB1 composition retests](records/recipient-optional-cue-budget.md#shared-correction-review-handoff) |
+| C08 Sword echo after owner death | `aa302934d27ed2fec00883468704898e43ae42e6` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C08-ES1 retest and approved-dev rehearsal](records/C08-echo-strike.md#c08-es1-correction-writer-claim) |
 
-The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. The [C08-ES1 correction](records/C08-echo-strike.md#c08-es1-correction-writer-claim) is in progress on its isolated branch.
+The shared packing correction has its own review gate. The original C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst checkpoints retain their dispositions until corrected feature candidates are reviewed. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 
 ### R12 review queue
 
