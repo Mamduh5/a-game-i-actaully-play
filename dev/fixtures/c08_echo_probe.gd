@@ -8,8 +8,9 @@ const RUN := &"c08-echo-strike"
 const REALM := WorldTopology.OVERWORLD
 const P10 := StarterCombat.ECHO_STRIKE
 const SEED := 3207
+const TEMPO_ARMS := ["duo", "tempo-only"]
 const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1, "dead": 1,
-	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5}
+	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5, "duo": 1, "tempo-only": 0}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -21,6 +22,7 @@ var _captured: bool
 var _hits: Array = []
 var _cue_ticks: Array[int] = []
 var _headings: Array = []
+var _bonuses: Array = []
 var _floor: WorldExploration
 var _samples: Array[Array] = []
 var _recipient := SEAT
@@ -61,19 +63,28 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = P10
+	if _mode in TEMPO_ARMS:
+		slots[1] = BattleTempo.ID
 	var build := StarterEncounter.Build.new()
 	var hero := &"H04" if _mode == "compressed" else &"H01"
+	if _mode in TEMPO_ARMS:
+		hero = SharedEssence.HERO
 	build.preparation = RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, {hero: true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
 	for tick: int in range(20):
-		if build.powers.rank(P10) == _rank:
+		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
-		if offer.options.has(P10) and build.powers.select(offer.ordinal, P10) != RunRewardQueue.Selection.APPLIED:
+		var pick: StringName
+		if build.powers.rank(P10) < _rank and offer.options.has(P10):
+			pick = P10
+		elif _mode in TEMPO_ARMS and build.powers.rank(BattleTempo.ID) == 0 and offer.options.has(BattleTempo.ID):
+			pick = BattleTempo.ID
+		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
 			return false
-	if build.powers.rank(P10) != _rank:
+	if not _prepared_ranks(build.powers):
 		return false
 	build.start = RealmSweep.Point.new(70, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -122,6 +133,10 @@ func _assemble(floor: WorldExploration) -> bool:
 		if not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, y)):
 			return false
 	return _mode != "covered" or _add_wall()
+
+
+func _prepared_ranks(powers: RunRewardQueue) -> bool:
+	return powers.rank(P10) == _rank and (_mode not in TEMPO_ARMS or powers.rank(BattleTempo.ID) == 1)
 
 
 func _add_wall() -> bool:
@@ -180,6 +195,16 @@ func _physics_process(_delta: float) -> void:
 		_samples.append([tick, _hp(TARGET), _hp(&"second") if _encounter._kernel.actor_snapshot(&"second") != null else -1])
 	if tick == due + 1 and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if _mode in TEMPO_ARMS:
+		var seat := _encounter._seats[SEAT]
+		if tick in [2, 26, 61]:
+			_bonuses.append([tick, seat.tempo_bonus, seat.essence.bonus_at(tick, 1)])
+		if tick == 65:
+			var hits := [[1, "first"], [25, "first"], [59, "first"]] if _mode == "duo" else [[1, "first"], [59, "first"]]
+			var expected_hp := 350 if _mode == "duo" else 360
+			_finish(_hits == hits and _hp(TARGET) == expected_hp and _bonuses == [[2,500,500],[26,500,500],[61,1000,1000]]
+				and (_capture.is_empty() or _captured), "tempo and essence")
+		return
 	if tick == 28:
 		var expected: Array = [] if _mode == "covered" else [[1, "first"]]
 		if _mode in ["pair", "fidelity"]:
@@ -233,5 +258,7 @@ func _finish(passed: bool, stage: String) -> void:
 	if _mode == "dead" and _owner_hp_after_strike >= 0:
 		receipt["owner_hp_at_tick_2"] = _owner_hp_after_strike
 		receipt["survivor_hp"] = _hp(SURVIVOR)
+	if _mode in TEMPO_ARMS:
+		receipt["bonuses"] = _bonuses
 	print("C08_ECHO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
