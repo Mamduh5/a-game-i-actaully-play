@@ -23,3 +23,5 @@ Cold-import the exact candidate, run GUT and export Windows Dev with `res://dev/
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `c1293abf6877a83c2a7312840510febbef7d0e05`. Ordinary reward selection produced one W06 fact and a separate cold read confirmed legitimate currency.
 
 [Independent evidence and scope](R19-independent-review.md#rhythm)
+
+**INTEGRATED** on `dev` at `86a85e7051ec6397e389e569537108925a0dd892`. Both learned and unlearned routes passed with cold profile readbacks. [Merged regression](DEV-INTEGRATION-R19.md#wp21-relentless-rhythm-integration)
