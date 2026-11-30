@@ -462,8 +462,9 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 | Scope | Exact source | Independent assignment |
 |---|---|---|
 | WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP18-host-rescue.md#independent-review-handoff) |
+| C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-peers.md#independent-review-handoff) |
 
-Both native rescue directions passed writer qualification. Review the reversed role against the original approved control. The interrupted-rescue assignment retains its original source. Eligible disjoint work includes C10 Lingering Essence weapon-status qualification across native seats and C07 Thermal Shock across native seats. WP18 still needs authored-world replay and NF-04 dense-host qualification.
+Both native rescue directions passed writer qualification. Review the reversed role against the original approved control. The interrupted-rescue assignment retains its original source. The Lingering Essence matrix matched the approved solo Burn and Chill timing in both native roles. Next eligible work includes C07 Thermal Shock across native seats, with simultaneous first application and the per-owner cooldown as opposing cases. C10 native Bleed and WP18 multiple-rescuer qualification are disjoint options. WP18 still needs authored-world replay and NF-04 dense-host qualification.
 
 ### R12 review queue
 
