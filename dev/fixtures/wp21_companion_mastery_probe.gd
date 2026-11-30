@@ -102,7 +102,7 @@ func _collect(tick: int) -> bool:
 		if (outcome.family != SketchFamiliar.FAMILY or not outcome.eliminated
 				or outcome.owner != SEAT or outcome.target not in OPPONENTS):
 			return false
-		_finishes.append([outcome.target, tick])
+		_finishes.append([outcome.target, outcome.at, tick])
 		if outcome.has("discovery"):
 			_facts.append(outcome.discovery)
 	return true
@@ -118,7 +118,7 @@ func _verdict() -> bool:
 		return false
 	for i: int in 3:
 		var hit: Dictionary = fact.finishers[i]
-		if ([hit.target, hit.contact_tick] != _finishes[i] or hit.target != OPPONENTS[i]
+		if ([hit.target, hit.contact_tick] != _finishes[i].slice(0, 2) or hit.target != OPPONENTS[i]
 				or hit.activation != 1 + i * SketchFamiliar.PERIOD or hit.contact_tick <= hit.committed):
 			return false
 	return true
