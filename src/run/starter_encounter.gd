@@ -43,6 +43,7 @@ class Seat:
 	var lance: SpectralLance
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
+	var impact_mastery: GeometryOfImpact
 	var reward_request: RewardRequest
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
@@ -201,6 +202,10 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		_: return false
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
+	if prep.weapon in GeometryOfImpact.WEAPONS and &"R03" in prep.runes():
+		if not _kernel.bind_impact_discovery(id, foes):
+			return false
+		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
 	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
@@ -403,6 +408,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					var convergence := _seats[hit.origin.owner].convergence.observe(hit, closed.due.tick)
 					if not convergence.is_empty():
 						outcome["discovery"] = convergence
+				if (owner != null and owner.impact_mastery != null and hit.displacement != null
+						and _activity.has_enemy(hit.target)):
+					var impact_fact := owner.impact_mastery.observe(hit, closed.due)
+					if not impact_fact.is_empty():
+						outcome["discovery"] = impact_fact
 				outcomes.append(outcome)
 				if _seats.has(hit.source) and _enemies.has(hit.target):
 					var attacker: Seat = _seats[hit.source]

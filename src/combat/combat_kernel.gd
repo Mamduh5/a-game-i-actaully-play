@@ -448,6 +448,7 @@ class ReprisalRule:
 
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
+var _impact_discovery_masks: Dictionary[StringName, int] = {}
 var _cinder_transfer_shares: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
@@ -584,6 +585,15 @@ func equip_forced_creature_contacts(actor: StringName, hostile_mask: int) -> boo
 			or not source.controller.is_empty() or hostile_mask <= 0 or _forced_creature_masks.has(source.owner)):
 		return false
 	_forced_creature_masks[source.owner] = hostile_mask
+	return true
+
+
+func bind_impact_discovery(actor: StringName, hostile_mask: int) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or hostile_mask <= 0 or _impact_discovery_masks.has(source.owner)):
+		return false
+	_impact_discovery_masks[source.owner] = hostile_mask
 	return true
 
 
@@ -2220,6 +2230,11 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 			finish = RealmSweep.Point.new(start.x + offset.x * scale, start.y + offset.y * scale)
 		var glacial := _glacial_rule(hit, target, group.receipt.due) if not _glacial_rules.is_empty() else null
 		var minimum_approach := glacial.min_approach_distance if glacial != null else 0.0
+		var discovery_mask: int = _impact_discovery_masks.get(hit.origin.owner, 0)
+		if (discovery_mask != 0 and target.provenance == CombatOrigin.Provenance.SPAWN
+				and GeometryOfImpact.is_starter_contact(hit) and geometry.circle_category(target.id, hit.shape) & discovery_mask):
+			minimum_approach = (GeometryOfImpact.MINIMUM_APPROACH if minimum_approach == 0.0
+				else minf(minimum_approach, GeometryOfImpact.MINIMUM_APPROACH))
 		var creature_mask := 0
 		var burst := false
 		if (hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
@@ -2230,7 +2245,7 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 				burst = (geometry.circle_category(target.id, hit.shape) & mask) != 0
 				if burst:
 					creature_mask |= mask
-					minimum_approach = CombatCreatureContact.MIN_NORMAL_APPROACH if glacial == null else minf(
+					minimum_approach = CombatCreatureContact.MIN_NORMAL_APPROACH if minimum_approach == 0.0 else minf(
 						minimum_approach, CombatCreatureContact.MIN_NORMAL_APPROACH)
 		var member_starts: Dictionary[int, RealmSweep.Point] = {}
 		if creature_mask != 0:

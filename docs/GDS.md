@@ -1127,6 +1127,8 @@ Rebound count/lifetime remain bounded. A destructible surface must still exist a
 
 **Discovery - Geometry of Impact:** physical mastery using displaced enemies/objects colliding with solid surfaces, achievable through starter Force/environmental mechanics without this power.
 
+**WP21 provisional Geometry of Impact under OWNER-T04.** Two original paid Sword, Bow or Staff activations with Force must each displace a different hostile creature into a solid during the same run. Settled positive movement and the normal approach must be certified. The established 1/64-unit minimum distinguishes a new impact from resting or grazing contact. Each activation and each opponent can contribute once, including across opponent lives. The fact belongs to the seat that paid for both actions. This starter path awaits owner playtesting. Later object-contact routes and permanent settlement retain their own gates. [WP21](IMPLEMENTATION_PLAN.md#wp21)
+
 ### P14. Arcane Tether
 <a id="catalog-p14"></a>
 
