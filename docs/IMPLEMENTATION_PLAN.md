@@ -518,8 +518,9 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | C05-LF2 Living Formation durability on restore | `75cbb5822fe2393edb51a24429af4adc7ffdb79c`, isolated rehearsal `de958873948531321f6545506295fbaa453edd9b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Correction handoff and stock regressions](records/C05-living-formation.md#c05-lf2-correction-handoff) |
 | C08-ES2 One paid Sword Echo per published parent | `0674748253741aedf6fd2dded707716157c9b700`, isolated rehearsal `9b0384ac066d0737bdd6c1aad134b39607b7324e` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Correction handoff and replay regressions](records/C08-echo-strike.md#c08-es2-correction-handoff) |
 | C08 Battle Tempo and physical Spinning Blade cadence | `30382d3bacde36aa46726d2c23623eb6f8adf318` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [P05/P01 step, contact and payment evidence](records/C08-blade-tempo.md#independent-review-handoff) |
+| WP18 Two rescuers across three authenticated native seats | `cd4bcb323dc581ee78a1ec6dfb535393e6313d96` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both join orders, rescue interruption and two recipient views](records/WP18-two-native-rescuers.md#independent-review-handoff) |
 
-The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns the [three-seat native rescue witness](records/WP18-two-native-rescuers.md#writer-claim).
+The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns [Peak Performance commitment-time damage](records/C08-peak-performance.md#writer-claim) on its separate candidate.
 
 ### R12 review queue
 
