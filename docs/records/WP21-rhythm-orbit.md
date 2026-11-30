@@ -23,3 +23,7 @@ Challenge a different owner slot, more than one target on a revolution and the e
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `c3d9a11431dac91608e35cfa27791b8c83594b16`. Both blades and repeated hits contribute a single credit for each paid revolution.
 
 [Independent evidence and scope](R19-independent-review.md#orbit)
+
+## Dev integration writer claim
+
+**IN PROGRESS.** Codex owns integration of the reviewed paid-revolution checkpoint and the separately approved [ordinary Familiar route](WP21-ordinary-rhythm.md#temporary-codex-r19-disposition) on `work/r20-relentless-rhythm` from `c0b030f3e55402366e385cb256f470c9036fdd65`. Repeat the original, unpaid and screened orbit arms and the normal learned and unlearned solo routes with cold profile reads. The signed W06 publication gate stays separate.
