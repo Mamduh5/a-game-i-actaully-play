@@ -375,7 +375,7 @@ func _supports_action(action: StringName) -> bool:
 
 func close_tick() -> bool:
 	if _gateway != null:
-		return _finish_gateway(retry_gateway())
+		return _exit == Exit.ACTIVE and _finish_gateway(retry_gateway())
 	if not super.close_tick():
 		return false
 	var interactions := _gateway_inputs
