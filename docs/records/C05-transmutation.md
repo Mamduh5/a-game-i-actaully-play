@@ -33,3 +33,5 @@ The first rendered host-caster Flame-only rank-two control logged all 13 expecte
 Rehearsal `e140453bba9ccde6eac2658e1ad188f391d5899e` · **APPROVED WITH NON-BLOCKING LIMITATIONS**.
 
 [Independent evidence and scope](R19-independent-review.md#trans)
+
+The [Bloodfire timing follow-up](C10-bloodfire-duration.md#c10-bf1-correction-handoff) reproduced all three Transmutation pairs on `e168557bfbeceead2f9aeb23870ba5a5d3e83e9c`. Its extended native Bloodfire witness awaits independent review. The H08 source retains its scoped approval.

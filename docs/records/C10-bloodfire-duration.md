@@ -33,4 +33,12 @@ The isolated [Transmutation compatibility rehearsal](C05-transmutation.md#transm
 
 ## C10-BF1 correction claim
 
-**IN PROGRESS.** Codex owns the Bloodfire Dev fixture deadlines and repeated peer witness on `work/c10-bloodfire-duration` from `89f552c9c80e323a5b664e7ed0e00cdabc881f21`. Keep the admission boundary and add bounded observation and drain phases. Antigravity/Gemini or the assigned non-writing reviewer reviews the correction and the combined H08 fixture evidence.
+**RELEASED FOR REVIEW.** Codex owned the Bloodfire Dev fixture deadlines and their paired witnesses.
+
+## C10-BF1 correction handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `89f552c9c80e323a5b664e7ed0e00cdabc881f21..ff418de84a5ce7b1702444bd12a19f1a6cc65545` on `work/c10-bloodfire-duration` and fixture compatibility at `e168557bfbeceead2f9aeb23870ba5a5d3e83e9c` on `work/r20-fire-field-retest`. The original seven-second admission runs until the accepted baseline on the host and READY on the guest. Each observation window is eight seconds. The host starts its four-second drain budget at orderly departure, and the guest starts its drain budget when it sends authenticated LEAVE. Scope is development verification.
+
+The exact correction and the H08 rehearsal passed pinned cold import, Player exclusions and normal boot, with **544/544** and **547/547 GUT** respectively. Each repeated all 20 private-loopback role and renderer cases and matched the prior scoped receipts. Both repeated the two independent delayed-launch cases. Additional guest-caster launches at 5.882 and 6.091 seconds after their hosts reached tick 197 and drained successfully. The late launches at 10.253 and 10.382 seconds produced zero admission and zero gameplay samples. The three combined Transmutation pairs also matched. The inspected combined capture at 152 still shows the rank-two field.
+
+Reproduce both builds with the original `--lingering` verifier above. `.qa-evidence/R20/verify_followup.py` applies the 1.5, 2.15 and 3.7 second guest-launch pauses and the eight-second late control in separate rendered runs. Compare the logged actual launch offsets and native receipts. The 212-file `.qa-evidence/R20/bf1-correction/evidence.sha256` hashes to `3bde0d33aaf29f7e4e29a576014be3326d162e38548866764125f82cad732666`. The 229-file combined `.qa-evidence/R20/bf1-field-retest/evidence.sha256` hashes to `e8741229c97eae60152ba3aff90c24eb7610585e6aa37829503701dadb212f99`. The extended Bloodfire witness awaits disposition on these sources.

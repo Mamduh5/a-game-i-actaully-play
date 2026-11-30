@@ -556,11 +556,12 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 |---|---|---|
 | WP21-SO1 solo opening attempt and input fence | `920f365340010478012aa6ad16f1c9a31aa5187b` on `work/wp21-solo-opening-frontier` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Competing authority, first input and cold readback](records/WP21-solo-opening-frontier.md#wp21-so1-correction-handoff) |
 | C05-LF3 Living Formation and Pillar catalog load | `740cb12e308889b3dc19c8d18340c19818c25e2a` on `work/c05-lf2-composition` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Direct Pillar launches and clean integration regressions](records/C05-living-formation.md#c05-lf3-correction-handoff) |
+| C10-BF1 bounded Bloodfire witness phases | `ff418de84a5ce7b1702444bd12a19f1a6cc65545`, H08 rehearsal `e168557bfbeceead2f9aeb23870ba5a5d3e83e9c` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both matrices, delayed starts and admission cutoff](records/C10-bloodfire-duration.md#c10-bf1-correction-handoff) |
 | WP25 approved normal shell and registered trial binding | `06d8333fbe14605b2f55937b81c215100f336f12` on `dev` | **INTEGRATED.** Scoped R19 approvals and merged regression. [Deadlines, trial and cold profile](records/DEV-INTEGRATION-R19.md#wp25-gateway-composition) |
 
-Codex owns the isolated [Bloodfire witness deadline correction](records/C10-bloodfire-duration.md#c10-bf1-correction-claim). The solo opening's corrected compatibility rehearsal is undergoing verification.
+The solo opening's corrected compatibility rehearsal is undergoing verification.
 
-Codex owns the [C10 base-power integration retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-integration` and the [playable solo Observatory](records/WP25-live-observatory.md#writer-claim) on `work/wp25-live-observatory`.
+Codex owns the [C10 arena transition and base-power retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-landing` and the [playable solo Observatory](records/WP25-live-observatory.md#writer-claim) on `work/wp25-live-observatory`.
 
 The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
 
