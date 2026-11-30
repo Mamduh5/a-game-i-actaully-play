@@ -16,7 +16,7 @@ Export Windows Dev with `res://dev/fixtures/c07_bloodfire_peer_probe.tscn`. Run 
 
 | Evidence under `.qa-evidence/R17-R18-integration/bloodfire-duration/` | SHA-256 |
 |---|---|
-| `hashes.sha256` (177 files) | `21fc8d094f4999413fd065f0f914348811d7abc8b245418250a3783a4c0dbd01` |
+| `evidence.sha256` (177 files) | `21fc8d094f4999413fd065f0f914348811d7abc8b245418250a3783a4c0dbd01` |
 | `native/matrix.json` | `dde99d35c89fd01207998fec86a483fb319f9a9bcc7ed329c4abac499e4b295b` |
 
 Challenge rank changes across a yielded combat group, source ownership among seats and the Flame-only rank-two control. The fixture uses controlled rune and power ownership. Ordinary P16 acquisition, other compatible consumers, higher ranks and C10 integration remain open.

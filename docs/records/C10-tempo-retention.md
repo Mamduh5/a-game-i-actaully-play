@@ -16,7 +16,7 @@ The isolated rehearsal `317ab541f5ff11667ea56d8ec6d0cacbde4f9fdc..57cc527991b668
 
 | Evidence under `.qa-evidence/R17-R18-integration/` | Files | Manifest SHA-256 |
 |---|---:|---|
-| `tempo-retention/hashes.sha256` | 51 | `c118d88366df7fa8e5a32b1e92ee04a16e988a8f49a787a5648919ebdf0b8dfe` |
-| `tempo-retention-composed/hashes.sha256` | 78 | `93cac4253bc9c85cc3e6220c057e19062667266b7248ae866918723523207972` |
+| `tempo-retention/evidence.sha256` | 51 | `c118d88366df7fa8e5a32b1e92ee04a16e988a8f49a787a5648919ebdf0b8dfe` |
+| `tempo-retention-composed/evidence.sha256` | 78 | `93cac4253bc9c85cc3e6220c057e19062667266b7248ae866918723523207972` |
 
 Challenge rank changes between hits, duplicate source observations and the inclusive peak edge in composition. The native fixtures use controlled ownership and one process per presentation mode. Ordinary acquisition, separate peer verification of this consumer, other duration consumers, upper ranks and evolutions remain open. C08 and C10 retain their package gates.

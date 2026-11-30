@@ -14,7 +14,7 @@ The exact archive passed pinned Godot 4.7 cold import, **547/547 GUT** with 26,5
 
 Export Windows Dev with `res://dev/fixtures/c04_guardian_probe.tscn`. Run `--headless --fixed-fps 60 -- front <capture-dir>` and repeat rendered at 960×540, then use `flank` and `area`. All three pairs matched. Each closed one cast and a repeat refusal. The prepared front arm preserved the player at 100 HP and reduced Guardian HP to 54 at tick 3. Both controls left the player at 84 and Guardian at 70. The front and area arms closed Guardian strikes at 2 and 45 and a separate Familiar hit at 6. From the off-angle spawn, Guardian first struck at 13 after moving into reach. The inspected front and flank renders show the body and shield on the actual recipient-coded pose, with the Familiar and its projectile separate. The three earlier Shared Essence cases repeated their exact independent combat receipts.
 
-Evidence under `.qa-evidence/R17-R18-integration/manifest-guardian/` includes the two native matrices and the 48-file `hashes.sha256` manifest, SHA-256 `6bcecac73e8ce8322b33c2ea4634d26c384f3be3918eb53e5066a4cf43e71e6f`.
+Evidence under `.qa-evidence/R17-R18-integration/manifest-guardian/` includes the two native matrices and the 48-file `evidence.sha256` manifest, SHA-256 `6bcecac73e8ce8322b33c2ea4634d26c384f3be3918eb53e5066a4cf43e71e6f`.
 
 The isolated [Companion Mastery rehearsal](WP21-companion-mastery.md#independent-review-handoff) at `f64567b8052a1e85fb351cd214480e53246e7356` reproduced all Guardian and Shared Essence receipts in the combined build. Each candidate retains its individual review status.
 

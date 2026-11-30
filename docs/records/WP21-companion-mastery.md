@@ -16,7 +16,7 @@ The isolated rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` on `work/r19-s
 
 | Evidence under `.qa-evidence/R17-R18-integration/` | Files | Manifest SHA-256 |
 |---|---:|---|
-| `companion-mastery-final/hashes.sha256` | 43 | `f6b7974f0b375b3ad586aab93415d3854bf5228f013bd62dea730dfd678d10ff` |
-| `summoner-rehearsal/hashes.sha256` | 60 | `85ad384516e736ae506881e1cdd97bb686d82bcd6c0d87ae37d7f2c5d8dfd040` |
+| `companion-mastery-final/evidence.sha256` | 43 | `f6b7974f0b375b3ad586aab93415d3854bf5228f013bd62dea730dfd678d10ff` |
+| `summoner-rehearsal/evidence.sha256` | 60 | `85ad384516e736ae506881e1cdd97bb686d82bcd6c0d87ae37d7f2c5d8dfd040` |
 
 Challenge separate seat histories, two darts from one paid volley and a reanimated enemy counted before its new life. The witness uses a controlled P02 offer. Ordinary progression, signed career issuance and purchase, evolved forms and distinct native peer verification remain open.
