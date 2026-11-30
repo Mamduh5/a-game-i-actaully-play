@@ -8,6 +8,10 @@ The clean starting `dev` and local `origin/dev` both resolved to `2e05c6f81cecc8
 
 The verification order starts with the tool that qualifies discovery across the queue, then the candidates affecting offscreen equivalence, authenticated recovery and progression. Reviews are against named Git objects. Independent logs and disposable fixtures are under `.qa-evidence/temporary-codex-review-2026-11-30/`. This session owns this review record and its plan index. Production fixes and integration belong to the implementation writer.
 
+## Review outcome
+
+All 35 exact R13–R16 assignments have a disposition. Two checkpoints are **APPROVED**, 24 are **APPROVED WITH NON-BLOCKING LIMITATIONS**, and nine are **CHANGES REQUIRED**. The [writer correction queue](#writer-correction-queue) identifies the remaining re-reviews. [Eligible follow-on and package gates](#eligible-follow-on-and-remaining-package-gates) records where the writer can proceed.
+
 ## WP01 GUT script-load qualification
 
 **APPROVED** · temporary Codex reviewer · base `fcae6776d5a70b318e517e6e014759a42fda48ef`, tested head `24053b6415249ac05e56a26bd8cf436ec42a8f1c`.
@@ -227,8 +231,98 @@ Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot 
 
 **C09-CB1 (High, recipient snapshot availability).** The candidate adds P11 as an optional cue. On its own exact tree the decoded 4,093-byte control view fit under the 4,094-byte limit. Adding a single optional impact cue made packing return zero bytes. This reproduces the same serializer boundary as C08-SB1 through the new P11 presentation. Preserve essential state and collision cues according to the budget before clearing this checkpoint. See `combat-collision/byte-budget/adversarial.log`, `collision_packet_review.gd` and the matching native receipts.
 
+## C04 Shared Essence
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `ce4c39971a615a0cbc65d53d8f4d44ea74d27c25`.
+
+Exact cold import, 463/463 declared GUT cases, Windows Player exclusions and boot passed. Summoner, ordinary hero and covered headless/rendered pairs agreed. The Summoner's Familiar launched at 1, 59 and 114. The second dart retained its 8.4 damage snapshot across the owner's later Sword hit. The ordinary Familiar kept two eight-point hits and cover prevented both weapon and Familiar damage. The tick-62 render showed the committed dart between owner and target. The independent fractional-contact probe retained one original main-weapon stack through the last eligible integer sampling tick, excluded the copy slot and foreign ownership, and rejected an older group replay and a new life. See `combat-essence/native-summary.json` and `combat-essence/independent-gut.log`. Run `combat_review.py essence`. Compose the separate Familiar timing with Battle Tempo and repeat launch-damage snapshots. Guardian, Summoner manual, discovery and peer scopes remain open.
+
+## C05 Living Formation
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `2965728439c22119dacc4ca2d1d0009262d3e6b6`.
+
+The exact archive passed 488/488 declared GUT cases, Windows Player exclusions and boot. Six native pairs agreed on placement, blocked and protected placement controls, cooldown and recast. The rendered view showed only the two unobstructed discs from the original three physical members.
+
+**C05-LF1 (Medium, formation checkpoint validation).** The reviewer placed a legitimate formation at tick 1 and changed only its saved expiry from 181 to 301. The exact realm reader accepted it and the formation persisted at the original expiry. A second copied checkpoint changed one member to `vaultable=true`. The reader accepted that copy and restored the physical member as a vaultable blocker instead of its authored sealed category. The unaltered checkpoint expired correctly at 181. Validate the saved duration and collider category against the supported formation rules when restoring. Retest retained durability, missing destroyed members and both opposing checkpoint cases. See `combat-formation/adversarial.log` and `formation_review.gd`.
+
+## C10 Lingering Essence on hero abilities
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `5cc5e2e821948832fe2cefcb86928eae71357a7f`.
+
+Exact cold import, 487/487 declared GUT cases and Windows Player exclusions and boot passed. All twelve headless/rendered pairs matched for the three ranks and both arrival times on Time Fracture and Crimson Empowerment. The late rank-two Staff sigil landed at 129 with the same 24 damage as the unextended 141-tick control. The late rank-two Empowerment strike dealt 27 instead of 22 with 75 owner HP and the original cooldown. The inspected late field capture showed the active field and pending sigil. An independent duration check verified floor rounding for a seven-tick lifetime and saturation near the supported maximum. See `combat-manual/native-summary.json` and `combat-manual/adversarial.log`. Run `combat_review.py manual`. Preserve the duration snapshot and ordinary cooldown while composing deployments. Separate seats, ordinary acquisition and later P16 ranks remain open.
+
+## C10 Lingering Essence on mine and tether lifetimes
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `e9f6f4ed1dce50e5f988497bab90bef45d79cbdd`.
+
+Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot passed. All nine native pairs agreed. The original mine still triggered at the respective rank-zero, one and two closing ticks 151, 185 and 220. It produced zero damage on one-step-later entry. The inspected tick-219 render shows the original mine behind its moving owner as the enemy approaches. The rank-two tether retained its cadence through the last pulse at 136, then started an independent link at 137. The independent charge sampled either side of a fractional close and confirmed expiry only after the exact endpoint. See `combat-deployed/native-summary.json` and `combat-deployed/adversarial.log`. Run `combat_review.py deployed`. Preserve Battle Tempo's placement clock when integrating. Ordinary acquisition, separate seats and full P16 coverage remain open.
+
+## C10 Lingering Essence on Fracture stock
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `35585ab9f1bfed24d7aa483eda7eef554e8fccce`.
+
+Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot passed. Six matching native pairs covered the last eligible contact and the first expired contact at each rank. The returning Sword hit at 181, 226 or 271 used the active defense reduction and left 379.74359 HP. One tick later it read the original armor, left 380 HP and started a new stack. The tick-271 render shows the returning hit and Fracture mark. An independent two-owner fractional test held both stocks at the ordinary owner's exact expiry, retained only the extended owner's 750 basis points immediately after, and removed that stock only after its own exact deadline. See `combat-fracture/native-summary.json` and `combat-fracture/adversarial.log`. Run `combat_review.py fracture`. When composing with Total Exposure retain both the settled damage pre-state and commitment-time duration.
+
+## C05 Catalytic Reaction
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`, tested head `9cfd8f4ce026c120712cb2129d93e7e625470f13`.
+
+Exact cold import, 462/462 declared GUT cases and Windows Player audit and boot passed. Three native pairs verified the personal Burn/Chill reaction, Flame-only and Thermal Shock controls. Catalytic hits closed at 61, 121 and 181. Thermal Shock remained separate at 61 and 181. The tick-121 capture showed the catalytic cue on the affected target. An independent test refused a zero-potency Burn action and observed one catalytic child after the legitimate application. See `combat-catalyst/independent-gut.log`.
+
+**C05-CR1 (High, recipient snapshot availability).** The candidate adds the optional Catalytic Reaction cue. A valid view with 18 enemies and 30 mandatory cues decoded at 4,033 bytes. The exact packer returned zero bytes after one optional catalytic cue was included, although the total cue count remained below its count limit. This is the same serialized-byte issue found in C08-SB1 and C09-CB1. Preserve the valid essential snapshot in this case and repeat the ownership and separate cooldown witnesses. See `combat-catalyst/byte-budget/adversarial.log`, `catalyst_packet_review.gd` and `combat-catalyst/native-summary.json`.
+
+## C07 Glacial Impact across native seats
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `04e1d2bc6c1674d5e991b6541cf31647c64b3be9`, tested head `f390ec4b50164e855699c818fba47b77fef26713`.
+
+Exact cold import, 489/489 declared GUT cases, Windows Player exclusions and boot passed. All 16 fresh authenticated runs produced matching headless and rendered receipts for both caster roles. On creature contact at tick 61, the displaced target reached 57 HP with the shatter at (139, 128). The receiver remained at (155, 128) with 100 HP and no Chill. The solid arm reached 54 HP with the cue at (131, 128). Tangency and Force-only reached 60 HP without a Glacial cue. The rendered creature and tangent captures show distinct shatter and Chill cues. Seven solo controls repeated on this source. An independent replay accepted the unaltered guest-caster receipt and rejected the same receipt with its final sample removed or the caster changed. See `peer-glacial/native-summary.json` and the paired runtime logs. Run `peers_review.py glacial`. This is controlled private-loopback evidence on the existing RP09 production path. Career acquisition and other rune paths retain their own qualification.
+
+## C07 Bloodfire across native seats
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `af52805a234888b0d3b97f5e1cb2ee1af52e68cd`, tested head `f81f3018d12ae08263ed24ea7a2fbe0baa96fcce`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. All eight fresh private-loopback runs agreed in headless and rendered mode. The elimination closed at 61 and the guest caster's retreat was acknowledged at 62. The paired field remained centered at (120, 128) with radius 28. Its pulses at 91, 121 and the inclusive 151 boundary left the witness at 95, 90 and 85 HP. The Flame-only control preserved the same elimination and no field or witness damage. Both rendered guest-caster frames were inspected. Independent copied-log controls rejected a missing final sample and mismatched caster. See `peer-bloodfire/native-summary.json` and the paired logs and captures. Run `peers_review.py bloodfire`. This verifies the scoped authenticated RP04 path. Career acquisition and full cooperative performance remain open.
+
+## C10 Lingering Essence Burn and Chill across native seats
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `c6f0830cc4c91f823aebb0c6c5b4f1e195177c1c`, tested head `395698631dbbe24ad2441e4598e3c324fb02b150`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. All twelve fresh authenticated runs paired exactly across render modes. One owned Sword hit at tick 1 preceded the retreat. The guest-caster path acknowledged the retreat. Ranks zero, one and two kept Chill through ticks 121, 151 and 181, respectively. Burn kept its first three pulses at 61, 121 and 181. Rank two received the last legal pulse at 241 and left the target at 149 HP versus 157 HP in the lower-rank controls. The inspected frames show the rank contrast at tick 161 and the rank-two Burn cue at 241. Copied-log checks rejected a missing final sample and incorrect caster. See `peer-lingering/native-summary.json` and `peer-lingering/matrix/`. Run `peers_review.py lingering`. Native Bleed, the remaining duration scopes and ordinary career acquisition remain open.
+
+## C07 Cinder Transfer across native seats
+
+**CHANGES REQUIRED** · temporary Codex reviewer · base `f489e807ba0e70531427f83b026c18a789f80c06`, tested head `e432e46d22f5a112a1ef7305c6ca18244a9e57a6`.
+
+Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot passed. The six successful headless/rendered pairs matched after retries. In both caster roles, the clear arm reduced the receiver to 96.5 HP at tick 121 with the Burn cue. Tangency and Force-only kept the receiver at 100 HP. The reviewed guest-caster captures show the difference in receiver placement. Independent copied-log controls refused a missing final sample and changed caster.
+
+**C07-CT1 (Medium, native witness timeout).** The first clear and tangent guest-caster rendered attempts failed the host verdict after both processes recorded the correct samples through tick 242 and the host recorded one orderly departure. The guest passed in both attempts. Each repeated arm passed. The Cinder fixture uses the base session probe's seven-second wall-clock deadline for both admission and the full rendered observation through host drain. The exact export reproduced the same host-only failure with a 250 ms delay after host readiness, a 2.222-second launch gap. Both peers agreed at tick 242 and the host recorded one departure, no seat loss and only scoped drain diagnostics. The no-delay control completed and drained. Delays of 2.45 and 2.65 seconds stopped after the tick-61 sample and before departure. Give the Dev observation and drain their own bounded time after admission, and repeat the full matrix and delayed-start controls on the correction. The existing solo RP08 production approval stands. This native witness awaits a reliable pass.
+
+See `peer-cinder/native-summary.json`, `deadline-near-boundary.json`, `guest-clear-rendered/receipt.json` and `retry/guest-tangent-rendered-1/receipt.json` in that directory. Run the original matrix and `cinder_resume_review.py` for the retries, then `cinder_deadline_review.py` for the near-boundary control.
+
 ## Reviewer evidence manifest
 
 The first seven dispositions have selected logs, receipts, captures and reproduction scripts indexed by reviewer-owned `initial.sha256` under the evidence root (99 files, SHA-256 `3802e1f235eaba114833147368894cc20acda2e4a0c34928408420d5be83dcef`). Native archives used pinned Godot `4.7.stable.official.5b4e0cb0f`, isolated profiles and disabled MCP runtime. Windows Player audits were run before using the disposable fixture entry scene for Windows Dev. Native peer checks used separate local processes on private loopback. The reviewed source SHAs and the individual receipts above identify the acceptance scope.
 
 The first 25 dispositions include 19 scoped approvals and six candidates requiring corrections. Their selected independent receipts and captures are indexed by `through-25.sha256` (330 files, SHA-256 `9db15bf4a9fb22fe2ce9792fc17aea0802f09c06997116db4badf9c04ef56e3c`).
+
+The review also verified 1,357 original file digests across 20 writer manifests. See `writer-manifests.json` and `writer-manifests-peers.json`. Three weapon-status regression runs passed under the hero-duration source. Seven weapon-status and Fracture regression runs passed under the Fracture-duration source. The reviewer-owned `evidence.sha256` indexes these receipts with the native and adversarial results above (589 files, SHA-256 `d835c9a425980ae818b64eb04453cccc57c7e0d9f479fb4dd14242164aeb01fc`). The queue audit checked every recorded base is an ancestor of its exact head, matched all 35 plan dispositions to the review record, and reverified all three reviewer manifests.
+
+## Writer correction queue
+
+| Candidate | Required retest |
+|---|---|
+| WP18 return verifier `84f681a` | Reject a rehashed trace with a dead returned guest and reject an invalid rendered capture. Repeat the four realm replays. |
+| WP23 guest socket `548eed7` | Reject READY when polling spans its admission deadline. Repeat the timely and expired controls plus native departure and settlement. |
+| WP25 registered gateway trials `c1885d1` | Reject a trial belonging to another party instance before it can strand a valid gateway transfer. Repeat the refused-write and reopened-outcome witnesses. |
+| C08 Sword Echo `feeaf5a` | Preserve the scheduled same-life copy on death under its authorized payment rules. Retest same-life death, payment refusal and replacement-life discard. |
+| C08 Spinning Blade `9c7a1ff`, C09 Collision Burst `887eac7`, C05 Catalytic Reaction `9cfd8f4` | Preserve a valid essential recipient snapshot when each optional cue crosses the byte cap. Use one shared serializer correction where applicable and repeat each effect's contact, privacy and cue witnesses. |
+| C05 Living Formation `2965728` | Reject unsupported restored lifespan and vaultability. Retest legitimate expiry, member damage and missing broken members. |
+| C07 Cinder Transfer native witness `e432e46` | Separate the bounded rendered observation and drain from the admission deadline. Repeat both caster roles and the delayed-start control. |
+
+## Eligible follow-on and remaining package gates
+
+Approved exact sources can enter their documented integration and retest sequence. The review identified the C24 stock and contact cursor as available for integration by the writer, along with scoped WP21 progression and discovery, WP18 rescue and arithmetic, the WP23 local identity image, the WP25 early Observatory fixture, and the approved combat checkpoints. On `dev` `8623417accbffb7629ae04e20e511e24b36c091d`, the read-only merge-tree check found that WP18 exact posting, WP21 starter rewards and the Piercing settlement fixture merged textually. The isolated C24, WP23 identity, WP25 early, WP21 discovery and C08 Tempo cases in that check overlapped tracked handoff records. C04 Shared Essence had source conflicts in the starter roster and encounter assembly as well. Preserve the current records while resolving those histories and repeat affected tests on the merged source. See `merge-tree-review.json`.
+
+The reviewed checkpoints do not complete a parent package. NF-04 still needs authored-world replay and fully active native host qualification. The dense posting sample remained above the 60 Hz p95 budget. WP23 cooperative entry and production credential ownership, WP25 authored activity and arena outcomes, WP21 ordinary and cooperative progression, C24 live motion and durable pickup settlement, and the remaining combat inheritance and acquisition scopes still require evidence. The blocked downstream cards retain the prerequisites recorded in the plan.
+
+Recommend a later cross-model audit of WP18 exact posting and the rescue evidence used by NF-04, WP23 sealed identity publication as it enters production custody, WP21 signed Piercing settlement, and C24 contact ordering on its integrated motion owner. Review the deadline and snapshot corrections with the same independent standard. Separate no-skip runtime qualification, native topology and saved-state compatibility from the checkpoint-level evidence when repeating these cases.
