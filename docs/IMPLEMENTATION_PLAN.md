@@ -470,7 +470,7 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 | WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. Require the exact role labels when repeating the native evidence. [Disposition](records/WP18-host-rescue.md#independent-disposition-2026-11-30) |
 | C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C10-lingering-peers.md#independent-disposition-2026-11-30) |
 
-The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats stays eligible. The [C10 native Bleed witness](records/C10-lingering-bleed-peers.md#independent-review-handoff) on `dev` awaits independent review in R17.
+The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. The [C07 Thermal Shock](records/C07-thermal-peers.md#independent-review-handoff) and [C10 native Bleed](records/C10-lingering-bleed-peers.md#independent-review-handoff) witnesses await independent review on `dev`.
 
 ### R17 correction and integration review
 
@@ -491,7 +491,15 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 
 The shared packing correction and the three exact [feature candidates](records/recipient-optional-cue-budget.md#feature-candidate-review-handoff) await independent review. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 
-Continue eligible work on the approved `dev` interfaces while this batch is pending. The [C07 Thermal Shock peer witness](records/C07-thermal-peers.md#writer-claim) is in progress on `dev`. The [WP21 ordinary Piercing Mastery route](records/WP21-ordinary-piercing.md#writer-claim) is in progress on its isolated branch. WP18 dense-host equivalence and the NF-04 qualification remain separate gates. The current reference and integrated performance are recorded in the [integration regression](records/DEV-INTEGRATION-R13-R16.md#integrated-regression).
+Continue eligible work on the approved `dev` interfaces while this batch is pending. WP18 dense-host equivalence and the NF-04 qualification remain separate gates. The current reference and integrated performance are recorded in the [integration regression](records/DEV-INTEGRATION-R13-R16.md#integrated-regression).
+
+### R18 ordinary combat witnesses
+
+| Scope | Exact source | Independent assignment |
+|---|---|---|
+| C07 Thermal Shock pre-state and cooldown across native seats | `f959270e9a85cb2cb4200084020b1dc0cb1e68c7` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Three arms and C10 regressions](records/C07-thermal-peers.md#independent-review-handoff) |
+
+The [WP21 ordinary Piercing Mastery route](records/WP21-ordinary-piercing.md#writer-claim) is in progress on its isolated branch.
 
 ### R12 review queue
 
