@@ -1086,6 +1086,8 @@ The same enemy hit's HP/barrier outcomes are not automatically separate retaliat
 
 **Proportional Wrath provisional tuning under OWNER-T04.** Rank three adds 1% of the prepared pulse damage per point of actual HP or personal barrier loss on the triggering hit. Rank four adds 1.5% per point. Count at most 50 points across the hit's components and layers, including fractional loss, for a maximum bonus of 50% or 75%. The established cooldown and one pulse per qualifying hit still apply. Adjust the rates and loss limit in the Reprisal rule after owner playtesting. [Proportional Wrath record](records/C09-proportional-wrath.md)
 
+**C09 provisional Expanding Wrath under OWNER-T04 (§9).** At rank five a qualifying incoming hit starts a 48-unit pulse radius. Each further qualifying hit adds eight units, up to 72. Count one hit across its HP and barrier portions, including qualifying hits during the existing pulse cooldown. Each complete 120-tick interval without another qualifying hit removes one stored hit. The next pulse samples the remaining stock plus its triggering hit. Revival starts a fresh radius sequence. Adjust the increment, cap and decay in the Reprisal rule after owner playtesting. [Expanding Wrath record](records/C09-expanding-wrath.md)
+
 <a id="evolution-e12a"></a>
 **E12A - Mirror Guard. Recipe: Reprisal Pulse 5 + Vital Exchange.** Qualifying retaliation damage generates capped temporary barrier protection. Original pulse remains. Creating a barrier is not receiving a hit and cannot by itself trigger another pulse. A new real hostile hit can damage that barrier and qualify. Vital Exchange separately heals eligible actual enemy HP damage. Barriers cannot pay self-HP costs.
 

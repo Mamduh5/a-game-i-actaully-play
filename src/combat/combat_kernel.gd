@@ -357,6 +357,9 @@ class VitalExchangeBinding:
 		return result if result.rate != null else null
 
 class ReprisalRule:
+	const RADIUS_STEP := 8.0
+	const MAX_WRATH_HITS := 4
+	const DECAY_TICKS := 120
 	const WRATH_LOSS_LIMIT := 50
 	const WRATH_RATE_BP := 100
 	const WRATH_RANK_FOUR_RATE_BP := 150
@@ -367,6 +370,19 @@ class ReprisalRule:
 	var radius: float
 	var cooldown: int
 	var hostiles: int
+
+	func radius_for_hit(owner: CombatantState, due: CombatInstant, rank: int) -> float:
+		if rank < 5:
+			return radius
+		if owner.last_wrath_hit != null:
+			var elapsed := due.completed_ticks_since(owner.last_wrath_hit)
+			if elapsed < 0:
+				return -1.0
+			@warning_ignore("integer_division")
+			owner.wrath_hits = maxi(0, owner.wrath_hits - elapsed / DECAY_TICKS)
+		owner.wrath_hits = mini(MAX_WRATH_HITS, owner.wrath_hits + 1)
+		owner.last_wrath_hit = due
+		return radius + (owner.wrath_hits - 1) * RADIUS_STEP
 
 	func damage_for(hit: Hit, rank: int) -> Quantity:
 		if rank < 3:
@@ -647,6 +663,8 @@ func revive_player(id: StringName, life: int, now: CombatInstant,
 	actor.chill = null
 	actor.thermal_shock_ready.clear()
 	actor.revival_protected_until = protection
+	actor.last_wrath_hit = null
+	actor.wrath_hits = 0
 	actor.end_rates(CombatAction.Damage.PHYSICAL | CombatAction.Damage.MAGICAL)
 	return true
 
@@ -2459,6 +2477,10 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 		return true
 	var rule := _reprisal_rules[owner.owner]
 	var due := group.receipt.due
+	var rank := group.reprisal_ranks[owner.owner]
+	var radius := rule.radius_for_hit(owner, due, rank)
+	if radius < 0.0:
+		return false
 	if owner.last_reprisal != null:
 		var elapsed := due.completed_ticks_since(owner.last_reprisal)
 		if elapsed < 0:
@@ -2470,10 +2492,10 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	if geometry == null or _geometry[realm].revision != group.revisions[realm]:
 		return false
 	var center := geometry.circle_center(owner.id, 0)
-	var area := geometry.certify_circle_snapshot(realm, center, rule.radius, rule.hostiles, owner.id)
+	var area := geometry.certify_circle_snapshot(realm, center, radius, rule.hostiles, owner.id)
 	if area == null or not area.unresolved.is_empty():
 		return false
-	var damage := rule.damage_for(hit, group.reprisal_ranks[owner.owner])
+	var damage := rule.damage_for(hit, rank)
 	if damage == null:
 		return false
 	var reached: Dictionary[StringName, bool] = {}
@@ -2491,7 +2513,7 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 			_queue_damage_reaction(claims, posting, owner, target, StarterCombatRules.REPRISAL_PULSE, damage, contact.shape)
 	owner.last_reprisal = due
 	hit.reprisal_at = center
-	hit.reprisal_radius = rule.radius
+	hit.reprisal_radius = radius
 	return true
 
 

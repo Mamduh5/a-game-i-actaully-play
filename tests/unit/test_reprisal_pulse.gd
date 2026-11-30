@@ -56,6 +56,25 @@ func test_reprisal_posts_once_on_full_absorption_and_reaches_clear_creatures() -
 				assert_eq(hit.components[0].kind, CombatAction.Damage.MAGICAL)
 
 
+func test_expanding_wrath_counts_hits_during_cooldown_and_decays_independently_of_damage() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 24, 0, 1000))
+	assert_true(arena.add(&"edge", 70, 0, 1000))
+	assert_true(arena.kernel.bind_reprisal(HERO, PowerRanks._earn(arena, 5, P12), arena.rules, 1))
+	var expected := {1: 48.0, 2: 0.0, 3: 0.0, 61: 72.0, 121: 72.0, 361: 64.0, 841: 48.0}
+	for tick: int in [1, 2, 3, 61, 121, 361, 841]:
+		assert_true(arena.swing_from(FOE, HERO, 1, tick))
+		var hits := arena.settle(tick)
+		assert_eq(hits[0].reprisal_radius, expected[tick])
+		var reached_edge := hits.any(func(hit: CombatKernel.Hit) -> bool: return hit.family == P12 and hit.target == &"edge")
+		assert_eq(reached_edge, tick in [61, 121])
+	assert_true(arena.swing_from(FOE, HERO, 1000, 842))
+	assert_eq(arena.settle(842).size(), 1)
+	assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(843), Quantity.from_count(1), 1))
+	assert_true(arena.swing_from(FOE, HERO, 1, 901))
+	assert_eq(arena.settle(901)[0].reprisal_radius, 48.0)
+
+
 func test_proportional_wrath_counts_only_settled_loss_on_the_triggering_hit() -> void:
 	var arena := Arena.new(&"W01")
 	assert_true(arena.add(FOE, 20, 0, 100))
