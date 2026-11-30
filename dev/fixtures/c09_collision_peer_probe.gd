@@ -43,7 +43,10 @@ func _prepared_power() -> StringName:
 
 
 func _runes_for(seat: StringName) -> Array[StringName]:
-	return [&"R03", &""] if seat == _caster else [&"", &""]
+	var runes: Array[StringName] = [&"", &""]
+	if seat == _caster:
+		runes[0] = &"R03"
+	return runes
 
 
 func _start_for(seat: StringName) -> RealmSweep.Point:
