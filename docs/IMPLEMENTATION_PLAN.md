@@ -358,6 +358,10 @@ Independent R11 review at clean archives `dev` `e794e36` (**435/435 GUT / 19,816
 
 Independent R12 review at clean archives `dev` `f31f4f0` (**468/468 GUT / 20,409 assertions**, clean 277-file `Windows Player` audit/boot), all **8** isolated `work/*` candidates (`9e40402` 463/463, `890ea5b` 461/461, `8ee6f1d` 464/464, `446e74f` 463/463, `1177ee2` 462/462, `0a2a0bf` 461/461, `f8469d2` 463/463, `12c9729` 461/461, each with clean `Windows Player` audit/boot), and detached compatibility commit `5fa6837` (**478/478 GUT / 21,076 assertions**, clean 281-file `Windows Player` audit/boot) verified **367** inline writer SHA-256 rows + **6** `.sha256` manifests (**253/253** listed files), **14/14** negative base+test counterexamples failing on base as expected, **86** native `Windows Dev` fixture and two-process peer witness runs (with byte-identical headless/rendered receipts and **24** visually inspected `960×540` captures), and **54/54** independent adversarial GDScript checks across all 10 targets (0 `SCRIPT ERROR`s). All **14** handed-off R12 checkpoints passed (**6 `CHECKPOINT APPROVED`** on `dev` through `f31f4f0`: `WP23` `9fbc9de`, `C06` `43c3332`, `C09` `51ca82f`/`2b5e770`/`c3fa2c6`, `WP21` `08abd33`; **8 `CHECKPOINT APPROVED FOR INTEGRATION`** on isolated `work/*` branches: `WP21` `9e40402`, `WP25` `890ea5b`, `C09` `8ee6f1d`, `C10` `446e74f`, `C07` `1177ee2`/`f8469d2`, `WP23` `0a2a0bf` closing `WP23-O1`, `C08` `12c9729`), plus **`COMPATIBILITY VERIFIED`** on `5fa6837`, **`INTEGRATION CONFIRMED`** on `C24` `b244745`, **`WP18-O1 CLOSED`** on `4cd97ac`, and **`ORDINARY-RISK CORRECTION CONFIRMED`** on `WP32` `092f117` (zero new findings). The three post-`f31f4f0` handoffs (`C05` `9cfd8f4`, `C24` `f6849fd`, `WP18` `84f681a`) and four writer-verification queue items (`f31f4f0..1cb1f44`) remain untouched for R13.
 
+### Temporary independent reviewer
+
+The owner assigned a separate Codex reviewer on 2026-11-30 while Gemini/Antigravity is unavailable. The [temporary assignment and exact dispositions](records/TEMP-CODEX-REVIEW-2026-11-30.md) govern the R13–R16 candidates during this assignment and supersede earlier pending labels for the same tested SHA. Previous independent reviews retain their original attribution. Package acceptance and technical qualification gates continue to apply. The regular reviewer assignment resumes when Gemini/Antigravity is available.
+
 ### Current development handoff
 
 | Package | Current review status | Next action |
@@ -386,7 +390,7 @@ All four queued writer runs passed. W06, H06, C24 contact ordering and WP18 inte
 
 ### Additional independent review assignments
 
-R12 assignments through `f31f4f0` are **`CHECKPOINT APPROVED`**; the post-`f31f4f0` handoffs marked below remain **`REVIEW REQUIRED`** for R13.
+R12 assignments through `f31f4f0` are **`CHECKPOINT APPROVED`**. The post-`f31f4f0` rows list the R13 assignments and their dispositions.
 
 | Package | Exact candidate | Acceptance and evidence |
 |---|---|---|
@@ -397,11 +401,11 @@ R12 assignments through `f31f4f0` are **`CHECKPOINT APPROVED`**; the post-`f31f4
 | WP21 solo in-run recipe reader | `08abd337f84f3870e48fdeb3ff01a4ca97af7217` | **`CHECKPOINT APPROVED`** (R12, Antigravity/Gemini). [R12 review](records/WP21-live-recipes.md#independent-r12-solo-live-recipes-review-08abd33) |
 | C05 H08 Catalytic Reaction | `work/c05-catalytic-reaction` `9cfd8f4ce026c120712cb2129d93e7e625470f13` | **REVIEW REQUIRED.** Challenge same-instant pre-state, source ownership and rune-pair independence. [Handoff](records/C05-catalytic-reaction.md#independent-review-handoff) |
 | C24 released container stock | `work/c24-container-stock` `f6849fdb7dff59d016589410c5c7861b59ab590c` | **REVIEW REQUIRED.** Challenge fresh-process collection, extent of the old save format, obstruction and stale or malformed stock. [Handoff](records/C24-container-stock.md#independent-review-handoff) |
-| WP18 native return trace verifier | `84f681aec6e799b72971245a5de5543f4e5a32f2` | **REVIEW REQUIRED.** Replay the four archived realms in both modes and challenge a coherently altered route or world snapshot. [Handoff](records/WP18-return-trace.md#independent-review-handoff) |
+| WP18 native return trace verifier | `84f681aec6e799b72971245a5de5543f4e5a32f2` | **CHANGES REQUIRED.** Temporary Codex reviewer. Living return and rendered evidence accepted invalid inputs (WP18-TR1 and WP18-TR2). [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp18-return-trace-verifier) |
 | WP21 W06 Relentless Rhythm | `cffbfa02c1d0d17f5a6f1927a5a5b2fcb730fb97` | **REVIEW REQUIRED.** Challenge the inclusive 90-tick boundary, life reset, barrier absorption and duplicate commitments. Durable award, purchase and profile ownership remain open. [Handoff](records/WP21-relentless-rhythm.md#independent-review-handoff) |
 | C04 H06 Shared Essence | `ce4c39971a615a0cbc65d53d8f4d44ea74d27c25` | **REVIEW REQUIRED.** Challenge expiry, ownership, stack cap, retained rate progress and launch-time damage. Guardian, manual action, discovery and peer qualification remain open. [Handoff](records/C04-shared-essence.md#independent-review-handoff) |
 | C24 Fixed-step object contact ordering | `482f1316577a148d764c313282de831b6a97f089` | **REVIEW REQUIRED.** Challenge tied direct and kinetic contacts, late uncertifiable contacts, mutable inputs and duplicate consumption. Host motion generation, causal resampling and creature HP/control remain open. [Handoff](records/C24-contact-order.md#independent-review-handoff) |
-| WP18 Interrupted native rescue | `d6793725d1837c7c7c02c1b779127d0ad47fc0c5` | **REVIEW REQUIRED.** Challenge lost progress, incorrect resume time and disagreeing peer receipts. Role reversal, multiple rescuers, authored-world replay and NF-04 qualification remain open. [Handoff](records/WP18-interrupted-rescue.md#independent-review-handoff) |
+| WP18 Interrupted native rescue | `d6793725d1837c7c7c02c1b779127d0ad47fc0c5` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. The authority observes the exact transitions. [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp18-interrupted-native-rescue) |
 | C08 Sharpsight rank four | `1e7a10c199f87d6a8166778b18385becc7d0a13c` | **REVIEW REQUIRED.** Challenge the acceleration cap, range and a post-launch reversal. [Handoff](records/C08-rank-four.md#independent-review-handoff) |
 | C09 Expanding Bloom ranks three and four | `11880007491745cc279fdba7a7a82b912ef1a9fd` | **REVIEW REQUIRED.** Challenge actual coverage, fresh branches and the independent damage and radius caps. [Handoff](records/C09-expanding-bloom.md#independent-review-handoff) |
 | C09 Total Exposure | `87387e7a38b3e0d986b715264709e4394afa08b5` | **REVIEW REQUIRED.** Challenge the strongest simultaneous owner, post-mitigation damage, expiry and PR10 pre-state. [Handoff](records/C09-total-exposure.md#independent-review-handoff) |
@@ -419,12 +423,12 @@ R14 now holds the C05 Architect, C08 Battle Tempo and WP23 guest socket handoffs
 |---|---|---|
 | C09 Collision Burst ranks one through five | `887eac7ddf037b03d598819e55f131dae22c2058` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-collision-burst.md#independent-review-handoff) |
 | C09 Recovery Surge | `cf5cafd84569e5be88ab1e420b58aa665ac88426` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C09-recovery-surge.md#independent-review-handoff) |
-| GUT script discovery qualification | `24053b6415249ac05e56a26bd8cf436ec42a8f1c` | **REVIEW REQUIRED.** Antigravity/Gemini. [Reproduction and acceptance](records/WP01-gut-script-load.md) |
+| GUT script discovery qualification | `24053b6415249ac05e56a26bd8cf436ec42a8f1c` | **APPROVED.** Temporary Codex reviewer. [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp01-gut-script-load-qualification) |
 | C08 Battle Tempo ranks one and two | `55a0438b7b295e79d4656a424dcb464ab52c7fb1` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C08-battle-tempo.md#independent-review-handoff) |
 | WP21 W08 Converging Force ability path | `9ed1755ce4291388370fabe08ad43db6c2b318d4` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP21-converging-force.md#independent-review-handoff) |
 | C05 H09 Architect Living Formation | `2965728439c22119dacc4ca2d1d0009262d3e6b6` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C05-living-formation.md#independent-review-handoff) |
-| WP23 pinned guest socket lifecycle | `548eed76468c0b351ed44010b739be275589533c` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP23-guest-socket.md#independent-review-handoff) |
-| WP23 sealed local identity publication | `d68a235565cc8b1744e0e1a61a3ce311151ca7ee` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP23-identity-publication.md#independent-review-handoff) |
+| WP23 pinned guest socket lifecycle | `548eed76468c0b351ed44010b739be275589533c` | **CHANGES REQUIRED.** Temporary Codex reviewer. READY can be accepted after an admission deadline that elapses during polling (WP23-GS1). [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp23-pinned-guest-socket-lifecycle) |
+| WP23 sealed local identity publication | `d68a235565cc8b1744e0e1a61a3ce311151ca7ee` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp23-sealed-local-identity-publication) |
 | C08 Echo Strike Sword delivery, ranks one through five | `feeaf5af9906757ba9820d8a868c8722a8162443` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C08-echo-strike.md#independent-review-handoff) |
 | C08 Spinning Blade orbit, ranks one through five | `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C08-spinning-blade.md#independent-review-handoff) |
 | WP25 early Observatory entry across two native peers | `2128aad26ce73e84e02bdcc50c380740de162b3d` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP25-early-native.md#independent-review-handoff) |
@@ -447,7 +451,7 @@ R13 and R14 each retain eleven exact assignments. This batch groups C10 duration
 | WP25 Registered PR11 trial exits at the final gateway | `c1885d15b1f90696a389bfb0b22090e9f24e3cef` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP25-gateway-trials.md#independent-review-handoff) |
 | C07 Cinder Transfer across native seats | `e432e46d22f5a112a1ef7305c6ca18244a9e57a6` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C07-cinder-peers.md#independent-review-handoff) |
 | C07 Glacial Impact across native seats | `f390ec4b50164e855699c818fba47b77fef26713` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C07-glacial-peers.md#independent-review-handoff) |
-| WP18 exact integral damage posting | `fa1513c4512e0723b065f7aea996c70c4839492c` | **REVIEW REQUIRED.** Antigravity/Gemini. [Numeric and native evidence](records/WP18-dense-resolution.md#exact-damage-posting-experiment) |
+| WP18 exact integral damage posting | `fa1513c4512e0723b065f7aea996c70c4839492c` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. NF-04 stays open. [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp18-exact-integral-damage-posting) |
 | WP21 Piercing Mastery signed settlement and cold purchase | `9d04a813f2b3742224c28936976f7e6b2b69ef87` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP21-piercing-settlement.md#independent-review-handoff) |
 | C07 Bloodfire across native seats | `f81f3018d12ae08263ed24ea7a2fbe0baa96fcce` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C07-bloodfire-peers.md#independent-review-handoff) |
 
@@ -461,7 +465,7 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
-| WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/WP18-host-rescue.md#independent-review-handoff) |
+| WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. Require the exact role labels when repeating the native evidence. [Disposition](records/TEMP-CODEX-REVIEW-2026-11-30.md#wp18-host-rescue-of-a-native-guest) |
 | C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **REVIEW REQUIRED.** Antigravity/Gemini. [Evidence and acceptance](records/C10-lingering-peers.md#independent-review-handoff) |
 
 Both native rescue directions passed writer qualification. Review the reversed role against the original approved control. The interrupted-rescue assignment retains its original source. The Lingering Essence matrix matched the approved solo Burn and Chill timing in both native roles. Next eligible work includes C07 Thermal Shock across native seats, with simultaneous first application and the per-owner cooldown as opposing cases. C10 native Bleed and WP18 multiple-rescuer qualification are disjoint options. WP18 still needs authored-world replay and NF-04 dense-host qualification.
