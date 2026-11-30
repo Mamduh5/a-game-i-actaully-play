@@ -45,6 +45,7 @@ class Seat:
 	var lance: SpectralLance
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
+	var companion_mastery: CompanionMastery
 	var reward_request: RewardRequest
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
@@ -218,6 +219,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.piercing_mastery = PiercingMastery.new(id)
+	seat.companion_mastery = CompanionMastery.new(id)
 	seat.convergence = ConvergingForce.new(id)
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
 			or seat.lance == null or seat.tether == null):
@@ -462,6 +464,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					outcome["stage"] = "shockwave" if hit.stage == CombatAction.Stage.SHOCKWAVE else "impact"
 				if hit.family == SpectralLance.FAMILY and _seats.has(hit.origin.owner):
 					var discovery := _seats[hit.origin.owner].piercing_mastery.observe(hit, closed.due.tick)
+					if not discovery.is_empty():
+						outcome["discovery"] = discovery
+				if (hit.eliminated and hit.family == SketchFamiliar.FAMILY and _seats.has(hit.origin.owner)
+						and _activity.has_enemy(hit.target)):
+					var discovery := _seats[hit.origin.owner].companion_mastery.observe(hit, closed.due)
 					if not discovery.is_empty():
 						outcome["discovery"] = discovery
 				if hit.inward_center != null and _seats.has(hit.origin.owner):
