@@ -105,16 +105,35 @@ static func pack(scope: Scope, epoch: int, baseline: int, tick: int, shared_leve
 	var permitted := {"v": VERSION, "epoch": str(epoch), "baseline": str(baseline), "tick": str(tick),
 		"realm": String(scope.realm), "level": str(shared_level), "xp": shared_xp, "party": statuses,
 		"actors": visible, "warnings": cues, "explored": cells}
+	var display := {}
 	if encounter != null:
 		if not follow.is_empty() or encounter.player == null or encounter.player.id != scope.seat or encounter.tick != tick:
 			return PackedByteArray()
-		var display := EncounterViewCodec.fields(encounter, visible)
+		display = EncounterViewCodec.fields(encounter, visible)
 		if display.is_empty():
 			return PackedByteArray()
 		permitted["v"] = ENCOUNTER_VERSION
 		permitted["encounter"] = display
 	var bytes := JSON.stringify(permitted, "", true, true).to_utf8_buffer()
-	return bytes if bytes.size() <= mini(limit, ReplicationChunks.MAX_ASSEMBLED) else PackedByteArray()
+	var budget := mini(limit, ReplicationChunks.MAX_ASSEMBLED)
+	if bytes.size() <= budget:
+		return bytes
+	if display.is_empty() or not _trim_optional_cues(display["cues"], bytes.size(), budget):
+		return PackedByteArray()
+	bytes = JSON.stringify(permitted, "", true, true).to_utf8_buffer()
+	return bytes if bytes.size() <= budget else PackedByteArray()
+
+
+static func _trim_optional_cues(rows: Array, size: int, budget: int) -> bool:
+	# The encoder appends optional cues in order. Removing a compact row
+	# removes its UTF-8 bytes and one comma if another row remains.
+	while size > budget and not rows.is_empty():
+		var row: Array = rows.back()
+		if not EncounterViewCodec.is_optional_cue(StringName(row[0])):
+			return false
+		rows.pop_back()
+		size -= JSON.stringify(row, "", true, true).to_utf8_buffer().size() + int(not rows.is_empty())
+	return size <= budget
 
 
 ## The caller supplies a closed view already projected for one seat.
