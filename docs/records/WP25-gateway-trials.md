@@ -12,6 +12,10 @@ See `wp25-trials/adversarial.log`, `trial_review.gd` and `wp25-trials/native-sum
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp25-registered-realm-trials-at-final-gateway)
 
+## WP25-GT1 correction writer claim
+
+**IN PROGRESS.** Codex owns the gateway party binding and its opposing case on `work/wp25-gateway-trials` from `c1885d15b1f90696a389bfb0b22090e9f24e3cef`. Register the original party at normal and early gateway setup, then require that exact party for trial registration. Repeat the same-run wrong-party case and both settlement routes. The independent verdict above remains in effect for the original SHA.
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the final-gateway treatment and retained outcome of registered PR11 realm trials on `work/wp25-gateway-trials`. Scope covers the existing RunAuthority and RunRealmTrial transition, gateway regression tests and the normal-gateway native witness. The separately queued two-peer Observatory candidate retains its exact source and review.
