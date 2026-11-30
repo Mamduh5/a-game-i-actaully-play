@@ -53,11 +53,13 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	encounter._closed_tick = ready_before
 	encounter._party._tick = ready_before
 	encounter._activity._tick = ready_before
+	encounter._seats[SEAT].orbit._last_tick = ready_before
 	assert_eq(encounter._kernel.advance_survival(CombatInstant.at_tick(ready_before)).result, CombatKernel.Result.CLOSED)
 
 	var tap := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
 	assert_eq(_submit(encounter, 1, tap), RunAuthority.Admission.QUEUED)
 	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
 	assert_null(encounter.view_for(SEAT).gateway)
 	assert_eq(encounter.view_for(SEAT).realm, REALM)
 	assert_true(encounter.view_for(SEAT).cues.any(func(cue: StarterCombat.Cue) -> bool: return cue.id == &"W02"))
@@ -69,7 +71,9 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	assert_eq(waiting.tick, RunParty.COLLAPSE_TICK)
 	assert_eq(waiting.realm, REALM)
 	assert_eq(waiting.epoch, 1)
-	assert_eq(waiting.gateway.x, gate.x)
+	assert_not_null(waiting.gateway)
+	if waiting.gateway != null:
+		assert_eq(waiting.gateway.x, gate.x)
 	assert_null(waiting.preparation)
 	assert_false(encounter.close_tick())
 	assert_eq(encounter.next_tick(), waiting.tick + 1)
