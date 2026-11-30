@@ -7,6 +7,7 @@ signal preparation_requested(preparation: RunPreparation)
 signal candidates_saved(candidates: Array[StringName])
 signal choice_requested(ordinal: int, id: StringName)
 signal compensation_requested(ordinal: int)
+signal offer_requested(ordinal: int)
 signal dismissed
 
 var _catalog: DefinitionCatalog
@@ -138,11 +139,19 @@ func _candidate_choices() -> Array[StringName]:
 	return choices
 
 
-func show_offer(offer: RunRewardQueue.Offer, display_names: Dictionary[StringName, String]) -> void:
+func show_offer(offer: RunRewardQueue.Offer, display_names: Dictionary[StringName, String],
+		pending: Array[int] = []) -> void:
 	if offer == null:
 		return
 	_names = display_names.duplicate()
-	_clear("Reward %d" % offer.ordinal)
+	_clear("Reward %d" % offer.ordinal if pending.is_empty() else "Power reward")
+	if pending.size() > 1:
+		var picker := OptionButton.new()
+		for ordinal: int in pending:
+			picker.add_item("Reward %d" % ordinal)
+		picker.select(pending.find(offer.ordinal))
+		picker.item_selected.connect(func(index: int) -> void: offer_requested.emit(pending[index]))
+		_content.add_child(picker)
 	var first: Button
 	for id: StringName in offer.options:
 		var option := Button.new()

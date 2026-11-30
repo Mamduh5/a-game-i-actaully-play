@@ -118,6 +118,10 @@ func read_offer(ordinal: int) -> Offer:
 	return offer.copy() if offer != null else null
 
 
+func pending_ordinals() -> Array[int]:
+	return _open.keys()
+
+
 func select(ordinal: int, id: StringName) -> Selection:
 	var offer: Offer = _open.get(ordinal)
 	if offer == null:

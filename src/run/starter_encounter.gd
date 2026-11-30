@@ -21,6 +21,10 @@ class TargetSample:
 	var life: int
 	var tick: int
 
+class RewardRequest:
+	var ordinal: int
+	var option: StringName
+
 class Seat:
 	var weapon: StarterWeapon
 	var manual: StringName
@@ -36,6 +40,7 @@ class Seat:
 	var lance: SpectralLance
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
+	var reward_request: RewardRequest
 
 class EnemyEarning:
 	var amount: Quantity
@@ -91,6 +96,8 @@ var _seats: Dictionary[StringName, Seat] = {}
 var _enemies: Array[StringName] = []
 var _earning_accounts: Dictionary[StringName, OrdinaryCurrency] = {}
 var _enemy_earnings: Dictionary[StringName, EnemyEarning] = {}
+var _enemy_experience: Dictionary[StringName, Quantity] = {}
+var _progression: PartyProgression
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
@@ -98,11 +105,13 @@ var _resolved_frame: WorldActivity.Frame
 
 ## The run owner supplies already prepared builds and their own reward queues.
 static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
-		builds: Dictionary[StringName, Build]) -> StarterEncounter:
+		builds: Dictionary[StringName, Build], progression: PartyProgression = null) -> StarterEncounter:
 	if (setup == null or not setup.is_valid_for(setup.authority_id) or floor == null
-			or builds.size() != setup.initial_realms.size() or not builds.has(host)):
+			or builds.size() != setup.initial_realms.size() or not builds.has(host)
+			or (progression != null and not progression.can_cross_gateway(setup.identity(), setup.epoch, 0))):
 		return null
 	var encounter := StarterEncounter.new()
+	encounter._progression = progression
 	encounter._floor = floor
 	encounter._geometry = floor.geometry()
 	encounter._objects = WorldObjectField.create(floor, preload("res://src/world/objects/world_objects.tres"),
@@ -115,9 +124,11 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	var draft := encounter._geometry.fork()
 	var actors: Dictionary[StringName, StringName] = {}
 	for seat: StringName in setup.identity()["initial_realms"]:
-		if (setup.initial_realms[seat] != encounter._geometry.realm_id
+		var build := builds.get(seat) as Build
+		if (build == null or setup.initial_realms[seat] != encounter._geometry.realm_id
 				or floor.view(seat).is_empty()
-				or not encounter._prepare_seat(seat, builds.get(seat), setup.catalog_revision)):
+				or (progression != null and not progression.owns_seat(seat, build.preparation, build.powers))
+				or not encounter._prepare_seat(seat, build, setup.catalog_revision)):
 			encounter._geometry.adopt(draft)
 			return null
 		actors[seat] = seat
@@ -228,8 +239,10 @@ func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> 
 		and _objects.place(id, profile, at))
 
 
-func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point, common_reward: int = 0) -> bool:
-	if (_party == null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0
+func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
+		common_reward: int = 0, experience_reward: int = 0) -> bool:
+	if (_party == null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
+			or (experience_reward > 0 and _progression == null)
 			or (common_reward > 0 and (_earning_accounts.is_empty() or rules == null))):
 		return false
 	var earning: EnemyEarning
@@ -244,6 +257,8 @@ func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point, 
 		return false
 	if earning != null:
 		_enemy_earnings[id] = earning
+	if experience_reward > 0:
+		_enemy_experience[id] = Quantity.from_count(experience_reward)
 	_enemies.append(id)
 	_enemies.sort()
 	return true
@@ -251,6 +266,33 @@ func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point, 
 
 func fault() -> StringName:
 	return _fault
+
+
+func reward_ordinals(seat: StringName) -> Array[int]:
+	if _progression == null or has_unpublished_tick() or not _seats.has(seat):
+		return []
+	return _seats[seat].powers.pending_ordinals()
+
+
+func reward_offer(seat: StringName, ordinal: int) -> RunRewardQueue.Offer:
+	if _progression == null or has_unpublished_tick() or not _seats.has(seat):
+		return null
+	return _progression.offer(seat, ordinal)
+
+
+## The trusted local adapter stages at most one request for its seat per tick.
+func request_local_reward(seat: StringName, ordinal: int, option: StringName) -> bool:
+	if (_identity.get("role") != RunSetup.Role.SOLO or not can_open_earning_group()
+			or not _party.can_control(seat) or reward_offer(seat, ordinal) == null):
+		return false
+	var player := _seats[seat]
+	if player.reward_request != null:
+		return false
+	var request := RewardRequest.new()
+	request.ordinal = ordinal
+	request.option = option
+	player.reward_request = request
+	return true
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
@@ -312,6 +354,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	var frame := _resolved_frame
 	_resolved_frame = null
 	for closed: CombatKernel.WaveResult in frame.combat:
+		if not _award_enemy_experience(closed, tick):
+			_fault = &"experience_frontier"
+			outcomes.assign([{"fault": _fault}])
+			return true
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
 				var outcome := {"at": closed.due.tick, "family": hit.family, "owner": hit.origin.owner,
@@ -342,6 +388,15 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 	var now := CombatInstant.at_tick(tick)
 	if not _objects.settle_wave_impulses(now):
 		return false
+	for id: StringName in _seats:
+		var seat := _seats[id]
+		var request := seat.reward_request
+		if request == null:
+			continue
+		seat.reward_request = null
+		var result := (_progression.compensate_if_stale(id, request.ordinal) if request.option.is_empty()
+			else _progression.select(id, request.ordinal, request.option))
+		outcomes.append({"seat": id, "reward": request.ordinal, "choice": request.option, "selection": result})
 	for intent: RunIntent in accepted:
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)
@@ -493,6 +548,19 @@ func _queue_enemy_earnings(closed: CombatKernel.WaveResult) -> bool:
 		return false
 	for id: StringName in consumed:
 		_enemy_earnings.erase(id)
+	return true
+
+
+func _award_enemy_experience(closed: CombatKernel.WaveResult, tick: int) -> bool:
+	for hit: CombatKernel.Hit in closed.eliminations:
+		var amount: Quantity = _enemy_experience.get(hit.target)
+		if (amount == null or not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+				or not _seats.has(hit.origin.owner)):
+			continue
+		var source := StringName("enemy/" + JSON.stringify([_geometry.realm_id, hit.target]).sha256_text())
+		var verdict := _progression.grant_xp(source, amount, tick)
+		if verdict not in [PartyProgression.Award.APPLIED, PartyProgression.Award.DUPLICATE]:
+			return false
 	return true
 
 

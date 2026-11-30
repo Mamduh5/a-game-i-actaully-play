@@ -7,6 +7,9 @@ signal end_requested
 const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
+const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
+const FIRST_ENEMY_XP := 100
+const SECOND_ENEMY_XP := 110
 
 var authority: StarterEncounter
 var _setup: RunSetup
@@ -19,6 +22,10 @@ var _status: Label
 var _end: Button
 var _recipes_button: Button
 var _recipes: ProfileCodexPanel
+var _reward_button: Button
+var _reward_panel: RunProgressionPanel
+var _shown_reward: int
+var _shown_ordinals: Array[int] = []
 var _progression: ProfileProgression
 var _catalog: DefinitionCatalog
 var _cells: Array[Vector2i] = []
@@ -44,20 +51,23 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [SEAT])
-	if floor == null:
+	var progression := PartyProgression.begin(setup, {SEAT: preparation})
+	if floor == null or progression == null:
 		return null
 	var center := floor.module_center(WorldTopology.ANCHORS[0])
 	var build := StarterEncounter.Build.new()
 	build.preparation = preparation
-	build.powers = RunRewardQueue.begin(preparation, RunRandom.new(setup.seed), SEAT)
+	build.powers = progression.reward_queue(SEAT)
 	build.start = RealmSweep.Point.new(center.x - 78.0, center.y)
 	build.maximum_hp = Quantity.from_count(100)
-	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
 	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
 	if encounter == null or earnings == null or not encounter.bind_enemy_currency({SEAT: earnings}):
 		return null
-	if (not encounter.place_enemy(&"starter/first", _enemy(20, 8), RealmSweep.Point.new(center.x - 12.0, center.y), 3)
-			or not encounter.place_enemy(&"starter/second", _enemy(40, 12), RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), 3)):
+	if (not encounter.place_enemy(&"starter/first", _enemy(20, 8),
+				RealmSweep.Point.new(center.x - 12.0, center.y), 3, FIRST_ENEMY_XP)
+			or not encounter.place_enemy(&"starter/second", _enemy(40, 12),
+				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), 3, SECOND_ENEMY_XP)):
 		return null
 	var run := SoloStarterRun.new()
 	run.authority = encounter
@@ -112,10 +122,72 @@ func _ready() -> void:
 	_recipes_button.size = Vector2(142, 44)
 	_recipes_button.pressed.connect(_inspect_recipes)
 	add_child(_recipes_button)
+	_reward_button = Button.new()
+	_reward_button.text = "Power reward"
+	_reward_button.position = Vector2(692, 30)
+	_reward_button.size = Vector2(160, 44)
+	_reward_button.hide()
+	_reward_button.pressed.connect(_open_rewards)
+	add_child(_reward_button)
+	var rewards := CanvasLayer.new()
+	add_child(rewards)
+	_reward_panel = RunProgressionPanel.new()
+	_reward_panel.position = Vector2(692, 84)
+	_reward_panel.hide()
+	rewards.add_child(_reward_panel)
+	_reward_panel.offer_requested.connect(_show_reward)
+	_reward_panel.choice_requested.connect(_request_reward)
+	_reward_panel.compensation_requested.connect(func(ordinal: int) -> void: _request_reward(ordinal, &""))
+	_reward_panel.dismissed.connect(_close_rewards)
 	_present()
 
 
+func _open_rewards() -> void:
+	var pending := authority.reward_ordinals(SEAT)
+	if not pending.is_empty():
+		_show_reward(pending.front())
+
+
+func _show_reward(ordinal: int) -> void:
+	var offer := authority.reward_offer(SEAT, ordinal)
+	if offer == null:
+		return
+	if _recipes != null and _recipes.visible:
+		_recipes.hide()
+		_recipes_button.show()
+	_shown_reward = ordinal
+	_shown_ordinals = authority.reward_ordinals(SEAT)
+	_reward_panel.show_offer(offer, DISPLAY_NAMES.display_names, _shown_ordinals)
+	_reward_button.hide()
+
+
+func _close_rewards() -> void:
+	_reward_panel.hide()
+	_shown_reward = 0
+	_refresh_rewards()
+	if _reward_button.visible:
+		_reward_button.grab_focus()
+
+
+func _request_reward(ordinal: int, option: StringName) -> void:
+	if not authority.request_local_reward(SEAT, ordinal, option):
+		_reward_panel.show_feedback("This reward cannot be selected right now.")
+
+
+func _refresh_rewards() -> void:
+	var pending := authority.reward_ordinals(SEAT)
+	if _reward_panel.visible:
+		if _shown_reward not in pending:
+			_reward_panel.hide()
+			_shown_reward = 0
+		elif pending != _shown_ordinals:
+			_show_reward(_shown_reward)
+	_reward_button.visible = not pending.is_empty() and not _reward_panel.visible
+
+
 func _inspect_recipes() -> void:
+	if _reward_panel.visible:
+		_close_rewards()
 	if _recipes == null:
 		var hud := CanvasLayer.new()
 		add_child(hud)
@@ -123,7 +195,7 @@ func _inspect_recipes() -> void:
 		hud.add_child(_recipes)
 		_recipes.configure_recipe_sidebar()
 		_recipes.back_requested.connect(_close_recipes)
-	if _recipes.show_profile(_progression, _catalog, preload("res://src/catalog/starter_roster.tres").display_names):
+	if _recipes.show_profile(_progression, _catalog, DISPLAY_NAMES.display_names):
 		_recipes_button.hide()
 
 
@@ -142,6 +214,8 @@ func freeze_for_exit() -> void:
 	_router.clear_focus()
 	_end.disabled = true
 	_recipes_button.disabled = true
+	_reward_button.hide()
+	_reward_panel.hide()
 	if _recipes != null:
 		_recipes.hide()
 	_status.text = "Saving earned currency…"
@@ -172,6 +246,11 @@ func _physics_process(_delta: float) -> void:
 		_retry_at = now + 125
 		_status.text = "Saving earned currency. Play will resume after storage recovers."
 		return
+	_refresh_rewards()
+	if _reward_panel.visible:
+		for outcome: Dictionary in authority.closed_result()["outcomes"]:
+			if outcome.get("reward") == _shown_reward:
+				_reward_panel.show_feedback("Choose an available option.")
 	_present()
 
 
@@ -197,7 +276,11 @@ func _present() -> void:
 		var verdict := "Run interrupted" if not authority.fault().is_empty() else ("Defeated" if view.defeated else "Encounter cleared")
 		_status.text += "\n" + verdict
 		_end.text = "Return to preparation"
-		_finished = true
+		_finished = (view.defeated or not authority.fault().is_empty()
+			or authority.reward_ordinals(SEAT).is_empty())
+	if _finished:
+		_reward_button.hide()
+		_reward_panel.hide()
 
 
 static func _amount(amount: Quantity) -> String:

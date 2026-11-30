@@ -2119,6 +2119,8 @@ The actual coefficients are delegated balancing. No extra penalty is triggered m
 
 The WP19 prototype implementation uses provisional coefficients under OWNER-T04 and D1. They are recorded with the posting and transition witnesses and await owner playtesting. [WP19 tuning record](records/WP19.md#preparation-shared-experience-and-ordinary-offers-checkpoint)
 
+**WP21 starter encounter XP under OWNER-T04 and D1.** The two placed enemies in the short solo encounter yield 100 and 110 shared XP on their first eligible party-attributed defeat. The first enemy can reach level two before the player engages the second. Excess XP carries at the ordinary level threshold. Exact yields are adjustable in `SoloStarterRun` and await owner playtesting. [WP21 starter reward evidence](records/WP21-starter-rewards.md)
+
 ### 21.3 Bounded overflow
 
 When no eligible ordinary acquisition/rank progression remains, reward selections may provide minor run-long statistical improvements plus utility. Improvements diminish and have independent investment caps; examples include damage, maximum HP, defense and compatible frequency. No exact +15% aggregate or upgrade count from examples is locked.
