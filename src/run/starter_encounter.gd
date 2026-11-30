@@ -48,6 +48,7 @@ class Seat:
 	var tempo_bonus: int
 	var convergence: ConvergingForce
 	var qualified_area_attack := false
+	var unbroken_motion: UnbrokenMotion
 
 class EnemyEarning:
 	var amount: Quantity
@@ -189,6 +190,9 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
 	seat.powers = build.powers
 	seat.rhythm = RelentlessRhythm.new(id, seat.weapon.id)
+	if (prep.hero in [StarterCombatRules.UNDYING, StarterCombatRules.ACROBAT, StarterCombatRules.CONDUCTOR]
+			and prep.weapon in [&"W01", &"W02", &"W03"]):
+		seat.unbroken_motion = UnbrokenMotion.new(id, seat.weapon.id)
 	match build.preparation.hero:
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
@@ -409,6 +413,8 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					var fact := attacker.rhythm.observe(hit, closed.due)
 					if not fact.is_empty():
 						outcomes.append({"discovery": fact})
+				if owner != null and owner.unbroken_motion != null and _activity.has_enemy(hit.target):
+					owner.unbroken_motion.observe_hit(hit, closed.due)
 				if (hit.family in [&"W01", &"W03"] and _seats.has(hit.origin.owner)
 						and not _seats[hit.origin.owner].qualified_area_attack and _activity.has_enemy(hit.target)):
 					if area == null:
@@ -425,8 +431,20 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 			outcomes.assign([{"fault": _fault}])
 			return true
 		outcomes.append({"seat": id, "close_call": true})
+	for evasion: WorldEnemy.GroundEvasion in frame.ground_evasions:
+		var seat := _seats[evasion.seat]
+		if seat.unbroken_motion != null:
+			seat.unbroken_motion.observe_evasion(evasion)
+	var now := CombatInstant.at_tick(tick)
 	for id: StringName in _seats:
-		var state := _party.view(id, CombatInstant.at_tick(tick))
+		var seat := _seats[id]
+		if seat.unbroken_motion != null and _party.can_control(id):
+			var life := _kernel.actor_vitals(id).life
+			var fact := seat.unbroken_motion.claim(tick, life)
+			if not fact.is_empty():
+				outcomes.append({"discovery": fact})
+				seat.unbroken_motion = null
+		var state := _party.view(id, now)
 		_floor.observe_seat(id, state.realm if state.alive else &"", state.position)
 	return true
 
@@ -462,9 +480,14 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 					return false
 				member.tempo_bonus = bonus
 				member.mines.advance_tempo(tick, bonus)
+		var before: RealmSweep.Point
+		if member.unbroken_motion != null and member.vault == null and _party.can_control(id):
+			before = _geometry.circle_center(id, 0)
 		var at := _move_seat(id, tick)
 		if at == null:
 			return false
+		if before != null:
+			_activity.record_ground_step(id, before, at)
 		targets[id] = _targets(at, _seats[id], tick)
 	if not _sample_enemy_earnings(CombatInstant.at_tick(tick)):
 		return false

@@ -1231,6 +1231,8 @@ Walking against a wall, teleportation, involuntary force and realm transitions d
 
 **Discovery - Unbroken Motion:** sustained voluntary combat movement with successful attacks and genuine evasions, possible on every starter hero. Safe out-of-combat walking alone does not satisfy mastery.
 
+**WP21 provisional starter Unbroken Motion under OWNER-T04.** Within an inclusive 180-tick window, two distinct original starter weapon activations must damage eligible enemies and two distinct targeted hostile circular strikes must have been genuinely evaded by the same living starter. Count at least 48 units of settled ground travel during the certified evaded windups. Overlapping windups share the same traveled distance. The strike must threaten the intended life at commitment and release, with a clear path and a certified miss. Cover, forced pose changes and airborne travel do not establish the ground evasion. Adjust the count, duration and distance in `UnbrokenMotion` after owner playtesting. [WP21](IMPLEMENTATION_PLAN.md#wp21)
+
 ### P18. Converging Strikes
 <a id="catalog-p18"></a>
 

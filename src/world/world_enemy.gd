@@ -73,6 +73,20 @@ class Subject:
 	var at: RealmSweep.Point
 	var airborne: bool
 	var close_call_margin: float
+	var ground_since := -1
+	var ground_distance: int
+
+class GroundEvasion:
+	var seat: StringName
+	var life: int
+	var visit: int
+	var attacker: StringName
+	var attacker_life: int
+	var activation: int
+	var committed: int
+	var released: int
+	var before: int
+	var after: int
 
 class Strike:
 	var delivery: CombatDelivery
@@ -82,6 +96,7 @@ class Strike:
 	var watched: StringName
 	var watched_life: int
 	var watched_visit: int
+	var evasion: GroundEvasion
 
 class Threat:
 	var center: RealmSweep.Point
@@ -161,7 +176,8 @@ func threat() -> Threat:
 
 
 func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary[StringName, Subject],
-		tick: int, blockers: int, targets: int, near_misses: Dictionary[StringName, bool]) -> bool:
+		tick: int, blockers: int, targets: int, near_misses: Dictionary[StringName, bool],
+		ground_evasions: Array[GroundEvasion]) -> bool:
 	if not release_due(tick):
 		return true
 	var held := _attack
@@ -170,9 +186,10 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, targets)
 		if plan == null:
 			return false
+		var watched_id := held.evasion.seat if held.evasion != null else held.watched
 		var watched_contact := false
 		for contact: RealmGeometry.Contact in plan.contacts:
-			watched_contact = watched_contact or contact.entity == held.watched
+			watched_contact = watched_contact or contact.entity == watched_id
 			var other: Subject = subjects.get(contact.entity)
 			if (other != null and other.realm == geometry.realm_id and other.hp.sign_value > 0 and _hostile(other.faction)
 					and (not _rules.ground_only or not other.airborne)
@@ -180,14 +197,32 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 				if held.delivery.admit(tick, contact, other.life, true) not in [
 						CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 					return false
-		if not watched_contact and not held.watched.is_empty():
-			var watched: Subject = subjects.get(held.watched)
-			if _narrow_miss(kernel, geometry, held, watched, tick, blockers):
+		if not watched_contact and not watched_id.is_empty():
+			var watched: Subject = subjects.get(watched_id)
+			if not held.watched.is_empty() and _narrow_miss(kernel, geometry, held, watched, tick, blockers):
 				near_misses[held.watched] = true
+			if held.evasion != null and _ground_evasion(kernel, geometry, held, watched, tick, blockers):
+				held.evasion.released = tick
+				held.evasion.after = watched.ground_distance
+				ground_evasions.append(held.evasion)
 	if not held.delivery.finish():
 		return false
 	_attack = null
 	return true
+
+
+func _ground_evasion(kernel: CombatKernel, floor: RealmGeometry, held: Strike, watched: Subject,
+		tick: int, blockers: int) -> bool:
+	var evidence := held.evasion
+	if (watched == null or watched.realm != floor.realm_id or watched.life != evidence.life
+			or watched.hp.sign_value <= 0 or watched.ground_since < 0 or watched.ground_since > evidence.committed
+			or watched.ground_distance <= evidence.before):
+		return false
+	var at := floor.circle_center(watched.id, 0)
+	if at == null or at.x != watched.at.x or at.y != watched.at.y or not _release_visible(floor, held, watched, blockers):
+		return false
+	var actor := kernel.actor_snapshot(watched.id)
+	return _threatens(actor, watched, tick) and actor.realm_visit == evidence.visit
 
 
 func _narrow_miss(kernel: CombatKernel, floor: RealmGeometry, held: Strike, watched: Subject,
@@ -294,12 +329,24 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	_attack.origin = self_pose.at
 	_attack.center = target.at
 	_attack.due = tick + _rules.windup_ticks
-	if target.close_call_margin > 0.0:
+	if target.close_call_margin > 0.0 or target.ground_since >= 0:
 		var actor := kernel.actor_snapshot(target.id)
 		if _threatens(actor, target, tick):
-			_attack.watched = target.id
-			_attack.watched_life = target.life
-			_attack.watched_visit = actor.realm_visit
+			if target.close_call_margin > 0.0:
+				_attack.watched = target.id
+				_attack.watched_life = target.life
+				_attack.watched_visit = actor.realm_visit
+			if target.ground_since >= 0:
+				var evidence := GroundEvasion.new()
+				evidence.seat = target.id
+				evidence.life = target.life
+				evidence.visit = actor.realm_visit
+				evidence.attacker = _id
+				evidence.attacker_life = self_pose.life
+				evidence.activation = action.origin.activation
+				evidence.committed = tick
+				evidence.before = target.ground_distance
+				_attack.evasion = evidence
 	_ready_at = _attack.due + _rules.recovery_ticks
 	_activated += 1
 	return true
