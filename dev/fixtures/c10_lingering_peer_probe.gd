@@ -99,7 +99,7 @@ func _start_run() -> bool:
 		if casting:
 			slots[0] = power
 		var build := StarterEncounter.Build.new()
-		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", _runes_for(seat), slots,
+		build.preparation = RunPreparation.select(catalog, &"H01", _weapon_for(seat), _runes_for(seat), slots,
 			{&"R01": true, &"R04": true, &"R05": true, power: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (casting and not _select_rank(build.powers)):
@@ -128,6 +128,10 @@ func _start_run() -> bool:
 
 func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128))
+
+
+func _weapon_for(_seat: StringName) -> StringName:
+	return &"W01"
 
 
 func _runes_for(seat: StringName) -> Array[StringName]:
