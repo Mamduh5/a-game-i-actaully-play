@@ -561,7 +561,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the [C10 arena transition and base-power retest](records/DEV-INTEGRATION-R19.md#c10-expanded-base-powers) on `work/r20-c10-landing` and the [playable solo Observatory](records/WP25-live-observatory.md#writer-claim) on `work/wp25-live-observatory`.
 
-The approved [Recovery Surge base](records/C09-recovery-surge.md#independent-disposition-2026-11-30) is available for the next authenticated native witness. Exercise each caster role, the rank-four and threshold controls, and the recipient health views on the current approved runtime.
+Codex owns the [authenticated Recovery Surge witness](records/C09-recovery-surge.md#authenticated-recovery-surge-writer-claim) on `work/c09-recovery-surge-peers`. Exercise both caster roles, the rank-four and threshold controls, and the recipient health views on the approved runtime.
 
 ### R12 review queue
 
