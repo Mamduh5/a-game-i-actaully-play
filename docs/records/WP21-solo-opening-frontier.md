@@ -8,6 +8,8 @@
 
 ## Independent review handoff
 
+**FOLLOW-UP VERIFICATION IN PROGRESS.** Codex found that the legacy start call could open a reconstructed run without passing the image. The correction on `4cc214e997eeb5a08528be29e12d7107395d5f6d` fences both entry signatures. Its exact isolated and combined checks are running. The original evidence below remains available for comparison.
+
 **REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `43e7a431546bdca4182a3d0477961bda6b88bec0..37e9402df13616c92cf253cb87411d2504901e1f` on `work/wp21-solo-opening-frontier`. The ordinary Start Solo path atomically writes its tick-zero image and the existing open activity marker. The image pins the profile, run identity, engine hash, rules and catalog revisions, world seed, opening recipe version and original validated preparation. Entry waits for the exact write to be confirmed. The cold rebuild checks the recorded opening operation and uses the same encounter assembly path. The existing frontier prevents a reconstructed opening from starting a second activity for that run.
 
 Pinned Godot 4.7 cold import, **545/545 GUT** with 26,157 assertions, the 299-file Windows Player exclusion audit and isolated boot passed. A refused opening left generation zero with no frontier, and tick one stayed closed to play. A hidden acknowledgement after COMMIT kept the same gate closed until an exact retry resolved the original operation at generation one. Changed bytes, wrong epoch, wrong run, wrong profile and an incompatible catalog were refused in the scoped tests. Rebuilding the prepared Bow case preserved its original run and 105 max HP. The original activity could close normally without an extra transaction for the opening image.
