@@ -39,11 +39,11 @@ func copy() -> CombatFracture:
 	return result
 
 
-func apply(owner: StringName, rank: int, now: CombatInstant) -> bool:
-	if owner.is_empty() or rank < 1 or now == null:
+func apply(owner: StringName, rank: int, now: CombatInstant, duration: int = DURATION) -> bool:
+	if owner.is_empty() or rank < 1 or now == null or duration <= 0:
 		return false
 	var stacks := stacks_at(owner, now)
-	var expiry := now.after_ticks(mini(DURATION, RunAuthority.MAX_TICK - now.tick))
+	var expiry := now.after_ticks(mini(duration, RunAuthority.MAX_TICK - now.tick))
 	if stacks < 0 or expiry == null:
 		return false
 	var stock := Stock.new()

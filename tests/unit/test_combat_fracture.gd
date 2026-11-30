@@ -224,12 +224,58 @@ static func _lightning_seat() -> CombatantState:
 	return companion
 
 
-func _rewards(arena: Arena, seat: StringName, rank: int) -> RunRewardQueue:
+func test_extended_fracture_retains_the_exact_fraction_of_the_application() -> void:
+	var stock := CombatFracture.new()
+	var mid := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
+	var later := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.75, 0.75)
+	assert_true(stock.apply(HERO, 1, CombatInstant.at_contact(10, mid), 270))
+	assert_eq(stock.stacks_at(HERO, CombatInstant.at_tick(280)), 1)
+	assert_eq(stock.stacks_at(HERO, CombatInstant.at_contact(280, mid)), 1)
+	assert_eq(stock.stacks_at(HERO, CombatInstant.at_contact(280, later)), 0)
+
+
+func test_lingering_rank_is_snapshotted_on_the_attack_and_renewal_uses_the_new_offer() -> void:
+	const P16 := StarterCombatRules.LINGERING_ESSENCE
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(FOE, 20, 0, 1000))
+	assert_true(arena.add(ALLY, 0, 20, 100, 4))
+	var powers := _rewards(arena, HERO, 1, true)
+	assert_true(arena.kernel.bind_fracture(HERO, powers))
+	assert_true(arena.kernel.bind_fracture(ALLY, _rewards(arena, ALLY, 1)))
+	var delayed := _weapon(arena, HERO, 20, 1)
+	assert_true(arena.admit_swing(delayed, FOE, 12))
+	for tick: int in range(20, 80):
+		if powers.rank(P16) == 2:
+			break
+		var offer := powers.read_offer(powers.earn(tick))
+		if offer.options.has(P16):
+			assert_eq(powers.select(offer.ordinal, P16), RunRewardQueue.Selection.APPLIED)
+	assert_eq(powers.rank(P16), 2)
+	assert_true(arena.settle(12)[0].fracture_applied)
+	var first := arena.kernel.actor_snapshot(FOE).fracture
+	assert_eq(first.stacks_at(HERO, CombatInstant.at_tick(192)), 1)
+	assert_eq(first.stacks_at(HERO, CombatInstant.at_tick(193)), 0)
+	assert_true(arena.admit_swing(_weapon(arena, HERO, 20, 15), FOE, 15))
+	assert_true(arena.admit_swing(_weapon(arena, ALLY, 20, 15), FOE, 15))
+	assert_eq(arena.settle(15).size(), 2)
+	var renewed := arena.kernel.actor_snapshot(FOE).fracture
+	assert_eq(renewed.stacks_at(HERO, CombatInstant.at_tick(285)), 2)
+	assert_eq(renewed.stacks_at(HERO, CombatInstant.at_tick(286)), 0)
+	assert_eq(renewed.stacks_at(ALLY, CombatInstant.at_tick(195)), 1)
+	assert_eq(renewed.stacks_at(ALLY, CombatInstant.at_tick(196)), 0)
+	assert_eq(renewed.reduction_at(CombatInstant.at_tick(196)), 1000)
+
+
+func _rewards(arena: Arena, seat: StringName, rank: int, prepare_lingering := false) -> RunRewardQueue:
 	var slots: Array[StringName] = [P08]
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	for index: int in range(1, slots.size()):
 		slots[index] = &""
-	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var known: Dictionary[StringName, bool] = {}
+	if prepare_lingering:
+		slots[1] = StarterCombatRules.LINGERING_ESSENCE
+		known[slots[1]] = true
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, known)
 	var queue := RunRewardQueue.begin(prep, RunRandom.new(17), seat)
 	for tick: int in range(1, 20):
 		if queue.rank(P08) == rank:

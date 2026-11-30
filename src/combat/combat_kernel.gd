@@ -945,9 +945,15 @@ func _activation_source(action: CombatAction) -> CombatantState:
 	return source
 
 
-static func _hold(action: CombatAction, realm: StringName) -> Commitment:
+func _hold(action: CombatAction, realm: StringName) -> Commitment:
 	var held := Commitment.new()
 	held.action = action.copy()
+	held.action.fracture_duration = CombatFracture.DURATION
+	if action.origin.provenance == CombatOrigin.Provenance.SEAT and action.family in CombatFracture.PRIMARY_FAMILIES:
+		var powers: RunRewardQueue = _fracture_queues.get(action.origin.owner)
+		if powers != null:
+			held.action.fracture_duration = StarterCombatRules.lingering_duration(CombatFracture.DURATION,
+				powers.rank(StarterCombatRules.LINGERING_ESSENCE))
 	held.realm = realm
 	if action.shockwave != null:
 		held.action.shockwave = null
@@ -1758,7 +1764,7 @@ func _resolve_wave(group: Group) -> StringName:
 			group.bleeds.erase(hit.target)
 	_apply_statuses(group, postings)
 	for posting: Posting in postings:
-		if not group.fracture_ranks.is_empty() and not _apply_fracture(group, posting.hit):
+		if not group.fracture_ranks.is_empty() and not _apply_fracture(group, posting):
 			return &"fracture_application"
 		if not _schedule_echo(group, posting):
 			return &"echo_schedule"
@@ -1863,7 +1869,8 @@ static func _flashfire_prestate(group: Group, impact: Impact) -> bool:
 	return true
 
 
-static func _apply_fracture(group: Group, hit: Hit) -> bool:
+static func _apply_fracture(group: Group, posting: Posting) -> bool:
+	var hit := posting.hit
 	if (not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.parent != 0
 			or hit.family not in CombatFracture.PRIMARY_FAMILIES):
 		return true
@@ -1877,7 +1884,8 @@ static func _apply_fracture(group: Group, hit: Hit) -> bool:
 			continue
 		if target.fracture == null:
 			target.fracture = CombatFracture.new()
-		hit.fracture_applied = target.fracture.apply(hit.origin.owner, rank, group.receipt.due)
+		hit.fracture_applied = target.fracture.apply(hit.origin.owner, rank, group.receipt.due,
+			posting.impact.action.fracture_duration)
 		return hit.fracture_applied
 	return true
 

@@ -132,6 +132,8 @@ var flashfire_damage: Quantity
 var flashfire_radius: float
 var conductive_rime_damage: Quantity
 var storm_relay: bool
+# The kernel sets this on the held action when the source commits.
+var fracture_duration := CombatFracture.DURATION
 var rupture_per_stack: int
 var echo_delay: int
 var ascending_pierce: bool
@@ -244,6 +246,7 @@ func copy() -> CombatAction:
 	result.flashfire_radius = flashfire_radius
 	result.conductive_rime_damage = conductive_rime_damage
 	result.storm_relay = storm_relay
+	result.fracture_duration = fracture_duration
 	result.rupture_per_stack = rupture_per_stack
 	result.echo_delay = echo_delay
 	result.ascending_pierce = ascending_pierce
