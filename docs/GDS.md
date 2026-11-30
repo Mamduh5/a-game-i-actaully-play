@@ -1180,6 +1180,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 **C10 provisional weapon-status timing under OWNER-T04.** Rank one adds 25% and rank two adds 50% of the authored lifetime to the main weapon's Bleed, Burn and Chill, rounding the addition down to whole logical ticks. The activation takes the rank snapshot and offers that duration with the status. Its ledger retains ordinary reapplication and expiry. Bleed and Burn increase from 180 ticks to 225/270 ticks. Chill increases from 120 ticks to 150/180 ticks. Use the original cadence, damage, potency, stack cap and cooldown. Adjust the duration ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
+**C10 provisional hero ability timing under OWNER-T04.** Time Fracture and Crimson Empowerment use the same 25% and 50% lifetime additions for the first two P16 ranks, measured from the authored duration at activation. Time Fracture lasts 90/112/135 ticks and Crimson Empowerment lasts 180/225/270 ticks. Time Fracture keeps its compression rate, radius and 240-tick cooldown. Crimson Offering keeps its HP payment, payment-dependent strength and 360-tick cooldown. A lethal offering ends the cast. Tune each base duration in the hero rules after owner playtesting. [C10 evidence](records/C10-lingering-manual.md)
+
 <a id="evolution-e16a"></a>
 **E16A - Eternal Ember. Recipe: Lingering Essence 5 + Flame Rune.** Further extend compatible Burn. At maximum intensity, eligible ticks periodically release localized magical heat pulses damaging nearby enemies. Do not consume/reset Burn or inherently apply additional statuses. Pulse timing and eligibility remain bounded.
 

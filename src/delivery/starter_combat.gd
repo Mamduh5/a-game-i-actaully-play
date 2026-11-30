@@ -63,6 +63,7 @@ var _weapon_recovery: CombatCadenceProgress
 var _weapon_rate_tick: int
 var _left_dagger_next := true
 var _boosted_through: int
+var _offering_duration: int
 var _pending_offering: String
 var _crimson_bonus: Quantity
 var _offering_fault: bool
@@ -201,7 +202,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.echo_delay = _rules.echo_delay
 		action.echo_radius = _rules.echo_radius
 		action.echo_targets = _hostiles
-	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
+	var lingering := _lingering_rank()
 	if _bleed_equipped:
 		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
 	if _flame_equipped:
@@ -378,10 +379,15 @@ func try_manual(tick: int, selected: RealmSweep.Point = null) -> Attempt:
 	return result
 
 
+func _lingering_rank() -> int:
+	return _rewards.rank(StarterCombatRules.LINGERING_ESSENCE) if _rewards != null else 0
+
+
 func _offer_blood(tick: int, source: CombatantState) -> Attempt:
 	var id := StarterCombatRules.CRIMSON_OFFERING
+	var duration := StarterCombatRules.lingering_duration(_rules.crimson_duration, _lingering_rank())
 	if (not _pending_offering.is_empty() or tick <= _boosted_through
-			or tick > RunAuthority.MAX_TICK - maxi(_rules.crimson_duration, _rules.crimson_cooldown)
+			or tick > RunAuthority.MAX_TICK - maxi(duration, _rules.crimson_cooldown)
 			or not source.cooldown_ready(id, CombatInstant.at_tick(tick))):
 		return Attempt.REJECTED
 	var action := _action(source, tick, 1, id, 0, _rules.crimson_cooldown, CombatAction.Damage.PHYSICAL)
@@ -392,6 +398,7 @@ func _offer_blood(tick: int, source: CombatantState) -> Attempt:
 	_pending_offering = _kernel.commit(action)
 	if _pending_offering.is_empty():
 		return Attempt.REJECTED
+	_offering_duration = duration
 	return Attempt.COMMITTED if _kernel.finish_delivery(_pending_offering) else Attempt.FAULT
 
 
@@ -410,7 +417,7 @@ func _observe_offering(group: CombatKernel.WaveResult) -> void:
 			_offering_fault = true
 		elif _crimson_bonus.sign_value > 0:
 			_boosted_weapon_rate = _weapon_rate.add(_crimson_bonus)
-			_boosted_through = group.due.tick + _rules.crimson_duration
+			_boosted_through = group.due.tick + _offering_duration
 		return
 
 
@@ -481,8 +488,9 @@ func _gravity_contacts(center: RealmSweep.Point) -> RealmGeometry.SweepCandidate
 
 
 func _place_fracture(tick: int, source: CombatantState, center: RealmSweep.Point, selected: RealmSweep.Point) -> Attempt:
+	var duration := StarterCombatRules.lingering_duration(_rules.fracture_duration, _lingering_rank())
 	if (selected == null or not is_finite(selected.x) or not is_finite(selected.y)
-			or tick > RunAuthority.MAX_TICK - maxi(_rules.fracture_duration, _rules.fracture_cooldown)
+			or tick > RunAuthority.MAX_TICK - maxi(duration, _rules.fracture_cooldown)
 			or (selected.x - center.x) ** 2 + (selected.y - center.y) ** 2 > _rules.fracture_reach ** 2
 			or not source.cooldown_ready(StarterCombatRules.TIME_FRACTURE, CombatInstant.at_tick(tick))):
 		return Attempt.REJECTED
@@ -496,7 +504,7 @@ func _place_fracture(tick: int, source: CombatantState, center: RealmSweep.Point
 	var result := _instant_delivery(action, tick, [])
 	if result == Attempt.COMMITTED:
 		_fracture = _ring(StarterCombatRules.TIME_FRACTURE, PlayerControlState.copy_point(selected),
-			_rules.fracture_radius, tick, tick + _rules.fracture_duration)
+			_rules.fracture_radius, tick, tick + duration)
 		_effects.append(_fracture)
 	return result
 

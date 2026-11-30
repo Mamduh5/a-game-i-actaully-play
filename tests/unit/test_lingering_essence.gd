@@ -78,9 +78,40 @@ func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> voi
 	fail_test("The committed Bow shot never hit the target.")
 
 
-func _equip(arena: Arena, weapon: StringName, runes: Array[StringName]) -> RunRewardQueue:
+func test_manual_duration_is_snapshotted_before_learning_and_next_cast_uses_new_rank() -> void:
+	for hero: StringName in [&"H04", &"H07"]:
+		var arena := Arena.new(&"W01", hero, false, &"", &"", {hero: true})
+		var rewards := _equip(arena, &"W01", [&"", &""], hero)
+		var fracture := hero == &"H04"
+		var id := StarterCombatRules.TIME_FRACTURE if fracture else StarterCombatRules.CRIMSON_OFFERING
+		var cooldown := 240 if fracture else 360
+		var point := RealmSweep.Point.new(30, 0)
+		for tick: int in range(1, cooldown + 3):
+			if tick == 1:
+				assert_eq(arena.combat.try_manual(tick, point), COMMITTED)
+				_learn(rewards, 2)
+			if tick == cooldown:
+				assert_eq(arena.combat.try_manual(tick, point), StarterCombat.Attempt.REJECTED)
+			if tick == cooldown + 1:
+				assert_eq(arena.combat.try_manual(tick, point), COMMITTED)
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+			if tick in [1, cooldown + 1]:
+				var ends: Array[int] = []
+				for cue: StarterCombat.Cue in arena.combat.cues():
+					if cue.id == id:
+						ends.append(cue.ends)
+				var first_duration := 90 if fracture else 180
+				var second_duration := 135 if fracture else 270
+				assert_eq(ends, [tick + (first_duration if tick == 1 else second_duration)])
+				if not fracture:
+					assert_eq(arena.hp(HERO).native_at_scale(0), 75 if tick == 1 else 50)
+
+
+func _equip(arena: Arena, weapon: StringName, runes: Array[StringName], hero: StringName = &"H01") -> RunRewardQueue:
 	var ownership: Dictionary[StringName, bool] = {P16: true, &"R04": true, &"R05": true}
-	var prep := RunPreparation.select(arena.catalog, &"H01", weapon, runes, _candidate_slots(), ownership)
+	ownership[hero] = true
+	var prep := RunPreparation.select(arena.catalog, hero, weapon, runes, _candidate_slots(), ownership)
 	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 	var targets := StarterHarness.HOSTILE | StarterHarness.OBJECT
 	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,

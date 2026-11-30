@@ -26,7 +26,12 @@ func _ready() -> void:
 		_finish(false, "arguments")
 		return
 	_rank = args[0].to_int()
-	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
+	var caption := "Lingering Essence · rank %d" % _rank if _rank > 0 else "Sword with Flame and Frost"
+	_start_display(args[1], caption)
+
+
+func _start_display(folder: String, caption: String) -> void:
+	_capture = "" if DisplayServer.get_name() == "headless" else folder
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _assemble(floor):
 		_finish(false, "assembly")
@@ -38,7 +43,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 26)
-	title.text = "Lingering Essence · rank %d" % _rank if _rank > 0 else "Sword with Flame and Frost"
+	title.text = caption
 	add_child(title)
 
 
@@ -50,8 +55,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	slots[0] = POWER
 	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"R04", &"R05"], slots,
-		{&"R04": true, &"R05": true, POWER: true})
+	build.preparation = _prepare(catalog, slots)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null or not _select_rank(build.powers):
 		return false
@@ -68,8 +72,19 @@ func _assemble(floor: WorldExploration) -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
 	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
-	if _encounter == null:
-		return false
+	return _encounter != null and _populate(floor)
+
+
+func _prepare(catalog: DefinitionCatalog, slots: Array[StringName]) -> RunPreparation:
+	return RunPreparation.select(catalog, &"H01", &"W01", [&"R04", &"R05"], slots,
+		{&"R04": true, &"R05": true, POWER: true})
+
+
+func _populate(_floor: WorldExploration) -> bool:
+	return _place_target(RealmSweep.Point.new(120, 128))
+
+
+func _place_target(at: RealmSweep.Point) -> bool:
 	var target := WorldEnemy.Rules.new()
 	target.faction = &"fixture"
 	target.family = &"fixture/target"
@@ -81,7 +96,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	target.attack_radius = 8.0
 	target.windup_ticks = 1
 	target.recovery_ticks = 1
-	return _encounter.place_enemy(TARGET, target, RealmSweep.Point.new(120, 128))
+	return _encounter.place_enemy(TARGET, target, at)
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
