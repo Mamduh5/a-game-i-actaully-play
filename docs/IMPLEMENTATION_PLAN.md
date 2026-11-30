@@ -501,12 +501,12 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | WP21 Ordinary Lance acquisition and Piercing Mastery route | `168c6b9436f6854151ed31f87d44b6a2a4b77a8b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Unseeded solo routes and cold reopens](records/WP21-ordinary-piercing.md#independent-review-handoff) |
 | C07 Frozen Wounds resistance and Chill expiry across native seats | `0b424b65218b0776e82cdbb740069e528ea6a214` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Four arms and shared fixture regressions](records/C07-frozen-peers.md#independent-review-handoff) |
 | C07 Flashfire and Conductive Rime across native seats | `ebb28a1cf006556fe3ae64361f522e9982a9b968` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Six arms, both caster roles, and shared fixture regressions](records/C07-lightning-pair-peers.md#independent-review-handoff) |
-| WP18 Native rescue in four generated optional realms | `71ba70c97194686f98d3b6c7614fb9ed1d9a60b9` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both directions, interruption, and saved return replays](records/WP18-rescue-realms.md#independent-review-handoff) |
+| WP18 Native rescue in four generated optional realms and Silent Garden role correction | `de6222fea30dcf6d56b33eb0c1c7967a2da0c7c7` (witness `71ba70c`) | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both directions, interruption, wrong-mode controls, and saved return replays](records/WP18-rescue-realms.md#independent-review-handoff) |
 | C24 Detached preview of certified movable-object motion | `0f479e62dc8183b9884e5de96b0a456caa74271a` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Causal resampling, protected routes, and native C24/W05 regressions](records/C24-motion-preview.md#independent-review-handoff) |
 
 WP21 production signed issuance and recovery still require the replayable frontier. C24 production scheduling must interleave the earliest certified contact with other due work before moving later bodies. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04. Continue WP25 arena preparation and playable composition on the approved clock and gateway paths. Keep the registered trial party binding on its assigned R17 review.
 
-Writer verification of the WP18 Silent Garden role correction at `de6222f` and the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) are in progress.
+Writer verification of the [WP25 native countdown](records/WP25-arena-native-countdown.md#writer-claim) is in progress.
 
 ### R12 review queue
 
