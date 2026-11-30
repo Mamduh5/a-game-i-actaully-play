@@ -491,7 +491,7 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 
 The shared packing correction and the three exact [feature candidates](records/recipient-optional-cue-budget.md#feature-candidate-review-handoff) await independent review. The C08 Sword echo rehearsal `58b9096189ca47710d4ffcd03ca8a9cb11c6e57b` shows compatibility with approved `dev` sources. The exact C08-ES1 correction awaits independent review.
 
-Continue eligible work on the approved `dev` interfaces while this batch is pending. The [C07 Thermal Shock peer witness](records/C07-thermal-peers.md#writer-claim) is in progress on `dev`. WP21 can continue assembling a legal two-target career route after ordinary Lance acquisition. WP18 dense-host equivalence and the NF-04 qualification remain separate gates. The current reference and integrated performance are recorded in the [integration regression](records/DEV-INTEGRATION-R13-R16.md#integrated-regression).
+Continue eligible work on the approved `dev` interfaces while this batch is pending. The [C07 Thermal Shock peer witness](records/C07-thermal-peers.md#writer-claim) is in progress on `dev`. The [WP21 ordinary Piercing Mastery route](records/WP21-ordinary-piercing.md#writer-claim) is in progress on its isolated branch. WP18 dense-host equivalence and the NF-04 qualification remain separate gates. The current reference and integrated performance are recorded in the [integration regression](records/DEV-INTEGRATION-R13-R16.md#integrated-regression).
 
 ### R12 review queue
 
