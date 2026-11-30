@@ -12,6 +12,10 @@ See `peer-cinder/native-summary.json`, `deadline-near-boundary.json`, `guest-cle
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c07-cinder-transfer-across-native-seats)
 
+## C07-CT1 correction writer claim
+
+**IN PROGRESS.** Codex owns the Dev fixture deadlines and delayed guest control on `work/c07-cinder-peers` from `e432e46d22f5a112a1ef7305c6ca18244a9e57a6`. Preserve the production admission window. Start bounded observation after admission and a bounded drain after leave. Repeat all caster and control arms plus the delayed rendered guest cases before re-review.
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the controlled native RP08 qualification on `work/c07-cinder-peers` from the approved Cinder Transfer and WP32 interfaces on `dev`. Scope covers the development witness and driver using the existing authenticated session, host encounter and recipient views. [C07](../IMPLEMENTATION_PLAN.md#c07) · [Approved RP08 checkpoint](C07-cinder-transfer.md#independent-r12-cinder-transfer-review-f8469d2)
