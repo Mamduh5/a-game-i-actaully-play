@@ -6,6 +6,7 @@ extends RefCounted
 const FAMILY := &"P02"
 const REACH := 240.0
 const DART_STEP := 12.0
+const DART_RADIUS := 1.0
 const FOLLOW_STEP := 3.0
 const PERIOD := 60
 
@@ -85,9 +86,9 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonu
 		if owner_pose == null or not _follow(owner_pose):
 			return false
 		if _recovery == null and actor.cooldown_ready(FAMILY, CombatInstant.at_tick(tick)):
-			var target := CombatDelivery.nearest_known_hostile(_kernel, _geometry, _position, REACH, candidates,
-				DART_STEP, _rewards.rank(Sharpsight.ID))
-			if target != null and not _launch(tick, actor, target, _rewards.ranks()[FAMILY], bonus):
+			var rank := _rewards.rank(FAMILY)
+			var headings := _aim(candidates, rank)
+			if not headings.is_empty() and not _launch(tick, actor, headings, rank, bonus):
 				return false
 	else:
 		_position = null
@@ -121,7 +122,59 @@ func _follow(owner_pose: RealmSweep.Point) -> bool:
 	return true
 
 
-func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: int, bonus: int) -> bool:
+func _aim(candidates: Array[PlayerTargeting.Candidate], rank: int) -> Array[RealmSweep.Point]:
+	var sharpsight_rank := _rewards.rank(Sharpsight.ID)
+	if rank >= 3 and sharpsight_rank >= 5:
+		var independent := _convergent_aim(candidates, sharpsight_rank)
+		if not independent.is_empty():
+			return independent
+	var target := CombatDelivery.nearest_known_hostile(_kernel, _geometry, _position, REACH, candidates,
+		DART_STEP, sharpsight_rank)
+	var headings: Array[RealmSweep.Point] = []
+	if target != null:
+		var forward := PlayerControlState.direction(_position, target, RealmSweep.Point.new(1, 0))
+		for angle: float in ([-3.0, 3.0] if rank >= 3 else [0.0]):
+			var axis := Vector2(forward.x, forward.y).rotated(deg_to_rad(angle))
+			headings.append(RealmSweep.Point.new(axis.x, axis.y))
+	return headings
+
+
+func _convergent_aim(candidates: Array[PlayerTargeting.Candidate], rank: int) -> Array[RealmSweep.Point]:
+	var targets: Array[PlayerTargeting.Candidate] = []
+	var directions: Dictionary[StringName, RealmSweep.Point] = {}
+	for target: PlayerTargeting.Candidate in CombatDelivery.settled_known_hostiles(_kernel, _geometry, candidates):
+		if directions.has(target.id) or not _within_reach(target.position):
+			continue
+		var predicted := Sharpsight.aim(_position, target.position, target.id, [target], DART_STEP, REACH, rank)
+		if not _within_reach(predicted):
+			continue
+		var sight := _geometry.certify_frozen_path(_geometry.realm_id, _position, predicted, DART_RADIUS, _blockers, _owner)
+		if sight == null or not sight.contacts.is_empty() or not sight.unresolved.is_empty():
+			continue
+		directions[target.id] = PlayerControlState.direction(_position, predicted, RealmSweep.Point.new(1, 0))
+		targets.append(target)
+	var selector := PlayerTargeting.new()
+	var first := selector.attack_target(_position, REACH, targets)
+	if first.is_empty():
+		return []
+	for index: int in range(targets.size()):
+		if targets[index].id == first:
+			targets.remove_at(index)
+			break
+	var second := selector.attack_target(_position, REACH, targets)
+	var headings: Array[RealmSweep.Point] = [directions[first], directions.get(second, directions[first])]
+	return headings
+
+
+func _within_reach(point: RealmSweep.Point) -> bool:
+	if point == null:
+		return false
+	var dx := point.x - _position.x
+	var dy := point.y - _position.y
+	return dx * dx + dy * dy <= REACH * REACH
+
+
+func _launch(tick: int, actor: CombatantState, headings: Array[RealmSweep.Point], rank: int, bonus: int) -> bool:
 	var action := CombatAction.new()
 	action.source = _owner
 	action.source_life = actor.life
@@ -144,12 +197,10 @@ func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: i
 	volley.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
 	if volley.delivery == null:
 		return false
-	var forward := PlayerControlState.direction(_position, target, RealmSweep.Point.new(1, 0))
-	for angle: float in ([-3.0, 3.0] if rank >= 3 else [0.0]):
-		var axis := Vector2(forward.x, forward.y).rotated(deg_to_rad(angle))
+	for heading: RealmSweep.Point in headings:
 		var dart := Dart.new()
 		dart.position = position()
-		dart.direction = RealmSweep.Point.new(axis.x, axis.y)
+		dart.direction = heading
 		dart.phase = volley.darts.size()
 		dart.penetrations = 2 if rank >= 5 else 1
 		volley.darts.append(dart)
@@ -162,7 +213,7 @@ func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: i
 func _fly(tick: int, delivery: CombatDelivery, dart: Dart) -> bool:
 	var step := minf(dart.remaining, DART_STEP)
 	var finish := RealmSweep.Point.new(dart.position.x + dart.direction.x * step, dart.position.y + dart.direction.y * step)
-	var sweep := delivery.plan_sweep(_geometry, dart.position, finish, 1.0, _targets, _blockers)
+	var sweep := delivery.plan_sweep(_geometry, dart.position, finish, DART_RADIUS, _targets, _blockers)
 	if sweep == null:
 		return false
 	for contact: RealmGeometry.Contact in sweep.contacts:

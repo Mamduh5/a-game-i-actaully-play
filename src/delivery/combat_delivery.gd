@@ -205,6 +205,15 @@ static func _contact_order(left: RealmGeometry.Contact, right: RealmGeometry.Con
 
 static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry, origin: RealmSweep.Point, reach: float,
 		candidates: Array[PlayerTargeting.Candidate], speed: float = 0.0, sharpsight_rank: int = 0) -> RealmSweep.Point:
+	var settled := settled_known_hostiles(kernel, geometry, candidates)
+	var id := PlayerTargeting.new().attack_target(origin, reach, settled)
+	if id.is_empty():
+		return null
+	return Sharpsight.aim(origin, geometry.circle_center(id, 0), id, candidates, speed, reach, sharpsight_rank)
+
+
+static func settled_known_hostiles(kernel: CombatKernel, geometry: RealmGeometry,
+		candidates: Array[PlayerTargeting.Candidate]) -> Array[PlayerTargeting.Candidate]:
 	var visible: Array[PlayerTargeting.Candidate] = []
 	for entry: PlayerTargeting.Candidate in candidates:
 		if entry == null or entry.kind != PlayerTargeting.Kind.HOSTILE or not entry.known or not entry.compatible:
@@ -217,8 +226,9 @@ static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry,
 		settled.position = geometry.circle_center(entry.id, 0)
 		settled.known = true
 		settled.compatible = true
+		if (settled.position != null and entry.position != null and settled.position.x == entry.position.x
+				and settled.position.y == entry.position.y):
+			settled.velocity = entry.velocity
+			settled.previous_velocity = entry.previous_velocity
 		visible.append(settled)
-	var id := PlayerTargeting.new().attack_target(origin, reach, visible)
-	if id.is_empty():
-		return null
-	return Sharpsight.aim(origin, geometry.circle_center(id, 0), id, candidates, speed, reach, sharpsight_rank)
+	return visible
