@@ -77,7 +77,8 @@ def valid_walk_return(evidence, host, guest, realm, rendered):
         return False
 
 
-def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False, early_gateway=False):
+def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, walk_return, realm, rescue=False,
+              early_gateway=False, interrupt_rescue=False, host_rescue_expected=False):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
     offered, ready = host / "offered", host / "ready"
@@ -99,6 +100,8 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
             for role, environment in (("host", host_env), ("guest", guest_env)):
                 captures = evidence / f"{role}-scope"
                 captures.mkdir()
+                if rescue:
+                    environment["AGIP_WP18_INTERRUPT_RESCUE"] = "1" if interrupt_rescue else "0"
                 environment["AGIP_WP18_CAPTURE"] = str(captures)
                 if walk_return:
                     environment["AGIP_WP18_RETURN_REALM"] = realm
@@ -180,9 +183,23 @@ def run_peers(exe, evidence, secrets, fingerprint, gateway, world, rendered, wal
             and host_rescue.get("revived_tick") == guest_rescue.get("revived_tick")
             and host_rescue["ready_tick"] == host_rescue["death_tick"] + 300
             and guest_rescue["arrived_tick"] == host_rescue["ready_tick"] + 1
-            and host_rescue["revived_tick"] == host_rescue["channel_tick"] + 119
+            and host_rescue["revived_tick"] == host_rescue["channel_tick"] + 119 + (12 if interrupt_rescue else 0)
             and (not rendered or all((evidence / "guest-scope" / image).is_file() for image in ("downed.png", "revived.png")))
         )
+        if host_rescue_expected:
+            result["passed"] = (
+                result["passed"] and all(
+                    facts.get("target") == "guest" and facts.get("rescuer") == "host"
+                    for facts in (host_rescue, guest_rescue)
+                ) and host_rescue.get("guest_move_ack") == 1 and guest_rescue.get("guest_entry") == 1
+            )
+        if interrupt_rescue:
+            interrupted = host_rescue.get("interrupted_tick")
+            result["passed"] = (result["passed"] and interrupted == guest_rescue.get("interrupted_tick")
+                                and interrupted == host_rescue["channel_tick"] + 30
+                                and host_rescue.get("resumed_tick") == guest_rescue.get("resumed_tick") == interrupted + 12
+                                and host_rescue.get("earned_progress") == host_rescue.get("paused_progress") == 120
+                                and guest_rescue.get("retreat_gap") == 24)
     return result
 
 
@@ -197,9 +214,14 @@ def main():
     target.add_argument("--walk-return", action="store_true")
     target.add_argument("--rescue", action="store_true")
     target.add_argument("--replay-return", action="store_true", help="Check the saved walk-return logs and trace in evidence")
+    rescue_mode = parser.add_mutually_exclusive_group()
+    rescue_mode.add_argument("--interrupt-rescue", action="store_true", help="Pause after 30 channel steps, then resume")
+    rescue_mode.add_argument("--host-rescue", action="store_true", help="Require the host to revive the guest")
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--realm", choices=("silent_garden", "fractured_beyond", "hall_of_echoes", "inverted_archive"), default="silent_garden")
     options = parser.parse_args()
+    if (options.interrupt_rescue or options.host_rescue) and not options.rescue:
+        parser.error("rescue direction and interruption options require --rescue")
     if options.replay_return:
         if options.exe is not None:
             parser.error("--replay-return takes only the evidence directory")
@@ -225,7 +247,9 @@ def main():
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
         fingerprint = enroll(exe, secrets, evidence)
         result = run_peers(exe, evidence, secrets, fingerprint, options.gateway, options.world or options.walk_return,
-                           options.rendered, options.walk_return, options.realm, options.rescue, options.early_gateway)
+                           options.rendered, options.walk_return, options.realm, rescue=options.rescue,
+                           early_gateway=options.early_gateway, interrupt_rescue=options.interrupt_rescue,
+                           host_rescue_expected=options.host_rescue)
     body = json.dumps(result, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
     print(body)

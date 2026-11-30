@@ -1,10 +1,13 @@
 extends "res://dev/fixtures/wp18_split_native_probe.gd"
 ## A guest enters a generated realm, walks to the host's body and revives it.
 
-enum Phase { ENTER_HOST, DOWN_HOST, WAIT_BODY, ENTER_GUEST, FAR_CLICK, WALK, CHANNEL, REVIVED }
+enum Phase { ENTER_HOST, DOWN_HOST, WAIT_BODY, ENTER_GUEST, FAR_CLICK, WALK, CHANNEL, LEAVE_BODY, RESUME_CHANNEL, REVIVED }
 
 const STRIKER := &"rescue-guardian"
 const APPROACH := 20.0
+const EARNED_STEPS := 30
+const PAUSED_STEPS := 12
+const RETREAT := 24.0
 
 class RescueAuthority extends PassageAuthority:
 	var body_click := false
@@ -38,6 +41,9 @@ var _body: RealmSweep.Point
 var _death_tick: int
 var _ready_tick: int
 var _channel_tick: int
+var _interrupt_arm := false
+var _resume_tick: int
+var _saved_progress: int
 var _initial_gap: float
 var _native_sequence := 2
 var _measured: Dictionary = {}
@@ -45,6 +51,7 @@ var _down_capture_ok := false
 
 
 func _ready() -> void:
+	_interrupt_arm = OS.get_environment("AGIP_WP18_INTERRUPT_RESCUE") == "1"
 	_authority = _rescue
 	_bridge = HostMovementBridge.new(_authority)
 	super._ready()
@@ -71,9 +78,9 @@ func _queue_command(command: NativeSessionHost.Command) -> bool:
 	var wire := ReplicationMessage.read(command.frame)
 	if wire == null or _queued:
 		return false
-	if _phase == Phase.WALK and wire.kind == Kinds.MOVEMENT:
+	if _phase in [Phase.WALK, Phase.LEAVE_BODY] and wire.kind == Kinds.MOVEMENT:
 		_queued = _bridge.submit(_authority, command) == Queued
-	elif _phase in [Phase.ENTER_GUEST, Phase.FAR_CLICK, Phase.CHANNEL] and wire.kind == Kinds.INTERACTION:
+	elif _phase in [Phase.ENTER_GUEST, Phase.FAR_CLICK, Phase.CHANNEL, Phase.RESUME_CHANNEL] and wire.kind == Kinds.INTERACTION:
 		_queued = _bridge.submit_interaction(command) == Queued
 	return _queued
 
@@ -92,7 +99,8 @@ func _host_step() -> bool:
 		var entry := _rooms[GARDEN].module_center(WorldTopology.ENTRY)
 		_phase = Phase.DOWN_HOST
 		return _submit_host(PlayerCommand.MOVE_TO, _offset(entry, 80), GARDEN, 2)
-	if _phase in [Phase.ENTER_GUEST, Phase.FAR_CLICK, Phase.WALK, Phase.CHANNEL] and not _queued:
+	if (not _queued and _phase in [Phase.ENTER_GUEST, Phase.FAR_CLICK, Phase.WALK, Phase.CHANNEL,
+			Phase.LEAVE_BODY, Phase.RESUME_CHANNEL]):
 		return true
 	if _phase == Phase.REVIVED:
 		return true
@@ -141,11 +149,39 @@ func _host_step() -> bool:
 				_queued = false
 				_phase = Phase.CHANNEL
 				return _publish_rescue_view(tick)
+		Phase.LEAVE_BODY:
+			if (host.alive or host.rescue_progress != _saved_progress
+					or guest.rescue_interruption != RunParty.RescueInterruption.MOVED_AWAY):
+				return false
+			if tick == _channel_tick + EARNED_STEPS:
+				_measured["interrupted_tick"] = tick
+			if tick == _channel_tick + EARNED_STEPS + PAUSED_STEPS - 1:
+				if _distance(guest.position, _body) != RETREAT:
+					return false
+				_measured["paused_progress"] = host.rescue_progress
+				_queued = false
+				_phase = Phase.RESUME_CHANNEL
+				return _publish_rescue_view(tick)
+		Phase.RESUME_CHANNEL:
+			if (not _rescue.tried_body or not _rescue.began_channel
+					or host.rescue_progress != _saved_progress + RunParty.HELPER_RATE[1]):
+				return false
+			_resume_tick = tick
+			_measured["resumed_tick"] = tick
+			_phase = Phase.CHANNEL
 		Phase.CHANNEL:
 			if _channel_tick == 0:
 				if not _rescue.tried_body or not _rescue.began_channel or host.rescue_progress != 4:
 					return false
 				_channel_tick = tick
+			if _interrupt_arm and tick == _channel_tick + EARNED_STEPS - 1:
+				_saved_progress = host.rescue_progress
+				if _saved_progress != EARNED_STEPS * RunParty.HELPER_RATE[1]:
+					return false
+				_measured["earned_progress"] = _saved_progress
+				_phase = Phase.LEAVE_BODY
+				_queued = false
+				return _publish_rescue_view(tick)
 			if host.alive:
 				_phase = Phase.REVIVED
 				var life := _kernel.actor_vitals(HOST)
@@ -228,12 +264,24 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, body: Packed
 				and _distance(state.actors["guest"], at) <= RunParty.RESCUE_REACH
 				and _act(peer, PlayerCommand.INTERACT, at))
 		4:
-			var hp: Variant = view.others[0].hp.native_at_scale(0)
-			if host_status != "living" or hp != 6 or _distance(at, _body) != 0.0:
-				return false
-			_measured.merge({"revived_tick": state.tick, "body": [at.x, at.y], "hp": hp})
-			_finish_guest(peer, view)
-			return true
+			if _interrupt_arm:
+				_guest_step = 5
+				_measured["interrupted_tick"] = state.tick + 1
+				return (host_status == "down" and _distance(at, _body) == 0.0
+					and _act(peer, PlayerCommand.MOVE_TO, _offset(at, -RETREAT)))
+		5:
+			_guest_step = 6
+			_measured["retreat_gap"] = _distance(state.actors["guest"], at)
+			_measured["resumed_tick"] = state.tick + 1
+			return (host_status == "down" and _distance(at, _body) == 0.0
+				and _measured["retreat_gap"] == RETREAT and _act(peer, PlayerCommand.INTERACT, at))
+	if _guest_step == (6 if _interrupt_arm else 4):
+		var hp: Variant = view.others[0].hp.native_at_scale(0)
+		if host_status != "living" or hp != 6 or _distance(at, _body) != 0.0:
+			return false
+		_measured.merge({"revived_tick": state.tick, "body": [at.x, at.y], "hp": hp})
+		_finish_guest(peer, view)
+		return true
 	return false
 
 
@@ -268,7 +316,8 @@ func _capture_down(view: StarterEncounter.View) -> void:
 
 func _host_verdict() -> bool:
 	return (_phase == Phase.REVIVED and _ready_tick == _death_tick + RunParty.INITIAL_WAIT
-		and _measured.get("revived_tick", 0) == _channel_tick + 119
+		and _measured.get("revived_tick", 0) == _channel_tick + 119 + (PAUSED_STEPS if _interrupt_arm else 0)
+		and (not _interrupt_arm or _resume_tick == _channel_tick + EARNED_STEPS + PAUSED_STEPS)
 		and _measured.get("same_pose", false) and _measured.get("life", 0) == 2 and _measured.get("hp", 0) == 6)
 
 
