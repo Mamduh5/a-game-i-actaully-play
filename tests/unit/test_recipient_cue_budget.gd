@@ -80,6 +80,37 @@ func test_removing_only_optional_cue_matches_the_empty_array_boundary() -> void:
 	assert_true(_pack(essential.size() - 1).is_empty())
 
 
+func test_mixed_catalytic_blade_and_collision_rows_preserve_the_fitting_prefix() -> void:
+	var sword := _cue(&"W01")
+	var catalyst := _cue(StarterCombatRules.CATALYTIC_REACTION)
+	var blade := _cue(SpinningBlade.ID)
+	var burst := _cue(CombatCollisionBurst.ID)
+	var mixed: Array[StarterCombat.Cue] = [catalyst, sword, blade, burst]
+	_view.lances.append(RealmSweep.Point.new(-17.5, 123.25))
+	_view.cues = [sword]
+	var expected: Array[PackedByteArray] = [_pack()]
+	for optional: StarterCombat.Cue in [catalyst, blade, burst]:
+		_view.cues.append(optional)
+		expected.append(_pack())
+	_view.cues = mixed
+	for index: int in expected.size():
+		var start := expected[index].size()
+		var end := expected[index + 1].size() if index + 1 < expected.size() else start + 1
+		assert_gt(end, start)
+		for cap: int in range(start, end):
+			assert_eq(_pack(cap), expected[index])
+	assert_true(_pack(expected[0].size() - 1).is_empty())
+	var decoded := RecipientView.read(_pack(expected[-1].size()))
+	assert_not_null(decoded)
+	if decoded == null:
+		return
+	assert_eq(decoded.encounter.cues.map(func(cue: StarterCombat.Cue) -> StringName: return cue.id),
+		[&"W01", catalyst.id, blade.id, burst.id])
+	assert_eq(decoded.encounter.lances[0].x, -17.5)
+	assert_true(decoded.warnings.has("known-warning"))
+	assert_eq(_view.cues, [catalyst, sword, blade, burst])
+
+
 func _pack(limit: int = ReplicationMessage.MAX_BODY) -> PackedByteArray:
 	return RecipientView.pack(_scope, 1, 1, _view.tick, 1, "0", {SEAT: &"living"},
 		_actors, _warnings, null, limit, &"", {}, _view)
