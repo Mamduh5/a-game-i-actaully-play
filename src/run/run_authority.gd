@@ -59,6 +59,9 @@ var _resolving := false
 var _closing: ClosingTick
 var _gateway: PendingGateway
 var _early_gateway_tick: int
+var _gateway_party: RunParty
+var _gateway_trials: Dictionary[StringName, RunRealmTrial] = {}
+var _gateway_trial_outcomes: Dictionary[StringName, StringName] = {}
 
 
 func start(setup: RunSetup, local_authority_id: StringName) -> bool:
@@ -210,12 +213,52 @@ func transfer_seat(intent: RunIntent, party: RunParty, source: RealmGeometry, de
 	return true
 
 
+## Reserve the route before binding the party. An incomplete assembly leaves
+## the previous owner and previously reserved approaches intact.
+func bind_gateway_party(party: RunParty, world: WorldExploration,
+		approaches: Dictionary[StringName, RealmSweep.Point], exclusive: bool) -> bool:
+	if (party == null or world == null or not party.owns_geometry(world.geometry())
+			or approaches.is_empty() or (not exclusive and approaches.size() != 1)
+			or _identity.is_empty()
+			or not party.belongs_to(_identity["run"], _epoch)
+			or _epoch != _identity["epoch"] or _exit != Exit.ACTIVE or _ordinary_ending
+			or _closing != null or _resolving or _gateway != null
+			or (_gateway_party != null and _gateway_party != party)):
+		return false
+	var reserved: Array[StringName] = []
+	for id: StringName in approaches:
+		if not world.reserve_route_approach(id, approaches[id], exclusive):
+			for prior: StringName in reserved:
+				world.release_route_approach(prior)
+			return false
+		reserved.append(id)
+	_gateway_party = party
+	return true
+
+
+## Authored PR11 activities register with the bound party. The owner
+## cannot change this roster during a held transfer.
+func register_gateway_trial(id: StringName, trial: RunRealmTrial) -> bool:
+	if (_identity.is_empty() or _epoch != _identity["epoch"] or _exit != Exit.ACTIVE
+			or _ordinary_ending or _closing != null or _resolving or _gateway != null
+			or not ProfileMutation.valid_id(String(id)) or trial == null or _gateway_trials.has(id)
+			or _gateway_trials.find_key(trial) != null or not trial.is_for(_gateway_party)):
+		return false
+	_gateway_trials[id] = trial
+	return true
+
+
+func gateway_trial_outcomes() -> Dictionary[StringName, StringName]:
+	return _gateway_trial_outcomes.duplicate()
+
+
 ## The normal owner checks its handle. An early request also needs live PR04
 ## proof from the Observatory bound to this authority and party.
 func request_gateway(intent: RunIntent, party: RunParty, arena: RealmGeometry,
 		arrivals: Dictionary[StringName, RealmSweep.Point], progression: PartyProgression,
 		observatory: RunObservatoryGateway = null) -> GatewayResult:
-	if (not accepted_interaction(intent, party) or _epoch != _identity["epoch"] or _epoch == Quantity.INT_MAX
+	if (party != _gateway_party or not accepted_interaction(intent, party)
+			or _epoch != _identity["epoch"] or _epoch == Quantity.INT_MAX
 			or _closed_tick > MAX_TICK - ARENA_PREPARATION_TICKS
 			or intent.realm_id != WorldTopology.OVERWORLD or arena == null or arena.realm_id != RunSetup.FINAL_REALM
 			or not _progression_can_cross(progression)):
@@ -258,8 +301,19 @@ func retry_gateway() -> GatewayResult:
 	for seat: StringName in _realms:
 		_retire_scope(seat)
 		_realms[seat] = RunSetup.FINAL_REALM
+	var ids: Array[StringName] = _gateway_trials.keys()
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	for id: StringName in ids:
+		var outcome := _gateway_trials[id].finish_gateway_exit()
+		if not outcome.is_empty():
+			_gateway_trial_outcomes[id] = outcome
+	_gateway_trials.clear()
+	_gateway_party = null
 	_observation["world_epoch"] = _epoch
-	_observation["outcomes"].append({"seat": attempt.entrant, "gateway_entered": RunSetup.FINAL_REALM})
+	var entry := {"seat": attempt.entrant, "gateway_entered": RunSetup.FINAL_REALM}
+	if not _gateway_trial_outcomes.is_empty():
+		entry["trial_outcomes"] = gateway_trial_outcomes()
+	_observation["outcomes"].append(entry)
 	return GatewayResult.ENTERED
 
 
@@ -436,6 +490,8 @@ func _closed_checkpoint() -> Dictionary:
 		saved["world_epoch"] = _epoch
 	if _early_gateway_tick > 0:
 		saved["early_gateway_tick"] = _early_gateway_tick
+	if not _gateway_trial_outcomes.is_empty():
+		saved["gateway_trial_outcomes"] = gateway_trial_outcomes()
 	return saved
 
 
@@ -461,6 +517,16 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 		if epoch == setup.epoch or not RunObservatoryGateway.valid_early_tick(setup.seed, entry, tick):
 			return false
 		early_tick = entry
+	var trial_outcomes: Variant = saved.get("gateway_trial_outcomes", {})
+	if not trial_outcomes is Dictionary:
+		return false
+	if saved.has("gateway_trial_outcomes") and (epoch == setup.epoch or trial_outcomes.is_empty()):
+		return false
+	for id: Variant in trial_outcomes:
+		var outcome: Variant = trial_outcomes[id]
+		if (not id is StringName or not ProfileMutation.valid_id(String(id))
+				or not outcome is StringName or outcome not in RunRealmTrial.GATEWAY_OUTCOMES):
+			return false
 	if sequences.size() != setup.initial_realms.size():
 		return false
 	if (not realms is Dictionary or realms.size() != setup.initial_realms.size()
@@ -484,6 +550,7 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 	_install(setup, random, tick, sequences)
 	_epoch = epoch
 	_early_gateway_tick = early_tick
+	_gateway_trial_outcomes.assign(trial_outcomes)
 	_realms.assign(realms)
 	_publish([], [], [], [])
 	return true
