@@ -2657,7 +2657,7 @@ func test_spinning_blade_tempo_keeps_fractional_phase_and_the_shared_contact_int
 	var funds := 10
 	for tick: int in range(1, 80):
 		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}, 1250 if tick <= 19 else 0))
-		var balance := arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0)
+		var balance: int = arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0)
 		if balance != funds:
 			activations.append(tick)
 			funds = balance
