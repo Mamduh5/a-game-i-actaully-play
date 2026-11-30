@@ -477,8 +477,11 @@ The integrated native rescue checkpoints cover both directions and the interrupt
 | Scope | Exact source | Independent assignment |
 |---|---|---|
 | Tied creature contact order on the combined tree | `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Integrated counterexample and retest](records/DEV-INTEGRATION-R13-R16.md#tied-creature-contact-ordering) |
+| WP18 living return trace and PNG decode | `76cef4957723a0a5b4977537171fe4fc68e614bc` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP18-TR1 and TR2 retest](records/WP18-return-trace.md#wp18-tr1-and-wp18-tr2-correction) |
+| WP25 gateway trial party binding | `0912981c74ec8bbf22bd10c4a573ed5d49836efb` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [WP25-GT1 retest](records/WP25-gateway-trials.md#wp25-gt1-correction-writer-claim) |
+| C07 Cinder peer observation and drain deadlines | `f27faf2cd7668a4cf4218e1268ee9ef04a9b7234` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [C07-CT1 retest](records/C07-cinder-peers.md#c07-ct1-correction-writer-claim) |
 
-The isolated WP25-GT1 and C07-CT1 corrections are in writer qualification. WP18-TR1 and WP18-TR2 require their own changed-verifier retest. The shared optional cue budget still holds C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst. C05 Living Formation, C08 Echo Strike and WP23 guest admission retain their recorded findings.
+The isolated WP23-GS1 correction is in writer qualification. The [shared optional cue budget](records/recipient-optional-cue-budget.md) is in progress for C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst. C05 Living Formation and C08 Echo Strike retain their recorded findings.
 
 ### R12 review queue
 

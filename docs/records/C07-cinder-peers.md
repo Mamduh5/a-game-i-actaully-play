@@ -14,7 +14,13 @@ Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex
 
 ## C07-CT1 correction writer claim
 
-**IN PROGRESS.** Codex owns the Dev fixture deadlines and delayed guest control on `work/c07-cinder-peers` from `e432e46d22f5a112a1ef7305c6ca18244a9e57a6`. Preserve the production admission window. Start bounded observation after admission and a bounded drain after leave. Repeat all caster and control arms plus the delayed rendered guest cases before re-review.
+**REVIEW REQUIRED.** Codex released `e432e46d22f5a112a1ef7305c6ca18244a9e57a6..f27faf2cd7668a4cf4218e1268ee9ef04a9b7234` on `work/c07-cinder-peers`. The fixture retains its original admission window, starts a 12-second observation window on admission, and allows five seconds for orderly drain when leave begins. Production transport and RP08 source are unchanged.
+
+Pinned cold import, 489/489 GUT and the 281-file Player audit and isolated boot passed. All 12 native matrix runs and two additional rendered guest-caster controls with 0.25- and 2.65-second launch delays passed. Each delayed control matched the undelayed guest-caster receipt exactly. Both peers reached tick 242 and the host completed orderly departure. The clear arm retained 96.5 HP at the receiver and the same Burn cue at tick 121. The tangent and Force-only controls retained 100 HP.
+
+Repeat the original matrix and then add `--caster guest --arm clear --rendered --guest-delay 0.25` and `--guest-delay 2.65` in fresh directories. Challenge whether late observation can extend the invitation lifetime. The original source's C07-CT1 disposition stands pending independent review of this correction.
+
+The 128-file manifest at `.qa-evidence/C07/cinder-deadlines-f27faf2/` hashes to `c806f64b4aad5752c3cb8178d14d27186f4a3a54d6c1cea66822ffd272c9a481`. The delayed 2.65-second receipt hashes to `f168549f64c252c5d66d113ff81dc5652da8cd0d4efe4260314850281b7f2546`. The inspected tick-121 frame has SHA-256 `41e4a131c5a504ae6307e529adb4be0c09673938ab053d57dda6049e0b915827`.
 
 ## Writer claim
 

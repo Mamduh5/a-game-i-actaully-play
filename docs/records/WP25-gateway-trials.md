@@ -14,7 +14,13 @@ Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex
 
 ## WP25-GT1 correction writer claim
 
-**IN PROGRESS.** Codex owns the gateway party binding and its opposing case on `work/wp25-gateway-trials` from `c1885d15b1f90696a389bfb0b22090e9f24e3cef`. Register the original party at normal and early gateway setup, then require that exact party for trial registration. Repeat the same-run wrong-party case and both settlement routes. The independent verdict above remains in effect for the original SHA.
+**REVIEW REQUIRED.** Codex released the WP25-GT1 correction `c1885d15b1f90696a389bfb0b22090e9f24e3cef..0912981c74ec8bbf22bd10c4a573ed5d49836efb` on `work/wp25-gateway-trials` for independent review. Normal and early gateway assembly bind the exact live party. Trial registration rejects a different instance before reserving an ID. The original changes-required verdict remains at `c1885d1`.
+
+The pinned exact archive passed cold import, 489/489 GUT and the 281-file Player audit and isolated boot. The full normal SQLite hold-and-retry test rejected a foreign trial with the same run and epoch and accepted the original party's trial under the same ID. The reviewer-owned opposing case now rejected that registration and entered at epoch 2, just as the clean control did. Both native render modes passed the ordinary gateway settlement and reopened the one reset for `garden/native-trial`. The GUT early gateway arm retained its matching registered outcome after a failed write and retry.
+
+Repeat the original commands below on the corrected exact archive. Invoke `trial_review.gd` from the independent evidence root with `godot --headless --path <archive> --script <probe>`. Challenge a different same-run party, an attempted duplicate local registration and both held-write paths. Full authored activity and arena outcomes remain open.
+
+The 25-file manifest under `.qa-evidence/WP25/gateway-owner-0912981/` hashes to `3afe8ca9501344a95192b4d991fcf43ecfe2c92d33f22a2b0efd62a734e2edab`. `wrong-party.log` hashes to `0469bc56351874bda5f1b9b3ce5db37c12793bce8218c04a720efea08de432e5`. The native receipt pair hashes to `0b46c7d512d653d0d83c250048719aa0f55c34a3502c2126d8f29f226d42072c`.
 
 ## Writer claim
 

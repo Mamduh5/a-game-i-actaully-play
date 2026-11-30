@@ -13,6 +13,16 @@ Run the reviewer-owned `python -B .qa-evidence/temporary-codex-review-2026-11-30
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-return-trace-verifier)
 
+## WP18-TR1 and WP18-TR2 correction
+
+**REVIEW REQUIRED.** Codex released `f51dad86a2400e4abb91a8ceec976a70c2e3ba58..76cef4957723a0a5b4977537171fe4fc68e614bc` on `work/wp18-return-verifier-correction` for independent review. The saved guest row now corroborates the original life and health along with the realm and entry position. Rendered replay requires a complete PNG decode with the approved ImageMagick 7.1.2-36. Headless replay keeps its original evidence requirements.
+
+Six Python unit cases passed, including a rehashed zero-HP guest and zero-byte, truncated-header and truncated-tail PNG captures. All 16 writer and R9 native run records passed across four realms and two render modes. All five independent copied-trace or capture controls refused. The runner read the original logs and captures in place and recorded their hashes.
+
+Run `python -B -m unittest discover -s tools/qualification -p test_wp18_return_trace.py -v`, then apply `verify_wp25_native_passage.py <evidence-dir> --replay-return --realm <realm>` with the original mode flag on the 21 inputs recorded in `replay.json`. The three-file manifest at `.qa-evidence/WP18/return-verifier-76cef49/` hashes to `7d9e80cae78a070b74923bf4ce97b1d31e297c917af5b6a07e07b8d27a296c31`. The replay receipt hashes to `ba67a9ca902d4bd119b0c79bc5bc32c5eaebe3dd888b55480ad5ff91ac5da88f`.
+
+This verifies the corrected checker on archived native inputs. Independent disposition, authored-world replay, visual evidence and NF-04 retain their existing requirements.
+
 Codex claims the walk-return verdict in `tools/qualification/verify_wp25_native_passage.py`, its offline regression controls and this record on `dev` from `3d6209812d93fb350cc789c14afba0b9e9925470`. The four R9-approved two-process walk-return cases at `dfd3697` supply saved evidence. Challenge agreement between both peer reports and the authoritative trace, a changed route or clock, a copied actor HP claim and a missing resident. This is a verification-only change. NF-04 and the WP18 package gate remain open.
 
 ## Independent review handoff
