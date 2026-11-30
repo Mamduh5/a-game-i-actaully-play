@@ -5,7 +5,8 @@ const SEAT := &"player"
 const TARGET := &"sentinel"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
-const RANKS := {"plain": 0, "one": 1, "two": 2, "covered": 2, "lance-plain": 0, "lance-two": 2, "prepared": 0, "prepared-two": 2, "essence": 0, "essence-tempo": 2}
+const RANKS := {"plain": 0, "one": 1, "two": 2, "three": 3, "four": 4, "covered": 2,
+	"lance-plain": 0, "lance-two": 2, "prepared": 0, "prepared-two": 2, "essence": 0, "essence-tempo": 2}
 
 var _authority: StarterEncounter
 var _replica := GuestReplica.new()
@@ -169,6 +170,7 @@ func _matches() -> bool:
 			return _swings == [1, 61, 121] and _launches == [1, 73, 145]
 		return _swings == [1, 54, 101, 148] and _launches == [1, 64, 120, 176]
 	var expected: Array = {"plain": [1, 61, 121], "one": [1, 56, 107, 157], "two": [1, 54, 101, 148],
+		"three": [1, 54, 101, 148], "four": [1, 52, 96, 139],
 		"prepared": [1, 49, 97, 145], "prepared-two": [1, 45, 84, 123, 162]}[_arm]
 	return _swings == expected and _launches == expected and _contacts.size() == expected.size()
 

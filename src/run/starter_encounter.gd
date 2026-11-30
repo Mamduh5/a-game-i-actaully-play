@@ -371,10 +371,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
 				var owner: Seat = _seats.get(hit.source)
-				if owner != null and owner.powers.rank(BattleTempo.ID) > 0:
+				var tempo_rank := owner.powers.rank(BattleTempo.ID) if owner != null else 0
+				if tempo_rank > 0:
 					var current := _kernel.actor_vitals(hit.source)
 					if current.hp.sign_value > 0:
-						owner.tempo.observe(hit, hit.source, owner.weapon.id, current.life, tick)
+						owner.tempo.observe(hit, hit.source, owner.weapon.id, current.life, tick, tempo_rank)
 				var outcome := {"at": closed.due.tick, "family": hit.family, "owner": hit.origin.owner,
 					"target": hit.target, "damage": hit.dealt_hostile_damage(), "eliminated": hit.eliminated,
 					"pushed": hit.displacement != null}

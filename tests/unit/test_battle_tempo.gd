@@ -42,6 +42,59 @@ func test_personal_pool_requires_an_actual_direct_contact_and_expires_after_90_s
 	assert_eq(pool.bonus(99, 1, 1), 500)
 
 
+func test_unbroken_rhythm_decays_at_exact_steps_and_a_hit_refreshes_only_remaining_beats() -> void:
+	var pool := BattleTempo.new()
+	var hit := _weapon_contact()
+	for tick: int in range(1, 5):
+		pool.observe(hit, &"hero", &"W01", 1, tick, 3)
+	assert_eq(pool.bonus(94, 1, 3), 3000)
+	assert_eq(pool.bonus(95, 1, 3), 2250)
+	assert_eq(pool.bonus(124, 1, 3), 2250)
+	assert_eq(pool.bonus(125, 1, 3), 1500)
+	pool.observe(hit, &"hero", &"W01", 1, 125, 3)
+	pool.observe(hit, &"hero", &"W01", 1, 125, 3)
+	assert_eq(pool.bonus(126, 1, 3), 2250)
+	assert_eq(pool.bonus(215, 1, 4), 3000)
+	assert_eq(pool.bonus(216, 1, 4), 2000)
+	assert_eq(pool.bonus(246, 1, 4), 1000)
+	assert_eq(pool.bonus(276, 1, 4), 0)
+
+
+func test_learning_unbroken_rhythm_extends_a_live_pool_and_leaves_expired_beats_retired() -> void:
+	var live := BattleTempo.new()
+	var expired := BattleTempo.new()
+	var hit := _weapon_contact()
+	for pool: BattleTempo in [live, expired]:
+		pool.observe(hit, &"hero", &"W01", 1, 1, 2)
+		pool.observe(hit, &"hero", &"W01", 1, 2, 2)
+	assert_eq(live.bonus(92, 1, 3), 1500)
+	assert_eq(live.bonus(93, 1, 3), 750)
+	assert_eq(expired.bonus(92, 1, 2), 1500)
+	assert_eq(expired.bonus(93, 1, 3), 0)
+	expired.observe(hit, &"hero", &"W01", 1, 93, 3)
+	assert_eq(expired.bonus(94, 1, 4), 1000)
+	assert_eq(live.bonus(94, 2, 4), 0)
+	hit.source_life = 2
+	live.observe(hit, &"hero", &"W01", 2, 94, 4)
+	assert_eq(live.bonus(95, 2, 4), 1000)
+
+
+static func _weapon_contact() -> CombatKernel.Hit:
+	var hit := CombatKernel.Hit.new()
+	hit.source = &"hero"
+	hit.source_life = 1
+	hit.origin = CombatOrigin.new()
+	hit.origin.owner = &"hero"
+	hit.origin.provenance = CombatOrigin.Provenance.SEAT
+	hit.family = &"W01"
+	hit.accepted = true
+	hit.hostile = true
+	var part := CombatKernel.ComponentReceipt.new()
+	part.hostile_hp_removed = Quantity.from_count(1)
+	hit.components = [part]
+	return hit
+
+
 func test_each_paid_clock_retains_its_own_fraction_and_excludes_manual_cooldown() -> void:
 	var arena := Arena.new(&"W01")
 	var actor := arena.kernel.actor_snapshot(&"hero")
