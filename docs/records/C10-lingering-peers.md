@@ -8,6 +8,8 @@ Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c10-lingering-essence-burn-and-chill-across-native-seats)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the P16 rank-zero through rank-two native peer witness on `work/c10-lingering-peers`. The Dev fixture and driver use the approved weapon-status and WP32 interfaces. The manual, deployment and Fracture candidates keep their exact review assignments. [C10](../IMPLEMENTATION_PLAN.md#c10) · [Approved P16 weapon-status checkpoint](C10.md#independent-r12-lingering-essence-review-446e74f)

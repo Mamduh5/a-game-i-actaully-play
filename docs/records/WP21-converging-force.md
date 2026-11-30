@@ -10,6 +10,8 @@ This qualifies the controlled H05 eligibility producer. Environmental Gravity We
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-converging-force)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex implemented the ability path to W08 discovery eligibility on `work/wp21-converging-force` from approved R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. Exercise one personal H05 Singularity that actually pulls two distinct hostile creatures, a blocked or wholly resisted target, radial reversal alone, different owners and separate activations. WP21 owns the occurrence. The C46 content gate, environmental Gravity Wells, durable awards and purchase remain open. [Chain Whip](../GDS.md#catalog-w08) and [WP21](../IMPLEMENTATION_PLAN.md#wp21)
 
 ## Independent review handoff

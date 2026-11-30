@@ -8,6 +8,8 @@ Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c09-recovery-surge)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex owns the P07 rank-five crossing, cooldown and temporary conversion rate on `work/c09-recovery-surge` from R12 integration `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. This uses the reviewed Survival Instinct rate, actual HP posting and finite passive recovery limit. [P07](../GDS.md#catalog-p07) · [C09](../IMPLEMENTATION_PLAN.md#c09)
 
 Compare the exact threshold, a near miss, re-crossing before and on the cooldown boundary, the last active tick, a lethal hit, and paid HP. Verify that the increased rate applies only to eligible HP damage. The GDS records the provisional values for later owner playtesting. Evolutions, ordinary encounter acquisition and separate native peer coverage remain open.

@@ -14,6 +14,8 @@ The scope is XP earning, freeze and the solo choice adapter. Several starter-cat
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-native-starter-rewards)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the solo starter XP source, its use of the approved WP19 personal reward queue and the native reward panel on `work/wp21-starter-rewards`. Scope covers `StarterEncounter`, the solo composition, the existing progression/offer interfaces and focused tests and native evidence.

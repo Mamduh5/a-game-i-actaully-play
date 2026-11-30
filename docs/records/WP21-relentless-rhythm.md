@@ -10,6 +10,8 @@ At composition, preserve original weapon-slot identity when Echo Strike shares W
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-relentless-rhythm)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex owns the W06 personal discovery predicate, closed encounter consumption and native witnesses on `work/wp21-relentless-rhythm` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini independently reviews the exact candidate. WP19, WP20, WP32 and the baseline weapon/Familiar deliveries are approved. GDS W06 delegates the hit count and window. Use a starter loadout, successful personal activations, the exact inclusive deadline and a second source life. Observe the closed eligibility fact. Durable award, purchase and ownership are separate steps. WP21 stays in progress.
 
 ## Independent review handoff

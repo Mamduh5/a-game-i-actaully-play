@@ -8,6 +8,8 @@ Exact cold import, 489/489 declared GUT cases, Windows Player exclusions and boo
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c07-glacial-impact-across-native-seats)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned controlled RP09 native peer qualification on `work/c07-glacial-peers`. The approved Glacial Impact consumers and the integrated WP32 authority and recipient interfaces are the production baseline. The change shares the existing solo fixture lane with a separate host and guest development witness and its verifier. [C07](../IMPLEMENTATION_PLAN.md#c07) · [Approved Glacial creature contacts](C07-glacial-creature.md#independent-r12-glacial-impact-creature-contact-review-1177ee2)

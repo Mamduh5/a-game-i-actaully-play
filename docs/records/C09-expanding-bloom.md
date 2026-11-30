@@ -8,6 +8,8 @@ Exact cold import, 486/486 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c09-expanding-bloom)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex owns P09 rank-three and rank-four radius growth, the corresponding settled recipient cue, GUT and native witnesses on `work/c09-expanding-bloom` from `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The R12 P09 checkpoint supplies the credited cascade and fixed-radius baseline. [P09](../GDS.md#catalog-p09) · [C09](../IMPLEMENTATION_PLAN.md#c09)
 
 Exercise a widening lane, the rank-two control on the same lane, continued eliminations after both caps, a fresh root and the radius delivered to the rendered recipient. Verify the covered rank-one regression. Rank five, evolutions, ordinary encounter acquisition and separate native peers remain open.

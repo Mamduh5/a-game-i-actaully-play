@@ -10,6 +10,8 @@ This approval is limited to the controlled eligibility producers. Full legal acq
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-beyond-the-boundary)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 **Writer verification complete.** WP21 remains in progress. Codex owns the original W01 Sword and W03 Staff damage predicate, closed encounter outcome, controlled native witness and tests on `work/wp21-beyond-boundary` from approved R12 `8c690f79beed63ec735a208b1c2ce61250eb35fc`. The original handoff assigned review to Antigravity/Gemini. Shared edits to the encounter and GDS stay in this isolated branch during the R13 through R15 reviews. [Spatial Reach](../GDS.md#catalog-p15) and [WP21](../IMPLEMENTATION_PLAN.md#wp21).
 
 The provisional OWNER-T04 threshold is three different enemies damaged by one starter area attack. This allows both starter sources to demonstrate the geometry, with two genuine hits serving as a near miss. Confirm original source, seat, life, occurrence, positive hostile damage, distinct targets and single issuance. Check later activations and other seats independently. Durable career settlement, purchase, ordinary acquisition and any later eligible source require separate qualification.

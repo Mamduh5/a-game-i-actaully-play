@@ -8,6 +8,8 @@ Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c10-lingering-essence-on-mine-and-tether-lifetimes)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 **Writer verification complete.** Codex completed P16 rank-one and rank-two lifetime qualification for P03 Runic Mine and P14 Arcane Tether. C10 remains in progress. [P16](../GDS.md#catalog-p16) and [C10](../IMPLEMENTATION_PLAN.md#c10).
 
 ## Independent review handoff

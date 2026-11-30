@@ -8,6 +8,8 @@ Exact cold import, 487/487 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c09-expanding-wrath)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex owns P12 rank-five hit stock, decay, pulse geometry and its focused witnesses on isolated `work/c09-expanding-wrath` from `8c690f79beed63ec735a208b1c2ce61250eb35fc`. Antigravity/Gemini independently reviews. The approved R12 rank-four checkpoint supplies Proportional Wrath. [P12](../GDS.md#catalog-p12) · [C09](../IMPLEMENTATION_PLAN.md#c09)
 
 Exercise a real pulse beyond the original radius, retained hit stock during cooldown, maximum reach, inactivity, revival and a fourth-rank control. Compare serialized recipient cue reach with actual hit receipts. The delegated values await owner playtesting. Evolutions, native peer qualification and sustained ordinary acquisition remain open.

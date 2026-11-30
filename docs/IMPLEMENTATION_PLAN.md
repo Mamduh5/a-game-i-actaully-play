@@ -364,6 +364,8 @@ The owner assigned a separate Codex reviewer on 2026-11-30 while Gemini/Antigrav
 
 ### Current development handoff
 
+The 26 approved R13–R16 checkpoints are present on local `dev` at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`. The tested runtime tree is `f51dad86a2400e4abb91a8ceec976a70c2e3ba58`. Current package rows retain their open status. The nine exact changes-required dispositions remain in their review rows. [Integrated source map and regression](records/DEV-INTEGRATION-R13-R16.md)
+
 | Package | Current review status | Next action |
 |---|---|---|
 | C02 | **`COMPLETE` (`APPROVED`)**, Antigravity/Gemini, `a5a141b` | Closed (`C02-F1`/`C02-F2` resolved). [C02 re-review](records/C02.md#independent-re-review-a5a141b) |
@@ -468,7 +470,15 @@ The [rune and exact posting rehearsal](records/WP18-dense-resolution.md#r15-rune
 | WP18 Native host rescue of a guest in the Silent Garden | `7f31436866f8ee31a599314d68ce6fc5a56cdf2d` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. Require the exact role labels when repeating the native evidence. [Disposition](records/WP18-host-rescue.md#independent-disposition-2026-11-30) |
 | C10 Lingering Essence Burn and Chill at ranks zero through two across native seats | `395698631dbbe24ad2441e4598e3c324fb02b150` | **APPROVED WITH NON-BLOCKING LIMITATIONS.** Temporary Codex reviewer. [Disposition](records/C10-lingering-peers.md#independent-disposition-2026-11-30) |
 
-The native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats and C10 native Bleed are separate eligible checks.
+The integrated native rescue checkpoints cover both directions and the interrupted guest-led arm. Additional rescuers, authored-world replay and NF-04 dense host qualification remain open. C07 Thermal Shock across native seats and C10 native Bleed are separate eligible checks.
+
+### R17 correction and integration review
+
+| Scope | Exact source | Independent assignment |
+|---|---|---|
+| Tied creature contact order on the combined tree | `f51dad86a2400e4abb91a8ceec976a70c2e3ba58` | **REVIEW REQUIRED.** Non-writing independent reviewer under the current assignment. [Integrated counterexample and retest](records/DEV-INTEGRATION-R13-R16.md#tied-creature-contact-ordering) |
+
+The isolated WP25-GT1 and C07-CT1 corrections are in writer qualification. WP18-TR1 and WP18-TR2 require their own changed-verifier retest. The shared optional cue budget still holds C05 Catalytic Reaction, C08 Spinning Blade and C09 Collision Burst. C05 Living Formation, C08 Echo Strike and WP23 guest admission retain their recorded findings.
 
 ### R12 review queue
 

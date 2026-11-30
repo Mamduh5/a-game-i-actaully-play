@@ -12,6 +12,8 @@ WP18 remains in progress. Neither rescue checkpoint establishes authored-world o
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-host-rescue-of-a-native-guest)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the reversed-role Silent Garden Dev witness and its exact-archive evidence on `work/wp18-host-rescue`. The approved guest-rescues-host fixture supplies the realm, guardian, session and view interfaces. The interrupted-rescue and return-trace candidates keep their independent assignments. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [Survival](../GDS.md#gds-survival) · [QA43](../QAS.md#qas-scenarios)

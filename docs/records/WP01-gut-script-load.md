@@ -10,6 +10,8 @@ This disposition covers the script-load correction already present on `dev`. Exi
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp01-gut-script-load-qualification)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 **Writer verification complete.** Codex wrote the verification wrapper change at `fcae6776d5a70b318e517e6e014759a42fda48ef..24053b6415249ac05e56a26bd8cf436ec42a8f1c` on `dev`. The original handoff assigned this correction to Antigravity/Gemini. The approved WP01 foundation and downstream package dispositions stand.
 
 ## Reproduction and acceptance

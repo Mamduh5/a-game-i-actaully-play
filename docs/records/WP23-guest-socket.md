@@ -12,6 +12,10 @@ Keep deadline fencing active until READY is accepted. Add a regression for a pol
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp23-pinned-guest-socket-lifecycle)
 
+## WP23-GS1 correction writer claim
+
+**IN PROGRESS.** Codex owns the guest admission deadline check and focused regression on `work/wp23-guest-socket`. The correction extends the reviewed source at `548eed76468c0b351ed44010b739be275589533c` through its writer handoff. Require timely admission when a local transport poll spans the deadline, and repeat trusted native departure and settlement. Production entry and original-host recovery retain their gates.
+
 **Writer verification complete.** Codex wrote the guest socket checkpoint on `work/wp23-guest-socket` from approved R12. WP23 remains in progress. [Native transport](../TDS.md#tds-security) and [WP23](../IMPLEMENTATION_PLAN.md#wp23).
 
 ## Independent review handoff

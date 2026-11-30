@@ -8,6 +8,8 @@ Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c09-total-exposure)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex owns Total Exposure on `dev` from `97790ea21b4475dfbf9f5b751be6e60d4ebeb5af`. Scope includes the owned Fracture stock, the target's pre-wave modifiers, inherited same-target reaction state, and unit and native witnesses. Antigravity/Gemini independently reviews. The R12 rank-four approval supplies the reduction curve. [P08](../GDS.md#catalog-p08) · [C09](../IMPLEMENTATION_PLAN.md#c09)
 
 Compare the third stack with a later attack, two simultaneous maximum owners with a single owner, a teammate with an uncredited attacker, and the inclusive expiry boundary. Recheck the armored Sword controls and covered target. The provisional vulnerability factor awaits owner playtesting. Evolutions and native peer evidence remain open.

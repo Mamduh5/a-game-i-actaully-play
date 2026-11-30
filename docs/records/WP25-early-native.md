@@ -10,6 +10,8 @@ Independent copied-log controls rejected a premature entry, a 34-unit double pay
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp25-early-observatory-gateway-across-native-peers)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 **Writer verification complete.** Codex completed the two-peer early gateway checkpoint on `work/wp25-early-native`. WP25 remains in progress. [WP25](../IMPLEMENTATION_PLAN.md#wp25) and [arena clock approval](WP25-arena-preparation.md#independent-r12-arena-preparation-clock-review-890ea5b).
 
 ## Independent review handoff

@@ -12,6 +12,8 @@ Pre-change realm images remain readable. They contain only the facts saved by th
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c24-released-container-stock)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex claimed the broken-container stock checkpoint, collection and reopen witnesses on `work/c24-container-stock` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Antigravity/Gemini independently reviews. Use the R11-approved C24 field and WP17 realm checkpoint. GDS sections 16.1 and 19.1, TDS world state and QAS QA55/57 require finite stock across revisits. Challenge an uncollected and collected cache across separate realm instances, multiple fields/collectors, a wall, altered stock metadata and an older checkpoint. Profile settlement, intact authored placement reconstruction, delayed reactions and the host motion scheduler remain separate.
 
 ## Independent review handoff

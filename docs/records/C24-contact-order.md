@@ -10,6 +10,8 @@ The independent probe refused a full interval ending in an uncertifiable contact
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c24-fixed-step-object-contact-ordering)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex claims the movement/delivery contact ordering cursor, field settlement integration and native pillar witness on `work/c24-contact-order` from approved integration descendant `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. The original handoff assigned review to Antigravity/Gemini. The R11 object field and WP07 contact comparator are approved. Verify unordered deliveries, equal instants across collision and direct contact, ambiguous ordering, tick endpoints and single consumption. Host motion generation and creature HP/control retain separate obligations. [C24](../IMPLEMENTATION_PLAN.md#c24) and [Object qualification](C24-review.md)
 
 ## Independent review handoff

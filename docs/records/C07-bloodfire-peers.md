@@ -8,6 +8,8 @@ Exact cold import, 489/489 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c07-bloodfire-across-native-seats)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the controlled RP04 native peer qualification on `work/c07-bloodfire-peers`. The Dev fixture and driver use approved C07 Bloodfire and WP32 interfaces. The Cinder Transfer and Glacial Impact review assignments retain their exact sources.

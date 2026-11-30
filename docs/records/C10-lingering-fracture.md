@@ -8,6 +8,8 @@ Exact cold import, 488/488 declared GUT cases and Windows Player audit and boot 
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c10-lingering-essence-on-fracture-stock)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 **Writer verification complete.** C10 remains in progress. Codex owns the P16 duration snapshot for an eligible source applying P08 Fracture on `work/c10-lingering-fracture`, from `8c690f79beed63ec735a208b1c2ce61250eb35fc`. The original handoff assigned review to Antigravity/Gemini. Shared edits to the combat kernel, Fracture, GDS and fixtures stay isolated from the existing P08 and P16 candidates. [Offensive snapshots](../GDS.md#gds-combat) / [Lingering Essence](../GDS.md#catalog-p16).
 
 Qualify rank-zero, one and two P16 lifetime on approved rank-one P08, including delayed contact after a new rank, expiry at the exact instant and the first subsequent instant, renewal, independent owners and actual target defense. The shared reduction cap, P08 rank sampling and ordinary delivery remain governed by the Fracture rules.

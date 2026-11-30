@@ -12,6 +12,8 @@ The guest records the two transition ticks as the next tick after its decoded co
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp18-interrupted-native-rescue)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex claims the optional interrupted arm of the approved two-process Silent Garden rescue witness and its driver on `work/wp18-interrupted-rescue` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. Keep the original arm available. Exercise a normal guest movement away from the body, retained shared channel progress through a pause, an authenticated new interact and revival at the original body. The original handoff assigned review to Antigravity/Gemini. [Survival](../GDS.md#gds-survival) and [QA43](../QAS.md#qas-scenarios).
 
 ## Independent review handoff

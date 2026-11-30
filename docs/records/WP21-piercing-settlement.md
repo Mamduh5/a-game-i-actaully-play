@@ -12,6 +12,8 @@ The witness starts with a fixture-certified offer and controlled wallet. This di
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#wp21-piercing-mastery-signed-settlement)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the native Piercing Mastery replay and settlement fixture and its qualification driver on `work/wp21-piercing-settlement`. Baseline `11447a75d372909c7c44bef6e2090677192bac7f` supplies the approved W04 eligibility, original grant binding and shop interfaces.

@@ -8,6 +8,8 @@ Exact cold import, 463/463 declared GUT cases, Windows Player exclusions and boo
 
 Evidence paths in this disposition are relative to `.qa-evidence/temporary-codex-review-2026-11-30/`. [Reviewer evidence and source commits](R13-R16-independent-review.md#evidence-and-provenance) · [Original disposition](TEMP-CODEX-REVIEW-2026-11-30.md#c04-shared-essence)
 
+**Integration.** The checkpoint was present on dev at `22c6b50429cd9fc55e29738a10e34ea9745fdb32`, with its integrated regression and source mapping recorded below. [Integration checks](DEV-INTEGRATION-R13-R16.md#integrated-regression)
+
 Codex claims H06 passive stock, compatible Sketch Familiar delivery, the locked hero catalog entry and targeted witnesses on `work/c04-shared-essence` from `1d7476fddd4d6352c07f0766d80f39e6584b8b8b`. The original handoff assigned review to Antigravity/Gemini. Use approved WP32, C01 and C03, actual weapon hit receipts and personal P02 selection. Compare a different hero, open and obstructed deliveries, expiry, retained frequency progress and an already launched dart. Guardian, manual input, discovery and peer qualification remain open. [H06](../GDS.md#catalog-h06) and [C04](../IMPLEMENTATION_PLAN.md#c04)
 
 ## Independent review handoff
