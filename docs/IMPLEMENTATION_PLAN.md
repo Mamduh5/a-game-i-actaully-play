@@ -493,7 +493,7 @@ The shared packing correction and the three exact [feature candidates](records/r
 
 Continue eligible work on the approved `dev` interfaces while this batch is pending. WP18 dense-host equivalence and the NF-04 qualification remain separate gates. The current reference and integrated performance are recorded in the [integration regression](records/DEV-INTEGRATION-R13-R16.md#integrated-regression).
 
-### R18 ordinary combat witnesses
+### R18 combat, progression and world witnesses
 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
@@ -501,8 +501,9 @@ Continue eligible work on the approved `dev` interfaces while this batch is pend
 | WP21 Ordinary Lance acquisition and Piercing Mastery route | `168c6b9436f6854151ed31f87d44b6a2a4b77a8b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Unseeded solo routes and cold reopens](records/WP21-ordinary-piercing.md#independent-review-handoff) |
 | C07 Frozen Wounds resistance and Chill expiry across native seats | `0b424b65218b0776e82cdbb740069e528ea6a214` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Four arms and shared fixture regressions](records/C07-frozen-peers.md#independent-review-handoff) |
 | C07 Flashfire and Conductive Rime across native seats | `ebb28a1cf006556fe3ae64361f522e9982a9b968` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Six arms, both caster roles, and shared fixture regressions](records/C07-lightning-pair-peers.md#independent-review-handoff) |
+| WP18 Native rescue in four generated optional realms | `71ba70c97194686f98d3b6c7614fb9ed1d9a60b9` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both directions, interruption, and saved return replays](records/WP18-rescue-realms.md#independent-review-handoff) |
 
-WP21 production signed issuance and recovery still require the replayable frontier. The [WP18 generated-realm rescue checks](records/WP18-rescue-realms.md#writer-claim) and [C24 certified motion preview](records/C24-motion-preview.md#writer-claim) are in progress on `dev`. Offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
+WP21 production signed issuance and recovery still require the replayable frontier. The [C24 certified motion preview](records/C24-motion-preview.md#writer-claim) is in progress on `dev`. Multi-rescuer native coverage, offscreen equivalence and dense-host capacity remain due under WP18 and NF-04.
 
 ### R12 review queue
 
