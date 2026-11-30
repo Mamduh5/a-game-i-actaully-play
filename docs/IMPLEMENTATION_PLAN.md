@@ -515,8 +515,11 @@ Eight independently approved isolated candidates are integrated on local `dev`. 
 | Scope | Exact source | Independent assignment |
 |---|---|---|
 | WP25-GT2 Atomic gateway binding and approach reservation | `46442908233713b4b72af3fa381114cc8afd4349`, isolated rehearsal `e3cac87c92a0542b2e454c60178824cfb72fc427` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Gateway refusal, valid retry and both native deadlines](records/WP25-gateway-trials.md#wp25-gt2-writer-claim) |
+| C05-LF2 Living Formation durability on restore | `75cbb5822fe2393edb51a24429af4adc7ffdb79c`, isolated rehearsal `de958873948531321f6545506295fbaa453edd9b` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Correction handoff and stock regressions](records/C05-living-formation.md#c05-lf2-correction-handoff) |
+| C08-ES2 One paid Sword Echo per published parent | `0674748253741aedf6fd2dded707716157c9b700`, isolated rehearsal `9b0384ac066d0737bdd6c1aad134b39607b7324e` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Correction handoff and replay regressions](records/C08-echo-strike.md#c08-es2-correction-handoff) |
+| C08 Battle Tempo and physical Spinning Blade cadence | `30382d3bacde36aa46726d2c23623eb6f8adf318` on `dev` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [P05/P01 step, contact and payment evidence](records/C08-blade-tempo.md#independent-review-handoff) |
 
-The C05-LF2 and C08-ES2 sources are isolated for writer verification. The [Battle Tempo orbit bridge](records/C08-blade-tempo.md#writer-claim) is in writer verification on `dev`. Codex owns the [three-seat native rescue witness](records/WP18-two-native-rescuers.md#writer-claim).
+The three finding corrections and their separate rehearsals remain isolated through review. The exact R17 finding verdicts remain in their owning records. Codex owns the [three-seat native rescue witness](records/WP18-two-native-rescuers.md#writer-claim).
 
 ### R12 review queue
 

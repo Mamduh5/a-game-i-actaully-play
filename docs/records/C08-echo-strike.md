@@ -57,3 +57,13 @@ The 293-file Player pack passed audit and boot. Full GUT passed 513/513 with 22,
 ## Temporary Codex R17 disposition
 
 **CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `feeaf5af9906757ba9820d8a868c8722a8162443` → `aa302934d27ed2fec00883468704898e43ae42e6`. C08-ES2. The same published Sword parent can reserve and pay twice before settlement. [Independent evidence and scope](R17-R18-independent-review.md#echo)
+
+<a id="c08-es2-correction-handoff"></a>
+
+## C08-ES2 correction handoff
+
+**REVIEW REQUIRED.** Codex wrote the exact correction `aa302934d27ed2fec00883468704898e43ae42e6..0674748253741aedf6fd2dded707716157c9b700` on `work/c08-echo-strike`. Assigned to the non-writing reviewer. The published Sword activation is the idempotency key through its closed group. Review duplicate reserve and release, alternate delivery parts, two body contacts, successful and refused payment, discard and the next published parent. The original same-life Sword echo can still settle after the player dies. The independent C08-ES2 finding remains open pending disposition.
+
+The exact archive passed 494/494 GUT tests with 22,075 assertions, cold import and the 283-file Windows Player audit and boot. Both saved adversarial probes passed. The first release debited the named balance to six and the duplicate reserve and release were refused. Six native headless/rendered pairs matched prior observations, including the rendered Sword echo after the owner's death. The 51-file manifest under `.qa-evidence/R17-R18-integration/es2/` hashes to `cd2008d1662b4cbb50b888f212c84bd7df7ad854b3dcc0b68077f5e08a17218a`. `echo_replay.log` has SHA-256 `25a6daee07a6a4d2f8dc4e98b44d88871d85d51516aa735949c1c9871d4a324a`.
+
+The isolated compatibility range `eac1a408ddcb8e654de7c0a47ffdd76a5ca78d42..9b0384ac066d0737bdd6c1aad134b39607b7324e` on `work/c08-es2-composition` exercised the approved shared cue encoder and existing direct-only Battle Tempo and Shared Essence credit. It passed 551/551 GUT tests with 26,869 assertions, the 301-file Player audit and boot, the two saved probes, five native Echo pairs, three Tempo pairs and two Orbit pairs. The 75-file manifest under `.qa-evidence/R17-R18-integration/es2-composition/` hashes to `158b498c052352febf5bfebe361fb52ac1ee00995db2615ed7c8ced1f627a6fe`. Repeat the production composition regressions after disposition. Broader Echo delivery, evolution and peer coverage retain their existing gates.

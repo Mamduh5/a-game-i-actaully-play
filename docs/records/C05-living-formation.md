@@ -43,3 +43,13 @@ The [combined hero rehearsal](R14-combat-composition.md#summoner-alchemist-and-a
 ## Temporary Codex R17 disposition
 
 **CHANGES REQUIRED**, temporary independent Codex reviewer, 2026-11-30. Tested `2965728439c22119dacc4ca2d1d0009262d3e6b6` → `aa067c84dcaaf720b00734a485caed40858ab66c`. C05-LF2. Restore accepts a surviving member above the authored 40 durability. [Independent evidence and scope](R17-R18-independent-review.md#formation)
+
+<a id="c05-lf2-correction-handoff"></a>
+
+## C05-LF2 correction handoff
+
+**REVIEW REQUIRED.** Codex wrote the exact correction `aa067c84dcaaf720b00734a485caed40858ab66c..75cbb5822fe2393edb51a24429af4adc7ffdb79c` on `work/c05-living-formation`. Assigned to the non-writing reviewer. The formation-specific stock reader now compares each surviving member's durability to 40 using the exact quantity. Review integer and fractional values above the cap, damaged stock at 33, a missing member, original pose and expiry. The independent C05-LF2 finding remains open pending disposition.
+
+The exact archive passed 488/488 GUT tests with 21,364 assertions, cold import and the 283-file Windows Player audit and boot. Four native headless/rendered formation pairs reproduced the original observations. The two saved adversarial probes rejected both over-cap values and reopened a damaged, sparse formation through expiry at tick 181. The 39-file manifest at `.qa-evidence/R17-R18-integration/lf2/evidence.sha256` hashes to `f71f54dbcaa023cbb227d8398bb278bdd107066230c01adf8473f45466f9af05`. The reproduced reviewer probe is `formation_extra.log` with SHA-256 `411c2eeb3cf1bde2df95f0cbbe20d7a43f84267d19a24dfd6d7bc9287f72d205`.
+
+The isolated compatibility range `5558d8643a1f2e094b89128e14b0fd04b5108a69..de958873948531321f6545506295fbaa453edd9b` on `work/c05-lf2-composition` preserves the current C24 world restore and the H06, H08 and P16 roster. It passed 546/546 GUT tests with 26,275 assertions, the 301-file Player audit and boot, both durability probes, all four formation pairs, two Pillar pairs, two Warhammer pairs and one Catalytic Reaction pair. The 82-file manifest under `.qa-evidence/R17-R18-integration/lf2-composition/` hashes to `782fac179f9e6f8cbbe51037d26834fe7165b361a8605af277b5f34debe645f4`. The correction and rehearsal are isolated. Ordinary Architect acquisition and remaining full C05 qualification retain their existing gates.
