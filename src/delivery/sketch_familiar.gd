@@ -25,6 +25,8 @@ var _geometry: RealmGeometry
 var _owner: StringName
 var _rewards: RunRewardQueue
 var _attack_period: int
+var _essence: SharedEssence
+var _recovery: CombatCadenceProgress
 var _targets: int
 var _blockers: int
 var _position: RealmSweep.Point
@@ -33,7 +35,7 @@ var _volleys: Array[Volley] = []
 
 
 static func create(kernel: CombatKernel, geometry: RealmGeometry, owner: StringName,
-		rewards: RunRewardQueue, targets: int, blockers: int) -> SketchFamiliar:
+		rewards: RunRewardQueue, targets: int, blockers: int, essence: SharedEssence = null) -> SketchFamiliar:
 	if kernel == null or geometry == null or rewards == null or rewards.bound_seat != owner or targets <= 0 or blockers <= 0:
 		return null
 	var actor := kernel.actor_snapshot(owner)
@@ -43,6 +45,7 @@ static func create(kernel: CombatKernel, geometry: RealmGeometry, owner: StringN
 	result._kernel = kernel
 	result._geometry = geometry
 	result._owner = owner
+	result._essence = essence
 	result._rewards = rewards
 	result._attack_period = rewards.prepared_attack_period(PERIOD)
 	result._targets = targets
@@ -66,15 +69,25 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
 	if tick <= 0 or tick >= RunAuthority.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
 	var actor := _kernel.actor_snapshot(_owner)
+	var bonus := 0
+	if _essence != null and actor != null:
+		bonus = _essence.bonus_at(tick, actor.life)
+	if _recovery != null:
+		var rate := Quantity.from_count(RunPreparation.BASIS_POINTS + _rewards.prepared_frequency_basis_points() + bonus, 4)
+		var cycles := _recovery.advance(1, rate)
+		if cycles < 0:
+			return false
+		if cycles > 0:
+			_recovery = null
 	if (actor != null and actor.realm == _geometry.realm_id and actor.is_alive() and actor.accepts_new_actions
 			and _rewards.active_form(FAMILY) == FAMILY):
 		var owner_pose := _geometry.circle_center(_owner, 0)
 		if owner_pose == null or not _follow(owner_pose):
 			return false
-		if actor.cooldown_ready(FAMILY, CombatInstant.at_tick(tick)):
+		if _recovery == null and actor.cooldown_ready(FAMILY, CombatInstant.at_tick(tick)):
 			var target := CombatDelivery.nearest_known_hostile(_kernel, _geometry, _position, REACH, candidates,
 				DART_STEP, _rewards.rank(Sharpsight.ID))
-			if target != null and not _launch(tick, actor, target, _rewards.ranks()[FAMILY]):
+			if target != null and not _launch(tick, actor, target, _rewards.ranks()[FAMILY], bonus):
 				return false
 	else:
 		_position = null
@@ -108,13 +121,14 @@ func _follow(owner_pose: RealmSweep.Point) -> bool:
 	return true
 
 
-func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: int) -> bool:
+func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: int, bonus: int) -> bool:
 	var action := CombatAction.new()
 	action.source = _owner
 	action.source_life = actor.life
 	action.family = FAMILY
-	action.cooldown = FAMILY
-	action.cooldown_ticks = _attack_period
+	if _essence == null:
+		action.cooldown = FAMILY
+		action.cooldown_ticks = _attack_period
 	action.origin = CombatOrigin.new()
 	action.origin.owner = actor.owner
 	action.origin.provenance = actor.provenance
@@ -123,6 +137,8 @@ func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: i
 	action.origin.committed_at = CombatInstant.at_tick(tick)
 	var part := CombatAction.Component.new()
 	part.base = _rewards.prepared_base_damage(8 + 2 * int(rank >= 2) + 2 * int(rank >= 4))
+	if bonus > 0:
+		part.base = part.base.multiply(Quantity.from_count(RunPreparation.BASIS_POINTS + bonus, 4))
 	action.components = [part]
 	var volley := Volley.new()
 	volley.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
@@ -138,6 +154,8 @@ func _launch(tick: int, actor: CombatantState, target: RealmSweep.Point, rank: i
 		dart.penetrations = 2 if rank >= 5 else 1
 		volley.darts.append(dart)
 	_volleys.append(volley)
+	if _essence != null:
+		_recovery = CombatCadenceProgress.create(PERIOD)
 	return true
 
 

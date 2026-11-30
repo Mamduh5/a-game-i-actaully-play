@@ -68,7 +68,11 @@ func prepared_base_damage(authored: int) -> Quantity:
 
 
 func prepared_attack_period(authored: int) -> int:
-	return RunPreparation.rate_period(authored, _preparation.upgrade_basis_points(&"automatic_attack_frequency"))
+	return RunPreparation.rate_period(authored, prepared_frequency_basis_points())
+
+
+func prepared_frequency_basis_points() -> int:
+	return _preparation.upgrade_basis_points(&"automatic_attack_frequency")
 
 
 func earn(tick: int) -> int:

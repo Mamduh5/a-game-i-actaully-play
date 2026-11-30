@@ -35,6 +35,7 @@ class Seat:
 	var aim_samples: Dictionary[StringName, TargetSample] = {}
 	var speed: float
 	var vault: VaultTravel
+	var essence: SharedEssence
 	var familiar: SketchFamiliar
 	var mines: RunicMines
 	var lance: SpectralLance
@@ -186,13 +187,14 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST
 		StarterCombatRules.CHRONOMANCER: seat.manual = StarterCombatRules.TIME_FRACTURE
 		StarterCombatRules.GRAVITY_WEAVER: seat.manual = StarterCombatRules.SINGULARITY
+		SharedEssence.HERO: seat.essence = SharedEssence.new(id, prep.weapon)
 		StarterCombatRules.BLOODBOUND: seat.manual = StarterCombatRules.CRIMSON_OFFERING
 		_: return false
 	var foes := WorldActivity.ACTORS
 	var walls := WorldExploration.BLOCKER
 	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
-	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls)
+	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
@@ -496,6 +498,8 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
 					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
+		if seat.essence != null:
+			seat.essence.observe(closed)
 	return true
 
 
@@ -607,7 +611,7 @@ func view_for(id: StringName) -> View:
 	view.tick = _party.closed_tick
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
-	view.manual_ready = (_party.can_control(id) and seat.vault == null
+	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
 	view.barrier = Quantity.from_count(0)
 	for barrier: CombatantState.Barrier in actor.barriers:
