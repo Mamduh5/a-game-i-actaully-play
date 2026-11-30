@@ -2959,6 +2959,21 @@ func test_spinning_blade_tempo_keeps_fractional_phase_and_the_shared_contact_int
 	assert_eq(contacts, [1, 25, 49, 73])
 
 
+func test_spinning_blade_freezes_peak_damage_for_the_entire_paid_revolution() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 3)
+	assert_true(arena.add(&"foe", 42, 0, 500))
+	assert_true(arena.geometry.add_circle(&"foe", 1, RealmSweep.Point.new(0, 0), 65.0, HOSTILE))
+	var contacts: Array[Array] = []
+	for tick: int in range(1, 74):
+		var peak := BattleTempo.peak_damage(4000, 5) if tick == 1 else null
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}, 0, peak))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			contacts.append([tick, hit.origin.activation, hit.components[0].hp_removed.native_at_scale(2)])
+	assert_eq(contacts, [[1, 1, 1440], [25, 1, 1440], [49, 1, 1440], [73, 61, 1200]])
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+
+
 func test_spinning_blade_suspends_on_death_and_retains_surviving_target_interval() -> void:
 	var arena := Arena.new(&"W01")
 	var orbit := _make_orbit(arena, 1)

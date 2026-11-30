@@ -60,6 +60,28 @@ func test_unbroken_rhythm_decays_at_exact_steps_and_a_hit_refreshes_only_remaini
 	assert_eq(pool.bonus(276, 1, 4), 0)
 
 
+func test_lingering_essence_only_extends_the_window_earned_by_the_qualifying_hit() -> void:
+	var hit := _weapon_contact()
+	for rank: int in [0, 1, 2]:
+		var pool := BattleTempo.new()
+		for tick: int in range(1, 5):
+			pool.observe(hit, &"hero", &"W01", 1, tick, 3, rank)
+		var deadline: int = 4 + [90, 112, 135][rank]
+		assert_eq(pool.bonus(deadline, 1, 3), 3000)
+		assert_eq(pool.bonus(deadline + 1, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 30, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 31, 1, 3), 1500)
+		assert_eq(pool.bonus(deadline, 2, 3), 0)
+		pool.observe(hit, &"hero", &"W01", 1, deadline + 31, 3, 2)
+		pool.observe(hit, &"hero", &"W01", 1, deadline + 31, 3, 0)
+		assert_eq(pool.bonus(deadline + 31 + 135, 1, 3), 2250)
+		assert_eq(pool.bonus(deadline + 31 + 136, 1, 3), 1500)
+	var early := BattleTempo.new()
+	early.observe(hit, &"hero", &"W01", 1, 2, 1, 1)
+	assert_eq(early.bonus(114, 1, 1), 500)
+	assert_eq(early.bonus(115, 1, 1), 0)
+
+
 func test_learning_unbroken_rhythm_extends_a_live_pool_and_leaves_expired_beats_retired() -> void:
 	var live := BattleTempo.new()
 	var expired := BattleTempo.new()
@@ -77,6 +99,75 @@ func test_learning_unbroken_rhythm_extends_a_live_pool_and_leaves_expired_beats_
 	hit.source_life = 2
 	live.observe(hit, &"hero", &"W01", 2, 94, 4)
 	assert_eq(live.bonus(95, 2, 4), 1000)
+
+
+func test_peak_damage_requires_four_beats_on_the_current_life_and_rank_five() -> void:
+	var pool := BattleTempo.new()
+	var hit := _weapon_contact()
+	for tick: int in range(1, 5):
+		assert_null(BattleTempo.peak_damage(pool.bonus(tick, 1, 5), 5))
+		pool.observe(hit, &"hero", &"W01", 1, tick, 5)
+	assert_null(BattleTempo.peak_damage(pool.bonus(5, 1, 4), 4))
+	assert_null(BattleTempo.peak_damage(pool.bonus(5, 2, 5), 5))
+	assert_eq(BattleTempo.peak_damage(pool.bonus(5, 1, 5), 5).native_at_scale(4), 2000)
+	assert_eq(BattleTempo.peak_damage(pool.bonus(94, 1, 5), 5).native_at_scale(4), 2000)
+	assert_null(BattleTempo.peak_damage(pool.bonus(95, 1, 5), 5))
+	pool.observe(hit, &"hero", &"W01", 1, 95, 5)
+	assert_eq(BattleTempo.peak_damage(pool.bonus(96, 1, 5), 5).native_at_scale(4), 2000)
+
+
+func test_peak_damage_can_be_committed_at_the_extended_retention_boundary() -> void:
+	var pool := BattleTempo.new()
+	var hit := _weapon_contact()
+	for tick: int in range(1, 5):
+		pool.observe(hit, &"hero", &"W01", 1, tick, 5, 2)
+	assert_eq(BattleTempo.peak_damage(pool.bonus(139, 1, 5), 5).native_at_scale(4), 2000)
+	assert_null(BattleTempo.peak_damage(pool.bonus(140, 1, 5), 5))
+
+
+func test_peak_damage_stays_with_a_paid_arrow_and_leaves_manual_and_next_aim_at_base() -> void:
+	var arena := Arena.new(&"W02")
+	assert_true(arena.add(&"foe", 60, 0, 400))
+	var peak := BattleTempo.peak_damage(4000, 5)
+	var price: Dictionary[StringName, Quantity] = {&"mana": Quantity.from_count(2)}
+	var bonuses: Array[QuantityFormula.BonusCategory] = []
+	var damages: Array[Array] = []
+	for tick: int in range(1, 72):
+		if tick in [1, 61]:
+			assert_eq(arena.combat.try_weapon(tick, arena.targeting, arena.candidates,
+				bonuses, price, peak if tick == 1 else null), StarterCombat.Attempt.COMMITTED)
+		if tick == 1:
+			assert_eq(arena.combat.try_manual(tick), StarterCombat.Attempt.COMMITTED)
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			damages.append([hit.family, hit.components[0].hp_removed.native_at_scale(2)])
+	assert_true(bonuses.is_empty())
+	assert_eq(damages, [[StarterCombatRules.SIPHON, 2400], [&"W02", 2880], [&"W02", 2400]])
+	assert_eq(arena.kernel.actor_snapshot(&"hero").resources[&"mana"].native_at_scale(0), 6)
+
+
+func test_peak_damage_is_frozen_in_familiar_lance_and_charged_mine_commits() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(&"range", 50, 0, 400))
+	assert_true(arena.add(&"entry", 170, 110, 400))
+	var familiar := SketchFamiliar.create(arena.kernel, arena.geometry, &"hero",
+		Ranks._earn(arena, 1, SketchFamiliar.FAMILY), 1, 2)
+	var lance := SpectralLance.create(&"hero", Ranks._earn(arena, 1, SpectralLance.FAMILY),
+		arena.kernel, arena.geometry, 1, 2)
+	var mines := RunicMines.create(&"hero", Ranks._earn(arena, 5, RunicMines.FAMILY),
+		arena.kernel, arena.geometry, 1, 2)
+	var damage: Dictionary[StringName, int] = {}
+	for tick: int in range(1, 15):
+		if tick == 14:
+			assert_true(arena.move(&"entry", -16, 0))
+		var peak := BattleTempo.peak_damage(4000, 5) if tick == 1 else null
+		assert_true(familiar.advance(tick, arena.candidates, 0, peak))
+		assert_true(lance.advance(tick, arena.candidates, peak))
+		assert_true(mines.advance(tick, peak))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.origin.activation, 1)
+			damage[hit.family] = hit.components[0].hp_removed.native_at_scale(2)
+	assert_eq(damage, {&"P02": 960, &"P03": 3000, &"P04": 1440})
 
 
 static func _weapon_contact() -> CombatKernel.Hit:

@@ -72,7 +72,8 @@ func enter_arena(geometry: RealmGeometry) -> void:
 	_volleys.clear()
 
 
-func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonus: int = 0) -> bool:
+func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonus: int = 0,
+		peak_damage: Quantity = null) -> bool:
 	if tick <= 0 or tick >= RunAuthority.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
 	var actor := _kernel.actor_snapshot(_owner)
@@ -94,7 +95,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate], tempo_bonu
 		if _recovery == null and actor.cooldown_ready(FAMILY, CombatInstant.at_tick(tick)):
 			var rank := _rewards.rank(FAMILY)
 			var headings := _aim(candidates, rank)
-			if not headings.is_empty() and not _launch(tick, actor, headings, rank, bonus):
+			if not headings.is_empty() and not _launch(tick, actor, headings, rank, bonus, peak_damage):
 				return false
 	else:
 		_position = null
@@ -180,7 +181,8 @@ func _within_reach(point: RealmSweep.Point) -> bool:
 	return dx * dx + dy * dy <= REACH * REACH
 
 
-func _launch(tick: int, actor: CombatantState, headings: Array[RealmSweep.Point], rank: int, bonus: int) -> bool:
+func _launch(tick: int, actor: CombatantState, headings: Array[RealmSweep.Point], rank: int, bonus: int,
+		peak_damage: Quantity) -> bool:
 	var action := CombatAction.new()
 	action.source = _owner
 	action.source_life = actor.life
@@ -198,6 +200,7 @@ func _launch(tick: int, actor: CombatantState, headings: Array[RealmSweep.Point]
 	part.base = _rewards.prepared_base_damage(8 + 2 * int(rank >= 2) + 2 * int(rank >= 4))
 	if bonus > 0:
 		part.base = part.base.multiply(Quantity.from_count(RunPreparation.BASIS_POINTS + bonus, 4))
+	BattleTempo.snapshot_peak_damage(part, peak_damage)
 	action.components = [part]
 	var volley := Volley.new()
 	volley.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)

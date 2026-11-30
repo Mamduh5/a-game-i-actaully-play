@@ -73,7 +73,7 @@ func enter_arena(geometry: RealmGeometry) -> void:
 	_mines.clear()
 
 
-func advance(tick: int) -> bool:
+func advance(tick: int, peak_damage: Quantity = null) -> bool:
 	if tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME or (_last_tick >= 0 and tick != _last_tick + 1):
 		return false
 	var now := CombatInstant.at_tick(tick)
@@ -90,7 +90,7 @@ func advance(tick: int) -> bool:
 	var source := _kernel.actor_snapshot(_owner)
 	if (tick >= _next_cycle and source != null and source.is_alive() and source.accepts_new_actions
 			and source.realm == _geometry.realm_id and _rewards.active_form(FAMILY) == FAMILY):
-		if not _place_cycle(source, tick, _rewards.ranks()[FAMILY]):
+		if not _place_cycle(source, tick, _rewards.ranks()[FAMILY], peak_damage):
 			return false
 		_next_cycle = tick + _placement_period
 		_tempo_credit = BattleTempo.rounding_credit(PERIOD, _rewards.prepared_frequency_basis_points())
@@ -104,7 +104,7 @@ func advance(tick: int) -> bool:
 	return true
 
 
-func _place_cycle(source: CombatantState, tick: int, rank: int) -> bool:
+func _place_cycle(source: CombatantState, tick: int, rank: int, peak_damage: Quantity) -> bool:
 	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
 	var lifetime := ARM_DELAY + StarterCombatRules.lingering_duration(LIFETIME - ARM_DELAY, lingering)
 	if tick > RunAuthority.MAX_TICK - lifetime:
@@ -138,6 +138,7 @@ func _place_cycle(source: CombatantState, tick: int, rank: int) -> bool:
 		var part := CombatAction.Component.new()
 		part.kind = CombatAction.Damage.MAGICAL
 		part.base = _rewards.prepared_base_damage(16 + 4 * int(rank >= 2) + 4 * int(rank >= 4))
+		BattleTempo.snapshot_peak_damage(part, peak_damage)
 		action.components = [part]
 		var mine := Mine.new()
 		mine.center = point
