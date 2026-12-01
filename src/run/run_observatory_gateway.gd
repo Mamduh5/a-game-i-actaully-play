@@ -16,7 +16,7 @@ class Mark:
 	var direction: Vector2i
 	var inscription: String
 
-var _authority: RunAuthority
+var _authority: WeakRef
 var _party: RunParty
 var _world: WorldExploration
 var _arena: RealmGeometry
@@ -52,7 +52,7 @@ static func register(authority: RunAuthority, party: RunParty, world: WorldExplo
 	}
 	if not authority.bind_gateway_party(party, world, gate._points, true):
 		return null
-	gate._authority = authority
+	gate._authority = weakref(authority)
 	gate._party = party
 	gate._world = world
 	gate._arena = arena
@@ -87,7 +87,8 @@ func view_for(seat: StringName) -> Array[Mark]:
 
 
 func turn(intent: RunIntent) -> bool:
-	if _authority == null or _aligned() or not _authority.accepted_interaction(intent, _party):
+	var authority := _live_authority()
+	if authority == null or _aligned() or not authority.accepted_interaction(intent, _party):
 		return false
 	var conduit := _pick(intent, [WEST_CONDUIT, EAST_CONDUIT])
 	if conduit.is_empty():
@@ -104,18 +105,20 @@ func turn(intent: RunIntent) -> bool:
 
 
 func enter(intent: RunIntent) -> RunAuthority.GatewayResult:
-	if _authority == null:
+	var authority := _live_authority()
+	if authority == null:
 		return RunAuthority.GatewayResult.REFUSED
-	return _authority.request_gateway(intent, _party, _arena, _arrivals, _progression, self)
+	return authority.request_gateway(intent, _party, _arena, _arrivals, _progression, self)
 
 
 func preparation() -> RunAuthority.ArenaPreparation:
-	return _authority.arena_preparation(_progression) if _authority != null else null
+	var authority := _live_authority()
+	return authority.arena_preparation(_progression) if authority != null else null
 
 
 ## The authority checks the admitted receipt and run epoch separately.
 func permits_entry(authority: RunAuthority, party: RunParty, intent: RunIntent) -> bool:
-	return (_authority != null and authority == _authority and party == _party and intent != null
+	return (authority != null and authority == _live_authority() and party == _party and intent != null
 		and intent.realm_id == WorldTopology.OVERWORLD and intent.action == PlayerCommand.INTERACT and intent.valid_payload()
 		and intent.tick == _party.closed_tick and _can_enter_now() and _pick(intent, [GATE]) == GATE)
 
@@ -135,13 +138,19 @@ func _can_enter_now() -> bool:
 
 
 func _entrant(seat: StringName) -> RunParty.View:
-	if (_party == null or _party.closed_tick != _authority.next_tick() - 1 or not _party.can_control(seat)):
+	var authority := _live_authority()
+	if (authority == null or _party == null or _party.closed_tick != authority.next_tick() - 1
+			or not _party.can_control(seat)):
 		return null
 	var entrant := _party.view(seat, CombatInstant.at_tick(_party.closed_tick))
 	if (entrant == null or entrant.realm != WorldTopology.OVERWORLD
 			or _world.module_at(entrant.position) != WorldTopology.OBSERVATORY):
 		return null
 	return entrant
+
+
+func _live_authority() -> RunAuthority:
+	return _authority.get_ref() as RunAuthority if _authority != null else null
 
 
 func _pick(intent: RunIntent, ids: Array[StringName]) -> StringName:

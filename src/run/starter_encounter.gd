@@ -99,6 +99,7 @@ class View:
 	var epoch: int
 	var realm: StringName
 	var gateway: RealmSweep.Point
+	var observatory: Array[RunObservatoryGateway.Mark] = []
 	var preparation: RunAuthority.ArenaPreparation
 	var barrier: Quantity
 	var selected: StringName
@@ -122,6 +123,7 @@ var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
 var _normal_gateway: RunFinalGateway
+var _observatory_gateway: RunObservatoryGateway
 var _final_floor: RealmGeometry
 var _gateway_inputs: Array[RunIntent] = []
 var _enduring_minimum_hp := Quantity.from_count(150)
@@ -293,6 +295,16 @@ func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringN
 	return true
 
 
+func configure_solo_observatory(arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
+	if (_identity.get("role") != RunSetup.Role.SOLO or _normal_gateway == null or _observatory_gateway != null
+			or next_tick() != 1 or has_unpublished_tick()):
+		return false
+	if _floor.early_observatory_center() == null:
+		return true
+	_observatory_gateway = RunObservatoryGateway.register(self, _party, _floor, _final_floor, arrivals, _progression)
+	return _observatory_gateway != null
+
+
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		common_reward: int = 0, experience_reward: int = 0) -> bool:
 	if (_party == null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
@@ -403,7 +415,13 @@ func close_tick() -> bool:
 	_gateway_inputs = []
 	if _fault.is_empty() and not _party.defeated:
 		for intent: RunIntent in interactions:
-			var result := _normal_gateway.interact(intent)
+			var result := GatewayResult.REFUSED
+			if intent.tick < RunParty.COLLAPSE_TICK and _observatory_gateway != null:
+				if _observatory_gateway.turn(intent):
+					continue
+				result = _observatory_gateway.enter(intent)
+			elif _normal_gateway != null:
+				result = _normal_gateway.interact(intent)
 			if result != GatewayResult.REFUSED:
 				return _finish_gateway(result)
 	return true
@@ -610,7 +628,8 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				seat.selected = seat.targeting.select(at, pointer, seat.weapon.reach, targets[id])
 			PlayerCommand.INTERACT:
 				if (not _party.apply_input(id, command) and _normal_gateway != null
-						and intent.realm_id == WorldTopology.OVERWORLD and intent.tick >= RunParty.COLLAPSE_TICK):
+						and intent.realm_id == WorldTopology.OVERWORLD
+						and (intent.tick >= RunParty.COLLAPSE_TICK or _observatory_gateway != null)):
 					_gateway_inputs.append(intent)
 	for id: StringName in _seats:
 		var seat := _seats[id]
@@ -810,6 +829,8 @@ func view_for(id: StringName) -> View:
 	if _normal_gateway != null:
 		view.gateway = _normal_gateway.revealed_location()
 		view.preparation = _normal_gateway.preparation()
+	if _observatory_gateway != null and view.tick < RunParty.COLLAPSE_TICK:
+		view.observatory = _observatory_gateway.view_for(id)
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
 	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null

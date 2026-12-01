@@ -173,8 +173,10 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
 	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
 	var arena := _preparation_floor()
+	var arrivals: Dictionary[StringName, RealmSweep.Point] = {SEAT: RealmSweep.Point.new(128, 128)}
 	if (encounter == null or earnings == null or arena == null or not encounter.bind_enemy_currency({SEAT: earnings})
-			or not encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)})
+			or not encounter.configure_normal_gateway(arena, arrivals)
+			or not encounter.configure_solo_observatory(arrivals)
 			or not encounter.require_ordinary_opening()):
 		return null
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
@@ -434,6 +436,11 @@ func _present() -> void:
 		_end.text = "Return to preparation"
 	if view.gateway != null:
 		_status.text += "\nCollapse · Approach the final gateway and interact."
+	for mark: RunObservatoryGateway.Mark in view.observatory:
+		if not mark.inscription.is_empty():
+			_status.text += "\n" + mark.inscription
+		elif mark.id == RunObservatoryGateway.GATE:
+			_status.text += "\nObservatory gateway · Approach and interact."
 	if view.preparation != null:
 		var seconds := ceili(float(view.preparation.remaining_ticks) / 60.0)
 		_status.text += "\nFinal arena · Preparing for %d s" % seconds if seconds > 0 else "\nFinal arena · Preparation complete"
