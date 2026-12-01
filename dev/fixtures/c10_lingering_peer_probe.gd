@@ -76,6 +76,10 @@ func _case_title() -> String:
 		else "Lingering Essence · rank %d · %s caster") % [_rank, _caster]
 
 
+func _reward_power() -> StringName:
+	return _prepared_power()
+
+
 func _start_run() -> bool:
 	var catalog := ROSTER.compile()
 	var setup := RunSetup.new()
@@ -89,7 +93,7 @@ func _start_run() -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {HOST: OUTSIDE, GUEST: OUTSIDE}
 	var floor := WorldExploration.create(WorldTopology.generate(LANE_SEED), [HOST, GUEST])
-	var power := _prepared_power()
+	var power := _reward_power()
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
 	for seat: StringName in [HOST, GUEST]:
 		var casting := seat == _caster
@@ -146,7 +150,7 @@ func _start_for(seat: StringName) -> RealmSweep.Point:
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
-	var power := _prepared_power()
+	var power := _reward_power()
 	for _attempt: int in 20:
 		if queue.rank(power) == _rank:
 			return true
