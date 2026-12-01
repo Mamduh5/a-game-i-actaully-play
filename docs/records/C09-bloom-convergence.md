@@ -2,7 +2,17 @@
 
 ## Authenticated Bloom Convergence writer claim
 
-**IN PROGRESS.** Codex owns the Development-only native role witness on `work/r20-bloom-convergence-peers` from `e69f69596f78a18d36b9c0d965d1842606512f3e`. Use the original Sword eliminations and the reviewed overlap, screened, rank-four, triple and descendant cases. Compare each authoritative recipient projection with its independently decoded guest view. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [Integrated rank five](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
+**RELEASED FOR REVIEW.** Codex owned the Development-only native role witness on `work/r20-bloom-convergence-peers`. The original rank-five gameplay checkpoint retains its [R19 disposition](#temporary-codex-r19-disposition).
+
+<a id="authenticated-bloom-convergence-review-handoff"></a>
+
+## Authenticated Bloom Convergence review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `e69f69596f78a18d36b9c0d965d1842606512f3e..a72f1ee8694df3af25df87205d1ab39116a3004a` on `work/r20-bloom-convergence-peers`. Verify that the original Sword eliminations and their full rank-five cascade close before each scoped projection. The authority must credit the assigned caster and the guest must decode the same survivor health, ring centers, local contact cue and expiry.
+
+- **Verification.** Pinned Godot 4.7 cold import, **571/571 GUT** with 28,382 assertions, the 305-resource Windows Player exclusion audit and isolated boot passed. Both caster seats matched across headless and rendered modes in all five arms. Open overlap left 60 and 68 HP. Screened and rank four showed no overlap cue and left 84 and 68 HP respectively on both survivors. Triple overlap left 44 and 52 HP with one overlap cue. At 40 HP the shared target died from the extra posting, emitted a radius-46 descendant at tick 1 and left the fringe at 48 HP. Seven authority and recipient samples agreed in each run. The ring and contact cues expired at tick 11. The earlier authenticated Collision Burst `guest-opposed` and original solo screen and descendant pairs reproduced their receipts.
+- **Reproduction and challenge.** Export Windows Dev with `res://dev/fixtures/c09_bloom_convergence_peer_probe.tscn`. Run `python -B tools/qualification/verify_c09_bloom_convergence_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm convergent-kill --rendered` and verify that the original hits, extra P09 elimination and descendant are already reflected at tick 1. Challenge a duplicated triple contact, missing attribution, or a cue that persists beyond its lifetime.
+- **Evidence and limits.** The 200-file manifest under `.qa-evidence/R20/bloom-convergence-peers/evidence.sha256` hashes to `5ea7219aebc132cc8d2a49585c7ce62b5e959d7f646d1917b29be81d4e4f55e7`. `native/matrix.json` hashes to `06f12d68384785bf7ed9dc97901c6c61909d9a5d4699879a5ad816e46a6910b4`. The inspected 960×540 frame `native/rendered-guest-convergent-kill/bloom-peer-5.png` shows both original rings, the contact and the descendant. These are controlled layouts with authenticated loopback. Ordinary acquisition and evolved forms retain their gates.
 
 ## Writer claim
 
