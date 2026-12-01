@@ -593,7 +593,7 @@ Continue writer verification of the [four isolated R21 branches](records/DEV-PAR
 
 ### R22 follow-up verification
 
-[WP18 detached defense copies](records/WP18-defense-copy.md#independent-review-handoff) at `97e49a59a5ce704116ff09f6c2ee340212ab26b3` are **REVIEW REQUIRED**. The 32-run paired timing kept identical authority traces and supports independent review of the isolated optimization. The exact-rate experiment and both WP21 authenticated witnesses remain at their own writer verification stages.
+[WP18 detached defense copies](records/WP18-defense-copy.md#independent-review-handoff) at `97e49a59a5ce704116ff09f6c2ee340212ab26b3` are **REVIEW REQUIRED**. The 32-run paired timing kept identical authority traces and supports independent review of the isolated optimization. The [exact-rate experiment](records/WP18-exact-rate-debit.md#experiment-decision) at `35975ef2658c3bc6a436a409bd929d8019ed0cd4` is **CLOSED**. Its paired timing supports retaining the current cursor path. Both WP21 authenticated witnesses retain their individual writer verification stages.
 
 ### R12 review queue
 
