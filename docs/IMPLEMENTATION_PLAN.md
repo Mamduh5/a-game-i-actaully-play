@@ -583,6 +583,12 @@ The isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#ver
 
 The isolated [WP18 spatial query filtering experiment](records/WP18-spatial-query-mask.md#verification-and-decision) is **CLOSED** at `33b4ea9cc7db31b0156392925ef9fe7c045e3673`. The timing variation supports retaining the current broad phase.
 
+### R20 continuation
+
+Prioritize the exact non-writing reviews above for the WP21 opening fence, C24 motion intervals, C05 Pillar startup, C10 Bloodfire timing and WP23 host admission. Their existing findings remain scoped to the recorded ranges. Integrate each approved source with its applicable current-dev regressions.
+
+The next disjoint WP18 work is the [measured hit-drafting and target-copy path](records/WP18-expanded-load.md#simulation-phase-profile) under full stepping. Preserve the independent quantity and causal posting oracles. Dense-host capacity, authored-world replay and NF-04 remain open. After review of the host admission clock, continue WP23 application-owned cooperative entry on the approved guest socket and grant interfaces. The WP25 Observatory and C24 chronological scheduling retain their own prerequisites.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
