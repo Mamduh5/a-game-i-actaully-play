@@ -28,6 +28,16 @@ class Contact:
 		result._exact_root = _exact_root
 		return result
 
+	## The local sweep covers [first, last] on the same logical tick.
+	func in_tick_interval(first: float, last: float) -> Contact:
+		if (outcome != Result.HIT or not (0.0 <= first and first < last and last <= 1.0)
+				or not (0.0 <= earliest and earliest <= latest and latest <= 1.0)):
+			return null
+		var root := _root()
+		if root == null:
+			return null
+		return RealmCircleTime._bracket(ExactContact.in_interval(root, first, last), first, last)
+
 	func order_against(other: Contact) -> Order:
 		if outcome != Result.HIT or other.outcome != Result.HIT:
 			return Order.UNRESOLVED
@@ -194,9 +204,9 @@ func measure_expanding_front(center: RealmSweep.Point, first_radius: float, last
 	return _bracket(root)
 
 
-static func _bracket(root: ExactContact.Root) -> Contact:
-	var lower := 0.0
-	var upper := 1.0
+static func _bracket(root: ExactContact.Root, first: float = 0.0, last: float = 1.0) -> Contact:
+	var lower := first
+	var upper := last
 	for iteration: int in 64:
 		var middle := (lower + upper) * 0.5
 		if middle == lower or middle == upper:
