@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+from zlib import crc32
 
 sys.dont_write_bytecode = True
 from verify_wp06_link import peer_env
@@ -21,6 +22,23 @@ RESOLUTION = "960x540"
 MARKER = "WP18_EXPANDED_LOAD "
 REALMS = ("overworld", "silent_garden", "inverted_archive")
 PRODUCERS = {"W05", "W09", "P02", "P04"}
+
+
+def has_png_header(path):
+    if not path.is_file():
+        return False
+    with path.open("rb") as capture:
+        header = capture.read(33)
+    return (
+        len(header) == 33 and header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+        and int.from_bytes(header[16:20], "big") > 0 and int.from_bytes(header[20:24], "big") > 0
+        and crc32(header[12:29]) == int.from_bytes(header[29:33], "big")
+        and path.stat().st_size > len(header)
+    )
+
+
+def companion_pack(executable):
+    return executable.with_name(executable.stem.removesuffix(".console") + ".pck")
 
 
 def exercise(executable, output, load, mode):
@@ -52,7 +70,7 @@ def exercise(executable, output, load, mode):
             or len(timing["view_usec"]) != (TICKS if rendered else 0)
             or any(t <= 0 for t in timing["view_usec"]) or bool(timing["frame_usec"]) != rendered
             or any(t <= 0 for t in timing["frame_usec"])
-            or (rendered and (output / "party.png").stat().st_size <= 24)):
+            or (rendered and not has_png_header(output / "party.png"))):
         raise RuntimeError(f"WP18 timing evidence failed in {output}")
     return receipt, timing
 
@@ -74,7 +92,10 @@ def main():
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be positive")
-    executable = args.executable.resolve(strict=True)
+    executable = args.executable.absolute()
+    pack = companion_pack(executable)
+    if not executable.is_file() or not pack.is_file():
+        parser.error("The native executable and its companion .pck must both exist")
     evidence = args.evidence.resolve()
     evidence.mkdir()
     rows = []
@@ -102,7 +123,7 @@ def main():
                   "renderer": "gl_compatibility", "resolution": RESOLUTION, "godot": "4.7.stable",
                   "headless_fixed_fps": 60, "rendered_fixed_fps": None, "warmups_per_condition": 1,
                   "pairs_per_load": args.repeats, "export_sha256": sha256(executable.read_bytes()).hexdigest(),
-                  "pack_sha256": sha256(executable.with_suffix(".pck").read_bytes()).hexdigest(),
+                  "pack_sha256": sha256(pack.read_bytes()).hexdigest(),
                   "receipts": expected}
     (evidence / "conditions.json").write_text(json.dumps(conditions, indent=2, sort_keys=True) + "\n",
                                              encoding="utf-8")
