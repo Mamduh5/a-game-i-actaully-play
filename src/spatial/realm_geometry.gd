@@ -409,6 +409,33 @@ func clipped_sweep_finish(start: RealmSweep.Point, requested: RealmSweep.Point, 
 		except_entity, RealmCircleTime.new(), false)
 
 
+## A rebound needs a live fixed edge and one agreeing normal at the first
+## obstruction. Simultaneous incompatible surfaces close the flight.
+func fixed_reflection_normal(start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
+		first: Contact, blockers: int, except_entity: StringName) -> RealmSweep.Point:
+	var certifier := RealmCircleTime.new()
+	var sweep := _sweep(realm_id, start, finish, radius, blockers, except_entity, certifier, false)
+	if first == null or sweep == null or not sweep.unresolved.is_empty():
+		return null
+	var normal: RealmSweep.Point
+	for contact: Contact in sweep.contacts:
+		match contact.proof.order_against(first.proof):
+			RealmCircleTime.Order.AFTER: continue
+			RealmCircleTime.Order.SAME: pass
+			_: return null
+		var shape := _shapes[RealmSpatialIndex.shape_key(contact.entity, contact.shape)]
+		if not shape.fixed or shape.edge == null:
+			return null
+		var edge := shape.edge
+		var here := certifier.segment_entry_normal(contact.proof, start, finish, edge.first, edge.last)
+		if here == null:
+			return null
+		if normal != null and (here.x != normal.x or here.y != normal.y):
+			return null
+		normal = here
+	return normal
+
+
 ## Commit forced motion against the current geometry revision. A null draft
 ## leaves every pose unchanged. Positive-time blockers retain their proofs.
 func displace_circle(entity: StringName, slot: int, requested: RealmSweep.Point, blockers: int,

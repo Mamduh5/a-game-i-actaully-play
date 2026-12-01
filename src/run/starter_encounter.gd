@@ -6,7 +6,6 @@ const PLAYER_BODY := 4
 const SIGHT := 420.0
 const ENDURING_TICKS := 210
 const COMMON_CURRENCY := ProfileShop.COMMON
-const TUNING: StarterCombatRules = preload("res://src/catalog/starter_combat.tres")
 const GATEWAY_REACH := 36.0
 const GATEWAY_PICK := 10.0
 
@@ -40,10 +39,12 @@ class Seat:
 	var speed: float
 	var vault: VaultTravel
 	var essence: SharedEssence
+	var guardian: LivingGuardian
 	var orbit: SpinningBlade
 	var familiar: SketchFamiliar
 	var mines: RunicMines
 	var lance: SpectralLance
+	var shard: RicochetShard
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
 	var companion_mastery: CompanionMastery
@@ -56,6 +57,7 @@ class Seat:
 	var qualified_area_attack := false
 	var unbroken_motion: UnbrokenMotion
 	var tracks_enduring_influence := false
+	var formation: LivingFormation
 
 class EnemyEarning:
 	var amount: Quantity
@@ -98,6 +100,7 @@ class View:
 	var epoch: int
 	var realm: StringName
 	var gateway: RealmSweep.Point
+	var observatory: Array[RunObservatoryGateway.Mark] = []
 	var preparation: RunAuthority.ArenaPreparation
 	var barrier: Quantity
 	var selected: StringName
@@ -106,6 +109,7 @@ class View:
 	var cleared: bool
 
 var _floor: WorldExploration
+var _tuning: StarterCombatRules
 var _objects: WorldObjectField
 var _geometry: RealmGeometry
 var _kernel := CombatKernel.new()
@@ -121,6 +125,7 @@ var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
 var _normal_gateway: RunFinalGateway
+var _observatory_gateway: RunObservatoryGateway
 var _final_floor: RealmGeometry
 var _gateway_inputs: Array[RunIntent] = []
 var _enduring_minimum_hp := Quantity.from_count(150)
@@ -137,8 +142,13 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	encounter._progression = progression
 	encounter._floor = floor
 	encounter._geometry = floor.geometry()
-	encounter._objects = WorldObjectField.create(floor, preload("res://src/world/objects/world_objects.tres"),
-		WorldActivity.ACTORS | PLAYER_BODY)
+	# Resolve the typed resource after the encounter and catalog scripts have loaded.
+	encounter._tuning = load("res://src/catalog/starter_combat.tres") as StarterCombatRules
+	if encounter._tuning == null:
+		return null
+	# Object resources can also be the entry point for a standalone arena.
+	var object_catalog := load("res://src/world/objects/world_objects.tres") as WorldObjectCatalog
+	encounter._objects = WorldObjectField.create(floor, object_catalog, WorldActivity.ACTORS | PLAYER_BODY)
 	if encounter._objects == null:
 		return null
 	encounter._activity = WorldActivity.new(encounter._kernel, setup.seed)
@@ -189,20 +199,21 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if actor.max_hp == null or actor.physical.rating == null or actor.magical.rating == null:
 		return false
 	actor.hp = QuantityLayerLedger.Pool.new(actor.max_hp, QuantityErrorBounds.new())
-	var margin := TUNING.close_call_margin if prep.hero == StarterCombatRules.ACROBAT else 0.0
-	if (not TUNING.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
-			or not _kernel.bind_vital_exchange(id, build.powers, TUNING)
+	var margin := _tuning.close_call_margin if prep.hero == StarterCombatRules.ACROBAT else 0.0
+	if (not _tuning.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
+			or not _kernel.bind_vital_exchange(id, build.powers, _tuning)
 			or not _kernel.bind_fracture(id, build.powers)
+			or not _kernel.bind_convergence(id, build.powers, prep.weapon)
 			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
-			or not _kernel.bind_reprisal(id, build.powers, TUNING, WorldActivity.ACTORS)
+			or not _kernel.bind_reprisal(id, build.powers, _tuning, WorldActivity.ACTORS)
 			or not _geometry.add_circle(id, 0, build.start, WorldExploration.STARTER_RADIUS, PLAYER_BODY)
 			or not _activity.track_player(id, margin)):
 		return false
 	var seat := Seat.new()
 	var movement_bonus := float(prep.upgrade_basis_points(&"movement")) / RunPreparation.BASIS_POINTS
 	seat.speed = PlayerControlState.REFERENCE_SPEED * (1.0 + movement_bonus)
-	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
+	seat.weapon = _tuning.weapon_for(build.preparation.weapon)
 	seat.powers = build.powers
 	seat.rhythm = RelentlessRhythm.new(id, seat.weapon.id)
 	seat.tracks_enduring_influence = &"R01" in prep.runes() and prep.weapon in [&"W01", &"W02", &"W03"]
@@ -210,12 +221,21 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 			and prep.weapon in [&"W01", &"W02", &"W03"]):
 		seat.unbroken_motion = UnbrokenMotion.new(id, seat.weapon.id)
 	match build.preparation.hero:
+		LivingFormation.HERO:
+			seat.manual = LivingFormation.ID
+			seat.formation = LivingFormation.new(id, _floor)
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST
 		StarterCombatRules.CHRONOMANCER: seat.manual = StarterCombatRules.TIME_FRACTURE
 		StarterCombatRules.GRAVITY_WEAVER: seat.manual = StarterCombatRules.SINGULARITY
-		SharedEssence.HERO: seat.essence = SharedEssence.new(id, prep.weapon)
+		SharedEssence.HERO:
+			seat.manual = LivingGuardian.MANUAL
+			seat.essence = SharedEssence.new(id, prep.weapon)
+			seat.guardian = LivingGuardian.new(_kernel, _geometry, id, build.powers, seat.essence,
+				prep.upgrade_basis_points(&"manual_cooldown_recovery"), WorldActivity.ACTORS | PLAYER_BODY)
+			if not _activity.track_guardian(seat.guardian.actor_id):
+				return false
 		StarterCombatRules.BLOODBOUND: seat.manual = StarterCombatRules.CRIMSON_OFFERING
 		StarterCombatRules.ALCHEMIST: seat.manual = CombatTransmutation.ID
 		_: return false
@@ -225,17 +245,18 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		if not _kernel.bind_impact_discovery(id, foes):
 			return false
 		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
-	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
+	seat.combat = StarterCombat.create(_tuning, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.piercing_mastery = PiercingMastery.new(id)
 	seat.companion_mastery = CompanionMastery.new(id)
 	seat.convergence = ConvergingForce.new(id)
 	if (seat.combat == null or seat.familiar == null or seat.mines == null
-			or seat.lance == null or seat.tether == null):
+			or seat.lance == null or seat.shard == null or seat.tether == null):
 		return false
 	seat.orbit = SpinningBlade.new(id, _kernel, _geometry, build.powers, seat.combat, foes, walls)
 	_seats[id] = seat
@@ -286,6 +307,16 @@ func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringN
 		return false
 	_final_floor = arena
 	return true
+
+
+func configure_solo_observatory(arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
+	if (_identity.get("role") != RunSetup.Role.SOLO or _normal_gateway == null or _observatory_gateway != null
+			or next_tick() != 1 or has_unpublished_tick()):
+		return false
+	if _floor.early_observatory_center() == null:
+		return true
+	_observatory_gateway = RunObservatoryGateway.register(self, _party, _floor, _final_floor, arrivals, _progression)
+	return _observatory_gateway != null
 
 
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
@@ -398,7 +429,13 @@ func close_tick() -> bool:
 	_gateway_inputs = []
 	if _fault.is_empty() and not _party.defeated:
 		for intent: RunIntent in interactions:
-			var result := _normal_gateway.interact(intent)
+			var result := GatewayResult.REFUSED
+			if intent.tick < RunParty.COLLAPSE_TICK and _observatory_gateway != null:
+				if _observatory_gateway.turn(intent):
+					continue
+				result = _observatory_gateway.enter(intent)
+			elif _normal_gateway != null:
+				result = _normal_gateway.interact(intent)
 			if result != GatewayResult.REFUSED:
 				return _finish_gateway(result)
 	return true
@@ -426,7 +463,10 @@ func _finish_gateway(result: GatewayResult) -> bool:
 		seat.familiar.enter_arena(_geometry)
 		seat.mines.enter_arena(_geometry)
 		seat.lance.enter_arena(_geometry)
+		seat.shard.enter_arena(_geometry)
 		seat.tether.enter_arena(_geometry)
+		if seat.guardian != null:
+			seat.guardian.enter_arena(_geometry)
 	if not _activity.enter_arena():
 		_fault = &"arena_transition"
 	return true
@@ -602,10 +642,11 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 					return false
 				outcomes.append({"seat": id, "manual": result == StarterCombat.Attempt.COMMITTED})
 			PlayerCommand.TARGET:
-				seat.selected = seat.targeting.select(at, pointer, seat.weapon.reach, targets[id])
+				seat.selected = seat.targeting.select(at, pointer, seat.combat.weapon_target_reach(), targets[id])
 			PlayerCommand.INTERACT:
 				if (not _party.apply_input(id, command) and _normal_gateway != null
-						and intent.realm_id == WorldTopology.OVERWORLD and intent.tick >= RunParty.COLLAPSE_TICK):
+						and intent.realm_id == WorldTopology.OVERWORLD
+						and (intent.tick >= RunParty.COLLAPSE_TICK or _observatory_gateway != null)):
 					_gateway_inputs.append(intent)
 	for id: StringName in _seats:
 		var seat := _seats[id]
@@ -620,7 +661,9 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		if (not seat.orbit.advance(tick, {}, seat.tempo_bonus, seat.peak_damage) or not seat.combat.advance(tick, targets[id])
 				or not seat.familiar.advance(tick, targets[id], seat.tempo_bonus, seat.peak_damage)
 				or not seat.mines.advance(tick, seat.peak_damage) or not seat.lance.advance(tick, targets[id], seat.peak_damage)
-				or not seat.tether.advance(tick, targets[id])):
+				or not seat.shard.advance(tick, targets[id]) or not seat.tether.advance(tick, targets[id])):
+			return false
+		if seat.guardian != null and not seat.guardian.advance(tick, targets[id]):
 			return false
 	return true
 
@@ -632,8 +675,13 @@ func _movement_speed(id: StringName, tick: int) -> float:
 
 func _move_seat(id: StringName, tick: int) -> RealmSweep.Point:
 	var seat := _seats[id]
+	var charging := seat.combat.tracks_ground_charge()
 	if seat.vault == null:
-		return _party.step_movement(id, _movement_speed(id, tick), 1.0 / 60.0)
+		var start := _geometry.circle_center(id, 0) if charging and _party.can_control(id) else null
+		var at := _party.step_movement(id, _movement_speed(id, tick), 1.0 / 60.0)
+		return at if not charging or (at != null and seat.combat.record_ground_step(tick, start, at)) else null
+	if charging and not seat.combat.record_ground_step(tick, null, null):
+		return null
 	var controlled := _party.can_control(id)
 	var advanced := seat.vault.advance(_geometry) if controlled else seat.vault.settle_if_interrupted(_geometry, false)
 	if not advanced:
@@ -645,11 +693,23 @@ func _move_seat(id: StringName, tick: int) -> RealmSweep.Point:
 
 func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> StarterCombat.Attempt:
 	var seat := _seats[id]
+	if seat.formation != null:
+		if not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
+			return StarterCombat.Attempt.REJECTED
+		var occupied: Array[RealmSweep.Point] = []
+		for body: StringName in _seats.keys() + _enemies:
+			var at := _geometry.circle_center(body, 0)
+			if at != null:
+				occupied.append(at)
+		return (StarterCombat.Attempt.COMMITTED if seat.formation.place(tick, pointer, occupied,
+			seat.combat.commit_formation.bind(tick)) else StarterCombat.Attempt.REJECTED)
+	if seat.guardian != null:
+		return seat.guardian.summon(tick, pointer)
 	if seat.manual != StarterCombatRules.VAULT:
 		return seat.combat.try_manual(tick, pointer)
 	if seat.vault != null or not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
 		return StarterCombat.Attempt.REJECTED
-	var pending := VaultTravel.plan(_geometry, id, pointer, TUNING.vault_distance, TUNING.vault_steps)
+	var pending := VaultTravel.plan(_geometry, id, pointer, _tuning.vault_distance, _tuning.vault_steps)
 	if pending == null:
 		return StarterCombat.Attempt.REJECTED
 	var attempt := seat.combat.commit_vault(tick)
@@ -672,6 +732,9 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 	if not _queue_enemy_earnings(closed):
 		return false
 	for seat: Seat in _seats.values():
+		if (seat.guardian != null and closed.terminal == CombatKernel.Terminal.ACTIVE
+				and not seat.guardian.retire_ended(closed.due.tick)):
+			return false
 		if not seat.aim_samples.is_empty():
 			for hit: CombatKernel.Hit in closed.hits:
 				var motion := hit.displacement
@@ -795,11 +858,17 @@ func view_for(id: StringName) -> View:
 	if _normal_gateway != null:
 		view.gateway = _normal_gateway.revealed_location()
 		view.preparation = _normal_gateway.preparation()
+	if _observatory_gateway != null and view.tick < RunParty.COLLAPSE_TICK:
+		view.observatory = _observatory_gateway.view_for(id)
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
 	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null
+		and (seat.guardian == null or seat.guardian.ready_at(view.tick + 1))
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
 	view.barrier = Quantity.from_count(0)
+	var momentum := seat.combat.momentum_meter(view.tick)
+	if momentum != null:
+		view.cues.append(momentum)
 	for barrier: CombatantState.Barrier in actor.barriers:
 		view.barrier = view.barrier.add(barrier.pool.amount)
 	view.cleared = not _enemies.is_empty()
@@ -820,6 +889,12 @@ func view_for(id: StringName) -> View:
 		if _visible(pose, threat.center):
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
+		if other.formation != null and _geometry == _floor.geometry():
+			view.cues.append_array(other.formation.visible_cues(pose, SIGHT))
+		if other.guardian != null:
+			for guardian_cue: StarterCombat.Cue in other.guardian.cues():
+				if _visible(pose, guardian_cue.position):
+					view.cues.append(guardian_cue)
 		for cue: StarterCombat.Cue in other.combat.cues():
 			var sample := cue.visibility_sample if cue.visibility_sample != null else cue.position
 			if _visible(pose, sample) and _visible_direction(pose, cue):
@@ -833,6 +908,16 @@ func view_for(id: StringName) -> View:
 				cue.impact = next_tick() - 1
 				cue.ends = next_tick() - 1
 				view.cues.append(cue)
+		var shard := other.shard.position()
+		if _visible(pose, shard):
+			var cue := StarterCombat.Cue.new()
+			cue.id = RicochetShard.FAMILY
+			cue.position = shard
+			cue.heading = other.shard.heading()
+			cue.reach = RicochetShard.RADIUS
+			cue.impact = view.tick
+			cue.ends = view.tick
+			view.cues.append(cue)
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
 		_append_visible(view.lances, pose, [other.lance.position()])

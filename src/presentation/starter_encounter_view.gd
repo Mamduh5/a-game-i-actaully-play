@@ -94,6 +94,8 @@ func _draw() -> void:
 		var gate := _point(_view.gateway)
 		draw_arc(gate, 18.0, 0.0, TAU, 32, POWER, 2.5, true)
 		_diamond(gate, 6.0, POWER)
+	for mark: RunObservatoryGateway.Mark in _view.observatory:
+		_draw_observatory_mark(mark)
 	for warning: WorldEnemy.Threat in _view.threats:
 		var at := _point(warning.center)
 		var progress := clampf(float(_view.tick - warning.start_tick) / (warning.impact_tick - warning.start_tick), 0, 1)
@@ -122,6 +124,25 @@ func _draw() -> void:
 		draw_line(at + Vector2(0, 8), at + Vector2(5, 4), INK, 1.5, true)
 	if _view.barrier != null and _view.barrier.sign_value > 0:
 		draw_arc(_point(_view.player.at), _view.player.radius + 2.0, 0, TAU, 34, Color("#7fcfe2"), 2.4, true)
+
+
+func _draw_observatory_mark(mark: RunObservatoryGateway.Mark) -> void:
+	var at := _point(mark.position)
+	match mark.id:
+		RunObservatoryGateway.INSCRIPTION:
+			draw_rect(Rect2(at - Vector2(7, 9), Vector2(14, 18)), INK, false, 1.4)
+			for offset: float in [-4.0, 0.0, 4.0]:
+				draw_line(at + Vector2(-4, offset), at + Vector2(4, offset), INK, 1.15, true)
+		RunObservatoryGateway.GATE:
+			draw_arc(at, 18.0, 0.0, TAU, 32, POWER, 2.5, true)
+			_diamond(at, 6.0, POWER)
+		_:
+			var direction := Vector2(mark.direction)
+			draw_circle(at, 9.0, WALL)
+			draw_line(at - direction * 5.0, at + direction * 13.0, INK, 2.5, true)
+			var tip := at + direction * 15.0
+			draw_polyline(PackedVector2Array([tip - direction.rotated(0.6) * 6.0, tip,
+				tip - direction.rotated(-0.6) * 6.0]), INK, 2.0, true)
 
 
 func _draw_fighter(unit: StarterEncounter.Fighter, selected: bool) -> void:

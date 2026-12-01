@@ -1,0 +1,151 @@
+extends Node2D
+## Normal H09 manual input against the authoritative floor and a serialized recipient view.
+
+const SEAT := &"player"
+const REALM := WorldTopology.OVERWORLD
+const RUN := &"c05-formation"
+const ARMS := ["formation", "occupied", "occluded", "far", "rescue", "recast"]
+
+var _arm: String
+var _capture: String
+var _saved := false
+var _encounter: StarterEncounter
+var _floor: WorldExploration
+var _replica := GuestReplica.new()
+var _display := StarterEncounterView.new()
+var _label := Label.new()
+var _inputs: Array = []
+var _samples: Array = []
+var _sequence: int
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 2 or args[0] not in ARMS or not DirAccess.dir_exists_absolute(args[1]):
+		_finish(false, "arguments")
+		return
+	_arm = args[0]
+	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
+	_floor = WorldExploration.create(WorldTopology.generate(3207), [SEAT])
+	if _floor == null or not _assemble():
+		_finish(false, "assembly")
+		return
+	_display.position = Vector2(165, 10)
+	_display.scale = Vector2(2.6, 2.6)
+	add_child(_display)
+	_display.prepare([Vector2i.ZERO], _floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
+	_label.position = Vector2(250, 38)
+	_label.add_theme_font_size_override("font_size", 24)
+	add_child(_label)
+
+
+func _assemble() -> bool:
+	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
+	var catalog := roster.compile()
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var build := StarterEncounter.Build.new()
+	build.preparation = RunPreparation.select(catalog, LivingFormation.HERO, &"W01", [&"", &""], slots, {LivingFormation.HERO: true})
+	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(3207), SEAT)
+	build.start = RealmSweep.Point.new(62, 153)
+	build.maximum_hp = Quantity.from_count(100)
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.SOLO
+	setup.run_id = RUN
+	setup.authority_id = SEAT
+	setup.epoch = 1
+	setup.seed = 3207
+	setup.rules_revision = &"V42.6/R1"
+	setup.catalog_revision = catalog.revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {SEAT: REALM}
+	_encounter = StarterEncounter.assemble(setup, SEAT, _floor, {SEAT: build})
+	if _encounter == null:
+		return false
+	if _arm == "rescue":
+		return _floor.reserve_route_approach(&"pending_rescue", RealmSweep.Point.new(190, 101))
+	if _arm == "occluded":
+		var edge := RealmOutline.Edge.new()
+		edge.first = RealmSweep.Point.new(110, 70)
+		edge.last = RealmSweep.Point.new(110, 180)
+		return _floor.geometry().add_segment(&"screen", 0, edge, WorldExploration.SEALED_BLOCKER, true)
+	return true
+
+
+func _physics_process(_delta: float) -> void:
+	var tick := _encounter.next_tick()
+	if tick == 1 or (_arm == "recast" and tick in [2, 121, 122]):
+		var x := 190
+		var y := 133
+		if _arm == "occupied" or tick == 121:
+			x = 90
+			y = 137
+		elif _arm == "far":
+			x = 450
+		elif tick == 122:
+			x = 85
+			y = 76
+		_sequence += 1
+		var command := PlayerCommand.new(PlayerCommand.MANUAL, x, y)
+		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, _sequence, command.action, command)
+		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
+			_finish(false, "input")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "closure")
+		return
+	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
+		if outcome.has("manual"):
+			_inputs.append([tick, outcome.manual])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "view")
+		return
+	_display.display(view)
+	var visible := view.cues.filter(func(cue: StarterCombat.Cue) -> bool: return cue.id == LivingFormation.ID)
+	var span := _floor.formation_span(SEAT)
+	var solids := 0
+	if not span.is_empty():
+		for id: StringName in LivingFormation.ids(SEAT, span[0]):
+			if _floor.geometry().circle_center(id, 0) != null:
+				solids += 1
+	if tick in [1, 2, 8, 120, 121, 122, 180, 181, 301, 302]:
+		_samples.append([tick, solids, visible.size(), view.manual_ready])
+	_label.text = "Living Formation  /  %d standing" % solids
+	var active := _arm in ["formation", "recast"]
+	var expected := 3 if active and tick < (302 if _arm == "recast" else 181) else 0
+	if solids != expected or (expected == 0 and not visible.is_empty()) or (expected == 3 and visible.is_empty()):
+		_finish(false, "lifetime or cue")
+		return
+	if tick == 8 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == (302 if _arm == "recast" else (181 if active else 12)):
+		var expected_inputs: Array = [[1, active]]
+		if _arm == "recast":
+			expected_inputs.append_array([[2, false], [121, false], [122, true]])
+		_finish(_inputs == expected_inputs and (_capture.is_empty() or _saved), "complete")
+
+
+func _read_view(tick: int) -> StarterEncounter.View:
+	var state := _encounter.movement_state(SEAT, 1, tick)
+	if tick == 1 and not _replica.install_scope(REALM, state):
+		return null
+	var body := RecipientView.pack_encounter(_encounter.view_for(SEAT), state, REALM, _encounter.party_statuses(), null)
+	var kind := ReplicationMessage.Kind.VIEW_STATE
+	var lane := ReplicationMessage.transport_kind(kind)
+	var packet := NativeSessionFrame.pack(lane, 1, tick, ReplicationMessage.pack(kind, body))
+	if _replica.receive_frame(NativeSessionFrame.read(packet, NativeSessionFrame.channel(lane))) != GuestReplica.Acceptance.APPLIED:
+		return null
+	return _replica.encounter_view(SEAT, tick)
+
+
+func _save() -> void:
+	_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("formation.png")) == OK
+
+
+func _finish(passed: bool, stage: String) -> void:
+	set_physics_process(false)
+	print("C05_FORMATION ", JSON.stringify({"passed": passed, "stage": stage, "arm": _arm,
+		"inputs": _inputs, "samples": _samples}))
+	get_tree().quit(0 if passed else 1)

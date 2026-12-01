@@ -164,7 +164,8 @@ func _start_solo() -> void:
 	if _starting == null:
 		_status.text = "The run could not be prepared."
 		return
-	if not bind_run(_starting.authority):
+	var opening := _starting.opening_frontier()
+	if opening == null or not bind_run(_starting.authority, opening):
 		_lock_preparation(true)
 		_status.text = "The run could not be recorded. Select Start solo to retry."
 		return
@@ -281,10 +282,11 @@ func bind_profile(profile: ProfileStore) -> bool:
 	return true
 
 
-func bind_run(authority: RunAuthority) -> bool:
-	if authority == null or authority.checkpoint().is_empty() or _authority != null or _quit_requested:
+func bind_run(authority: RunAuthority, opening: ProfileMutation.Frontier = null) -> bool:
+	if (authority == null or authority.checkpoint().is_empty() or _authority != null or _quit_requested
+			or (opening != null and _profile == null)):
 		return false
-	if _profile != null and not authority.begin_ordinary_session(_profile):
+	if _profile != null and not authority.begin_ordinary_session(_profile, opening):
 		return false
 	_authority = authority
 	return true

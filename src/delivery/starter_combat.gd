@@ -68,6 +68,7 @@ var _boosted_weapon_rate: Quantity
 var _weapon_recovery: CombatCadenceProgress
 var _weapon_rate_tick: int
 var _left_dagger_next := true
+var _formation_cooldown: int
 var _boosted_through: int
 var _offering_duration: int
 var _pending_offering: String
@@ -102,6 +103,7 @@ var _linked_lives: Dictionary[StringName, int] = {}
 var _last_observed_group: CombatInstant
 var _rewards: RunRewardQueue
 var _transmutation_cooldown: int
+var _momentum: MomentumCharge
 
 var resonance: int:
 	get: return _resonance
@@ -136,6 +138,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	else:
 		result._weapon.cooldown_ticks = RunPreparation.rate_period(weapon.cooldown_ticks, frequency)
 	var recovery := preparation.upgrade_basis_points(&"manual_cooldown_recovery")
+	result._formation_cooldown = RunPreparation.rate_period(LivingFormation.COOLDOWN, recovery)
 	result._rules.siphon_cooldown = RunPreparation.rate_period(rules.siphon_cooldown, recovery)
 	result._rules.vault_cooldown = RunPreparation.rate_period(rules.vault_cooldown, recovery)
 	result._rules.gravity_cooldown = RunPreparation.rate_period(rules.gravity_cooldown, recovery)
@@ -155,7 +158,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._bleed_equipped = &"R01" in preparation.runes()
 	result._flame_equipped = &"R04" in preparation.runes()
 	result._frost_equipped = &"R05" in preparation.runes()
-	if result._bleed_equipped and result._flame_equipped and not kernel.equip_bloodfire(actor, rules, hostiles):
+	if result._bleed_equipped and result._flame_equipped and not kernel.equip_bloodfire(actor, rules, hostiles, rewards):
 		return null
 	if (result._force_equipped and (result._flame_equipped or result._frost_equipped)
 			and not kernel.equip_forced_creature_contacts(actor, hostiles)):
@@ -175,6 +178,28 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	return result
 
 
+func weapon_target_reach() -> float:
+	if _weapon.delivery == StarterWeapon.Delivery.CLEAVE:
+		return StarterCombatRules.expanded_distance(_weapon.reach, _spatial_reach_rank())
+	return _weapon.reach
+
+
+func tracks_ground_charge() -> bool:
+	return _momentum != null or (_rewards != null and _rewards.rank(MomentumCharge.ID) > 0)
+
+
+func record_ground_step(tick: int, start: RealmSweep.Point, settled: RealmSweep.Point) -> bool:
+	if _momentum == null:
+		if _rewards == null or _rewards.rank(MomentumCharge.ID) == 0:
+			return true
+		_momentum = MomentumCharge.new(_actor, _rewards, _kernel, _geometry, _hostiles, _blockers)
+	return _momentum.sample_walk(tick, start, settled)
+
+
+func momentum_meter(tick: int) -> Cue:
+	return _momentum.meter(tick) if _momentum != null else null
+
+
 func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerTargeting.Candidate],
 		bonuses: Array[QuantityFormula.BonusCategory] = [], costs: Dictionary[StringName, Quantity] = {},
 		peak_damage: Quantity = null) -> Attempt:
@@ -190,7 +215,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		return Attempt.REJECTED
 	if _weapon.delivery == StarterWeapon.Delivery.CHAKRAM and _chakrams.size() >= _weapon.blade_limit:
 		return Attempt.REJECTED
-	var id := targeting.attack_target(start, _weapon.reach, _settled_candidates(candidates))
+	var reach := weapon_target_reach()
+	var id := targeting.attack_target(start, reach, _settled_candidates(candidates))
 	if id.is_empty():
 		return Attempt.NO_TARGET
 	var aim := _geometry.circle_center(id, 0)
@@ -252,7 +278,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			action.radial_distance = force
 	var result: Attempt
 	match _weapon.delivery:
-		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading)
+		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
@@ -263,11 +289,13 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		if _weapon.id == &"W01" and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
 			var rank := _rewards.rank(ECHO_STRIKE)
 			if rank > 0:
-				_possible_echo = SwordEchoStrike.capture(action, tick, start, heading, rank)
+				_possible_echo = SwordEchoStrike.capture(action, tick, start, heading, reach, rank)
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
 			_weapon_rate_tick = tick
+		if _momentum != null and not _momentum.after_weapon(tick, source, start, heading):
+			return Attempt.FAULT
 	return result
 
 
@@ -320,10 +348,10 @@ func _advance_sword_echoes(tick: int, candidates: Array[PlayerTargeting.Candidat
 					return false
 				if sight.contacts.is_empty():
 					exposed.append(candidate)
-			var target := PlayerTargeting.new().attack_target(echo.center, _weapon.reach, exposed)
+			var target := PlayerTargeting.new().attack_target(echo.center, echo.reach, exposed)
 			if not target.is_empty():
 				heading = PlayerControlState.direction(echo.center, _geometry.circle_center(target, 0), heading)
-		if _cleave(echo.action, tick, echo.center, heading, echo.commitment) == Attempt.FAULT:
+		if _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment) == Attempt.FAULT:
 			return false
 	_sword_echoes = remaining
 	return true
@@ -474,6 +502,10 @@ func _place_transmutation(tick: int, source: CombatantState, start: RealmSweep.P
 	return Attempt.COMMITTED if _kernel.place_transmutation(action, at, _hostiles, duration) else Attempt.FAULT
 
 
+func _spatial_reach_rank() -> int:
+	return _rewards.rank(StarterCombatRules.SPATIAL_REACH) if _rewards != null else 0
+
+
 func _offer_blood(tick: int, source: CombatantState) -> Attempt:
 	var id := StarterCombatRules.CRIMSON_OFFERING
 	var duration := StarterCombatRules.lingering_duration(_rules.crimson_duration, _lingering_rank())
@@ -510,6 +542,17 @@ func _observe_offering(group: CombatKernel.WaveResult) -> void:
 			_boosted_weapon_rate = _weapon_rate.add(_crimson_bonus)
 			_boosted_through = group.due.tick + _offering_duration
 		return
+
+
+func commit_formation(tick: int) -> bool:
+	if _hero != LivingFormation.HERO or not _open_tick(tick):
+		return false
+	var source := _kernel.actor_snapshot(_actor)
+	if (source == null or not source.is_alive() or not source.accepts_new_actions
+			or not source.cooldown_ready(LivingFormation.ID, CombatInstant.at_tick(tick))):
+		return false
+	var action := _action(source, tick, 1, LivingFormation.ID, 0, _formation_cooldown, CombatAction.Damage.MAGICAL)
+	return _instant_delivery(action, tick, []) == Attempt.COMMITTED
 
 
 ## The movement owner certifies the Vault route before paying this commitment.
@@ -697,7 +740,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
 		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY,
-				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION]):
+				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION, CombatConvergence.ID]):
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:
 				var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
@@ -798,6 +841,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 	_arrows = surviving
 	if not _advance_sword_echoes(tick, candidates) or not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
 		return false
+	if _momentum != null and not _momentum.advance(tick):
+		return false
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].ends <= tick:
 			_effects.remove_at(index)
@@ -819,10 +864,14 @@ func enter_arena(geometry: RealmGeometry) -> void:
 	_fracture = null
 	_gravity = null
 	_linked_lives.clear()
+	if _momentum != null:
+		_momentum.enter_arena(geometry)
 
 
 func cues() -> Array[Cue]:
 	var visible: Array[Cue] = []
+	if _momentum != null:
+		visible.append_array(_momentum.cues(_last_tick))
 	if _gravity != null:
 		visible.append(_copy_cue(_gravity.cue))
 	if _boosted_through > 0 and _boosted_through > _last_tick:
@@ -867,17 +916,17 @@ func cues() -> Array[Cue]:
 
 
 func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
-		echo_commitment: String = "") -> Attempt:
-	var possible := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _weapon.reach, _targets, _actor)
+		reach: float, echo_commitment: String = "") -> Attempt:
+	var possible := _geometry.certify_circle_snapshot(_geometry.realm_id, center, reach, _targets, _actor)
 	if not _certified(possible):
 		return Attempt.FAULT
 	var angle := deg_to_rad(_weapon.half_angle_degrees)
 	var forward := cos(angle)
 	var side := sin(angle)
 	var right := _offset(center, RealmSweep.Point.new(heading.x * forward - heading.y * side,
-		heading.x * side + heading.y * forward), _weapon.reach)
+		heading.x * side + heading.y * forward), reach)
 	var left := _offset(center, RealmSweep.Point.new(heading.x * forward + heading.y * side,
-		-heading.x * side + heading.y * forward), _weapon.reach)
+		-heading.x * side + heading.y * forward), reach)
 	var certifier := RealmCircleTime.new()
 	var hits: Array[RealmGeometry.Contact] = []
 	for candidate: RealmGeometry.Contact in possible.contacts:
@@ -902,7 +951,7 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 				hits.append(candidate)
 	var result := _instant_delivery(action, tick, hits, echo_commitment)
 	if result == Attempt.COMMITTED:
-		var cue := _ring(_weapon.id if echo_commitment.is_empty() else ECHO_SWORD, center, _weapon.reach, tick, tick + 9)
+		var cue := _ring(_weapon.id if echo_commitment.is_empty() else ECHO_SWORD, center, reach, tick, tick + 9)
 		cue.heading = heading
 		cue.half_angle = angle
 		_effects.append(cue)
@@ -1073,7 +1122,8 @@ func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, cen
 	sigil.placed = tick
 	sigil.delivery = delivery
 	var impact := tick + _weapon.delay_ticks
-	sigil.cue = _ring(&"W03", center, _weapon.area_radius, impact, impact + 12)
+	var radius := StarterCombatRules.expanded_distance(_weapon.area_radius, _spatial_reach_rank())
+	sigil.cue = _ring(&"W03", center, radius, impact, impact + 12)
 	_sigils.append(sigil)
 	return Attempt.COMMITTED
 

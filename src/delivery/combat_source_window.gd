@@ -33,6 +33,17 @@ class Owner:
 	var third_deadline: CombatInstant
 	var pending_third: Match
 
+	func copy() -> Owner:
+		var result := Owner.new()
+		result.family = family
+		result.origin = origin
+		result.deadline = deadline
+		result.ready = ready
+		result.latest = latest
+		result.third_deadline = third_deadline
+		result.pending_third = pending_third.copy() if pending_third != null else null
+		return result
+
 var _target: StringName
 var _life: int
 var _window_ticks: int
@@ -54,6 +65,16 @@ static func create(target: StringName, life: int, window_ticks: int, cooldown_ti
 	return result
 
 
+func for_life(target: StringName, life: int) -> bool:
+	return target == _target and life == _life
+
+
+func copy() -> CombatSourceWindow:
+	var result := create(_target, _life, _window_ticks, _cooldown_ticks, _third_ticks)
+	result._owners = _owners.duplicate()
+	return result
+
+
 ## The caller declares family eligibility, including secondary effects.
 ## Each successful match resets that owner's pair and starts its cooldown.
 func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bool) -> Match:
@@ -63,10 +84,9 @@ func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bo
 		return null
 	var now := group.due
 	var key := "%d/%s" % [hit.origin.provenance, hit.origin.owner]
-	var owned: Owner = _owners.get(key)
-	if owned == null:
-		owned = Owner.new()
-		_owners[key] = owned
+	var previous: Owner = _owners.get(key)
+	var owned := previous.copy() if previous != null else Owner.new()
+	_owners[key] = owned
 	if owned.latest != null and not _at_or_before(owned.latest, now):
 		return null
 	if owned.pending_third != null:

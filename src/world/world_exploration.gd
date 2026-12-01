@@ -56,6 +56,7 @@ var _present: Dictionary[StringName, Vector2i] = {}
 var _shortcut_open := false
 var _routes: WorldRouteGraph
 var _enemy_routes: Dictionary[float, WorldRouteGraph] = {}
+var _formation_spans: Dictionary[StringName, Array] = {}
 var _route_solids: Dictionary[StringName, float] = {}
 var _released_containers: Dictionary[StringName, ReleasedContainer] = {}
 var _durability: Dictionary[StringName, Quantity] = {}
@@ -195,6 +196,77 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 	_route_solids[id] = radius
 	if durability != null:
 		_durability[id] = durability
+	return true
+
+
+## Replace three independently damageable structures on a single route revision.
+## The old formation stays live until the new geometry and activation both qualify.
+func settle_formation(owner: StringName, tick: int, centers: Array[RealmSweep.Point],
+		occupied: Array[RealmSweep.Point], commit: Callable = Callable()) -> bool:
+	if owner not in _seats or tick <= 0 or (not centers.is_empty() and tick > RunAuthority.MAX_TICK - LivingFormation.LIFETIME):
+		return false
+	var previous: Array[StringName] = []
+	if _formation_spans.has(owner):
+		var span := _formation_spans[owner]
+		if tick <= int(span[0]) or (centers.is_empty() and tick < int(span[1])):
+			return false
+		previous = LivingFormation.ids(owner, span[0])
+	var next: Array[StringName] = []
+	if not centers.is_empty():
+		if centers.size() != LivingFormation.OFFSETS.size() or not commit.is_valid():
+			return false
+		next = LivingFormation.ids(owner, tick)
+	var radius := LivingFormation.RADIUS
+	var occupied_mask := StarterEncounter.PLAYER_BODY | WorldActivity.ACTORS
+	var durability := Quantity.from_count(LivingFormation.DURABILITY)
+	if not _ensure_routes():
+		return false
+	var draft := _geometry.fork()
+	var affected: Array[RealmSweep.Point] = []
+	for id: StringName in previous:
+		if not _route_solids.has(id):
+			continue
+		var old := draft.circle_center(id, 0)
+		if (old == null or _route_solids[id] != radius or draft.circle_slots(id).size() != 1
+				or not draft.remove_mutable(id, 0)):
+			return false
+		affected.append(old)
+	for i: int in next.size():
+		var at := centers[i]
+		if (at == null or not is_finite(at.x) or not is_finite(at.y) or next[i].is_empty()
+				or absf(at.x) > 1000000.0 or absf(at.y) > 1000000.0 or _layout.module_at(at).is_empty()
+				or _route_solids.has(next[i]) or not draft.circle_slots(next[i]).is_empty()):
+			return false
+		var clear := draft.certify_circle_snapshot(_layout.realm, at, radius, BLOCKER | occupied_mask)
+		if (clear == null or not clear.contacts.is_empty() or not clear.unresolved.is_empty()
+				or not draft.add_circle(next[i], 0, at, radius, SEALED_BLOCKER)):
+			return false
+		affected.append(at)
+	if not affected.is_empty() and not _routes.settle(_geometry, draft, WorldRouteGraph.footprint_bounds(affected, affected, radius), occupied, commit):
+		return false
+	if centers.is_empty():
+		_formation_spans.erase(owner)
+	else:
+		_formation_spans[owner] = [tick, tick + LivingFormation.LIFETIME]
+	for id: StringName in previous:
+		_route_solids.erase(id)
+		_durability.erase(id)
+	for id: StringName in next:
+		_route_solids[id] = radius
+		_durability[id] = durability
+	return true
+
+
+func formation_span(owner: StringName) -> Array:
+	return _formation_spans[owner].duplicate() if _formation_spans.has(owner) else []
+
+
+func expire_formations(tick: int) -> bool:
+	if _formation_spans.is_empty():
+		return true
+	for owner: StringName in _formation_spans.keys():
+		if tick >= int(_formation_spans[owner][1]) and not settle_formation(owner, tick, [], []):
+			return false
 	return true
 
 
@@ -477,12 +549,18 @@ func checkpoint() -> Dictionary:
 		var ids := _route_solids.keys()
 		ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 		var solids: Array[Dictionary] = []
+		var formation_owners: Dictionary[StringName, StringName] = {}
+		for owner: StringName in _formation_spans:
+			for member: StringName in LivingFormation.ids(owner, _formation_spans[owner][0]):
+				formation_owners[member] = owner
 		for id: StringName in ids:
 			var centers := _solid_centers(_geometry, id)
 			if centers.is_empty():
 				return {}
 			var center := centers[0]
 			var solid := {"id": id, "x": center.x, "y": center.y, "radius": _route_solids[id]}
+			if formation_owners.has(id):
+				solid["formation_owner"] = formation_owners[id]
 			if centers.size() > 1:
 				var members: Array[Array] = []
 				for slot: int in range(1, centers.size()):
@@ -494,6 +572,8 @@ func checkpoint() -> Dictionary:
 				solid["durability"] = QuantityCodec.encode(_durability[id])
 			solids.append(solid)
 		result["solids"] = solids
+	if not _formation_spans.is_empty():
+		result["formations"] = _formation_spans.duplicate(true)
 	return result
 
 
@@ -514,11 +594,16 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 	var solids: Variant = saved.get("solids", [])
 	if not solids is Array:
 		return null
+	var formation_owners: Dictionary[StringName, StringName] = {}
 	for solid: Variant in solids:
 		if (not solid is Dictionary or not solid.get("id") is StringName or not solid.get("x") is float
 				or not solid.get("y") is float or not solid.get("radius") is float
 				or not solid.get("vaultable", false) is bool or not solid.get("members", []) is Array):
 			return null
+		if solid.has("formation_owner"):
+			if not solid.formation_owner is StringName or solid.formation_owner not in seats:
+				return null
+			formation_owners[solid.id] = solid.formation_owner
 		var center := RealmSweep.Point.new(solid["x"], solid["y"])
 		var members: Array[RealmSweep.Point] = []
 		for pair: Variant in solid.get("members", []):
@@ -562,6 +647,28 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 		stock.revision = row.revision
 		stock.taken = row.taken
 		reopened._released_containers[row.id] = stock
+	var spans: Variant = saved.get("formations", {})
+	if not spans is Dictionary:
+		return null
+	var formation_maximum := Quantity.from_count(LivingFormation.DURABILITY)
+	for owner: Variant in spans:
+		var row: Variant = spans[owner]
+		if (not owner is StringName or owner not in seats or not row is Array or row.size() != 2
+				or not row[0] is int or not row[1] is int or row[0] <= 0 or row[1] <= row[0]
+				or row[1] > RunAuthority.MAX_TICK or row[1] - row[0] != LivingFormation.LIFETIME):
+			return null
+		for id: StringName in LivingFormation.ids(owner, row[0]):
+			var remaining: Quantity = reopened._durability.get(id)
+			if (reopened._route_solids.has(id) and (reopened._route_solids[id] != LivingFormation.RADIUS
+					or remaining == null or remaining.compare(formation_maximum) > 0
+					or reopened.geometry().circle_slots(id).size() != 1
+					or reopened.geometry().circle_category(id, 0) != SEALED_BLOCKER
+					or formation_owners.get(id) != owner)):
+				return null
+			formation_owners.erase(id)
+		reopened._formation_spans[owner] = row.duplicate()
+	if not formation_owners.is_empty():
+		return null
 	return reopened
 
 

@@ -422,11 +422,26 @@ func settle_wave_impulses(through: CombatInstant) -> bool:
 
 ## The step owner can inspect the proposed contacts before resolving earlier work.
 ## Resample from the current geometry and momentum after a causal change.
-func preview_movable(id: StringName, tick: int) -> WorldExploration.SolidMotion:
-	var placement := _movable_for_step(id, tick)
+## Contact times refer to the whole tick even when the preview covers only a suffix.
+func preview_movable(id: StringName, tick: int, first: float = 0.0, last: float = 1.0) -> WorldExploration.SolidMotion:
+	if not (0.0 <= first and first < last and last <= 1.0):
+		return null
+	var start := CombatInstant.at_contact(tick, RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, first, first))
+	if start == null:
+		return null
+	var placement := _movable_for_step(id, tick, start)
 	if placement == null:
 		return null
-	return _world.preview_route_solid_push(id, placement.momentum, SECONDS_PER_TICK, _creature_mask)
+	var seconds := SECONDS_PER_TICK * (last - first)
+	var preview := _world.preview_route_solid_push(id, placement.momentum, seconds, _creature_mask)
+	if preview != null and (first != 0.0 or last != 1.0):
+		for contact: RealmGeometry.Contact in preview.motion.stopped_by:
+			var proof := contact.proof.in_tick_interval(first, last)
+			if proof == null:
+				return null
+			contact.proof = proof
+			contact.time = proof.earliest
+	return preview
 
 
 ## Advance one fixed interval from settled actor poses. The step owner
@@ -459,10 +474,13 @@ func advance_movable(id: StringName, tick: int,
 	return result
 
 
-func _movable_for_step(id: StringName, tick: int) -> Placement:
+func _movable_for_step(id: StringName, tick: int, start: CombatInstant = null) -> Placement:
+	if tick < 0 or tick >= RunAuthority.MAX_TICK:
+		return null
 	var placement := _live(id)
+	var boundary := CombatInstant.at_tick(tick) if start == null else start
 	if (placement == null or placement.momentum == null or tick <= placement.last_motion_tick
-			or not _can_advance(CombatInstant.at_tick(tick)) or not _can_advance(CombatInstant.at_tick(tick + 1))):
+			or not _can_advance(boundary) or not _can_advance(CombatInstant.at_tick(tick + 1))):
 		return null
 	return placement
 

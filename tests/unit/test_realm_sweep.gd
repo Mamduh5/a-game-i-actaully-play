@@ -123,5 +123,44 @@ func test_overlapping_irrational_and_segment_times_have_exact_order() -> void:
 	assert_eq(vertical_wall.order_against(first), RealmCircleTime.Order.BEFORE)
 
 
+func test_subinterval_contact_keeps_exact_time_against_an_independent_path() -> void:
+	var proof := RealmCircleTime.new()
+	var center := _point(7, 1)
+	var local := proof.measure(_point(0, 0), _point(8, 0), 1, center, center, 1)
+	var mapped := local.in_tick_interval(0.25, 0.75)
+	var whole := proof.measure(_point(-4, 0), _point(12, 0), 1, center, center, 1)
+	assert_not_null(mapped)
+	if mapped == null:
+		return
+	assert_eq(mapped.order_against(whole), RealmCircleTime.Order.SAME)
+	assert_eq(whole.order_against(mapped.copy()), RealmCircleTime.Order.SAME)
+	var scratch := PackedByteArray()
+	scratch.resize(8)
+	var shifted := _point(RealmBounds.adjacent(7.0, true, scratch), 1)
+	var later := proof.measure(_point(-4, 0), _point(12, 0), 1, shifted, shifted, 1)
+	assert_eq(mapped.order_against(later), RealmCircleTime.Order.BEFORE)
+	assert_null(local.in_tick_interval(0.75, 0.25))
+	assert_null(local.in_tick_interval(NAN, 1.0))
+	var ambiguous := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.4, 0.6)
+	assert_null(ambiguous.in_tick_interval(0.25, 0.75))
+
+
+func test_subinterval_respects_increasing_roots_and_exact_tick_edges() -> void:
+	var bounds := RealmCircleTime.new()
+	var origin := _point(0, 0)
+	var target := _point(7, 1)
+	var local := bounds.measure_expanding_front(origin, 4.0, 8.0, target, 0.0)
+	var mapped := local.in_tick_interval(0.25, 0.75)
+	var whole := bounds.measure_expanding_front(origin, 2.0, 10.0, target, 0.0)
+	assert_not_null(mapped)
+	if mapped != null:
+		assert_eq(mapped.order_against(whole), RealmCircleTime.Order.SAME)
+	var unit_end := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 1.0, 1.0)
+	var tick_end := CombatInstant.at_contact(2, unit_end.in_tick_interval(0.25, 1.0))
+	assert_not_null(tick_end)
+	if tick_end != null:
+		assert_eq(tick_end.order_against(CombatInstant.at_tick(3)), RealmCircleTime.Order.SAME)
+
+
 func _point(x: float, y: float) -> RealmSweep.Point:
 	return RealmSweep.Point.new(x, y)

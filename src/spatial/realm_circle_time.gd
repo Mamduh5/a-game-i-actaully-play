@@ -28,6 +28,16 @@ class Contact:
 		result._exact_root = _exact_root
 		return result
 
+	## The local sweep covers [first, last] on the same logical tick.
+	func in_tick_interval(first: float, last: float) -> Contact:
+		if (outcome != Result.HIT or not (0.0 <= first and first < last and last <= 1.0)
+				or not (0.0 <= earliest and earliest <= latest and latest <= 1.0)):
+			return null
+		var root := _root()
+		if root == null:
+			return null
+		return RealmCircleTime._bracket(ExactContact.in_interval(root, first, last), first, last)
+
 	func order_against(other: Contact) -> Order:
 		if outcome != Result.HIT or other.outcome != Result.HIT:
 			return Order.UNRESOLVED
@@ -129,6 +139,55 @@ func certifies_circle_approach(contact: Contact, start: RealmSweep.Point, finish
 	return required.lower > 0.0 and is_finite(travel.lower) and travel.lower >= required.upper
 
 
+## Establish inward travel over the entire certified entry interval. Return
+## a normal only when every possible contact lies on the same face or cap.
+func segment_entry_normal(contact: Contact, start: RealmSweep.Point, finish: RealmSweep.Point,
+		a: RealmSweep.Point, b: RealmSweep.Point) -> RealmSweep.Point:
+	if contact == null or contact.outcome != Result.HIT or contact.earliest <= 0.0:
+		return null
+	var time := Interval.new(contact.earliest, contact.latest)
+	var dx := _difference(finish.x, start.x)
+	var dy := _difference(finish.y, start.y)
+	var ex := _difference(b.x, a.x)
+	var ey := _difference(b.y, a.y)
+	var x := _add(_difference(start.x, a.x), _multiply(dx, time))
+	var y := _add(_difference(start.y, a.y), _multiply(dy, time))
+	var along := _add(_multiply(x, ex), _multiply(y, ey))
+	var length_squared := _add(_square(ex), _square(ey))
+	if along.upper <= 0.0:
+		return _cap_entry_normal(time, start, finish, a, dx, dy)
+	if along.lower >= length_squared.upper:
+		return _cap_entry_normal(time, start, finish, b, dx, dy)
+	if along.lower < 0.0 or along.upper > length_squared.lower:
+		return null
+	var side := _subtract(_multiply(ex, y), _multiply(ey, x))
+	var motion := _subtract(_multiply(ex, dy), _multiply(ey, dx))
+	if _multiply(side, motion).upper >= 0.0:
+		return null
+	var direction := 1.0 if side.upper < 0.0 else -1.0
+	return _normal((a.y - b.y) * direction, (b.x - a.x) * direction)
+
+
+func _cap_entry_normal(time: Interval, start: RealmSweep.Point, finish: RealmSweep.Point,
+		endpoint: RealmSweep.Point, dx: Interval, dy: Interval) -> RealmSweep.Point:
+	var x := _subtract(_difference(endpoint.x, start.x), _multiply(dx, time))
+	var y := _subtract(_difference(endpoint.y, start.y), _multiply(dy, time))
+	if _add(_multiply(x, dx), _multiply(y, dy)).lower <= 0.0:
+		return null
+	var sample := time.lower + (time.upper - time.lower) * 0.5
+	return _normal(endpoint.x - lerpf(start.x, finish.x, sample), endpoint.y - lerpf(start.y, finish.y, sample))
+
+
+static func _normal(x: float, y: float) -> RealmSweep.Point:
+	var largest := maxf(absf(x), absf(y))
+	if largest <= 0.0 or not is_finite(largest):
+		return null
+	x /= largest
+	y /= largest
+	var length := sqrt(x * x + y * y)
+	return RealmSweep.Point.new(x / length, y / length)
+
+
 func _measure_intervals(start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
 		target_start: RealmSweep.Point, target_finish: RealmSweep.Point, target_radius: float) -> Contact:
 	var x := _difference(start.x, target_start.x)
@@ -194,9 +253,9 @@ func measure_expanding_front(center: RealmSweep.Point, first_radius: float, last
 	return _bracket(root)
 
 
-static func _bracket(root: ExactContact.Root) -> Contact:
-	var lower := 0.0
-	var upper := 1.0
+static func _bracket(root: ExactContact.Root, first: float = 0.0, last: float = 1.0) -> Contact:
+	var lower := first
+	var upper := last
 	for iteration: int in 64:
 		var middle := (lower + upper) * 0.5
 		if middle == lower or middle == upper:

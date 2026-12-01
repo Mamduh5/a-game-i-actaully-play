@@ -28,10 +28,36 @@ class EventLink extends NativeDtlsLink:
 		closing = true
 
 
+class ClockedHost extends NativeSessionHost:
+	var clock: Array[int] = [100]
+
+	func _now_msec() -> int:
+		return clock[0]
+
+
 func before_all() -> void:
 	_key = Crypto.new().generate_rsa(2048)
 	_public_key = CryptoKey.new()
 	assert_eq(_public_key.load_from_string(_key.save_to_string(true), true), OK)
+
+
+func test_host_expires_idle_admission_at_the_clock_after_polling() -> void:
+	var authority := NativeAdmission.new(_host, _run, 2)
+	var session := ClockedHost.new(authority, 2, 100)
+	assert_true(session._driver.attach(1, 100, 200))
+	var clock := session.clock
+	var link := EventLink.new()
+	session._link = link
+	link.on_poll = func() -> void: clock[0] = 199
+	var early := session.pump()
+	assert_eq(early.rejected, 0)
+	link.on_poll = func() -> void: clock[0] = 200
+	var elapsed := session.pump()
+	assert_eq(elapsed.rejected, 1)
+	assert_true(elapsed.admitted.is_empty())
+	assert_true(elapsed.commands.is_empty())
+	assert_true(elapsed.lost_seats.is_empty())
+	assert_eq(session.pump().rejected, 0)
 
 
 func test_protected_dispatch_gates_commands_on_complete_admission_and_fences_duplicates() -> void:

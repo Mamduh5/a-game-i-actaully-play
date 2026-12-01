@@ -241,6 +241,24 @@ static func ratio(values: PackedFloat64Array) -> Root:
 		numbers[0].multiply(numbers[0]))
 
 
+## Put a unit-interval root on the shared tick without rounding the interval width.
+static func in_interval(root: Root, first: float, last: float) -> Root:
+	var endpoints := Integer.from_doubles(PackedFloat64Array([1.0, first, last]))
+	var unit := endpoints[0]
+	var offset := endpoints[1]
+	var width := endpoints[2].subtract(offset)
+	# Substitute (time - offset) / width into the path polynomial and clear the denominator.
+	var speed_at_offset := root.speed.multiply(offset)
+	var projection_at_width := root.projection.multiply(width)
+	var projection := speed_at_offset.add(projection_at_width).multiply(unit)
+	var cross_term := projection_at_width.multiply(offset)
+	var separation := speed_at_offset.multiply(offset).add(cross_term).add(cross_term)
+	separation = separation.add(root.separation.multiply(width.multiply(width)))
+	var mapped := _root(root.speed.multiply(unit.multiply(unit)), projection, separation)
+	mapped.increasing = root.increasing
+	return mapped
+
+
 static func _root(speed: Integer, projection: Integer, separation: Integer) -> Root:
 	var result := Root.new()
 	result.speed = speed

@@ -7,6 +7,8 @@ signal end_requested
 const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
+# Bump when the opening image format or generated encounter recipe changes.
+const OPENING_VERSION := 1
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -57,6 +59,7 @@ class CollapseMap extends Node2D:
 
 var authority: StarterEncounter
 var _setup: RunSetup
+var _opening_image: PackedByteArray
 var _floor: WorldExploration
 var _arena: RealmGeometry
 var _profile: ProfileStore
@@ -90,15 +93,68 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	var nonce := Crypto.new().generate_random_bytes(16)
 	if nonce.size() != 16:
 		return null
+	var setup := _opening_setup(StringName("solo-" + nonce.hex_encode()), nonce.decode_s64(0), preparation.catalog_revision)
+	return _assemble_opening(profile, preparation, setup)
+
+
+## This reconstructs only the starting state for replay. The closed input suffix
+## and proof of continued original authority belong to recovery.
+static func rebuild_opening(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName) -> SoloStarterRun:
+	if profile == null or catalog == null or not ProfileMutation.valid_id(String(run_id)):
+		return null
+	var saved := profile.frontier(String(run_id))
+	if saved.get("tick") != 0 or saved.get("epoch") != 1 or not saved.get("operation") is String:
+		return null
+	var operation: String = saved["operation"]
+	var bytes: Variant = saved.get("image")
+	if (not ProfileOrdinarySession.is_opening_operation(operation, profile.identity(), String(run_id), String(RULES), String(catalog.revision))
+			or not bytes is PackedByteArray or bytes.is_empty() or bytes.size() > ProfileMutation.MAX_BYTES):
+		return null
+	var image: Variant = bytes_to_var(bytes)
+	if (not image is Array or image.size() != 8 or image[0] != OPENING_VERSION
+			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
+			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
+		return null
+	var preparation := RunPreparation.reopen(catalog, image[7])
+	if preparation == null:
+		return null
+	var setup := _opening_setup(run_id, image[6], catalog.revision)
+	if _encode_opening(profile, setup, preparation) != bytes:
+		return null
+	return _assemble_opening(profile, preparation, setup)
+
+
+func opening_frontier() -> ProfileMutation.Frontier:
+	if authority == null or authority.next_tick() != 1 or authority.has_unpublished_tick():
+		return null
+	if _opening_image.is_empty() or _opening_image.size() > ProfileMutation.MAX_BYTES:
+		return null
+	var frontier := ProfileMutation.Frontier.new()
+	frontier.run = String(_setup.run_id)
+	frontier.epoch = _setup.epoch
+	frontier.image = _opening_image.duplicate()
+	return frontier
+
+
+static func _encode_opening(profile: ProfileStore, setup: RunSetup, preparation: RunPreparation) -> PackedByteArray:
+	return var_to_bytes([OPENING_VERSION, Engine.get_version_info()["hash"], profile.identity(),
+		setup.run_id, setup.rules_revision, setup.catalog_revision, setup.seed, preparation.checkpoint()])
+
+
+static func _opening_setup(run_id: StringName, seed: int, catalog: StringName) -> RunSetup:
 	var setup := RunSetup.new()
-	setup.run_id = StringName("solo-" + nonce.hex_encode())
+	setup.run_id = run_id
 	setup.authority_id = SEAT
 	setup.epoch = 1
-	setup.seed = nonce.decode_s64(0)
+	setup.seed = seed
 	setup.rules_revision = RULES
-	setup.catalog_revision = preparation.catalog_revision
+	setup.catalog_revision = catalog
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
+	return setup
+
+
+static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation, setup: RunSetup) -> SoloStarterRun:
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [SEAT])
 	var progression := PartyProgression.begin(setup, {SEAT: preparation})
 	if floor == null or progression == null:
@@ -117,8 +173,11 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
 	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
 	var arena := _preparation_floor()
+	var arrivals: Dictionary[StringName, RealmSweep.Point] = {SEAT: RealmSweep.Point.new(128, 128)}
 	if (encounter == null or earnings == null or arena == null or not encounter.bind_enemy_currency({SEAT: earnings})
-			or not encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)})):
+			or not encounter.configure_normal_gateway(arena, arrivals)
+			or not encounter.configure_solo_observatory(arrivals)
+			or not encounter.require_ordinary_opening()):
 		return null
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), 3, FIRST_ENEMY_XP)
@@ -134,6 +193,7 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 	run.authority = encounter
 	run._setup = setup
 	run._world_epoch = setup.epoch
+	run._opening_image = _encode_opening(profile, setup, preparation)
 	run._floor = floor
 	run._arena = arena
 	run._profile = profile
@@ -376,6 +436,11 @@ func _present() -> void:
 		_end.text = "Return to preparation"
 	if view.gateway != null:
 		_status.text += "\nCollapse · Approach the final gateway and interact."
+	for mark: RunObservatoryGateway.Mark in view.observatory:
+		if not mark.inscription.is_empty():
+			_status.text += "\n" + mark.inscription
+		elif mark.id == RunObservatoryGateway.GATE:
+			_status.text += "\nObservatory gateway · Approach and interact."
 	if view.preparation != null:
 		var seconds := ceili(float(view.preparation.remaining_ticks) / 60.0)
 		_status.text += "\nFinal arena · Preparing for %d s" % seconds if seconds > 0 else "\nFinal arena · Preparation complete"

@@ -40,6 +40,17 @@ func _draw() -> void:
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
+			RicochetShard.FAMILY:
+				var axis := Vector2(cue.heading.x, cue.heading.y)
+				var side := axis.orthogonal() * cue.reach
+				draw_colored_polygon(PackedVector2Array([center + axis * 6.0, center + side,
+					center - axis * 4.0, center - side]), Color("#c3daee"))
+			MomentumCharge.ID:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				var angle := forward.angle()
+				draw_arc(center - forward * 3.0, cue.reach, angle - 1.15, angle + 1.15, 20, Color("#b2d9ff"), 3.0, true)
+			MomentumCharge.METER:
+				draw_arc(center, cue.reach, -PI / 2.0, -PI / 2.0 + TAU * cue.radius, 40, Color("#b2d9ff"), 2.0, true)
 			&"W01": _fan(center, cue)
 			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
 			&"W02":
@@ -70,6 +81,9 @@ func _draw() -> void:
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var width := 4.0 if _tick - cue.impact <= 2 else 1.5
 				draw_line(center, end, FOCUS, width, true)
+			LivingFormation.ID:
+				draw_circle(center, cue.reach, Color("#687d85"))
+				draw_arc(center, cue.reach, 0.0, TAU, 20, Color("#d5cf99"), 1.5, true)
 			StarterCombatRules.TIME_FRACTURE: _circle(center, cue.reach, Color("#8bd9ed"), true)
 			StarterCombatRules.TEMPORAL_ECHO: _circle(center, cue.reach, Color("#f2d5ff"), false)
 			StarterCombatRules.CLOSE_CALL: draw_arc(center, cue.reach, 0.0, TAU, 48, SIPHON, 2.0, true)
@@ -90,6 +104,7 @@ func _draw() -> void:
 				var ink := Color("#d7e6a1")
 				var at := center + Vector2(0.0, -cue.reach - 10.0)
 				draw_polyline(PackedVector2Array([at + Vector2(-4, -3), at, at + Vector2(4, -3)]), ink, 2.0, true)
+			CombatConvergence.ID: _circle(center, cue.reach + 9.0, Color("#e0b3ff"), false)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)
@@ -98,6 +113,12 @@ func _draw() -> void:
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
 			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
+			LivingGuardian.MANUAL:
+				var ink := Color("#94ded0")
+				_circle(center, cue.reach, ink, true)
+				if cue.heading != null and cue.radius > 0.0:
+					var axis := Vector2(cue.heading.x, cue.heading.y)
+					_circle(center + axis * LivingGuardian.SHIELD_OFFSET, cue.radius, ink, false)
 			CombatCollisionBurst.ID: _circle(center, cue.reach, Color("#edac65"), false)
 			CombatDeathBloom.ID: _circle(center, cue.reach, Color("#d86da2"), true)
 			CombatDeathBloom.CONVERGENCE: _circle(center, cue.reach, Color("#ffd3ee"), true)

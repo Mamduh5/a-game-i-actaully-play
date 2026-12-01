@@ -13,6 +13,11 @@ from verify_wp06_session import enroll, keygen, receipt, stop
 from verify_wp25_native_passage import passage_facts
 
 
+BASE_ARMS = ("pair", "flame")
+DURATION_ARMS = ("pair-one", "pair-two", "flame-two")
+FIELD_ENDS = {"pair": 151, "flame": 151, "pair-one": 173, "pair-two": 196, "flame-two": 196}
+
+
 def exercise(exe, output, arm, caster, rendered):
     output.mkdir()
     host_log, guest_log = output / "host.log", output / "guest.log"
@@ -50,10 +55,14 @@ def exercise(exe, output, arm, caster, rendered):
     authority, recipient = [passage_facts(log, "C07_BLOODFIRE_PEER ") for log in (host_log, guest_log)]
     host_session, guest_session = map(receipt, (host_log, guest_log))
     captures = [output / f"bloodfire-{tick}.png" for tick in (91, 152)]
-    pulses = [91, 121, 151] if arm == "pair" else []
+    paired = arm.startswith("pair")
+    ends = FIELD_ENDS[arm]
+    pulses = list(range(91, ends + 1, 30)) if paired else []
     ticks = [0, 1, 61, 90, 91, 121, 151, 152, 156]
+    if arm in DURATION_ARMS:
+        ticks = sorted(set(ticks + [ends - 1, ends, ends + 1] + ([181] if ends == 196 else [])))
     samples = [[tick, 100 - 5 * sum(pulse <= tick for pulse in pulses),
-                [[120, 128, 28, 61, 151]] if arm == "pair" and 61 <= tick < 151 else []]
+                [[120, 128, 28, 61, ends]] if paired and 61 <= tick < ends else []]
                for tick in ticks]
     passed = (
         exits == [0, 0]
@@ -82,7 +91,8 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--caster", choices=("host", "guest"))
-    parser.add_argument("--arm", choices=("pair", "flame"))
+    parser.add_argument("--arm", choices=BASE_ARMS + DURATION_ARMS)
+    parser.add_argument("--lingering", action="store_true", help="Include the three P16 duration arms.")
     parser.add_argument("--rendered", action="store_true")
     options = parser.parse_args()
     if bool(options.caster) != bool(options.arm) or (options.rendered and not options.arm):
@@ -94,8 +104,9 @@ def main():
         return
     output.mkdir(parents=True)
     matrix = {}
+    arms = BASE_ARMS + DURATION_ARMS if options.lingering else BASE_ARMS
     for caster in ("host", "guest"):
-        for arm in ("pair", "flame"):
+        for arm in arms:
             label = f"{caster}-{arm}"
             headless = exercise(exe, output / f"headless-{label}", arm, caster, False)
             rendered = exercise(exe, output / f"rendered-{label}", arm, caster, True)
@@ -103,7 +114,7 @@ def main():
                 raise RuntimeError(f"Rendering changed the receipt for {label}")
             matrix[label] = headless
     (output / "matrix.json").write_text(json.dumps(matrix, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print("Passed 8 native Bloodfire peer runs with matching renderer receipts")
+    print(f"Passed {2 * len(matrix)} native Bloodfire peer runs with matching renderer receipts")
 
 
 if __name__ == "__main__":

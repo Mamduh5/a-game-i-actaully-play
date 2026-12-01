@@ -12,6 +12,7 @@ const GLACIAL_IMPACT := &"RP09.glacial_impact"
 const VITAL_EXCHANGE := &"P07"
 const REPRISAL_PULSE := &"P12"
 const LINGERING_ESSENCE := &"P16"
+const SPATIAL_REACH := &"P15"
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -219,6 +220,10 @@ static func lingering_duration(authored: int, rank: int) -> int:
 	@warning_ignore("integer_division")
 	var added: int = authored / (4 if rank == 1 else 2)
 	return authored + mini(added, RunAuthority.MAX_TICK - authored)
+
+
+static func expanded_distance(authored: float, rank: int) -> float:
+	return authored * (10 + mini(rank, 2)) / 10.0 if rank > 0 else authored
 
 
 func vital_exchange(rank: int) -> CombatAction.DamageRecovery:

@@ -537,6 +537,10 @@ Summon damage belongs to the player, and only explicitly compatible runes/powers
 
 **WP21 provisional Companion Mastery under OWNER-T04.** In one run, three separate paid volleys of original Sketch Familiar must each directly eliminate a previously uncounted hostile creature. The same opponent contributes once across its lives, and all darts from one paid volley share its one contribution. Use the summoning seat's own closed damage and attribution. The initial witness covers original P02. Evolved-family eligibility and career settlement retain their separate gates. Adjust the count in `CompanionMastery` after owner playtesting. [WP21](IMPLEMENTATION_PLAN.md#wp21)
 
+**C04 provisional Guardian under OWNER-T04/O20 and O22.** A Summoner can manifest one Guardian 30 units along the aimed direction with clear placement. It has 70 HP, a five-second inclusive lifetime and a ten-second base manual recovery. It moves toward a guard position between its owner and the nearest locally visible threat. Its body has its own terrain checks and accepts hostile damage. Its forward shield is a separate physical circle, omitted when terrain obstructs it. A hostile strike authored for shield interception finds the first shield along the clear attack path and deals its release to the Guardian. Ordinary ground areas retain their own delivery. Melee commits 14 physical base damage and up to five units of push to one reachable enemy every 45 base steps. Shared Essence affects damage at commitment and preserves accumulated attack progress as its frequency changes. Dormant Guardians hold their last position and shield while their lifetime continues. Eligible Lingering Essence scales the original lifetime when summoned. These values live in `LivingGuardian` and await owner playtesting. [C04](IMPLEMENTATION_PLAN.md#c04)
+
+**C04 provisional Guardian gateway rule under OWNER-T04/O35.** At the settled final gateway the Guardian's existing body and shield retire with the old realm's AI under §11.5. The cleanup awards no kill or expiry effects. The Summoner retains the paid manual cooldown and can manifest a fresh Guardian after recovery in the arena. The handoff is implemented in the arena transfer and `LivingGuardian` and awaits owner playtesting. [C04 arena transfer evidence](records/C04-manifest-guardian.md#arena-transfer-writer-claim)
+
 ### H07. The Bloodbound - unlockable
 <a id="catalog-h07"></a>
 
@@ -569,6 +573,8 @@ Propagation respects resistance, ownership, same-hit ordering and stack limits; 
 **Manual: Living Construct / Living Formation.** Place three separated temporary destructible physical structures around a valid selected location. Each has independent durability, collision and Resonance. Gaps allow navigation. One formation active per Architect. Valid placement excludes occupied creatures and existing solid terrain. Structures can intercept compatible projectiles and serve as genuine collision surfaces, including in the final arena; they cannot seal essential routes or permanently trap entities. Stationary contact does not generate repeated impact charge. Destruction is not a creature kill.
 
 Force, Collision Burst/Compression Burst, Momentum Relay, mines and physical objects can exploit the geometry. **Discovery:** restore the specialized construction mechanism in the Ancient Foundry. Specific construction shapes, durability, expiration and recast replacement details remain tunable/open.
+
+**Provisional formation placement (OWNER-T04).** Aim within 160 movement units on a clear line. Three radius-eight solids form a triangle around the selected point, offset by (0, -32), (28, 16) and (-28, 16). Each has 40 durability. A formation lasts 180 steps and the manual action has a 120-step base cooldown. A valid recast replaces the surviving members together. Invalid placement preserves both the existing formation and the available action. Validate creature occupancy, essential routes, existing rescue approaches and clearance for the occupied positions. Adjust the footprint, lifetime, cooldown and durability in `LivingFormation` after owner playtesting.
 
 ### 6.1 Hero access and characterization
 
@@ -1125,6 +1131,8 @@ The same enemy hit's HP/barrier outcomes are not automatically separate retaliat
 
 Rebound count/lifetime remain bounded. A destructible surface must still exist at contact to reflect the shard. Constructed geometry may be eligible. Base shard has no force/status and remains useful in open terrain without rebounds.
 
+**C10 provisional starter Ricochet Shard under OWNER-T04/O26–O27.** An original P13 shard commits toward a known hostile within 260 units. Its radius is two units, it travels 12 units per tick in open space, and rank one and two deal ten and twelve base physical damage. The 84-tick base recovery belongs to the owner. One active flight can pierce up to five admitted contacts, travel 260 units, last up to 28 steps and take up to two rebounds. A certified inward approach against fixed terrain reflects along the surface normal. Retain the clear prefix and begin outward travel on the next logical step. Grazing, starting contact, incompatible tied normals and a non-fixed blocker end this fixed-terrain flight at the obstruction. Each segment reaches a particular target life at most once and a new segment respects a three-tick minimum since that life last took the shard. Committed flight keeps its launch owner's identity after death. Adjust the authored values in `RicochetShard` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 | Rank | Development |
 |---|---|
 | 1 | Piercing, physically reflected projectile. |
@@ -1175,6 +1183,8 @@ An invalid endpoint may be replaced by a nearby eligible enemy or valid stationa
 
 Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; Warhammer impact/wave reach; Bow/Chakram/Shard projectile properties; Focus beam dimensions; Spinning Blade orbit/contact geometry; Mine/Bloom blast radius; Tether link dimensions; Lightning chain distance. Not every property of an affected attack scales automatically.
 
+**C10 provisional starter geometry under OWNER-T04.** Ranks one and two add 10% and 20% to the authored Sword radius and Staff sigil radius. Sword targeting uses the same effective radius as the paid cleave and preserves its angle and terrain tests. Staff placement range stays fixed and the created sigil retains its radius through later rank selections. Damage, attack recovery and sigil delay keep their original values. Other spatial properties are implemented as their own consumers. Adjust the ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 | Rank | Development |
 |---|---|
 | 1 | Contextual spatial amplification. |
@@ -1210,6 +1220,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 **C10 provisional Fracture timing under OWNER-T04.** A qualifying attack with Lingering Essence rank one or two offers 225 or 270 ticks for its owner's Fracture stock. Snapshot that duration when the attack commits. At contact, Fracture follows its ordinary application and refresh rules and samples its own rank. Stacks remain effective through the expiry instant. Adjust the common duration ratio in `StarterCombatRules` after owner playtesting. [Qualification record](records/C10-lingering-fracture.md)
 
+**C10 provisional Bloodfire timing under OWNER-T04.** A new Bloodfire field takes its owner's Lingering Essence rank at the opening of the combat group that qualifies its elimination. The field lasts 90, 112 or 135 logical ticks at ranks zero, one and two. It keeps its original 30-tick pulse phase, radius, damage, ownership and eligibility. Ranks zero and one pulse three times, including at the base expiry instant. Rank two also pulses 120 ticks after creation. A later rank selection applies to newly generated fields. Adjust the common duration ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 **C10 provisional weapon-status timing under OWNER-T04.** Rank one adds 25% and rank two adds 50% of the authored lifetime to the main weapon's Bleed, Burn and Chill, rounding the addition down to whole logical ticks. The activation takes the rank snapshot and offers that duration with the status. Its ledger retains ordinary reapplication and expiry. Bleed and Burn increase from 180 ticks to 225/270 ticks. Chill increases from 120 ticks to 150/180 ticks. Use the original cadence, damage, potency, stack cap and cooldown. Adjust the duration ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
 **C10 provisional hero ability timing under OWNER-T04.** Time Fracture and Crimson Empowerment use the same 25% and 50% lifetime additions for the first two P16 ranks, measured from the authored duration at activation. Time Fracture lasts 90/112/135 ticks and Crimson Empowerment lasts 180/225/270 ticks. Time Fracture keeps its compression rate, radius and 240-tick cooldown. Crimson Offering keeps its HP payment, payment-dependent strength and 360-tick cooldown. A lethal offering ends the cast. Tune each base duration in the hero rules after owner playtesting. [C10 evidence](records/C10-lingering-manual.md)
@@ -1235,6 +1247,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 Walking against a wall, teleportation, involuntary force and realm transitions do not generate distance. Compatible voluntary Vault travel can. One activation consumes at most one charge; multi-hit stages or beam ticks do not spend additional charges. A missed shockwave is not refunded. Secondary waves neither consume nor independently create movement charge.
 
+**C10 provisional starter Momentum Charge under OWNER-T04.** Settled voluntary ground movement adds distance in 1/1024-unit quanta rounded down per step. Rank one fills at 60 units and rank two at 48. After 30 idle steps, partial stock loses half a unit each additional idle step. Full stock stays stored. A paid main weapon releases one radius-seven wave from the committed heading. It travels 18 units per step over at most 144 units and deals 18/22 base magical damage once per reached hostile life. Blocker contact takes an equal-time tie. This wave applies neither a rune nor displacement and spends the full charge even when it misses. A seat sees its own meter. These provisional values live in `MomentumCharge` and await owner playtesting. Vault and the higher rank and form behaviors retain separate scopes. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 | Rank | Development |
 |---|---|
 | 1 | Movement charge with protected full-charge retention. |
@@ -1259,6 +1273,8 @@ Walking against a wall, teleportation, involuntary force and realm transitions d
 **Category:** Trigger power; expanded unlock. **Base: Independent Source Convergence.** Two distinct compatible player-owned sources damage the same enemy within a window to create an additional magical burst. Each enemy/owner has its own reaction window/cooldown; fresh events are required for a new cycle. A multi-projectile attack, repeated hits from one weapon or several summons from one power are not multiple sources.
 
 Main weapon is one source; each independent power and compatible damaging hero ability can be separate. Evolution retains its original source. Echo copies retain the copied source by default. Rune/secondary effects need explicit distinct-source permission. Convergence damage cannot independently initiate itself.
+
+**C10 provisional starter Converging Strikes under OWNER-T04.** For one seat and hostile life, two compatible direct sources must remove actual HP or absorb hostile barrier within 42 logical ticks. The main weapon, original P01–P04 and P14, Siphon and Harmonic Burst use their distinct authored identities. Parts from one family, Rune effects, Echo copies and the reaction itself add no new identity. A living target takes one immediate subsequent-wave burst of 12/16 base magical damage at ranks one and two. The owner and target life wait 60 ticks for fresh evidence. The group opening samples rank. Tune the values and explicit source table in `CombatConvergence` after owner playtesting. Expanded sources, upper ranks and evolved effects have separate qualification. [C10](IMPLEMENTATION_PLAN.md#c10)
 
 | Rank | Development |
 |---|---|

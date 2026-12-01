@@ -67,6 +67,14 @@ lifetime = 1
 targeting = 1
 eligibility = 3
 
+[sub_resource type="Resource" id="Entry_H09"]
+script = ExtResource("2_entry")
+id = &"H09"
+kind = 0
+lifetime = 1
+targeting = 1
+eligibility = 3
+
 [sub_resource type="Resource" id="Entry_W01"]
 script = ExtResource("2_entry")
 id = &"W01"
@@ -308,6 +316,16 @@ eligibility = 1
 source_family = &"P12"
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"proportional_wrath", &"rank_4", &"expanding_wrath"])
 
+[sub_resource type="Resource" id="Entry_P13"]
+script = ExtResource("2_entry")
+id = &"P13"
+kind = 3
+lifetime = 2
+targeting = 1
+eligibility = 3
+source_family = &"P13"
+ranks = Array[StringName]([&"rank_1", &"rank_2", &"rebound_momentum", &"rank_4", &"splinter_reflection"])
+
 [sub_resource type="Resource" id="Entry_P14"]
 script = ExtResource("2_entry")
 id = &"P14"
@@ -317,6 +335,16 @@ targeting = 3
 eligibility = 3
 source_family = &"P14"
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"elastic_conduit", &"rank_4", &"resonant_current"])
+
+[sub_resource type="Resource" id="Entry_P15"]
+script = ExtResource("2_entry")
+id = &"P15"
+kind = 3
+lifetime = 2
+targeting = 2
+eligibility = 3
+source_family = &"P15"
+ranks = Array[StringName]([&"rank_1", &"rank_2", &"adaptive_coverage", &"rank_4", &"outer_edge"])
 
 [sub_resource type="Resource" id="Entry_P16"]
 script = ExtResource("2_entry")
@@ -328,11 +356,31 @@ eligibility = 3
 source_family = &"P16"
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"enduring_potency", &"rank_4", &"final_resonance"])
 
+[sub_resource type="Resource" id="Entry_P17"]
+script = ExtResource("2_entry")
+id = &"P17"
+kind = 3
+lifetime = 2
+targeting = 1
+eligibility = 3
+source_family = &"P17"
+ranks = Array[StringName]([&"rank_1", &"rank_2", &"momentum_reserve", &"rank_4", &"flow_state"])
+
+[sub_resource type="Resource" id="Entry_P18"]
+script = ExtResource("2_entry")
+id = &"P18"
+kind = 3
+lifetime = 2
+targeting = 2
+eligibility = 3
+source_family = &"P18"
+ranks = Array[StringName]([&"rank_1", &"rank_2", &"convergent_shock", &"rank_4", &"third_vector"])
+
 [resource]
 resource_name = "Starter roster"
 script = ExtResource("1_bundle")
-revision = &"V42.6-R1-starter-16-alchemist"
-entries = Array[ExtResource("2_entry")]([SubResource("Entry_H01"), SubResource("Entry_H02"), SubResource("Entry_H03"), SubResource("Entry_H04"), SubResource("Entry_H05"), SubResource("Entry_H06"), SubResource("Entry_H07"), SubResource("Entry_H08"), SubResource("Entry_W01"), SubResource("Entry_W02"), SubResource("Entry_W03"), SubResource("Entry_W04"), SubResource("Entry_W05"), SubResource("Entry_W06"), SubResource("Entry_W07"), SubResource("Entry_W08"), SubResource("Entry_W09"), SubResource("Entry_R01"), SubResource("Entry_R02"), SubResource("Entry_R03"), SubResource("Entry_R04"), SubResource("Entry_R05"), SubResource("Entry_P01"), SubResource("Entry_P02"), SubResource("Entry_P03"), SubResource("Entry_P04"), SubResource("Entry_P05"), SubResource("Entry_P06"), SubResource("Entry_P07"), SubResource("Entry_P08"), SubResource("Entry_P09"), SubResource("Entry_P10"), SubResource("Entry_P11"), SubResource("Entry_P12"), SubResource("Entry_P14"), SubResource("Entry_P16")])
+revision = &"V42.6-R1-starter-21-architect-expanded"
+entries = Array[ExtResource("2_entry")]([SubResource("Entry_H01"), SubResource("Entry_H02"), SubResource("Entry_H03"), SubResource("Entry_H04"), SubResource("Entry_H05"), SubResource("Entry_H06"), SubResource("Entry_H07"), SubResource("Entry_H08"), SubResource("Entry_H09"), SubResource("Entry_W01"), SubResource("Entry_W02"), SubResource("Entry_W03"), SubResource("Entry_W04"), SubResource("Entry_W05"), SubResource("Entry_W06"), SubResource("Entry_W07"), SubResource("Entry_W08"), SubResource("Entry_W09"), SubResource("Entry_R01"), SubResource("Entry_R02"), SubResource("Entry_R03"), SubResource("Entry_R04"), SubResource("Entry_R05"), SubResource("Entry_P01"), SubResource("Entry_P02"), SubResource("Entry_P03"), SubResource("Entry_P04"), SubResource("Entry_P05"), SubResource("Entry_P06"), SubResource("Entry_P07"), SubResource("Entry_P08"), SubResource("Entry_P09"), SubResource("Entry_P10"), SubResource("Entry_P11"), SubResource("Entry_P12"), SubResource("Entry_P13"), SubResource("Entry_P14"), SubResource("Entry_P15"), SubResource("Entry_P16"), SubResource("Entry_P17"), SubResource("Entry_P18")])
 display_names = Dictionary[StringName, String]({
 &"H01": "The Undying",
 &"H02": "The Acrobat",
@@ -342,6 +390,7 @@ display_names = Dictionary[StringName, String]({
 &"H06": "The Summoner",
 &"H07": "The Bloodbound",
 &"H08": "The Alchemist",
+&"H09": "The Architect",
 &"W01": "Sword",
 &"W02": "Bow",
 &"W03": "Magic Staff",
@@ -368,6 +417,10 @@ display_names = Dictionary[StringName, String]({
 &"P10": "Echo Strike",
 &"P11": "Collision Burst",
 &"P12": "Reprisal Pulse",
+&"P13": "Ricochet Shard",
 &"P14": "Arcane Tether",
-&"P16": "Lingering Essence"
+&"P15": "Spatial Reach",
+&"P16": "Lingering Essence",
+&"P17": "Momentum Charge",
+&"P18": "Converging Strikes"
 })

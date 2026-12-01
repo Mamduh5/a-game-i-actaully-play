@@ -9,20 +9,22 @@ const POINT_FIELDS := [&"mines", &"darts", &"lances", &"familiars"]
 const CUES := [SpinningBlade.ID, &"W01", StarterCombat.ECHO_SWORD, &"W02", &"W03", &"W04", &"W05",
 	StarterWeapon.HAMMER_FRONT, &"W06", &"W07", &"W08", &"W09", StarterCombatRules.SIPHON, StarterCombatRules.HARMONIC_BURST,
 	StarterCombatRules.TIME_FRACTURE, StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.CLOSE_CALL,
-	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING,
+	StarterCombatRules.SINGULARITY, StarterCombatRules.CRIMSON_OFFERING, LivingFormation.ID,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", CombatBurn.FAMILY, StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE,
 	StarterCombatRules.BLOODFIRE, StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE,
 	CombatFracture.ID, CombatDeathBloom.ID, CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION,
-	CombatCollisionBurst.ID, CombatTransmutation.ID, CombatTransmutation.MARK]
+	CombatCollisionBurst.ID, CombatTransmutation.ID, CombatTransmutation.MARK,
+	RicochetShard.FAMILY, MomentumCharge.ID, MomentumCharge.METER, CombatConvergence.ID, LivingGuardian.MANUAL]
 const DIRECTIONAL := [&"W01", StarterCombat.ECHO_SWORD, &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
-	StarterCombatRules.CONDUCTIVE_RIME]
+	StarterCombatRules.CONDUCTIVE_RIME, RicochetShard.FAMILY, MomentumCharge.ID]
 const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 	StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
 	StarterCombatRules.GLACIAL_IMPACT, StarterCombatRules.REPRISAL_PULSE, CombatFracture.ID, CombatDeathBloom.ID,
 	CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID,
-	CombatTransmutation.ID, CombatTransmutation.MARK]
+	CombatTransmutation.ID, CombatTransmutation.MARK,
+	RicochetShard.FAMILY, MomentumCharge.ID, MomentumCharge.METER, CombatConvergence.ID, LivingGuardian.MANUAL]
 
 
 static func is_optional_cue(id: StringName) -> bool:

@@ -78,6 +78,58 @@ func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> voi
 	fail_test("The committed Bow shot never hit the target.")
 
 
+func test_bloodfire_keeps_the_duration_sampled_at_elimination_and_its_original_pulse_spacing() -> void:
+	for rank: int in range(3):
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"R01", &"R04"])
+		assert_true(arena.add(TARGET, 30, 0, 30))
+		assert_eq(arena.attack(1), COMMITTED)
+		assert_eq(arena.settle(1).size(), 1)
+		_learn(rewards, rank)
+		assert_true(arena.swing_from(HERO, TARGET, 20, 2))
+		assert_eq(arena.settle(2).size(), 1)
+		var fields := arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM)
+		var expiry: int = 2 + [90, 112, 135][rank]
+		assert_eq(fields.size(), 1)
+		if fields.size() != 1:
+			continue
+		assert_eq([fields[0].began, fields[0].ends, fields[0].radius], [2, expiry, 28.0])
+		_learn(rewards, 2)
+		assert_true(arena.add(&"witness", 45, 0, 100))
+		var pulses: Array[int] = []
+		for tick: int in range(3, expiry + 2):
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				pulses.append(tick)
+				assert_eq(hit.target, &"witness")
+				assert_eq(hit.family, StarterCombatRules.BLOODFIRE)
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 5)
+		assert_eq(pulses, [32, 62, 92, 122] if rank == 2 else [32, 62, 92])
+		assert_eq(arena.hp(&"witness").native_at_scale(0), 80 if rank == 2 else 85)
+		assert_true(arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM).is_empty())
+		assert_null(arena.kernel.next_due())
+
+
+func test_guardian_expiry_uses_the_ranks_owned_at_valid_placement() -> void:
+	for rank: int in range(3):
+		var arena := Arena.new(&"W01", SharedEssence.HERO, false, &"", &"", {SharedEssence.HERO: true})
+		var rewards := _equip(arena, &"W01", [&"", &""], SharedEssence.HERO)
+		_learn(rewards, rank)
+		var guardian := LivingGuardian.new(arena.kernel, arena.geometry, HERO, rewards,
+			SharedEssence.new(HERO, &"W01"), 0, StarterHarness.HOSTILE | StarterHarness.FRIEND)
+		assert_eq(guardian.summon(1, RealmSweep.Point.new(100, 0)), COMMITTED)
+		_learn(rewards, 2)
+		var expiry: int = 1 + [300, 375, 450][rank]
+		assert_true(guardian.advance(expiry, []))
+		assert_eq(guardian.cues().size(), 1)
+		if not guardian.cues().is_empty():
+			assert_eq(guardian.cues()[0].ends, expiry)
+		assert_true(guardian.advance(expiry + 1, []))
+		assert_null(arena.kernel.actor_vitals(guardian.actor_id))
+		assert_null(arena.geometry.circle_center(guardian.actor_id, 1))
+		assert_null(arena.kernel.next_due())
+
+
 func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
 	var slots := _candidate_slots()
 	slots[1] = family

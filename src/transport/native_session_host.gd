@@ -53,22 +53,22 @@ func request_close() -> void:
 
 func pump() -> Batch:
 	var batch := Batch.new()
-	var now := Time.get_ticks_msec()
-	for timed_out: int in _driver.expired(now):
+	var events := _link.pump()
+	for timed_out: int in _driver.expired(_now_msec()):
 		_drop(timed_out)
 		batch.rejected += 1
-	for event: NativeDtlsLink.Event in _link.pump():
+	for event: NativeDtlsLink.Event in events:
 		var connection: int = _handles.get(event.peer, 0)
 		match event.kind:
 			NativeDtlsLink.EventKind.CONNECT:
-				if not _attach(event.peer, now):
+				if not _attach(event.peer, _now_msec()):
 					batch.rejected += 1
 			NativeDtlsLink.EventKind.DISCONNECT:
 				_record_loss(batch, connection, _driver.controlled_seat(connection))
 				_drop(connection)
 			NativeDtlsLink.EventKind.FRAME:
 				if connection > 0:
-					_dispatch(connection, event.frame, now, batch)
+					_dispatch(connection, event.frame, _now_msec(), batch)
 			NativeDtlsLink.EventKind.REJECTED_FRAME:
 				_record_loss(batch, connection, _driver.controlled_seat(connection))
 				_drop(connection)
@@ -86,6 +86,10 @@ func pump() -> Batch:
 		if not _driver.can_send(batch.commands[index].connection):
 			batch.commands.remove_at(index)
 	return batch
+
+
+func _now_msec() -> int:
+	return Time.get_ticks_msec()
 
 
 func send(connection: int, kind: NativeSessionFrame.Kind, sequence: int, bytes: PackedByteArray) -> Error:

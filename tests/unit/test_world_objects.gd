@@ -655,6 +655,45 @@ func test_two_pillar_members_receive_one_kinetic_debit_from_a_single_mover() -> 
 			assert_eq(debits[0].origin.owner, &"host")
 
 
+func test_partial_movable_preview_resamples_after_an_earlier_impulse() -> void:
+	var geometry := _world.geometry()
+	var start := _point(-10, 49)
+	assert_true(_field.place(&"pillar", &"fallen_pillar", start))
+	assert_true(geometry.add_circle(&"foe", 0, _point(12, 78), 3.0, CREATURE))
+	var onset := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.25, 0.25)
+	var impulse := CombatInstant.at_contact(2, onset)
+	var source := _origin(&"host", CombatOrigin.Provenance.SEAT, 1)
+	assert_true(_field.apply_impulse(&"pillar", _point(0, 12000), impulse, source))
+	assert_null(_field.preview_movable(&"pillar", 2))
+	var first := _field.preview_movable(&"pillar", 2, 0.25, 0.75)
+	assert_not_null(first)
+	if first == null or first.motion.stopped_by.size() != 1:
+		fail_test("Expected the compound tip contact within the remaining interval")
+		return
+	var contact := first.motion.stopped_by[0]
+	assert_eq(contact.mover_shape, 2)
+	assert_eq(contact.time, contact.proof.earliest)
+	assert_eq(contact.proof.order_against(onset), RealmCircleTime.Order.AFTER)
+	var end := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.75, 0.75)
+	assert_eq(contact.proof.order_against(end), RealmCircleTime.Order.BEFORE)
+	assert_true(geometry.commit_circle_pose(&"foe", 0, _point(12, 77)))
+	var revision := geometry.revision
+	var checkpoint := _world.checkpoint()
+	var fresh := _field.preview_movable(&"pillar", 2, 0.25, 0.75)
+	assert_not_null(fresh)
+	if fresh == null or fresh.motion.stopped_by.size() != 1:
+		fail_test("Expected a fresh contact after the receiver changed position")
+		return
+	assert_eq(fresh.motion.revision, revision)
+	assert_eq(fresh.motion.stopped_by[0].proof.order_against(contact.proof), RealmCircleTime.Order.BEFORE)
+	assert_eq(geometry.revision, revision)
+	assert_eq(geometry.circle_center(&"pillar", 0).y, start.y)
+	assert_eq(_world.checkpoint(), checkpoint)
+	assert_eq(_field._placed[&"pillar"].last_motion_tick, -1)
+	assert_eq(_field._latest.order_against(impulse), RealmCircleTime.Order.SAME)
+	assert_null(_field.preview_movable(&"pillar", 2, 0.1, 0.75))
+
+
 func test_movable_preview_resamples_without_spending_the_step() -> void:
 	var geometry := _world.geometry()
 	var start := _point(-10, 49)

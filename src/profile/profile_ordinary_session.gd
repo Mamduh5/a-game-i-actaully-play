@@ -28,26 +28,66 @@ static func reopen_status(profile: ProfileStore) -> ReopenStatus:
 	return ReopenStatus.UNAVAILABLE
 
 
-static func prepare(profile: ProfileStore, run: String, rules: String, catalog: String) -> ProfileOrdinarySession:
+static func prepare(profile: ProfileStore, run: String, rules: String, catalog: String,
+		opening: ProfileMutation.Frontier = null) -> ProfileOrdinarySession:
 	if (profile == null or not ProfileMutation.valid_id(run)
 			or not ProfileMutation.valid_id(rules) or not ProfileMutation.valid_id(catalog)):
+		return null
+	if (opening != null and (opening.run != run or opening.epoch <= 0 or opening.tick != 0
+			or opening.image.is_empty() or opening.image.size() > ProfileMutation.MAX_BYTES)):
+		return null
+	var previous := profile.frontier(run)
+	var operation: String = previous.get("operation", "")
+	if (not previous.is_empty() and (opening != null
+			or is_opening_operation(operation, profile.identity(), run, rules, catalog))):
 		return null
 	var head := profile.checkpoint()
 	if head.is_empty() or head.generation == Quantity.INT_MAX:
 		return null
 	var session_number: int = head.generation + 1
-	var scope := JSON.stringify([profile.identity(), run, rules, catalog]).sha256_text()
-	var id := ProfileStore.ORDINARY_SESSION_PREFIX + "%019d/%s" % [session_number, scope]
+	var scope := _scope_digest(profile.identity(), run, rules, catalog)
+	var attempt := ""
+	if opening != null:
+		var nonce := Crypto.new().generate_random_bytes(16)
+		if nonce.size() != 16:
+			return null
+		attempt = nonce.hex_encode() + "/"
+	var id := ProfileStore.ORDINARY_SESSION_PREFIX + "%019d/%s%s" % [session_number, attempt, scope]
 	var session := ProfileOrdinarySession.new()
 	session._profile = profile
 	session._identity = profile.identity()
 	session._start = _marker(id + "/open", rules, catalog)
+	if opening != null:
+		var retained := ProfileMutation.Frontier.new()
+		retained.run = opening.run
+		retained.epoch = opening.epoch
+		retained.image = opening.image.duplicate()
+		session._start.frontier = retained
+		# The receipt belongs to this attempt. The claim arbitrates all attempts for the run.
+		session._start.claims.append("ordinary-opening/" + run.sha256_text())
 	session._finish = _marker(id + "/settled", rules, catalog)
 	return session
 
 
+static func is_opening_operation(operation: String, profile: String, run: String, rules: String, catalog: String) -> bool:
+	return (operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX)
+		and operation.ends_with("/" + _scope_digest(profile, run, rules, catalog) + "/open"))
+
+
+static func _scope_digest(profile: String, run: String, rules: String, catalog: String) -> String:
+	return JSON.stringify([profile, run, rules, catalog]).sha256_text()
+
+
 func uses(profile: ProfileStore) -> bool:
 	return profile != null and profile == _profile and profile.identity() == _identity
+
+
+func matches_opening(opening: ProfileMutation.Frontier) -> bool:
+	var retained := _start.frontier
+	if opening == null or retained == null:
+		return opening == retained
+	return (opening.run == retained.run and opening.epoch == retained.epoch and opening.tick == retained.tick
+		and opening.image == retained.image)
 
 
 func tracks(earnings: OrdinaryCurrency) -> bool:

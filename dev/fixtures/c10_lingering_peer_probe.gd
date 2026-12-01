@@ -76,6 +76,10 @@ func _case_title() -> String:
 		else "Lingering Essence · rank %d · %s caster") % [_rank, _caster]
 
 
+func _reward_power() -> StringName:
+	return _prepared_power()
+
+
 func _start_run() -> bool:
 	var catalog := ROSTER.compile()
 	var setup := RunSetup.new()
@@ -89,7 +93,7 @@ func _start_run() -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {HOST: OUTSIDE, GUEST: OUTSIDE}
 	var floor := WorldExploration.create(WorldTopology.generate(LANE_SEED), [HOST, GUEST])
-	var power := _prepared_power()
+	var power := _reward_power()
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
 	for seat: StringName in [HOST, GUEST]:
 		var casting := seat == _caster
@@ -97,10 +101,11 @@ func _start_run() -> bool:
 		slots.resize(RunPreparation.CANDIDATE_SLOTS)
 		slots.fill(&"")
 		if casting:
-			slots[0] = power
+			_fill_caster_slots(slots, power)
 		var build := StarterEncounter.Build.new()
-		build.preparation = RunPreparation.select(catalog, &"H01", _weapon_for(seat), _runes_for(seat), slots,
-			{&"R01": true, &"R04": true, &"R05": true, power: true})
+		var hero := _hero_for(seat)
+		build.preparation = RunPreparation.select(catalog, hero, _weapon_for(seat), _runes_for(seat), slots,
+			{hero: true, &"R01": true, &"R04": true, &"R05": true, power: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (casting and not _select_rank(build.powers)):
 			return false
@@ -130,6 +135,14 @@ func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128))
 
 
+func _hero_for(_seat: StringName) -> StringName:
+	return &"H01"
+
+
+func _fill_caster_slots(slots: Array[StringName], power: StringName) -> void:
+	slots[0] = power
+
+
 func _weapon_for(_seat: StringName) -> StringName:
 	return &"W01"
 
@@ -146,7 +159,7 @@ func _start_for(seat: StringName) -> RealmSweep.Point:
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
-	var power := _prepared_power()
+	var power := _reward_power()
 	for _attempt: int in 20:
 		if queue.rank(power) == _rank:
 			return true

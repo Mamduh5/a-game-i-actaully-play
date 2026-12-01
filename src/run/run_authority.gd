@@ -52,6 +52,7 @@ var _closed_tick: int
 var _observation: Dictionary = {}
 var _ordinary_currency: Array[OrdinaryCurrency] = []
 var _ordinary_session: ProfileOrdinarySession
+var _ordinary_opening_required := false
 var _exit := Exit.ACTIVE
 var _ordinary_ending := false
 var _ordinary_settled := false
@@ -117,18 +118,32 @@ func _accrue_closed_ordinary(allocations: Dictionary[OrdinaryCurrency, Dictionar
 	return OrdinaryCurrency._accrue_closed_group(allocations)
 
 
+## The playable solo composition starts only after its opening image is durable.
+func require_ordinary_opening() -> bool:
+	if (_identity.get("role") != RunSetup.Role.SOLO or _closed_tick != 0
+			or _closing != null or _ordinary_session != null):
+		return false
+	_ordinary_opening_required = true
+	return true
+
+
 ## The live shell confirms the issuer's activity before opening earning groups.
-func begin_ordinary_session(profile: ProfileStore) -> bool:
+func begin_ordinary_session(profile: ProfileStore, opening: ProfileMutation.Frontier = null) -> bool:
 	if _identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _gateway != null or _resolving or profile == null:
 		return false
+	if _ordinary_opening_required and opening == null:
+		return false
+	if (opening != null and (_identity["role"] != RunSetup.Role.SOLO or _closing != null or _closed_tick != 0
+			or opening.run != _identity["run"] or opening.epoch != _epoch or opening.tick != 0)):
+		return false
 	if _ordinary_session != null:
-		if not _ordinary_session.uses(profile):
+		if not _ordinary_session.uses(profile) or not _ordinary_session.matches_opening(opening):
 			return false
 	else:
 		for earnings: OrdinaryCurrency in _ordinary_currency:
 			if not earnings.issued_by(profile) or earnings.oldest_eligible_usec() >= 0:
 				return false
-		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"], _identity["catalog"])
+		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"], _identity["catalog"], opening)
 		if _ordinary_session == null:
 			return false
 	return _ordinary_session.open()
@@ -137,7 +152,8 @@ func begin_ordinary_session(profile: ProfileStore) -> bool:
 ## Also used by the group owner before opening an earning boundary within a tick.
 func can_open_earning_group() -> bool:
 	if (_exit != Exit.ACTIVE or _ordinary_ending or (_closing != null and not _resolving) or _gateway != null
-			or (_ordinary_session != null and not _ordinary_session.is_open())):
+			or (_ordinary_session != null and not _ordinary_session.is_open())
+			or (_ordinary_opening_required and _ordinary_session == null)):
 		return false
 	var permitted := true
 	for earnings: OrdinaryCurrency in _ordinary_currency:
@@ -368,7 +384,8 @@ func retire_reliable_interactions(run: StringName, epoch: int, seat: StringName,
 ## The binding is supplied by the adapter. The intent alone cannot nominate its sender.
 func submit(bound_seat: StringName, intent: RunIntent) -> Admission:
 	if (_identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _closing != null or _resolving
-			or _gateway != null or intent == null or _closed_tick >= MAX_TICK):
+			or _gateway != null or intent == null or _closed_tick >= MAX_TICK
+			or (_ordinary_opening_required and (_ordinary_session == null or not _ordinary_session.is_open()))):
 		return Admission.INACTIVE
 	if intent.run_id != _identity["run"]:
 		return Admission.WRONG_RUN

@@ -6,14 +6,23 @@ const ROSTER := preload("res://src/catalog/starter_roster.tres")
 const TARGET := &"target"
 const WITNESS := &"witness"
 const FIELD := StarterCombatRules.BLOODFIRE
+const LINGERING := StarterCombatRules.LINGERING_ESSENCE
+const ARMS := {"pair": 0, "flame": 0, "pair-one": 1, "pair-two": 2, "flame-two": 2}
 const RETREAT_TICK := 62
-const LAST_TICK := 156
-const CHECK_TICKS := [0, 1, 61, 90, 91, 121, 151, 152, LAST_TICK]
-const FIELD_CUE := [120.0, 128.0, 28.0, 61, 151]
+const FIELD_START := 61
+const CAPTURE_TICKS := [91, 152]
+const OBSERVE_TIMEOUT_MS := 8000
+const DRAIN_TIMEOUT_MS := 4000
 
 var _encounter: StarterEncounter
 var _caster: StringName
 var _arm: String
+var _paired: bool
+var _lingering: int
+var _field_ends: int
+var _last_tick: int
+var _check_ticks: Array[int] = [0, 1, 61, 90, 91, 121, 151, 152, 156]
+var _expected_pulses: Array[int] = []
 var _capture: String
 var _display: StarterEncounterView
 var _retreat_received := false
@@ -29,10 +38,13 @@ func _ready() -> void:
 	_caster = StringName(OS.get_environment("AGIP_BLOODFIRE_CASTER"))
 	_arm = OS.get_environment("AGIP_BLOODFIRE_ARM")
 	_capture = OS.get_environment("AGIP_BLOODFIRE_CAPTURE")
+	var valid_arm := _caster in [HOST, GUEST] and ARMS.has(_arm)
+	if valid_arm:
+		_prepare_arm()
 	super._ready()
 	if not is_processing() or _role not in ["host", "guest"]:
 		return
-	if _caster not in [HOST, GUEST] or _arm not in ["pair", "flame"]:
+	if not valid_arm:
 		_finish(false)
 		return
 	if _role == "guest" and DisplayServer.get_name() != "headless":
@@ -44,8 +56,24 @@ func _ready() -> void:
 		_display.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
 		var title := Label.new()
 		title.position = Vector2(365, 46)
-		title.text = "%s · %s caster" % ["Bloodfire" if _arm == "pair" else "Flame alone", _caster]
+		title.text = "%s · %s caster" % ["Bloodfire" if _paired else "Flame alone", _caster]
+		if _lingering > 0:
+			title.text += " · Lingering Essence %d" % _lingering
 		add_child(title)
+
+
+func _prepare_arm() -> void:
+	_paired = _arm.begins_with("pair")
+	_lingering = ARMS[_arm]
+	_field_ends = [151, 173, 196][_lingering]
+	if _paired:
+		_expected_pulses.assign(range(91, _field_ends + 1, 30))
+	if _lingering > 0:
+		_check_ticks.append_array([_field_ends - 1, _field_ends, _field_ends + 1])
+		if _lingering == 2:
+			_check_ticks.append(181)
+		_check_ticks.sort()
+	_last_tick = _check_ticks.back()
 
 
 func _start_run() -> bool:
@@ -67,10 +95,14 @@ func _start_run() -> bool:
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
 	for seat: StringName in [HOST, GUEST]:
 		var casting := seat == _caster
-		var runes: Array[StringName] = [&"R04" if casting else &"", &"R01" if casting and _arm == "pair" else &""]
+		var runes: Array[StringName] = [&"R04" if casting else &"", &"R01" if casting and _paired else &""]
+		var learned := casting and _lingering > 0
+		slots[0] = LINGERING if learned else &""
 		var build := StarterEncounter.Build.new()
-		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots, {&"R04": true})
+		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots, {&"R04": true, LINGERING: learned})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(BLOODFIRE_SEED), seat)
+		if build.powers == null or (learned and not _prepare_lingering(build.powers)):
+			return false
 		build.start = RealmSweep.Point.new(62, 128 if casting else 220)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[seat] = build
@@ -95,12 +127,51 @@ func _start_run() -> bool:
 	return _encounter.place_enemy(WITNESS, creature, RealmSweep.Point.new(146, 128))
 
 
+func _prepare_lingering(queue: RunRewardQueue) -> bool:
+	for step: int in range(1, 20):
+		var offer := queue.read_offer(queue.earn(step))
+		if not offer.options.has(LINGERING):
+			continue
+		if queue.select(offer.ordinal, LINGERING) != RunRewardQueue.Selection.APPLIED:
+			return false
+		if queue.rank(LINGERING) == _lingering:
+			return true
+	return false
+
+
 func _publish_scope() -> bool:
+	if Time.get_ticks_msec() >= _deadline:
+		return false
 	var baseline := MovementBaseline.new()
 	baseline.realm = OUTSIDE
 	baseline.state = _encounter.movement_state(GUEST, _baseline, 1)
-	return (_bridge.bind(1, _connection, EPOCH, RUN, EPOCH, OUTSIDE, GUEST, _baseline)
-		and _send(Kinds.BASELINE, baseline.pack()) and _publish_sample(0))
+	if (not _bridge.bind(1, _connection, EPOCH, RUN, EPOCH, OUTSIDE, GUEST, _baseline)
+			or not _send(Kinds.BASELINE, baseline.pack()) or not _publish_sample(0)):
+		return false
+	_deadline = Time.get_ticks_msec() + OBSERVE_TIMEOUT_MS
+	return true
+
+
+func _guest_ready(_peer: ENetPacketPeer) -> bool:
+	if Time.get_ticks_msec() >= _deadline:
+		return false
+	_deadline = Time.get_ticks_msec() + OBSERVE_TIMEOUT_MS
+	return true
+
+
+func _process(delta: float) -> void:
+	if Time.get_ticks_msec() >= _deadline:
+		_finish(false)
+		return
+	super._process(delta)
+
+
+func _run_host() -> void:
+	var was_closing := _closing
+	super._run_host()
+	var now := Time.get_ticks_msec()
+	if _closing and not was_closing and is_processing() and now < _deadline:
+		_deadline = now + DRAIN_TIMEOUT_MS
 
 
 func _queue_command(command: NativeSessionHost.Command) -> bool:
@@ -122,7 +193,7 @@ func _physics_process(_delta: float) -> void:
 	if _role != "host" or not _received_motion:
 		return
 	var tick := _encounter.next_tick()
-	if tick > LAST_TICK:
+	if tick > _last_tick:
 		return
 	if tick == RETREAT_TICK:
 		if _caster == GUEST and not _retreat_received:
@@ -140,7 +211,7 @@ func _physics_process(_delta: float) -> void:
 		if movement.acknowledged != (2 if tick == RETREAT_TICK else 1) or not _send(Kinds.STATE, movement.pack()):
 			_finish(false)
 			return
-	if tick in CHECK_TICKS and not _publish_sample(tick):
+	if tick in _check_ticks and not _publish_sample(tick):
 		_finish(false)
 
 
@@ -175,21 +246,25 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 	if _replica.receive_frame(frame) != GuestReplica.Acceptance.APPLIED:
 		return false
 	var view := _replica.encounter_view(GUEST, RunAuthority.MAX_TICK)
-	if (view == null or _samples.size() >= CHECK_TICKS.size()
-			or view.tick != CHECK_TICKS[_samples.size()] or not _sample(view, view.tick)):
+	if (view == null or _samples.size() >= _check_ticks.size()
+			or view.tick != _check_ticks[_samples.size()] or not _sample(view, view.tick)):
 		return false
 	if _display != null:
 		_display.display(view)
-		if view.tick in [91, 152]:
+		if view.tick in CAPTURE_TICKS:
 			RenderingServer.frame_post_draw.connect(_save.bind(view.tick), CONNECT_ONE_SHOT)
 	if view.tick == 0:
 		return _send_motion(peer, 1, PlayerCommand.new(PlayerCommand.MOVE_AXES))
-	if view.tick != LAST_TICK:
+	if view.tick != _last_tick:
 		return true
+	if (Time.get_ticks_msec() >= _deadline
+			or _acknowledged != ([1, 61, RETREAT_TICK] if _caster == GUEST else [1])
+			or (_display != null and _captures != CAPTURE_TICKS)
+			or _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) != OK):
+		return false
 	_frames[RELIABLE] = true
-	return (_acknowledged == ([1, 61, RETREAT_TICK] if _caster == GUEST else [1])
-		and (_display == null or _captures == [91, 152])
-		and _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK)
+	_deadline = Time.get_ticks_msec() + DRAIN_TIMEOUT_MS
+	return true
 
 
 func _finish_guest_move(peer: ENetPacketPeer, scope: GuestMovement.Scope) -> bool:
@@ -216,16 +291,16 @@ func _sample(view: StarterEncounter.View, tick: int) -> bool:
 			continue
 		var hp: int = fighter.hp.native_at_scale(0)
 		_samples.append([tick, hp, fields])
-		var pulses := int(tick >= 91) + int(tick >= 121) + int(tick >= 151)
-		var expected_fields := [FIELD_CUE] if _arm == "pair" and tick >= 61 and tick < 151 else []
-		return hp == (100 - 5 * pulses if _arm == "pair" else 100) and fields == expected_fields
+		var pulses := _expected_pulses.filter(func(at: int) -> bool: return at <= tick).size()
+		var expected_fields := [[120.0, 128.0, 28.0, FIELD_START, _field_ends]] if _paired and tick >= FIELD_START and tick < _field_ends else []
+		return hp == 100 - 5 * pulses and fields == expected_fields
 	return false
 
 
 func _host_verdict() -> bool:
-	var mover := _encounter.movement_state(_caster, _baseline, LAST_TICK + 1)
-	return (_encounter.next_tick() == LAST_TICK + 1 and _strikes == [1, 61] and _kills == [61]
-		and _pulses == ([91, 121, 151] if _arm == "pair" else []) and _samples.size() == CHECK_TICKS.size()
+	var mover := _encounter.movement_state(_caster, _baseline, _last_tick + 1)
+	return (_encounter.next_tick() == _last_tick + 1 and _strikes == [1, 61] and _kills == [61]
+		and _pulses == _expected_pulses and _samples.size() == _check_ticks.size()
 		and mover.acknowledged == (2 if _caster == GUEST else 1) and mover.position.x == 46.0)
 
 

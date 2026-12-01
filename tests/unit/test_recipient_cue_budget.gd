@@ -78,6 +78,13 @@ func test_removing_only_optional_cue_matches_the_empty_array_boundary() -> void:
 	_view.cues = [_cue(StarterCombatRules.THERMAL_SHOCK)]
 	assert_eq(_pack(essential.size()), essential)
 	assert_true(_pack(essential.size() - 1).is_empty())
+	_view.cues = [_cue(RicochetShard.FAMILY)]
+	assert_eq(_pack(essential.size()), essential)
+	var full := RecipientView.read(_pack())
+	assert_not_null(full)
+	if full != null:
+		assert_eq(full.encounter.cues[0].id, RicochetShard.FAMILY)
+		assert_eq(full.encounter.cues[0].heading.x, 1.0)
 
 
 func test_mixed_catalytic_blade_and_collision_rows_preserve_the_fitting_prefix() -> void:

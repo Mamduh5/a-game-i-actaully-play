@@ -30,9 +30,16 @@ class ArenaTransfer:
 	var _revisions: Dictionary[RealmGeometry, int] = {}
 	var _departures: Dictionary[RealmGeometry, RealmGeometry] = {}
 	var _players: Dictionary[StringName, CombatantState] = {}
+	var _companions: Dictionary[StringName, CombatantState] = {}
 
 	func destination() -> RealmGeometry:
 		return _arena
+
+	func _departure_from(source: RealmGeometry) -> RealmGeometry:
+		if not _departures.has(source):
+			_revisions[source] = source.revision
+			_departures[source] = source.fork()
+		return _departures[source]
 
 class LayerReceipt:
 	var id: StringName
@@ -245,6 +252,9 @@ class Group:
 	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
+	var bloodfire_durations: Dictionary[StringName, int] = {}
+	var convergence_ranks: Dictionary[StringName, int] = {}
+	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
 	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
@@ -289,6 +299,7 @@ class BloodfireRule:
 	var duration: int
 	var period: int
 	var hostile_mask: int
+	var rewards: RunRewardQueue
 
 class FieldCue:
 	var center: RealmSweep.Point
@@ -460,6 +471,8 @@ var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _convergence_rules: Dictionary[StringName, CombatConvergence] = {}
+var _convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 var _burst_rules: Dictionary[StringName, CombatCollisionBurst] = {}
 var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
 var _catalytic_damage: Dictionary[StringName, Quantity] = {}
@@ -487,6 +500,7 @@ var _geometry: Dictionary[StringName, RealmGeometry] = {}
 var _blocker_masks: Dictionary[StringName, int] = {}
 var _arena: RealmGeometry
 var _retired_actors: Dictionary[StringName, bool] = {}
+var _retired_companions: Dictionary[StringName, CombatantState] = {}
 var _creator: StringName
 var _eligible: Array[StringName] = []
 var _terminal: Terminal
@@ -508,6 +522,52 @@ func add_actor(actor: CombatantState) -> bool:
 func actor_snapshot(id: StringName) -> CombatantState:
 	var actor: CombatantState = _actors.get(id)
 	return actor.copy() if actor != null else null
+
+
+## Payment, the companion life and its body enter the same open boundary.
+func deploy_companion(action: CombatAction, companion: CombatantState, at: RealmSweep.Point,
+		radius: float, category: int) -> bool:
+	var source := _activation_source(action)
+	if (source == null or source.provenance != CombatOrigin.Provenance.SEAT or not source.controller.is_empty()
+			or action.hp_cost != null or companion == null or not companion.is_valid()
+			or companion.provenance != source.provenance or companion.owner != source.owner
+			or companion.controller != source.id or companion.realm != source.realm or _actors.has(companion.id)):
+		return false
+	if _retired_actors.has(companion.id):
+		var previous: CombatantState = _retired_companions.get(companion.id)
+		if (previous == null or previous.controller != source.id or previous.owner != source.owner
+				or companion.life - 1 != previous.life):
+			return false
+	var floor: RealmGeometry = _geometry.get(source.realm)
+	var paid := source.copy()
+	if floor == null or not paid.pay_activation(action) or not floor.add_circle(companion.id, 0, at, radius, category):
+		return false
+	_actors[paid.id] = paid
+	_actors[companion.id] = companion.copy()
+	_retired_companions.erase(companion.id)
+	_retired_actors.erase(companion.id)
+	_latest_activation[action.origin.activation_stream_key()] = action.origin.activation
+	return true
+
+
+## Despawn an exact controlled life without manufacturing an elimination.
+func retire_companion(id: StringName, controller: StringName, life: int) -> bool:
+	var actor: CombatantState = _actors.get(id)
+	if (not _accepting() or controller.is_empty() or actor == null or actor.controller != controller
+			or actor.provenance != CombatOrigin.Provenance.SEAT or actor.life != life):
+		return false
+	var floor: RealmGeometry = _geometry.get(actor.realm)
+	if floor == null or floor.circle_center(id, 0) == null:
+		return false
+	var staged := floor.fork()
+	for slot: int in staged.circle_slots(id):
+		if not staged.remove_mutable(id, slot):
+			return false
+	floor.adopt(staged)
+	_actors.erase(id)
+	_bleeds.erase(id)
+	_burns.erase(id)
+	return true
 
 
 func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: StarterCombatRules) -> bool:
@@ -533,6 +593,16 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 			or _fracture_queues.has(source.owner)):
 		return false
 	_fracture_queues[source.owner] = rewards
+	return true
+
+
+func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or weapon.is_empty() or _convergence_rules.has(source.owner)):
+		return false
+	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon)
 	return true
 
 
@@ -641,9 +711,10 @@ func equip_catalytic_reaction(actor: StringName, damage: Quantity) -> bool:
 	return true
 
 
-func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int) -> bool:
+func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int, rewards: RunRewardQueue = null) -> bool:
 	var source: CombatantState = _actors.get(actor)
-	if not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT:
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or (rewards != null and rewards.bound_seat != actor)):
 		return false
 	if _bloodfire_rules.has(source.owner):
 		return false
@@ -653,6 +724,7 @@ func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: in
 	rule.duration = tuning.bloodfire_duration
 	rule.period = tuning.bloodfire_period
 	rule.hostile_mask = hostiles
+	rule.rewards = rewards
 	_bloodfire_rules[source.owner] = rule
 	return true
 
@@ -910,13 +982,21 @@ func stage_arena(now: CombatInstant, arena: RealmGeometry, blockers: int,
 				or actor.realm_visit == Quantity.INT_MAX or actor.realm != source.realm_id
 				or _geometry.get(source.realm_id) != source):
 			return null
-		if not transfer._departures.has(source):
-			transfer._revisions[source] = source.revision
-			transfer._departures[source] = source.fork()
-		var departure := transfer._departures[source]
+		var departure := transfer._departure_from(source)
 		if not _draft_arena_body(move.actor, source, departure, transfer._arena_draft, move.at, blockers):
 			return null
 		transfer._players[move.actor] = actor
+	for companion: CombatantState in _actors.values():
+		if companion.provenance != CombatOrigin.Provenance.SEAT or not transfer._players.has(companion.controller):
+			continue
+		var source: RealmGeometry = _geometry.get(companion.realm)
+		if source == null or source.circle_center(companion.id, 0) == null:
+			return null
+		var departure := transfer._departure_from(source)
+		for slot: int in source.circle_slots(companion.id):
+			if not departure.remove_mutable(companion.id, slot):
+				return null
+		transfer._companions[companion.id] = companion
 	return transfer
 
 
@@ -951,6 +1031,9 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 	for id: StringName in transfer._players:
 		if _actors.get(id) != transfer._players[id]:
 			return false
+	for id: StringName in transfer._companions:
+		if _actors.get(id) != transfer._companions[id]:
+			return false
 	var carried: Dictionary[StringName, CombatBleedLedger] = {}
 	var carried_burns: Dictionary[StringName, Dictionary] = {}
 	for id: StringName in transfer._players:
@@ -965,6 +1048,7 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 	for id: StringName in _actors:
 		if not transfer._players.has(id):
 			_retired_actors[id] = true
+	_retired_companions = transfer._companions.duplicate()
 	_actors = transfer._players.duplicate()
 	for actor: CombatantState in _actors.values():
 		actor.realm = _arena.realm_id
@@ -1494,6 +1578,16 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
+	for owner: StringName in _bloodfire_rules:
+		var rule := _bloodfire_rules[owner]
+		if rule.rewards != null:
+			var rank := rule.rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
+			_group.bloodfire_durations[owner] = StarterCombatRules.lingering_duration(rule.duration, rank)
+	for owner: StringName in _convergence_rules:
+		var rank := _convergence_rules[owner].rank()
+		if rank > 0:
+			_group.convergence_ranks[owner] = rank
+	_group.convergence_windows = _convergence_windows.duplicate()
 	for owner: StringName in _burst_rules:
 		var rule := _burst_rules[owner]
 		_group.burst_ranks[owner] = rule.rewards.rank(CombatCollisionBurst.ID) if _actors[rule.actor].is_alive() else rule.last_active_rank
@@ -2174,6 +2268,7 @@ func _resolve_wave(group: Group) -> StringName:
 		return &"recovery"
 	for posting: Posting in postings:
 		if posting.hit.eliminated:
+			group.convergence_windows.erase(posting.hit.target)
 			posting.hit.death_statuses = group.actors[posting.hit.target].statuses.duplicate()
 			if group.bleeds.has(posting.hit.target):
 				posting.hit.death_statuses[&"R01"] = group.bleeds[posting.hit.target].stack_count()
@@ -2208,7 +2303,7 @@ func _schedule_bloodfire(group: Group, posting: Posting) -> bool:
 	if rule == null or posting.before_bleed == null or not posting.before_bleed.has_owner(hit.origin):
 		return true
 	var now := group.receipt.due
-	var duration := mini(rule.duration, RunAuthority.MAX_TICK - now.tick)
+	var duration := mini(group.bloodfire_durations.get(hit.origin.owner, rule.duration), RunAuthority.MAX_TICK - now.tick)
 	if duration <= 0:
 		return true
 	var bleed: CombatBleedLedger = group.bleeds.get(hit.target)
@@ -2366,6 +2461,7 @@ func _publish_group() -> WaveResult:
 	_wakes = group.wakes
 	_bloodfire = group.bloodfire
 	_transmutations = group.transmutations
+	_convergence_windows = group.convergence_windows
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
 		lance.penetrations = group.penetrations[lance]
@@ -2402,6 +2498,7 @@ func _retire_combat_work() -> void:
 	_wakes.clear()
 	_bloodfire.clear()
 	_transmutations.clear()
+	_convergence_windows.clear()
 	_echoes.clear()
 	_queue = CombatRootQueue.new()
 	_impacts.clear()
@@ -2762,6 +2859,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if source != null and (source.life != posting.hit.source_life or source.realm != target.realm):
 			source = null
 		if source != null:
+			if not group.convergence_ranks.is_empty():
+				_queue_convergence(group, claims, posting, source, target)
 			if (posting.impact.action.retraction_distance > 0.0
 					and not _queue_retraction(group, claims, posting, source, target)):
 				return &"retraction_geometry"
@@ -2807,6 +2906,26 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if not failure.is_empty():
 			return failure
 	return &"causal_cycle" if _has_repeated_continuation(group) else &""
+
+
+func _queue_convergence(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		target: CombatantState) -> void:
+	var hit := posting.hit
+	var rank: int = group.convergence_ranks.get(hit.origin.owner, 0)
+	if (rank == 0 or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+			or target.provenance != CombatOrigin.Provenance.SPAWN or not target.is_alive()):
+		return
+	var binding := _convergence_rules[hit.origin.owner]
+	if not binding.compatible(hit):
+		return
+	var window: CombatSourceWindow = group.convergence_windows.get(target.id)
+	if window == null or not window.for_life(target.id, target.life):
+		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW, CombatConvergence.COOLDOWN)
+	else:
+		window = window.copy()
+	group.convergence_windows[target.id] = window
+	if window.observe(group.receipt, hit, true) != null:
+		_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank))
 
 
 func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Posting,
