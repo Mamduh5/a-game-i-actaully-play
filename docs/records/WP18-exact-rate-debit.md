@@ -10,7 +10,7 @@
 
 Static checks passed. A Python Fraction control used 36 aligned operand pairs and compared 220 exact deltas, including 67 beyond the native projection cutoff. The 18 fractional calculations checked the half-grid bound for subtracting neighboring rounded projections. `.qa-evidence/R21/exact-grid-debit/aligned-debit-model.json` hashes to `d94a0533a7226e79a9e70ee5afa58529e87b19bcfa1d63db4653f3cb6503e8ea`.
 
-Pinned import, 579/579 GUT tests with 28,851 assertions, the 310-file Player audit and boot passed. The new regression verified copy and restore across the wide projection boundary. Native WP04 matched 101 amount pairs, 432 ledger vectors, 100,000 workload events and the rendered mixed-layer suite with 4,320 attributed postings. The three WP09 frame budgets reproduced the original 99-hit trace. All 32 expanded-load runs and the earlier quiet, rendered switch and 54-body dense controls matched their authority traces.
+Pinned import, 579/579 GUT tests with 28,851 assertions, the 309-file Player audit and boot passed. The new regression verified copy and restore across the wide projection boundary. Native WP04 matched 101 amount pairs, 432 ledger vectors, 100,000 workload events and the rendered mixed-layer suite with 4,320 attributed postings. The three WP09 frame budgets reproduced the original 99-hit trace. All 32 expanded-load runs and the earlier quiet, rendered switch and 54-body dense controls matched their authority traces.
 
 ## Experiment decision
 

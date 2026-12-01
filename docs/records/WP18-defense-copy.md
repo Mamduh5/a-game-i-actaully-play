@@ -8,7 +8,7 @@ Antigravity/Gemini reviews the proposed adoption. [Measured target copies](WP18-
 
 ## Candidate and verification
 
-`97e49a59a5ce704116ff09f6c2ee340212ab26b3` changes the claimed source and adds `test_actor_snapshots_preserve_defense_values_in_detached_records`. The test mutates the supplied actor and a returned snapshot and checks both defenses on the authoritative actor. Pinned cold import, 579/579 GUT with 28,825 assertions, the 310-file Player audit and isolated boot passed. Headless and both rendered WP09 budgets reproduced 99 hits and trace `e7817cb5bc1fbac22d27b8ca9f4b0ef7131e39ef795cc7d123c5d756bb003924`. The prior WP18 quiet, rendered realm switch and 54-body dense traces also matched.
+`97e49a59a5ce704116ff09f6c2ee340212ab26b3` changes the claimed source and adds `test_actor_snapshots_preserve_defense_values_in_detached_records`. The test mutates the supplied actor and a returned snapshot and checks both defenses on the authoritative actor. Pinned cold import, 579/579 GUT with 28,825 assertions, the 309-file Player audit and isolated boot passed. Headless and both rendered WP09 budgets reproduced 99 hits and trace `e7817cb5bc1fbac22d27b8ca9f4b0ef7131e39ef795cc7d123c5d756bb003924`. The prior WP18 quiet, rendered realm switch and 54-body dense traces also matched.
 
 ## Independent review handoff
 

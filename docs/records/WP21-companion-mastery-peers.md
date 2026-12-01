@@ -6,7 +6,7 @@
 
 ## Candidate and verification
 
-Source `2f3e3e6a8dd999d900bd2ad29040692cb8800740` adds the scene and driver. The pinned import generated the UID included in `b83b894ee2660285e990417e94e256e7e79f5243`. Offline synthetic controls rejected stale movement, lost or retained opponent rows and the wrong dart count. The UID-inclusive archive passed pinned cold import, 578/578 GUT tests with 28,815 assertions, the 310-file Player audit and isolated boot.
+Source `2f3e3e6a8dd999d900bd2ad29040692cb8800740` adds the scene and driver. The pinned import generated the UID included in `b83b894ee2660285e990417e94e256e7e79f5243`. Offline synthetic controls rejected stale movement, lost or retained opponent rows and the wrong dart count. The UID-inclusive archive passed pinned cold import, 578/578 GUT tests with 28,815 assertions, the 309-file Player audit and isolated boot.
 
 ## Independent review handoff
 
