@@ -1,5 +1,9 @@
 # WP21 Geometry of Impact from starter Force
 
+## Integration writer claim
+
+**IN PROGRESS.** Codex owns integration of reviewed `2dda12d88463873b624221c3158ca38803b1555e` with Enduring Influence on `work/r20-wp21-contact-status`, from `499ebce037275ad2af1cb42234aeb2488c768f24`. Preserve the existing contact producer and its opt-in evidence, and run the earlier movement and collision controls. [Exact R19 disposition](#temporary-codex-r19-disposition)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the starter Force path that generates the P13 eligibility fact. [WP21](../IMPLEMENTATION_PLAN.md#wp21) · [P13](../GDS.md#catalog-p13) · [Collision evidence](C07.md)
