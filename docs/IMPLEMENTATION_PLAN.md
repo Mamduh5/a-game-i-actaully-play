@@ -601,7 +601,7 @@ The [C24 tied realm impulse step](records/C24-live-chronology.md#tied-realm-impu
 
 The [WP23 guest application grant route](records/WP23-guest-grant-route.md#independent-review-handoff) is **REVIEW REQUIRED** at `7524079beb8f0f965326d30a69a04a6c90f3e361`. It binds the existing exchange to the acknowledged guest socket, trusted pairing and original open profile connection. The 610-test suite, Player audit and boot, negative same-label reopen control and both native cold role reversals passed. Antigravity/Gemini reviews the checkpoint before adoption. Player-facing cooperative assembly and WP23 completion remain open.
 
-The [WP21 accepted command receipt](records/WP21-accepted-command-receipt.md#writer-claim) is **IN PROGRESS** from `152b577`. It reconstructs a semantic intent from the existing closed receipt and original tick context. Durable suffix coverage, reward and admission side inputs, signed issuance and original signer custody remain open.
+The [WP21 accepted command receipt](records/WP21-accepted-command-receipt.md#independent-review-handoff) is **REVIEW REQUIRED** at `a82ba770a6fc6e82bd2774e70051e74a28e2481b`. It preserves the exact sequence, point and reliable stream through ordinary detached admission. The 611-test suite and both native Start Solo and cold opening modes passed. The reward request, conflicted admission and gateway epoch cases belong to complete suffix coverage. Durable replay, signed issuance and original signer custody remain open.
 
 ### R12 review queue
 
