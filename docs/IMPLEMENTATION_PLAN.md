@@ -575,6 +575,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the [approved Unbroken Motion integration](records/WP21-unbroken-motion.md#integration-writer-claim) on `work/r20-unbroken-motion`.
 
+Codex owns the approved [Enduring Influence](records/WP21-enduring-influence.md#integration-writer-claim) and [Geometry of Impact](records/WP21-geometry-of-impact.md#integration-writer-claim) integration on `work/r20-wp21-contact-status`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
