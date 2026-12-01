@@ -575,6 +575,8 @@ Codex owns the [authenticated Convergent Aim witness](records/C08-convergent-aim
 
 Codex owns the [authenticated Bloom Convergence witness](records/C09-bloom-convergence.md#authenticated-bloom-convergence-writer-claim) on `work/r20-bloom-convergence-peers`.
 
+Codex owns the [approved Unbroken Motion integration](records/WP21-unbroken-motion.md#integration-writer-claim) on `work/r20-unbroken-motion`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

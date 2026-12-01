@@ -1,5 +1,9 @@
 # WP21 Unbroken Motion on settled ground travel
 
+## Integration writer claim
+
+**IN PROGRESS.** Codex owns the integration of independently reviewed `6343ced964a65899b988ba9445a8519c5b22460f` on `work/r20-unbroken-motion`, from `efb0eb481b4c33a0b1bd09e067497e28d32426c3`. Preserve current seat power tracking, hit attribution, ground posture and closed publication in the shared encounter. Verify the original motion arms and the current WP18 and Familiar controls against the merged candidate. [Exact R19 disposition](#temporary-codex-r19-disposition)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the P17 eligibility producer and its opt-in ground travel and held-strike evidence. [WP21](../IMPLEMENTATION_PLAN.md#wp21) · [P17](../GDS.md#catalog-p17) · [Reviewed release geometry](WP18.md#independent-garden-return-and-due-strike-pose-sampling-review-ec2d0d5--525d43a)
