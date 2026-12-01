@@ -1,5 +1,9 @@
 # C09 Bloom Convergence
 
+## Authenticated Bloom Convergence writer claim
+
+**IN PROGRESS.** Codex owns the Development-only native role witness on `work/r20-bloom-convergence-peers` from `e69f69596f78a18d36b9c0d965d1842606512f3e`. Use the original Sword eliminations and the reviewed overlap, screened, rank-four, triple and descendant cases. Compare each authoritative recipient projection with its independently decoded guest view. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [Integrated rank five](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned rank-five Death Bloom overlap, tests and the Windows Dev witness. The base includes the independently reviewed R13 Expanding Bloom integration at `291d9402facc92dfa7bf1e48e9dc7039e299e306`. [C09](../IMPLEMENTATION_PLAN.md#c09) · [P09](../GDS.md#catalog-p09) · [Expanding Bloom](C09-expanding-bloom.md#independent-disposition-2026-11-30)

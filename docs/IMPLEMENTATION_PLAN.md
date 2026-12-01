@@ -573,6 +573,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the [authenticated Convergent Aim witness](records/C08-convergent-aim.md#authenticated-convergent-aim-writer-claim) on `work/r20-convergent-aim-peers`.
 
+Codex owns the [authenticated Bloom Convergence witness](records/C09-bloom-convergence.md#authenticated-bloom-convergence-writer-claim) on `work/r20-bloom-convergence-peers`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
