@@ -591,6 +591,10 @@ Antigravity/Gemini approved 15 R20 scopes with non-blocking limitations on 2026-
 
 Continue writer verification of the [four isolated R21 branches](records/DEV-PARALLEL-R21.md#implemented-and-awaiting-writer-verification), preserving the WP04 quantity and WP09 causal posting oracles. Dense-host 60 Hz capacity, authored-world replay and `NF-04` remain open. The integrated host clock, opening ownership fence and motion intervals support the next checkpoints in WP23 application-owned cooperative entry, WP21 accepted-input suffix and live discovery frontier, and C24 chronological scheduling against `tools/qualification/c24_motion_oracle.py`. [WP23-O3 hardening](records/WP23-ordinary-opening-order.md#independent-review-handoff) at `0c86d117032bd3b99d58245e8d0c555064a7d3a7` is **REVIEW REQUIRED**. The remaining package and downstream gates keep their existing prerequisites.
 
+### R22 follow-up verification
+
+[WP18 detached defense copies](records/WP18-defense-copy.md#independent-review-handoff) at `97e49a59a5ce704116ff09f6c2ee340212ab26b3` are **REVIEW REQUIRED**. The 32-run paired timing kept identical authority traces and supports independent review of the isolated optimization. The exact-rate experiment and both WP21 authenticated witnesses remain at their own writer verification stages.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)

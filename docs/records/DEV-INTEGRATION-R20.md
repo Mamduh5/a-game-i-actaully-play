@@ -25,6 +25,8 @@ Paths in this section are relative to `.qa-evidence/R22-integration/`. `check_in
 
 **INTEGRATED.** Local `dev` merge `888810c6c0ea3d28b5c06a914d4fbb97589d948f` matches the tested archive `aaa959dcd8dedcb444a66b2ef0c5262e1a96f65f` across production, Dev fixtures, tests, tools, dependencies, project/export settings and the GDS. The table maps the approved source scope to the focused commit that carries it. The two reviewed compatibility rehearsals remain in the [independent record](R20-independent-review.md#exact-dispositions). The superseded failing bases remain outside the integration ancestry.
 
+The post-merge run used that source-equivalent archive for both host exchange regressions. `corrected/scheduled/receipt.json` hashes to `2281222cbf67532cf834260d9274b20257705f677ac595cbd14d484e7e358cf4` and `corrected/earned-owned/receipt.json` to `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf`. Both match the independent R20 receipts.
+
 | Approved scope | Reviewed head | Integration commit |
 |---|---|---|
 | WP21 opening ownership and input fence | `920f365` | `fcab701` |
