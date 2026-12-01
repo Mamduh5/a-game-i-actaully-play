@@ -603,6 +603,8 @@ The [WP23 guest application grant route](records/WP23-guest-grant-route.md#indep
 
 The [WP21 accepted command receipt](records/WP21-accepted-command-receipt.md#independent-review-handoff) is **REVIEW REQUIRED** at `a82ba770a6fc6e82bd2774e70051e74a28e2481b`. It preserves the exact sequence, point and reliable stream through ordinary detached admission. The 611-test suite and both native Start Solo and cold opening modes passed. The reward request, conflicted admission and gateway epoch cases belong to complete suffix coverage. Durable replay, signed issuance and original signer custody remain open.
 
+The [R22 compatibility rehearsal](records/R22-checkpoint-rehearsal.md) at `11796a8777beb0ad9f675649b775ed3dcc735a4f` exercised these three local candidates with WP23-O3. It passed 613 GUT cases, Player audit and boot, both native solo/cold modes and the scheduled authenticated role reversal. It is writer evidence on an isolated branch. Integration follows each checkpoint's independent disposition. The handoff records the remaining storage constraint and next work.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
