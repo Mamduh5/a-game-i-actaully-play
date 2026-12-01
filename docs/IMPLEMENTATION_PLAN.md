@@ -576,6 +576,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | WP21 Enduring Influence and Geometry of Impact producers | `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev` | **INTEGRATED.** [Closed facts, Force and separate Bleed regressions](records/DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration) |
 | WP18 Expanded party load across three active realms | `b68abfe256bd8c9b945a8d6500a611cf79d5269e` on `work/r20-wp18-expanded-load` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Matched authority, separate timing and outstanding capacity](records/WP18-expanded-load.md#expanded-load-review-handoff) |
 
+Codex owns the isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#writer-claim) on `work/r20-wp18-sight-order`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
