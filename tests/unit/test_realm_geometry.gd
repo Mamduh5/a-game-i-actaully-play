@@ -94,6 +94,56 @@ func test_moving_target_is_indexed_across_the_path_until_commit_or_displacement(
 	assert_almost_eq(displaced.contacts[0].time, 0.996, 1e-14)
 
 
+func test_resampled_movable_suffix_replaces_the_provisional_contact_order() -> void:
+	var geometry := RealmGeometry.new(&"outer")
+	assert_true(geometry.add_circle(&"moving", 0, RealmSweep.Point.new(10, 0), 2.0, BODY))
+	assert_true(geometry.add_circle(&"other_lane", 0, RealmSweep.Point.new(10, 20), 2.0, BODY))
+	var from := RealmSweep.Point.new(0, 0)
+	var approach := RealmSweep.Point.new(10, 0)
+	var frozen := geometry.certify_circle_sweep(&"outer", from, approach, 2.0, BODY)
+	assert_eq(frozen.contacts.size(), 1)
+	assert_almost_eq(frozen.contacts[0].proof.earliest, 3.0 / 5.0, 1e-15)
+	assert_true(geometry.stage_circle_motion(&"moving", 0, RealmSweep.Point.new(8, 0)))
+	var closing := geometry.certify_circle_sweep(&"outer", from, approach, 2.0, BODY)
+	assert_eq(closing.contacts.size(), 1)
+	var half := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
+	assert_eq(closing.contacts[0].proof.order_against(half), RealmCircleTime.Order.SAME)
+
+	var finish := RealmSweep.Point.new(8, 0)
+	var provisional := geometry.certify_circle_sweep(&"outer", from, finish, 2.0, BODY)
+	var independent := geometry.certify_circle_sweep(&"outer", RealmSweep.Point.new(0, 20),
+		RealmSweep.Point.new(8, 20), 2.0, BODY)
+	assert_eq(provisional.contacts.size(), 1)
+	assert_eq(independent.contacts.size(), 1)
+	var old_contact := provisional.contacts[0].proof
+	var other_contact := independent.contacts[0].proof
+	assert_almost_eq(old_contact.earliest, 3.0 / 5.0, 1e-15)
+	var three_quarters := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.75, 0.75)
+	assert_eq(other_contact.order_against(three_quarters), RealmCircleTime.Order.SAME)
+	assert_eq(old_contact.order_against(other_contact), RealmCircleTime.Order.BEFORE)
+	var initial_revision := geometry.revision
+
+	# At the first quarter tick the two centers are 2 and 9.5. The preceding
+	# impulse changes the receiving circle's remaining destination.
+	var suffix := geometry.fork()
+	assert_true(suffix.commit_circle_pose(&"moving", 0, RealmSweep.Point.new(9.5, 0)))
+	assert_true(suffix.stage_circle_motion(&"moving", 0, RealmSweep.Point.new(11, 0)))
+	var suffix_start := RealmSweep.Point.new(2, 0)
+	var resampled := suffix.certify_circle_sweep(&"outer", suffix_start, finish, 2.0, BODY)
+	assert_eq(resampled.contacts.size(), 1)
+	assert_almost_eq(resampled.contacts[0].proof.earliest, 7.0 / 9.0, 1e-15)
+	var replacement := resampled.contacts[0].proof.in_tick_interval(0.25, 1.0)
+	assert_not_null(replacement)
+	assert_almost_eq(replacement.earliest, 5.0 / 6.0, 1e-15)
+	assert_eq(replacement.order_against(other_contact), RealmCircleTime.Order.AFTER)
+
+	assert_true(suffix.stage_circle_motion(&"moving", 0, RealmSweep.Point.new(18.5, 0)))
+	var separated := suffix.certify_circle_sweep(&"outer", suffix_start, finish, 2.0, BODY)
+	assert_true(separated.contacts.is_empty() and separated.unresolved.is_empty())
+	assert_eq(geometry.revision, initial_revision)
+	assert_eq(geometry.circle_center(&"moving", 0).x, 10.0)
+
+
 func test_certified_sweep_orders_far_walls_and_retains_the_tangent_contact() -> void:
 	var geometry := RealmGeometry.new(&"outer")
 	var far := 1_000_000_000_000.0
