@@ -124,6 +124,7 @@ func _stage_collapse_clock(tick: int) -> bool:
 	seat.familiar._last_tick = tick
 	seat.mines._last_tick = tick
 	seat.lance._last_tick = tick
+	seat.shard._last_tick = tick
 	seat.tether._last_tick = tick
 	return true
 

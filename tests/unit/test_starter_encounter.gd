@@ -30,7 +30,19 @@ class EarningClock:
 func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_clock() -> void:
 	if not OS.has_feature("windows"):
 		return
-	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W02", true)
+	var powers: Array[StringName] = [RicochetShard.FAMILY, MomentumCharge.ID]
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W02", true, powers)
+	var seat := encounter._seats[SEAT]
+	for age: int in 40:
+		if powers.all(func(id: StringName) -> bool: return seat.powers.rank(id) == 1):
+			break
+		var offer := seat.powers.read_offer(seat.powers.earn(age))
+		for id: StringName in powers:
+			if seat.powers.rank(id) == 0 and offer.options.has(id):
+				assert_eq(seat.powers.select(offer.ordinal, id), RunRewardQueue.Selection.APPLIED)
+				break
+	assert_eq(seat.powers.rank(RicochetShard.FAMILY), 1)
+	assert_eq(seat.powers.rank(MomentumCharge.ID), 1)
 	var gate := encounter._floor.module_center(WorldTopology.GATEWAY)
 	var arena := SoloStarterRun._preparation_floor()
 	assert_true(encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)}))
@@ -55,6 +67,7 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	encounter._activity._tick = ready_before
 	encounter._seats[SEAT].orbit._last_tick = ready_before
 	assert_eq(encounter._kernel.advance_survival(CombatInstant.at_tick(ready_before)).result, CombatKernel.Result.CLOSED)
+	assert_true(seat.combat.record_ground_step(ready_before, RealmSweep.Point.new(0, 0), RealmSweep.Point.new(60, 0)))
 
 	var tap := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
 	assert_eq(_submit(encounter, 1, tap), RunAuthority.Admission.QUEUED)
@@ -63,9 +76,12 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	assert_null(encounter.view_for(SEAT).gateway)
 	assert_eq(encounter.view_for(SEAT).realm, REALM)
 	assert_true(encounter.view_for(SEAT).cues.any(func(cue: StarterCombat.Cue) -> bool: return cue.id == &"W02"))
+	assert_not_null(seat.shard.position())
+	assert_eq(seat.combat._momentum._waves.size(), 1)
 	assert_eq(ordinary.accrue("fixture/approach", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
 	store.commits_before_refusal = 0
-	assert_eq(_submit(encounter, 2, tap), RunAuthority.Admission.QUEUED)
+	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.MOVE_AXES, 0, 1)), RunAuthority.Admission.QUEUED)
+	assert_eq(_submit(encounter, 3, tap), RunAuthority.Admission.QUEUED)
 	assert_false(encounter.close_tick())
 	var waiting := encounter.view_for(SEAT)
 	assert_eq(waiting.tick, RunParty.COLLAPSE_TICK)
@@ -75,6 +91,8 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	if waiting.gateway != null:
 		assert_eq(waiting.gateway.x, gate.x)
 	assert_null(waiting.preparation)
+	var carried_meter := seat.combat.momentum_meter(waiting.tick)
+	assert_not_null(carried_meter)
 	assert_false(encounter.close_tick())
 	assert_eq(encounter.next_tick(), waiting.tick + 1)
 	assert_null(arena.circle_center(SEAT, 0))
@@ -89,12 +107,23 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	assert_null(entered.gateway)
 	assert_eq(entered.preparation.remaining_ticks, 600)
 	assert_eq(entered.player.hp.compare(waiting.player.hp), 0)
-	assert_true(entered.cues.is_empty())
+	assert_null(seat.shard.position())
+	assert_eq(seat.shard._floor, arena)
+	assert_eq(seat.combat._momentum._waves.size(), 0)
+	assert_eq(entered.cues.size(), 1)
+	if entered.cues.size() == 1:
+		assert_eq(entered.cues[0].id, MomentumCharge.METER)
+	var arena_meter := seat.combat.momentum_meter(entered.tick)
+	assert_not_null(arena_meter)
+	if carried_meter != null and arena_meter != null:
+		assert_eq(arena_meter.radius, carried_meter.radius)
+		assert_eq(arena_meter.position.x, 128.0)
+		assert_eq(arena_meter.position.y, 128.0)
 	assert_null(encounter._kernel.actor_vitals(&"approach_foe"))
 	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
 	var walk := PlayerCommand.new(PlayerCommand.MOVE_TO, 158, 128)
-	assert_eq(_submit(encounter, 3, walk), RunAuthority.Admission.WRONG_EPOCH)
-	var arena_move := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, encounter.next_tick(), 3, walk.action, walk)
+	assert_eq(_submit(encounter, 4, walk), RunAuthority.Admission.WRONG_EPOCH)
+	var arena_move := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, encounter.next_tick(), 4, walk.action, walk)
 	assert_eq(encounter.submit(SEAT, arena_move), RunAuthority.Admission.QUEUED)
 	assert_true(encounter.close_tick())
 	assert_eq(encounter.view_for(SEAT).preparation.remaining_ticks, 599)
@@ -862,12 +891,17 @@ static func _encounter(start_x: float, hero: StringName = &"H01", weapon: String
 
 
 static func _assemble(positions: Dictionary[StringName, float], hero: StringName = &"H01",
-		weapon: StringName = &"W01", earn_experience: bool = false) -> StarterEncounter:
+		weapon: StringName = &"W01", earn_experience: bool = false,
+		candidate_powers: Array[StringName] = []) -> StarterEncounter:
 	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
 	var catalog := bundle.compile()
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
+	var unlocked: Dictionary[StringName, bool] = {hero: true, weapon: true}
+	for index: int in candidate_powers.size():
+		slots[index] = candidate_powers[index]
+		unlocked[candidate_powers[index]] = true
 	var setup := RunSetup.new()
 	setup.run_id = RUN
 	setup.epoch = 1
@@ -882,7 +916,7 @@ static func _assemble(positions: Dictionary[StringName, float], hero: StringName
 	for id: StringName in positions:
 		setup.initial_realms[id] = REALM
 		var build := StarterEncounter.Build.new()
-		build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, {hero: true, weapon: true})
+		build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, unlocked)
 		preparations[id] = build.preparation
 		build.start = RealmSweep.Point.new(positions[id], 128.0)
 		build.maximum_hp = Quantity.from_count(100)

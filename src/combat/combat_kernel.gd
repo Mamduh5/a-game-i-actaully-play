@@ -246,6 +246,8 @@ class Group:
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
 	var bloodfire_durations: Dictionary[StringName, int] = {}
+	var convergence_ranks: Dictionary[StringName, int] = {}
+	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
 	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
@@ -462,6 +464,8 @@ var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
 var _reprisal_rules: Dictionary[StringName, ReprisalRule] = {}
 var _fracture_queues: Dictionary[StringName, RunRewardQueue] = {}
+var _convergence_rules: Dictionary[StringName, CombatConvergence] = {}
+var _convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 var _burst_rules: Dictionary[StringName, CombatCollisionBurst] = {}
 var _death_bloom_rules: Dictionary[StringName, CombatDeathBloom] = {}
 var _catalytic_damage: Dictionary[StringName, Quantity] = {}
@@ -535,6 +539,16 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 			or _fracture_queues.has(source.owner)):
 		return false
 	_fracture_queues[source.owner] = rewards
+	return true
+
+
+func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
+			or weapon.is_empty() or _convergence_rules.has(source.owner)):
+		return false
+	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon)
 	return true
 
 
@@ -1503,6 +1517,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		if rule.rewards != null:
 			var rank := rule.rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
 			_group.bloodfire_durations[owner] = StarterCombatRules.lingering_duration(rule.duration, rank)
+	for owner: StringName in _convergence_rules:
+		var rank := _convergence_rules[owner].rank()
+		if rank > 0:
+			_group.convergence_ranks[owner] = rank
+	_group.convergence_windows = _convergence_windows.duplicate()
 	for owner: StringName in _burst_rules:
 		var rule := _burst_rules[owner]
 		_group.burst_ranks[owner] = rule.rewards.rank(CombatCollisionBurst.ID) if _actors[rule.actor].is_alive() else rule.last_active_rank
@@ -2183,6 +2202,7 @@ func _resolve_wave(group: Group) -> StringName:
 		return &"recovery"
 	for posting: Posting in postings:
 		if posting.hit.eliminated:
+			group.convergence_windows.erase(posting.hit.target)
 			posting.hit.death_statuses = group.actors[posting.hit.target].statuses.duplicate()
 			if group.bleeds.has(posting.hit.target):
 				posting.hit.death_statuses[&"R01"] = group.bleeds[posting.hit.target].stack_count()
@@ -2375,6 +2395,7 @@ func _publish_group() -> WaveResult:
 	_wakes = group.wakes
 	_bloodfire = group.bloodfire
 	_transmutations = group.transmutations
+	_convergence_windows = group.convergence_windows
 	_echoes = group.echoes
 	for lance: Commitment in group.penetrations:
 		lance.penetrations = group.penetrations[lance]
@@ -2411,6 +2432,7 @@ func _retire_combat_work() -> void:
 	_wakes.clear()
 	_bloodfire.clear()
 	_transmutations.clear()
+	_convergence_windows.clear()
 	_echoes.clear()
 	_queue = CombatRootQueue.new()
 	_impacts.clear()
@@ -2771,6 +2793,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if source != null and (source.life != posting.hit.source_life or source.realm != target.realm):
 			source = null
 		if source != null:
+			if not group.convergence_ranks.is_empty():
+				_queue_convergence(group, claims, posting, source, target)
 			if (posting.impact.action.retraction_distance > 0.0
 					and not _queue_retraction(group, claims, posting, source, target)):
 				return &"retraction_geometry"
@@ -2816,6 +2840,26 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if not failure.is_empty():
 			return failure
 	return &"causal_cycle" if _has_repeated_continuation(group) else &""
+
+
+func _queue_convergence(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		target: CombatantState) -> void:
+	var hit := posting.hit
+	var rank: int = group.convergence_ranks.get(hit.origin.owner, 0)
+	if (rank == 0 or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+			or target.provenance != CombatOrigin.Provenance.SPAWN or not target.is_alive()):
+		return
+	var binding := _convergence_rules[hit.origin.owner]
+	if not binding.compatible(hit):
+		return
+	var window: CombatSourceWindow = group.convergence_windows.get(target.id)
+	if window == null or not window.for_life(target.id, target.life):
+		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW, CombatConvergence.COOLDOWN)
+	else:
+		window = window.copy()
+	group.convergence_windows[target.id] = window
+	if window.observe(group.receipt, hit, true) != null:
+		_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank))
 
 
 func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Posting,

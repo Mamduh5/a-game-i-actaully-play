@@ -1,0 +1,178 @@
+extends GutTest
+
+const Harness := preload("res://tests/unit/test_starter_combat.gd")
+const Arena := Harness.Arena
+const ID := RicochetShard.FAMILY
+const HERO := Harness.HERO
+
+
+func test_open_flight_pierces_distinct_lives_and_stops_after_five_admitted_contacts() -> void:
+	for rank: int in [1, 2]:
+		var arena := Arena.new(&"W01")
+		var shard := _make(arena, rank)
+		assert_not_null(shard)
+		var expected: Array[StringName] = []
+		for index: int in 6:
+			var id := StringName("body-%d" % index)
+			assert_true(arena.add(id, 30 + 16 * index, 0, 100))
+			if index < 5:
+				expected.append(id)
+		assert_true(arena.geometry.add_circle(&"body-0", 1, RealmSweep.Point.new(34, 0), 3.0, Harness.HOSTILE))
+		var actual: Array[StringName] = []
+		for tick: int in range(1, 27):
+			assert_true(shard.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				actual.append(hit.target)
+				assert_eq(hit.origin.owner, HERO)
+				assert_eq(hit.origin.source_slot, RicochetShard.SLOT)
+				assert_eq(hit.origin.activation, 1)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 10 if rank == 1 else 12)
+				assert_eq(hit.components[0].kind, CombatAction.Damage.PHYSICAL)
+				assert_null(hit.displacement)
+		assert_eq(actual, expected)
+		assert_null(shard.position())
+		assert_null(arena.kernel.next_due())
+
+
+func test_fixed_rebound_can_hit_an_outbound_life_again_after_its_interval() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make(arena, 1)
+	assert_true(arena.add(&"first", 24, 0, 100))
+	assert_true(arena.add(&"near-wall", 84, 0, 100, Harness.HOSTILE, false))
+	assert_true(arena.add(&"tied", 103, 0, 100, Harness.HOSTILE, false))
+	assert_true(_edge(arena, &"wall", 100, -60, 100, 60))
+	var hits: Array[StringName] = []
+	var reflected := 0
+	for tick: int in range(1, 23):
+		assert_true(shard.advance(tick, arena.candidates))
+		var direction := shard.heading()
+		if reflected == 0 and direction != null and direction.x < 0.0:
+			reflected = tick
+			var at := shard.position()
+			assert_almost_eq(at.x, 98.0, 0.0000001)
+			assert_eq(at.y, 0.0)
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			hits.append(hit.target)
+			assert_eq(hit.origin.activation, 1)
+	assert_eq(reflected, 9)
+	assert_eq(hits, [&"first", &"near-wall", &"near-wall", &"first"])
+	assert_eq(arena.hp(&"tied").native_at_scale(0), 100)
+
+
+func test_reflection_respects_normal_interval_and_stops_on_mutable_or_grazing_contacts() -> void:
+	for arm: String in ["oblique", "mutable", "tangent", "resting", "corner"]:
+		var arena := Arena.new(&"W01")
+		var shard := _make(arena, 1)
+		var expected := arm == "oblique"
+		match arm:
+			"oblique":
+				assert_true(arena.add(&"aim", 60, 30, 100))
+				assert_true(_edge(arena, &"wall", 82, -70, 82, 100))
+			"mutable":
+				assert_true(arena.add(&"aim", 30, 0, 100))
+				assert_true(_edge(arena, &"wall", 54, -40, 54, 40, false))
+			"tangent":
+				assert_true(arena.add(&"aim", 30, 0, 100))
+				assert_true(_edge(arena, &"wall", 54, 2, 54, 40))
+			"resting":
+				assert_true(arena.add(&"aim", 30, 0, 100))
+				assert_true(_edge(arena, &"wall", 2, -40, 2, 40))
+			"corner":
+				assert_true(arena.add(&"aim", 30, 30, 100))
+				assert_true(_edge(arena, &"vertical", 55, -50, 55, 59))
+				assert_true(_edge(arena, &"horizontal", -50, 55, 59, 55))
+		var reflected := false
+		for tick: int in range(1, 23):
+			assert_true(shard.advance(tick, arena.candidates), arm)
+			var heading := shard.heading()
+			reflected = reflected or (heading != null and heading.x < 0.0)
+			if expected and heading != null and heading.x < 0.0:
+				assert_almost_eq(heading.x, -2.0 / sqrt(5.0), 0.0000001)
+				assert_almost_eq(heading.y, 1.0 / sqrt(5.0), 0.0000001)
+			arena.settle(tick)
+		assert_eq(reflected, expected, arm)
+		if not expected:
+			assert_null(shard.position(), arm)
+
+
+func test_shard_keeps_older_paid_flight_after_owner_death_and_never_launches_again() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make(arena, 1)
+	assert_true(arena.add(&"witness", 66, 0, 100))
+	assert_true(arena.add(&"attacker", -24, 0, 100, Harness.HOSTILE, false))
+	assert_true(shard.advance(1, arena.candidates))
+	assert_true(arena.settle(1).is_empty())
+	assert_true(arena.swing_from(&"attacker", HERO, 1000, 2))
+	assert_true(shard.advance(2, arena.candidates))
+	assert_eq(arena.settle(2).size(), 1)
+	assert_eq(arena.hp(HERO).sign_value, 0)
+	var hits: Array[int] = []
+	for tick: int in range(3, 100):
+		assert_true(shard.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.target, &"witness")
+			assert_eq(hit.origin.owner, HERO)
+			hits.append(hit.origin.activation)
+	assert_eq(hits, [1])
+	assert_null(shard.position())
+
+
+func test_a_fast_return_respects_global_target_interval_and_third_wall_stops_flight() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make(arena, 1)
+	assert_true(arena.add(&"near", 7, 0, 100))
+	assert_true(_edge(arena, &"east", 15, -20, 15, 20))
+	assert_true(_edge(arena, &"west", -8, -20, -8, 20))
+	var samples: Array[int] = []
+	var impacts: Array[int] = []
+	for tick: int in range(1, 13):
+		assert_true(shard.advance(tick, arena.candidates))
+		var heading := shard.heading()
+		if heading != null:
+			samples.append(signi(int(roundf(heading.x))))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.origin.activation, 1)
+			impacts.append(tick)
+	assert_eq(samples, [1, -1, -1, 1, 1])
+	assert_eq(impacts, [2, 6])
+	assert_null(shard.position())
+
+
+func test_open_flight_spends_its_distance_budget_before_the_next_activation() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make(arena, 1)
+	assert_true(arena.add(&"aim", 60, 0, 100))
+	assert_true(arena.add(&"beyond", 266, 0, 100, Harness.HOSTILE, false))
+	for tick: int in range(1, 23):
+		assert_true(shard.advance(tick, arena.candidates))
+		arena.settle(tick)
+		if tick < 22:
+			assert_eq(shard.position().x, 12.0 * tick)
+	assert_null(shard.position())
+	assert_eq(arena.hp(&"beyond").native_at_scale(0), 100)
+
+
+func _make(arena: Arena, rank: int) -> RicochetShard:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = ID
+	assert_null(RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {}))
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {ID: true})
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
+	assert_eq(rewards.rank(ID), 0)
+	for tick: int in range(20):
+		if rewards.rank(ID) == rank:
+			break
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(ID):
+			assert_eq(rewards.select(offer.ordinal, ID), RunRewardQueue.Selection.APPLIED)
+	assert_eq(rewards.rank(ID), rank)
+	return RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
+
+
+static func _edge(arena: Arena, id: StringName, ax: float, ay: float, bx: float, by: float, fixed: bool = true) -> bool:
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(ax, ay)
+	wall.last = RealmSweep.Point.new(bx, by)
+	return arena.geometry.add_segment(id, 0, wall, Harness.BLOCKER, fixed)

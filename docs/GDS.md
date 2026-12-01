@@ -1127,6 +1127,8 @@ The same enemy hit's HP/barrier outcomes are not automatically separate retaliat
 
 Rebound count/lifetime remain bounded. A destructible surface must still exist at contact to reflect the shard. Constructed geometry may be eligible. Base shard has no force/status and remains useful in open terrain without rebounds.
 
+**C10 provisional starter Ricochet Shard under OWNER-T04/O26–O27.** An original P13 shard commits toward a known hostile within 260 units. Its radius is two units, it travels 12 units per tick in open space, and rank one and two deal ten and twelve base physical damage. The 84-tick base recovery belongs to the owner. One active flight can pierce up to five admitted contacts, travel 260 units, last up to 28 steps and take up to two rebounds. A certified inward approach against fixed terrain reflects along the surface normal. Retain the clear prefix and begin outward travel on the next logical step. Grazing, starting contact, incompatible tied normals and a non-fixed blocker end this fixed-terrain flight at the obstruction. Each segment reaches a particular target life at most once and a new segment respects a three-tick minimum since that life last took the shard. Committed flight keeps its launch owner's identity after death. Adjust the authored values in `RicochetShard` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 | Rank | Development |
 |---|---|
 | 1 | Piercing, physically reflected projectile. |
@@ -1176,6 +1178,8 @@ An invalid endpoint may be replaced by a nearby eligible enemy or valid stationa
 **Category:** Passive modifier; expanded unlock. **Base: Contextual Spatial Expansion.** Independently amplify compatible melee reach/width, projectile range/width, AoE radius, beam dimensions, orbit radius/geometry, link length/width and chaining distance. Each property has explicit limits. Range is not speed, force, damage, duration, chain count, visibility or wall penetration.
 
 Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; Warhammer impact/wave reach; Bow/Chakram/Shard projectile properties; Focus beam dimensions; Spinning Blade orbit/contact geometry; Mine/Bloom blast radius; Tether link dimensions; Lightning chain distance. Not every property of an affected attack scales automatically.
+
+**C10 provisional starter geometry under OWNER-T04.** Ranks one and two add 10% and 20% to the authored Sword radius and Staff sigil radius. Sword targeting uses the same effective radius as the paid cleave and preserves its angle and terrain tests. Staff placement range stays fixed and the created sigil retains its radius through later rank selections. Damage, attack recovery and sigil delay keep their original values. Other spatial properties are implemented as their own consumers. Adjust the ratio in `StarterCombatRules` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
 | Rank | Development |
 |---|---|
@@ -1239,6 +1243,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 Walking against a wall, teleportation, involuntary force and realm transitions do not generate distance. Compatible voluntary Vault travel can. One activation consumes at most one charge; multi-hit stages or beam ticks do not spend additional charges. A missed shockwave is not refunded. Secondary waves neither consume nor independently create movement charge.
 
+**C10 provisional starter Momentum Charge under OWNER-T04.** Settled voluntary ground movement adds distance in 1/1024-unit quanta rounded down per step. Rank one fills at 60 units and rank two at 48. After 30 idle steps, partial stock loses half a unit each additional idle step. Full stock stays stored. A paid main weapon releases one radius-seven wave from the committed heading. It travels 18 units per step over at most 144 units and deals 18/22 base magical damage once per reached hostile life. Blocker contact takes an equal-time tie. This wave applies neither a rune nor displacement and spends the full charge even when it misses. A seat sees its own meter. These provisional values live in `MomentumCharge` and await owner playtesting. Vault and the higher rank and form behaviors retain separate scopes. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 | Rank | Development |
 |---|---|
 | 1 | Movement charge with protected full-charge retention. |
@@ -1263,6 +1269,8 @@ Walking against a wall, teleportation, involuntary force and realm transitions d
 **Category:** Trigger power; expanded unlock. **Base: Independent Source Convergence.** Two distinct compatible player-owned sources damage the same enemy within a window to create an additional magical burst. Each enemy/owner has its own reaction window/cooldown; fresh events are required for a new cycle. A multi-projectile attack, repeated hits from one weapon or several summons from one power are not multiple sources.
 
 Main weapon is one source; each independent power and compatible damaging hero ability can be separate. Evolution retains its original source. Echo copies retain the copied source by default. Rune/secondary effects need explicit distinct-source permission. Convergence damage cannot independently initiate itself.
+
+**C10 provisional starter Converging Strikes under OWNER-T04.** For one seat and hostile life, two compatible direct sources must remove actual HP or absorb hostile barrier within 42 logical ticks. The main weapon, original P01–P04 and P14, Siphon and Harmonic Burst use their distinct authored identities. Parts from one family, Rune effects, Echo copies and the reaction itself add no new identity. A living target takes one immediate subsequent-wave burst of 12/16 base magical damage at ranks one and two. The owner and target life wait 60 ticks for fresh evidence. The group opening samples rank. Tune the values and explicit source table in `CombatConvergence` after owner playtesting. Expanded sources, upper ranks and evolved effects have separate qualification. [C10](IMPLEMENTATION_PLAN.md#c10)
 
 | Rank | Development |
 |---|---|
