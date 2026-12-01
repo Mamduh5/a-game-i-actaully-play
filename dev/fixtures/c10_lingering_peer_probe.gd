@@ -101,7 +101,7 @@ func _start_run() -> bool:
 		slots.resize(RunPreparation.CANDIDATE_SLOTS)
 		slots.fill(&"")
 		if casting:
-			slots[0] = power
+			_fill_caster_slots(slots, power)
 		var build := StarterEncounter.Build.new()
 		var hero := _hero_for(seat)
 		build.preparation = RunPreparation.select(catalog, hero, _weapon_for(seat), _runes_for(seat), slots,
@@ -137,6 +137,10 @@ func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 
 func _hero_for(_seat: StringName) -> StringName:
 	return &"H01"
+
+
+func _fill_caster_slots(slots: Array[StringName], power: StringName) -> void:
+	slots[0] = power
 
 
 func _weapon_for(_seat: StringName) -> StringName:
