@@ -2,7 +2,7 @@
 
 ## Writer claim
 
-**REVIEW REQUIRED.** Codex released the Dev-only three-process rescue fixture and verifier on `dev`. The approved guest adapter, WP22 party rescue and generated-realm checks supply the interfaces. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP22](WP22.md) · [Generated-realm rescue](WP18-rescue-realms.md#temporary-codex-r18-disposition)
+**RELEASED FOR REVIEW.** Codex released the Dev-only three-process rescue fixture and verifier on `dev`. The approved guest adapter, WP22 party rescue and generated-realm checks supply the interfaces. [WP18](../IMPLEMENTATION_PLAN.md#wp18) · [WP22](WP22.md) · [Generated-realm rescue](WP18-rescue-realms.md#temporary-codex-r18-disposition)
 
 <a id="independent-review-handoff"></a>
 
@@ -31,3 +31,5 @@ The 63-file manifest at `.qa-evidence/R17-R18-integration/two-rescuers-final/evi
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `c2847b324c7a3d25da044ff4dc3fa1f45a6be6fa` → `cd4bcb323dc581ee78a1ec6dfb535393e6313d96`. Both authenticated join orders and both recipient views agreed through interruption and revival.
 
 [Independent evidence and scope](R19-independent-review.md#rescue)
+
+The reviewed commit is in the ancestry of `dev`. The approval covers the controlled generated-realm witness. WP18 stays **IN PROGRESS**, with authored-world replay, dense-host capacity and NF-04 open.
