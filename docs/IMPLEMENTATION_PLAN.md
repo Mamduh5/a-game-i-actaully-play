@@ -574,8 +574,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C09 Bloom Convergence authenticated roles | `a72f1ee8694df3af25df87205d1ab39116a3004a` on `work/r20-bloom-convergence-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both seats, closed cascade and cue expiry](records/C09-bloom-convergence.md#authenticated-bloom-convergence-review-handoff) |
 | WP21 Unbroken Motion producer | `6a8ceced8de09ac200d4e523233baa3fa26b8995` on `dev` | **INTEGRATED.** [Approved source, motion and rescue regressions](records/DEV-INTEGRATION-R19.md#wp21-unbroken-motion-integration) |
 | WP21 Enduring Influence and Geometry of Impact producers | `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev` | **INTEGRATED.** [Closed facts, Force and separate Bleed regressions](records/DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration) |
-
-Codex owns the [WP18 expanded-load observation](records/WP18-expanded-load.md#writer-claim) on `work/r20-wp18-expanded-load`.
+| WP18 Expanded party load across three active realms | `b68abfe256bd8c9b945a8d6500a611cf79d5269e` on `work/r20-wp18-expanded-load` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Matched authority, separate timing and outstanding capacity](records/WP18-expanded-load.md#expanded-load-review-handoff) |
 
 ### R12 review queue
 

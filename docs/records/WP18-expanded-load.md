@@ -2,4 +2,31 @@
 
 ## Writer claim
 
-**IN PROGRESS.** Codex owns the Development fixture and verification on `work/r20-wp18-expanded-load` from `9f1ad79531906ebeddaf0997c007b98b43275e9c`. Exercise actual expanded party weapons and powers in the foreground while two generated realms continue faction combat. Compare identical accepted inputs and authority facts with presentation enabled and disabled. Record the simulation, projection and rendered frame samples separately. The fixture uses a controlled local party. Authenticated split peers, ordinary elapsed Collapse, authored-world coverage and NF-04 retain their gates. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [Offscreen qualification](../QAS.md#qas-offscreen) · [Current native evidence](WP18.md#current-native-evidence)
+**RELEASED FOR REVIEW.** Codex owned the Development fixture and verifier on `work/r20-wp18-expanded-load`. [Offscreen qualification](../QAS.md#qas-offscreen)
+
+<a id="expanded-load-review-handoff"></a>
+
+## Independent review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `9f1ad79531906ebeddaf0997c007b98b43275e9c..b68abfe256bd8c9b945a8d6500a611cf79d5269e`. The fixture compares 120 settled logical ticks and eight accepted movement inputs for two prepared players across identical local runs. Both are in the overworld with Warhammer, Arcane Focus, Familiar and Lance active while generated Silent Garden and Inverted Archive factions exchange strikes offscreen. The headless arm suppresses the foreground projection. The rendered arm measures the scoped view and frame intervals separately from closing each tick.
+
+Pinned Godot 4.7 cold import, **578/578 GUT** with 28,815 assertions, the 309-resource Windows Player exclusion audit and isolated boot passed. In Windows Dev, four warmups and three measured headless/rendered pairs per load produced byte-identical authority traces within each load. The dense trace recorded 609 damaging contacts in the overworld and 480 in each remote realm, including Warhammer, Arcane Focus, Familiar and Lance hits credited to the player seats. The original 54-body WP18 density control reproduced its established trace. The inspected dense rendered frame shows both players, the beam and the scoped combat effects.
+
+Measured on Windows 11 build 26200, i5-12400F, RTX 3060 and 960×540 Compatibility rendering, with one process at a time and isolated profiles. Each table value is the median of three run p95s in milliseconds.
+
+| Bodies | Headless tick | Rendered tick | Rendered projection | Rendered frame interval |
+|---:|---:|---:|---:|---:|
+| 14 | 8.447 | 8.605 | 2.034 | 11.473 |
+| 50 | 25.708 | 27.006 | 3.195 | 207.719 |
+
+The dense rendered trials presented 15 sampled intervals per 120 ticks and the worst interval was 237.216 ms. Tick and projection figures time their respective calls. Frame intervals include engine scheduling and presentation. Capacity at 60 Hz remains open. The fixture uses prepared local seats and generated opposition. Authenticated split peers, ordinary elapsed Collapse, authored-world coverage and NF-04 retain their gates. Event advancement stays disabled.
+
+Export Windows Dev with `res://dev/fixtures/wp18_expanded_load_probe.tscn` and run `python -B tools/qualification/verify_wp18_expanded_load.py <game.exe> <fresh-evidence-directory>`. Headless uses fixed 60 and the rendered arm uses native frame pacing. Challenge suppression of the remote realm ticks, loss of one weapon source and a changed input, outcome or world snapshot. Confirm that timing changes leave the authority trace intact.
+
+The 78-file `.qa-evidence/R20/wp18-expanded-load/evidence.sha256` hashes to `0dab4f8f173e0e9bf102dcc0e3dbe57321a6eeadfa3c93b65757fb88be972182`. The `native/timing.csv` hash is `37be6becc3c26921659a6fefac9a8cbf215e3eccd282a139bbf68b68022863e2`. See `native/conditions.json`, each run's `trace.json`, `timing.json` and rendered `party.png`.
+
+## Simulation phase profile
+
+Codex added local timers to a disposable copy of the exact witness and ran three quiet and three dense headless editor runs at fixed 60. All six traces matched their corresponding uninstrumented exports. In the dense runs, median run p95 was 12.519 ms for enemy decisions, 12.220 ms for current combat settlement, 8.203 ms for strike release and 7.007 ms for the player turn. The phase percentiles describe separate distributions. The comparison points to both sensing and combat work for follow-up.
+
+`.qa-evidence/R20/wp18-expanded-load-profile/stages.csv` hashes to `848b400290740fc62bbf38d04ceae5d44ab1c0c345abe4186d76918e60e19442`. The local instrumentation and replay are in `.qa-evidence/R20/profile_expanded_load.py`, SHA-256 `f1650883e62ecec2db40a49ce0510319ea6b8de482d1ab34e231ea7619410367`. The instrumented editor timings support attribution. The independent handoff above uses the uninstrumented native export.
