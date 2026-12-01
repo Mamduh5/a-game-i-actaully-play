@@ -56,6 +56,7 @@ class Seat:
 	var qualified_area_attack := false
 	var unbroken_motion: UnbrokenMotion
 	var tracks_enduring_influence := false
+	var formation: LivingFormation
 
 class EnemyEarning:
 	var amount: Quantity
@@ -137,8 +138,9 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	encounter._progression = progression
 	encounter._floor = floor
 	encounter._geometry = floor.geometry()
-	encounter._objects = WorldObjectField.create(floor, preload("res://src/world/objects/world_objects.tres"),
-		WorldActivity.ACTORS | PLAYER_BODY)
+	# Object resources can also be the entry point for a standalone arena.
+	var object_catalog := load("res://src/world/objects/world_objects.tres") as WorldObjectCatalog
+	encounter._objects = WorldObjectField.create(floor, object_catalog, WorldActivity.ACTORS | PLAYER_BODY)
 	if encounter._objects == null:
 		return null
 	encounter._activity = WorldActivity.new(encounter._kernel, setup.seed)
@@ -210,6 +212,9 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 			and prep.weapon in [&"W01", &"W02", &"W03"]):
 		seat.unbroken_motion = UnbrokenMotion.new(id, seat.weapon.id)
 	match build.preparation.hero:
+		LivingFormation.HERO:
+			seat.manual = LivingFormation.ID
+			seat.formation = LivingFormation.new(id, _floor)
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST
@@ -645,6 +650,16 @@ func _move_seat(id: StringName, tick: int) -> RealmSweep.Point:
 
 func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> StarterCombat.Attempt:
 	var seat := _seats[id]
+	if seat.formation != null:
+		if not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
+			return StarterCombat.Attempt.REJECTED
+		var occupied: Array[RealmSweep.Point] = []
+		for body: StringName in _seats.keys() + _enemies:
+			var at := _geometry.circle_center(body, 0)
+			if at != null:
+				occupied.append(at)
+		return (StarterCombat.Attempt.COMMITTED if seat.formation.place(tick, pointer, occupied,
+			seat.combat.commit_formation.bind(tick)) else StarterCombat.Attempt.REJECTED)
 	if seat.manual != StarterCombatRules.VAULT:
 		return seat.combat.try_manual(tick, pointer)
 	if seat.vault != null or not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
@@ -820,6 +835,8 @@ func view_for(id: StringName) -> View:
 		if _visible(pose, threat.center):
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
+		if other.formation != null:
+			view.cues.append_array(other.formation.visible_cues(pose, SIGHT))
 		for cue: StarterCombat.Cue in other.combat.cues():
 			var sample := cue.visibility_sample if cue.visibility_sample != null else cue.position
 			if _visible(pose, sample) and _visible_direction(pose, cue):

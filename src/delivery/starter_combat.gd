@@ -68,6 +68,7 @@ var _boosted_weapon_rate: Quantity
 var _weapon_recovery: CombatCadenceProgress
 var _weapon_rate_tick: int
 var _left_dagger_next := true
+var _formation_cooldown: int
 var _boosted_through: int
 var _offering_duration: int
 var _pending_offering: String
@@ -136,6 +137,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	else:
 		result._weapon.cooldown_ticks = RunPreparation.rate_period(weapon.cooldown_ticks, frequency)
 	var recovery := preparation.upgrade_basis_points(&"manual_cooldown_recovery")
+	result._formation_cooldown = RunPreparation.rate_period(LivingFormation.COOLDOWN, recovery)
 	result._rules.siphon_cooldown = RunPreparation.rate_period(rules.siphon_cooldown, recovery)
 	result._rules.vault_cooldown = RunPreparation.rate_period(rules.vault_cooldown, recovery)
 	result._rules.gravity_cooldown = RunPreparation.rate_period(rules.gravity_cooldown, recovery)
@@ -510,6 +512,17 @@ func _observe_offering(group: CombatKernel.WaveResult) -> void:
 			_boosted_weapon_rate = _weapon_rate.add(_crimson_bonus)
 			_boosted_through = group.due.tick + _offering_duration
 		return
+
+
+func commit_formation(tick: int) -> bool:
+	if _hero != LivingFormation.HERO or not _open_tick(tick):
+		return false
+	var source := _kernel.actor_snapshot(_actor)
+	if (source == null or not source.is_alive() or not source.accepts_new_actions
+			or not source.cooldown_ready(LivingFormation.ID, CombatInstant.at_tick(tick))):
+		return false
+	var action := _action(source, tick, 1, LivingFormation.ID, 0, _formation_cooldown, CombatAction.Damage.MAGICAL)
+	return _instant_delivery(action, tick, []) == Attempt.COMMITTED
 
 
 ## The movement owner certifies the Vault route before paying this commitment.

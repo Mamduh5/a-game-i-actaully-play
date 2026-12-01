@@ -1,0 +1,68 @@
+class_name LivingFormation
+extends RefCounted
+## H09's personal manual action. WorldExploration owns each physical collider and durability.
+
+const HERO := &"H09"
+const ID := &"H09.living_formation"
+const RADIUS := 8.0
+const DURABILITY := 40
+const REACH := 160.0
+const COOLDOWN := 120
+const LIFETIME := 180
+const OFFSETS := [Vector2(0, -32), Vector2(28, 16), Vector2(-28, 16)]
+
+var _owner: StringName
+var _floor: WorldExploration
+
+
+func _init(owner: StringName, floor: WorldExploration) -> void:
+	_owner = owner
+	_floor = floor
+
+
+func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point], commit: Callable) -> bool:
+	if (point == null or not is_finite(point.x) or not is_finite(point.y) or not commit.is_valid()
+			or tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME):
+		return false
+	var geometry := _floor.geometry()
+	var from := geometry.circle_center(_owner, 0)
+	if from == null or (from.x - point.x) ** 2 + (from.y - point.y) ** 2 > REACH ** 2:
+		return false
+	var sight := geometry.certify_frozen_path(geometry.realm_id, from, point, 0.0, WorldExploration.BLOCKER)
+	if sight == null or not sight.contacts.is_empty() or not sight.unresolved.is_empty():
+		return false
+	var centers: Array[RealmSweep.Point] = []
+	for i: int in OFFSETS.size():
+		var offset: Vector2 = OFFSETS[i]
+		centers.append(RealmSweep.Point.new(point.x + offset.x, point.y + offset.y))
+	return _floor.settle_formation(_owner, tick, centers, occupied, commit)
+
+
+static func ids(owner: StringName, placed: int) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for slot: int in OFFSETS.size():
+		result.append(StringName("H09/%s/%d/%d" % [owner, placed, slot]))
+	return result
+
+
+func visible_cues(from: RealmSweep.Point, reach: float) -> Array[StarterCombat.Cue]:
+	var result: Array[StarterCombat.Cue] = []
+	var geometry := _floor.geometry()
+	var span := _floor.formation_span(_owner)
+	if span.is_empty():
+		return result
+	for id: StringName in ids(_owner, span[0]):
+		var at := geometry.circle_center(id, 0)
+		if at == null or (from.x - at.x) ** 2 + (from.y - at.y) ** 2 > reach ** 2:
+			continue
+		var sight := geometry.certify_frozen_path(geometry.realm_id, from, at, 0.0, WorldExploration.BLOCKER, id)
+		if sight == null or not sight.unresolved.is_empty() or not sight.contacts.is_empty():
+			continue
+		var cue := StarterCombat.Cue.new()
+		cue.id = ID
+		cue.position = PlayerControlState.copy_point(at)
+		cue.reach = RADIUS
+		cue.impact = span[0]
+		cue.ends = span[1]
+		result.append(cue)
+	return result

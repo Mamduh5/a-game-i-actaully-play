@@ -570,6 +570,8 @@ Propagation respects resistance, ownership, same-hit ordering and stack limits; 
 
 Force, Collision Burst/Compression Burst, Momentum Relay, mines and physical objects can exploit the geometry. **Discovery:** restore the specialized construction mechanism in the Ancient Foundry. Specific construction shapes, durability, expiration and recast replacement details remain tunable/open.
 
+**Provisional formation placement (OWNER-T04).** Aim within 160 movement units on a clear line. Three radius-eight solids form a triangle around the selected point, offset by (0, -32), (28, 16) and (-28, 16). Each has 40 durability. A formation lasts 180 steps and the manual action has a 120-step base cooldown. A valid recast replaces the surviving members together. Invalid placement preserves both the existing formation and the available action. Validate creature occupancy, essential routes, existing rescue approaches and clearance for the occupied positions. Adjust the footprint, lifetime, cooldown and durability in `LivingFormation` after owner playtesting.
+
 ### 6.1 Hero access and characterization
 
 All six discoveries persist on defeat and precede permanent-currency purchase, unless an explicitly designated accomplishment directly unlocks ownership. No circular dependencies, challenge-only gameplay gate or inherent unlock-tier statistical advantage. Newly unlocked heroes are selectable on subsequent runs.

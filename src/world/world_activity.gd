@@ -173,6 +173,10 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 			return null
 		if _frame.terminal != CombatKernel.Terminal.ACTIVE:
 			return _finish_frame(tick)
+		for floor_state: WorldExploration in _realms.values():
+			if not floor_state.expire_formations(tick):
+				_fault = &"formation_expiry"
+				return null
 		if play.is_valid() and not play.call():
 			_fault = &"player_turn"
 			return null
