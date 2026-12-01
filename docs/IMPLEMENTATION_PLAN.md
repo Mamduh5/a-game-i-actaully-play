@@ -597,6 +597,8 @@ The [R22 follow-up](#r22-follow-up-verification) records native verification of 
 
 The [C24 native chronology regression](records/C24-live-chronology.md#native-chronology-witness) is integrated at `0679f16d0d7eadd4fb4b9442dd45b121bb1e672a`. The 609-test run certified contact order after a preceding impulse and checked cancellation when a replacement motion separates. Continue the live scheduler and causal resampling owner against these vectors. C24 remains **IN PROGRESS**.
 
+The [C24 tied realm impulse step](records/C24-live-chronology.md#tied-realm-impulse-review-handoff) is **REVIEW REQUIRED** at `12f0abe0b890b1fa6b38b24aabb81fd00dfbd81a`. It settles certified ties in stable realm order ahead of combat. The previous scheduler failed the reverse-registration control. The candidate passed 609 GUT cases, Player audit and boot, and the native Pillar, Warhammer and expanded-load authority regressions. Continue the coherent pose and resampling owner after review of the shared scheduler. WP21 accepted-input replay and WP23 application-owned cooperative entry can proceed independently.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
