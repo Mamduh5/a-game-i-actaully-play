@@ -577,12 +577,11 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | WP18 Expanded party load across three active realms | `b68abfe256bd8c9b945a8d6500a611cf79d5269e` on `work/r20-wp18-expanded-load` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Matched authority, separate timing and outstanding capacity](records/WP18-expanded-load.md#expanded-load-review-handoff) |
 | WP21 Enduring Influence authenticated roles | `ad7fe483680a7e83c2e9df06ac4998152453775f` on `work/r20-enduring-influence-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Closed fact, authenticated return and health readback](records/WP21-enduring-influence.md#authenticated-enduring-influence-review-handoff) |
 | WP21 Geometry of Impact authenticated roles | `76eb52dc4cb9efc626a3f3b6cf5375339a8fbcdb` on `work/r20-impact-discovery-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Distinct paid wall impacts, movement and readback](records/WP21-geometry-of-impact.md#authenticated-geometry-of-impact-review-handoff) |
+| WP23 Host admission clock after polling | `aa6e909ce62a58536f2e3fa77e3d0559d09cfe0e` on `work/r20-wp23-host-admission-clock` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Monotonic expiry and durable exchange controls](records/WP23-host-admission-clock.md#host-admission-clock-review-handoff) |
 
 The isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#verification-and-decision) is **CLOSED** at `4e57e8e2e43d38eb94d95f7966af028db1860086`. Its paired timing supports retaining current sensing on `dev`.
 
 The isolated [WP18 spatial query filtering experiment](records/WP18-spatial-query-mask.md#verification-and-decision) is **CLOSED** at `33b4ea9cc7db31b0156392925ef9fe7c045e3673`. The timing variation supports retaining the current broad phase.
-
-Codex owns the [WP23 host admission clock correction](records/WP23-host-admission-clock.md#writer-claim) on `work/r20-wp23-host-admission-clock`.
 
 ### R12 review queue
 
