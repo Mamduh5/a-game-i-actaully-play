@@ -245,6 +245,7 @@ class Group:
 	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
+	var bloodfire_durations: Dictionary[StringName, int] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
 	var death_bloom_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
@@ -289,6 +290,7 @@ class BloodfireRule:
 	var duration: int
 	var period: int
 	var hostile_mask: int
+	var rewards: RunRewardQueue
 
 class FieldCue:
 	var center: RealmSweep.Point
@@ -641,9 +643,10 @@ func equip_catalytic_reaction(actor: StringName, damage: Quantity) -> bool:
 	return true
 
 
-func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int) -> bool:
+func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: int, rewards: RunRewardQueue = null) -> bool:
 	var source: CombatantState = _actors.get(actor)
-	if not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT:
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or (rewards != null and rewards.bound_seat != actor)):
 		return false
 	if _bloodfire_rules.has(source.owner):
 		return false
@@ -653,6 +656,7 @@ func equip_bloodfire(actor: StringName, tuning: StarterCombatRules, hostiles: in
 	rule.duration = tuning.bloodfire_duration
 	rule.period = tuning.bloodfire_period
 	rule.hostile_mask = hostiles
+	rule.rewards = rewards
 	_bloodfire_rules[source.owner] = rule
 	return true
 
@@ -1494,6 +1498,11 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rank := _fracture_queues[owner].rank(CombatFracture.ID)
 		if rank > 0:
 			_group.fracture_ranks[owner] = rank
+	for owner: StringName in _bloodfire_rules:
+		var rule := _bloodfire_rules[owner]
+		if rule.rewards != null:
+			var rank := rule.rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
+			_group.bloodfire_durations[owner] = StarterCombatRules.lingering_duration(rule.duration, rank)
 	for owner: StringName in _burst_rules:
 		var rule := _burst_rules[owner]
 		_group.burst_ranks[owner] = rule.rewards.rank(CombatCollisionBurst.ID) if _actors[rule.actor].is_alive() else rule.last_active_rank
@@ -2208,7 +2217,7 @@ func _schedule_bloodfire(group: Group, posting: Posting) -> bool:
 	if rule == null or posting.before_bleed == null or not posting.before_bleed.has_owner(hit.origin):
 		return true
 	var now := group.receipt.due
-	var duration := mini(rule.duration, RunAuthority.MAX_TICK - now.tick)
+	var duration := mini(group.bloodfire_durations.get(hit.origin.owner, rule.duration), RunAuthority.MAX_TICK - now.tick)
 	if duration <= 0:
 		return true
 	var bleed: CombatBleedLedger = group.bleeds.get(hit.target)
