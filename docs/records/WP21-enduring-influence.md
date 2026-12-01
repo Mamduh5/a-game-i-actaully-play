@@ -47,3 +47,7 @@ The 75-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/enduring-i
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `d4745c69fa24702352c7908be2b0aa8e84544ac0`. The fact requires 210 elapsed closed steps on an eligible surviving target.
 
 [Independent evidence and scope](R19-independent-review.md#enduring)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Enduring Influence authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

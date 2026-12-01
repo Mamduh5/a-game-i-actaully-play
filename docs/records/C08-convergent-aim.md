@@ -49,3 +49,7 @@ Rehearsal `23c226ae9d9805ef3a88983f4688b068971ec4ce` · **APPROVED WITH NON-BLOC
 [Independent evidence and scope](R19-independent-review.md#aim)
 
 **INTEGRATED** on `dev` at `b75babdaf42bfe57c34fd8a6574a6d8b6a8c7970`. [Exact integration checks](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Convergent Aim authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

@@ -19,3 +19,7 @@ Repeat pinned verification on the clean archive. Export Windows Dev with `res://
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `06d8333fbe14605b2f55937b81c215100f336f12` → `b88d74a23feef96b6175f0ab12e4c6c5138a0c61` (cold import, 551/551 GUT / 27,256 assertions, 299-file Player audit/boot). Independent `wp25_obs_adv` probe (41 asserts) confirmed distant conduit refusal, premature gate refusal before alignment, alignment + held SQLite write retry, post-arena `view.observatory` clearance even before Collapse tick, and the 600-tick arena clock. All four native Observatory runs (`early-headless` `entry_tick=834`, `early-rendered` `entry_tick=836`, `closed-headless` seed 0, `closed-rendered` seed 0) plus cold `read-solo` (`balance=6`, `clear=true`) passed; visually inspected `inscription.png`, `aligned.png`, `early-arena.png`, and `no-gateway.png`. Solo shell scope; cooperative Observatory entry, recovery, authored arena outcomes, and `WP28`/`C26` gates remain open. [R20 review record](R20-independent-review.md#wp25-obs)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved playable Observatory scope entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

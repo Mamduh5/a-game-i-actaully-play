@@ -21,3 +21,7 @@ The 63-file manifest under `.qa-evidence/R20/wp23-host-admission-clock/evidence.
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `f4f3feb9b446fb26ff1019ee4be562f0f0990f8d` → `aa6e909ce62a58536f2e3fa77e3d0559d09cfe0e` (cold import, 579/579 GUT / 28,817 assertions, 309-file Player audit/boot). Negative base counterexample on `f4f3feb` failed as expected (`rc=1`); independent `wp23_host_clock_adv` probe (27 asserts) verified post-poll `CONNECT` sampling, rejection of same-poll `PROOF` crossing the deadline, and post-`ACK` survival across clock advance. Both authenticated native exchange matrices reproduced byte-identical receipts (`scheduled` `2281222c...`, `earned-owned` `be550609...`). Private loopback scope; application-owned cooperative entry, WP24 recovery, non-blocking observation [`WP23-O3`](R20-independent-review.md#wp23-o3), and WP23 completion remain open. [R20 review record](R20-independent-review.md#wp23-host-clock)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved host admission clock entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

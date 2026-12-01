@@ -81,3 +81,7 @@ Export the direct `c24_pillar_probe.tscn` and run both `route` and `impact` in h
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS** (**`C05-LF3` CLOSED**). Tested `de958873948531321f6545506295fbaa453edd9b` → `740cb12e308889b3dc19c8d18340c19818c25e2a` (cold import, 546/546 GUT / 26,270 assertions, 301-file Player audit/boot). Negative reproduction on base `de95887` confirmed direct `c24_pillar_probe.tscn` startup emits script load errors. Corrected `740cb12` passed direct `c24_pillar_probe` (`route`, `impact`) and `c05_formation_probe` (`formation`, `occupied`, `rescue`, `recast`) across headless and rendered modes with zero errors/warnings and matching pairs; visually inspected `stopped.png` and `formation.png`. Isolated composition branch; ordinary Architect acquisition, Structural Resonance, and full `C05` qualification remain open. [R20 review record](R20-independent-review.md#c05-lf3)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Living Formation and Pillar catalog-load scope entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

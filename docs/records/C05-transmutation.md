@@ -55,3 +55,7 @@ The 134-file `.qa-evidence/R20/transmutation-peers-verified/evidence.sha256` has
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `738eae0bc5b93d8f20df8f54a4078c0178427909` → `7c87ca3c68bb70784e41e5eb3864fc26ac8abb4a` (zero `src/` edits; cold import, 568/568 GUT / 28,347 assertions, 303-file Player audit/boot). Full `verify_c05_transmutation_peers.py` matrix passed with byte-identical `matrix.json` digest `1dc448033a2cde9d5ba71e3cf31beee8fc0943a306a9ae1cc8befb9af7d236cd`, 12 valid PNG captures, and visually inspected `rendered-guest-spread/transmutation-peer-32.png`. Preserve `_hero_for` alongside `_power_for`/`_reward_power`/`_fill_caster_slots` when integrating `c10_lingering_peer_probe.gd`. Private loopback scope; ordinary H08 discovery, expanded recipes, and cross-host readiness remain open. [R20 review record](R20-independent-review.md#c05-trans-peers)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Transmutation authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

@@ -44,3 +44,7 @@ The kernel table `.qa-evidence/R20/wp18-kernel-phase-profile/detail.csv` hashes 
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS** (measurement harness & offscreen-equivalence baseline accepted; **60 Hz dense capacity and `NF-04` remain OPEN**). Tested `9f1ad79531906ebeddaf0997c007b98b43275e9c` → `b68abfe256bd8c9b945a8d6500a611cf79d5269e` (cold import, 578/578 GUT / 28,810 assertions, 309-file Player audit/boot). Sequential 16-run `verify_wp18_expanded_load.py --repeats 3` produced byte-identical authority traces matching writer digests (`quiet` `63555b7f...`, `dense` `f8858263...`) across all 3 active realms and 4 player producers; rendered `3-dense-rendered/party.png` visually inspected. Independent dense medians (30.457–31.953 ms tick p95, 247.717 ms frame-interval p95) confirm 60 Hz dense capacity and `NF-04` remain open. Non-blocking verifier nits: `verify_wp18_expanded_load.py` expects `game.exe` (via `with_suffix(".pck")`) and checks `party.png` byte size `> 24` rather than PNG header. [R20 review record](R20-independent-review.md#wp18-load)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved expanded-load authority witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

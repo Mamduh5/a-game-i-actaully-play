@@ -39,3 +39,7 @@ The 152-file `.qa-evidence/R20/recovery-surge-verified/evidence.sha256` hashes t
 ## Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `94630ce44ba82efe5737db4fbc3a8c8a5068db60` → `1763492485ce8d177bc2345fddbfebc84ebfeed1` (zero `src/` edits; cold import, 551/551 GUT / 27,256 assertions, 299-file Player audit/boot). Full `verify_c09_recovery_surge_peers.py` matrix passed with byte-identical `matrix.json` digest `c6dcb4eadb2ee7c17a3ead5a63df6c4b4cb97ede0079734f4af7ad5055b78127`, 12 valid PNG captures, and visually inspected `rendered-guest-surge/recovery-surge-61.png`. Preserve `_reward_power` alongside `_power_for`/`_hero_for`/`_fill_caster_slots` when integrating `c10_lingering_peer_probe.gd`. Private loopback scope; ordinary acquisition and evolutions remain open. [R20 review record](R20-independent-review.md#c09-recovery-peers)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Recovery Surge authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.

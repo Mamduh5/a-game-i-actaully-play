@@ -47,3 +47,7 @@ The 73-file `evidence.sha256` at `.qa-evidence/R17-R18-integration/impact-discov
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `2dda12d88463873b624221c3158ca38803b1555e`. Two paid displacements earn one P13 fact even when the resting control has identical final coordinates.
 
 [Independent evidence and scope](R19-independent-review.md#impact)
+
+## R20 integration on dev
+
+**INTEGRATED.** The approved Geometry of Impact authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.
