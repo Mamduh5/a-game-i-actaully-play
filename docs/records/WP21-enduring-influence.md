@@ -1,5 +1,9 @@
 # WP21 Enduring Influence from starter Bleed
 
+## Authenticated Enduring Influence writer claim
+
+**IN PROGRESS.** Codex owns the Development-only native eligibility witness on `work/r20-enduring-influence-peers` from `d2faa40b05f05bfa21c6f806f99dab749d089702`. Run the reviewed steady, gap, light and unruned arms with either authenticated caster. In the gap arm, route the retreat and return through the caster's input boundary. Preserve exact seat ownership at closed publication and compare the recipient's target health. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. Signed issuance stays gated on WP21-SO1 and its successor work.
+
 ## Integration writer claim
 
 **INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved status predicate at closed publication and retained the current seat discovery and arena guards. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)

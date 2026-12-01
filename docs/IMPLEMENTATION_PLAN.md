@@ -578,6 +578,8 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 Codex owns the isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#writer-claim) on `work/r20-wp18-sight-order`.
 
+Codex owns the [authenticated Enduring Influence witness](records/WP21-enduring-influence.md#authenticated-enduring-influence-writer-claim) on `work/r20-enduring-influence-peers`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
