@@ -2,7 +2,17 @@
 
 ## Authenticated Enduring Influence writer claim
 
-**IN PROGRESS.** Codex owns the Development-only native eligibility witness on `work/r20-enduring-influence-peers` from `d2faa40b05f05bfa21c6f806f99dab749d089702`. Run the reviewed steady, gap, light and unruned arms with either authenticated caster. In the gap arm, route the retreat and return through the caster's input boundary. Preserve exact seat ownership at closed publication and compare the recipient's target health. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. Signed issuance stays gated on WP21-SO1 and its successor work.
+**RELEASED FOR REVIEW.** Codex owned the Dev-only role witness on `work/r20-enduring-influence-peers`.
+
+<a id="authenticated-enduring-influence-review-handoff"></a>
+
+## Authenticated Enduring Influence review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `d2faa40b05f05bfa21c6f806f99dab749d089702..ad7fe483680a7e83c2e9df06ac4998152453775f`. Verify that the closed P16 predicate credits the authenticated caster's continuous Bleed. The guest decodes the same survivor health as its authoritative projection. The eligibility fact is recorded at the authority. In the gap control the guest caster sends both retreat and return through `HostMovementBridge`.
+
+Pinned Godot 4.7 cold import, **578/578 GUT** with 28,815 assertions, the 309-resource Windows Player audit and isolated boot passed. Both caster seats matched headless and rendered in all four arms. Steady posted one fact at tick 211 with 210 elapsed ticks and 402 target HP. The gap arm's last old Bleed pulse was at 181 and its next Sword contact was at 217. The guest gap acknowledgements were ticks 1, 2, 193 and 194, with sequence three accepted at the return. Gap, the 149-max-HP target and unruned Sword posted zero facts. The prior authenticated rank-two Bleed and solo steady and gap controls repeated their receipts. The rendered guest steady boundary frame was inspected.
+
+Export Windows Dev with `res://dev/fixtures/wp21_enduring_influence_peer_probe.tscn` and run `python -B tools/qualification/verify_wp21_enduring_influence_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm gap --rendered` and challenge the lifetime gap and seat ownership. The 161-file manifest at `.qa-evidence/R20/enduring-influence-peers/evidence.sha256` hashes to `1247ecc2811943d609610fab57dd54d08c870d4a01ddaf198a6b80199e80d57a`. `native/matrix.json` hashes to `e1790b707e0297b6887fa9339cfd1564ac2e5d1ab0a2f1248763111c93e2497f`. The witness uses controlled local preparation and loopback. Authored access, the accepted-input suffix, original signer custody and signed issuance retain their gates.
 
 ## Integration writer claim
 

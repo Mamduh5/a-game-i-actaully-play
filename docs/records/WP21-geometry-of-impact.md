@@ -1,5 +1,9 @@
 # WP21 Geometry of Impact from starter Force
 
+## Authenticated Geometry of Impact writer claim
+
+**IN PROGRESS.** Codex owns the Development-only native role witness on `work/r20-impact-discovery-peers` from `ad1e4ec31b318f549e6ed5c5b001f67c75232a48`. Retest the reviewed wall, no-Force, open, resting and braced layouts on both authenticated caster seats, including the movement between distinct targets. Use the closed contact fact and recipient position and health samples. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. Signed issuance retains its own gates.
+
 ## Integration writer claim
 
 **INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved opt-in force evidence and preserved Companion Mastery tracking. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)
