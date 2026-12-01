@@ -2,7 +2,7 @@
 
 ## Integration writer claim
 
-**IN PROGRESS.** Codex owns the integration of independently reviewed `6343ced964a65899b988ba9445a8519c5b22460f` on `work/r20-unbroken-motion`, from `efb0eb481b4c33a0b1bd09e067497e28d32426c3`. Preserve current seat power tracking, hit attribution, ground posture and closed publication in the shared encounter. Verify the original motion arms and the current WP18 and Familiar controls against the merged candidate. [Exact R19 disposition](#temporary-codex-r19-disposition)
+**INTEGRATED** on `dev` at `6a8ceced8de09ac200d4e523233baa3fa26b8995`. Codex merged the previously approved producer and preserved the current arena observation guard and other discovery producers. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged regression and open gates](DEV-INTEGRATION-R19.md#wp21-unbroken-motion-integration)
 
 ## Writer claim
 
