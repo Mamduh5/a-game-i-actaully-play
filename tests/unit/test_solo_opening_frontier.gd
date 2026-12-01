@@ -1,0 +1,197 @@
+extends GutTest
+
+const COMMIT := ProfileStore.CommitResult
+const ROSTER := preload("res://src/catalog/starter_roster.tres")
+
+class OpeningStore extends ProfileStore:
+	var commit_opening := false
+	var hide_receipt := false
+
+	func _commit_io() -> bool:
+		if commit_opening:
+			super._commit_io()
+		return false
+
+	func lookup(operation: String) -> ProfileStore.Receipt:
+		if hide_receipt and operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX) and operation.ends_with("/open"):
+			var hidden := ProfileStore.Receipt.new()
+			hidden.status = COMMIT.UNKNOWN
+			hidden.id = operation
+			return hidden
+		return super.lookup(operation)
+
+
+func test_solo_opening_commits_with_the_activity_marker_and_retries_the_original_image() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-solo-opening-transaction")
+	var store := OpeningStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var run := _run(store, catalog)
+	if run == null:
+		store.close()
+		return
+	var authority := run.authority
+	var opening := run.opening_frontier()
+	var first_move := _first_move(run)
+	assert_eq(authority.submit(SoloStarterRun.SEAT, first_move), RunAuthority.Admission.INACTIVE)
+	var wrong := run.opening_frontier()
+	wrong.epoch += 1
+	assert_false(authority.begin_ordinary_session(store, wrong))
+	assert_eq(store.checkpoint().generation, 0)
+	assert_false(authority.begin_ordinary_session(store, opening))
+	assert_false(authority.close_tick())
+	assert_eq(authority.submit(SoloStarterRun.SEAT, first_move), RunAuthority.Admission.INACTIVE)
+	assert_eq(authority.next_tick(), 1)
+	assert_true(store.frontier(opening.run).is_empty())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+
+	store.commit_opening = true
+	store.hide_receipt = true
+	assert_false(authority.begin_ordinary_session(store, opening))
+	assert_false(authority.close_tick())
+	store.hide_receipt = false
+	var changed := run.opening_frontier()
+	changed.image[0] ^= 1
+	assert_false(authority.begin_ordinary_session(store, changed))
+	assert_false(authority.close_tick())
+	assert_true(authority.begin_ordinary_session(store, opening))
+	var durable := store.frontier(opening.run)
+	assert_eq(durable.image, opening.image)
+	assert_eq(durable.tick, 0)
+	assert_eq(durable.epoch, 1)
+	assert_eq(store.checkpoint().generation, 1)
+	assert_eq(store.lookup(durable.operation).status, COMMIT.COMMITTED)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	assert_eq(authority.submit(SoloStarterRun.SEAT, first_move), RunAuthority.Admission.QUEUED)
+	assert_true(authority.close_tick())
+	assert_null(run.opening_frontier())
+	assert_false(authority.begin_ordinary_session(store, opening))
+	assert_true(authority.settle_orderly_quit())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_eq(store.checkpoint().generation, 2)
+	assert_true(store.close())
+
+
+func test_competing_solo_opening_cannot_adopt_the_winner_or_settle_its_marker() -> void:
+	if not OS.has_feature("windows"):
+		return
+	for intervening_commit: bool in [false, true]:
+		var scratch := DirAccess.create_temp("agip-solo-opening-contest")
+		var root := scratch.get_current_dir()
+		var store := OpeningStore.new()
+		assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+		var catalog := ROSTER.compile()
+		var original := _run(store, catalog)
+		if original == null:
+			store.close()
+			return
+		var opening := original.opening_frontier()
+		var preparation := RunPreparation.reopen(catalog, bytes_to_var(opening.image)[7])
+		var winner := SoloStarterRun._assemble_opening(store, preparation, original._setup)
+		assert_not_null(winner)
+		if winner == null:
+			store.close()
+			return
+		autofree(winner)
+		assert_eq(winner.opening_frontier().image, opening.image)
+		assert_false(original.authority.begin_ordinary_session(store))
+		assert_false(original.authority.begin_ordinary_session(store, opening))
+		assert_eq(store.checkpoint().generation, 0)
+		store.commit_opening = true
+		if intervening_commit:
+			var other := ProfileMutation.new()
+			other.id = "fixture/intervening"
+			other.rules = String(SoloStarterRun.RULES)
+			other.catalog = String(catalog.revision)
+			assert_eq(store.commit_confirmed(other).status, COMMIT.COMMITTED)
+		assert_true(winner.authority.begin_ordinary_session(store, winner.opening_frontier()))
+		var committed_generation := 1 + int(intervening_commit)
+		var saved := store.frontier(opening.run)
+		assert_false(original.authority.begin_ordinary_session(store, opening))
+		assert_eq(original.authority.submit(SoloStarterRun.SEAT, _first_move(original)), RunAuthority.Admission.INACTIVE)
+		assert_false(original.authority.close_tick())
+		assert_eq(original.authority.next_tick(), 1)
+		assert_true(original.authority.settle_orderly_quit())
+		assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+		assert_eq(store.checkpoint().generation, committed_generation)
+		assert_eq(store.frontier(opening.run), saved)
+		assert_eq(winner.authority.submit(SoloStarterRun.SEAT, _first_move(winner)), RunAuthority.Admission.QUEUED)
+		assert_true(winner.authority.close_tick())
+		assert_true(winner.authority.settle_orderly_quit())
+		assert_true(store.close())
+		var cold := ProfileStore.new()
+		assert_eq(cold.open("alice", root), ProfileStore.OpenResult.OPENED)
+		assert_eq(cold.checkpoint().generation, committed_generation + 1)
+		assert_eq(cold.frontier(opening.run), saved)
+		assert_eq(ProfileOrdinarySession.reopen_status(cold), ProfileOrdinarySession.ReopenStatus.CLEAR)
+		assert_true(cold.close())
+
+
+func test_solo_opening_cold_rebuilds_the_stored_preparation_without_reopening_activity() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-solo-opening-cold")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var run := _run(store, catalog)
+	if run == null:
+		store.close()
+		return
+	var opening := run.opening_frontier()
+	assert_true(run.authority.begin_ordinary_session(store, opening))
+	var original_checkpoint := run.authority.checkpoint()
+	var original_view := _view(run)
+	assert_true(run.authority.settle_orderly_quit())
+	assert_true(store.close())
+	var cold := ProfileStore.new()
+	assert_eq(cold.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var restored := SoloStarterRun.rebuild_opening(cold, ROSTER.compile(), StringName(opening.run))
+	assert_not_null(restored)
+	if restored != null:
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, opening.image)
+		assert_eq(restored.authority.checkpoint(), original_checkpoint)
+		assert_eq(_view(restored), original_view)
+		assert_eq(restored.authority.view_for(SoloStarterRun.SEAT).player.maximum.native_at_scale(0), 105)
+		assert_false(restored.authority.begin_ordinary_session(cold, restored.opening_frontier()))
+		assert_false(restored.authority.begin_ordinary_session(cold))
+		assert_eq(restored.authority.submit(SoloStarterRun.SEAT, _first_move(restored)), RunAuthority.Admission.INACTIVE)
+		assert_false(restored.authority.close_tick())
+	assert_null(SoloStarterRun.rebuild_opening(cold, catalog, &"different-run"))
+	var changed_catalog := ROSTER.duplicate() as CatalogBundle
+	changed_catalog.revision = &"incompatible-roster"
+	assert_null(SoloStarterRun.rebuild_opening(cold, changed_catalog.compile(), StringName(opening.run)))
+	assert_eq(cold.checkpoint().generation, 2)
+	assert_eq(ProfileOrdinarySession.reopen_status(cold), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(cold.close())
+	assert_eq(cold.open("bob", root), ProfileStore.OpenResult.OPENED)
+	assert_null(SoloStarterRun.rebuild_opening(cold, catalog, StringName(opening.run)))
+	assert_true(cold.close())
+
+
+func _run(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
+	assert_not_null(prep)
+	var run := SoloStarterRun.assemble(store, prep)
+	assert_not_null(run)
+	if run != null:
+		autofree(run)
+	return run
+
+
+static func _first_move(run: SoloStarterRun) -> RunIntent:
+	return RunIntent.new(run._setup.run_id, run._setup.epoch, SoloStarterRun.REALM, SoloStarterRun.SEAT, 1, 1,
+		PlayerCommand.MOVE_AXES, PlayerCommand.new(PlayerCommand.MOVE_AXES, 1, 0))
+
+
+static func _view(run: SoloStarterRun) -> Array:
+	var view := run.authority.view_for(SoloStarterRun.SEAT)
+	var fighters: Array = [[view.player.id, view.player.at.x, view.player.at.y]]
+	for fighter: StarterEncounter.Fighter in view.others:
+		fighters.append([fighter.id, fighter.at.x, fighter.at.y, QuantityCodec.encode(fighter.hp)])
+	return [view.tick, run._followup_direction, fighters]
