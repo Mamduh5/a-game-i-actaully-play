@@ -14,6 +14,12 @@ Pinned Godot 4.7 cold import, **578/578 GUT** with 28,815 assertions, the 309-re
 
 Export Windows Dev with `res://dev/fixtures/wp21_impact_discovery_peer_probe.tscn`. Run `python -B tools/qualification/verify_wp21_impact_discovery_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm resting --rendered` and compare the identical final pose with the real approach in `force`. The 195-file manifest under `.qa-evidence/R20/impact-discovery-peers/evidence.sha256` hashes to `88555619deab4400cf94b0f818defc55cc5a1330a73146a6e9a8bec918485e64`. `native/matrix.json` hashes to `284ccc736b7368944885494a93a4851e9e1708a4d430da203d827bfb0a5f57cb`. The inspected guest frame at tick 61 shows both creatures at the wall and the caster at the second contact. Controlled local builds and loopback support this role witness. Authored encounters, moving-object witnesses, signed issuance and C47 acquisition remain open.
 
+<a id="independent-r20-antigravity-disposition"></a>
+
+### Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `ad1e4ec31b318f549e6ed5c5b001f67c75232a48` → `76eb52dc4cb9efc626a3f3b6cf5375339a8fbcdb` (zero `src/` edits; cold import, 578/578 GUT / 28,810 assertions, 309-file Player audit/boot). Full `verify_wp21_impact_discovery_peers.py` matrix passed with byte-identical `matrix.json` digest `284ccc736b7368944885494a93a4851e9e1708a4d430da203d827bfb0a5f57cb`, 10 valid PNG captures, and visually inspected `rendered-guest-force/impact-61.png`. Private loopback scope; authored encounters, moving-object witnesses, signed issuance, and C47 acquisition remain open. [R20 review record](R20-independent-review.md#wp21-impact-peers)
+
 ## Integration writer claim
 
 **INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved opt-in force evidence and preserved Companion Mastery tracking. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)

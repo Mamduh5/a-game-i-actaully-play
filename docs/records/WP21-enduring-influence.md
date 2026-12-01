@@ -14,6 +14,12 @@ Pinned Godot 4.7 cold import, **578/578 GUT** with 28,815 assertions, the 309-re
 
 Export Windows Dev with `res://dev/fixtures/wp21_enduring_influence_peer_probe.tscn` and run `python -B tools/qualification/verify_wp21_enduring_influence_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm gap --rendered` and challenge the lifetime gap and seat ownership. The 161-file manifest at `.qa-evidence/R20/enduring-influence-peers/evidence.sha256` hashes to `1247ecc2811943d609610fab57dd54d08c870d4a01ddaf198a6b80199e80d57a`. `native/matrix.json` hashes to `e1790b707e0297b6887fa9339cfd1564ac2e5d1ab0a2f1248763111c93e2497f`. The witness uses controlled local preparation and loopback. Authored access, the accepted-input suffix, original signer custody and signed issuance retain their gates.
 
+<a id="independent-r20-antigravity-disposition"></a>
+
+### Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `d2faa40b05f05bfa21c6f806f99dab749d089702` → `ad7fe483680a7e83c2e9df06ac4998152453775f` (zero `src/` edits; cold import, 578/578 GUT / 28,810 assertions, 309-file Player audit/boot). Full `verify_wp21_enduring_influence_peers.py` matrix passed with byte-identical `matrix.json` digest `e1790b707e0297b6887fa9339cfd1564ac2e5d1ab0a2f1248763111c93e2497f`, 8 valid PNG captures, and visually inspected `rendered-guest-steady/enduring-211.png`. Private loopback scope; authored access, accepted-input suffix, signer custody, and signed issuance remain open. [R20 review record](R20-independent-review.md#wp21-enduring-peers)
+
 ## Integration writer claim
 
 **INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved status predicate at closed publication and retained the current seat discovery and arena guards. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)

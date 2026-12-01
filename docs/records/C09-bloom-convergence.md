@@ -14,6 +14,12 @@
 - **Reproduction and challenge.** Export Windows Dev with `res://dev/fixtures/c09_bloom_convergence_peer_probe.tscn`. Run `python -B tools/qualification/verify_c09_bloom_convergence_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm convergent-kill --rendered` and verify that the original hits, extra P09 elimination and descendant are already reflected at tick 1. Challenge a duplicated triple contact, missing attribution, or a cue that persists beyond its lifetime.
 - **Evidence and limits.** The 200-file manifest under `.qa-evidence/R20/bloom-convergence-peers/evidence.sha256` hashes to `5ea7219aebc132cc8d2a49585c7ce62b5e959d7f646d1917b29be81d4e4f55e7`. `native/matrix.json` hashes to `06f12d68384785bf7ed9dc97901c6c61909d9a5d4699879a5ad816e46a6910b4`. The inspected 960×540 frame `native/rendered-guest-convergent-kill/bloom-peer-5.png` shows both original rings, the contact and the descendant. These are controlled layouts with authenticated loopback. Ordinary acquisition and evolved forms retain their gates.
 
+<a id="independent-r20-antigravity-disposition"></a>
+
+### Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `e69f69596f78a18d36b9c0d965d1842606512f3e` → `a72f1ee8694df3af25df87205d1ab39116a3004a` (zero `src/` edits; cold import, 571/571 GUT / 28,377 assertions, 305-file Player audit/boot). Full `verify_c09_bloom_convergence_peers.py` matrix passed with byte-identical `matrix.json` digest `06f12d68384785bf7ed9dc97901c6c61909d9a5d4699879a5ad816e46a6910b4`, 20 valid PNG captures, and visually inspected `rendered-guest-convergent-kill/bloom-peer-5.png` (showing both original rings, overlap contact, and radius-46 descendant). Private loopback scope; ordinary acquisition and evolved forms remain open. [R20 review record](R20-independent-review.md#c09-bloom-peers)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned rank-five Death Bloom overlap, tests and the Windows Dev witness. The base includes the independently reviewed R13 Expanding Bloom integration at `291d9402facc92dfa7bf1e48e9dc7039e299e306`. [C09](../IMPLEMENTATION_PLAN.md#c09) · [P09](../GDS.md#catalog-p09) · [Expanding Bloom](C09-expanding-bloom.md#independent-disposition-2026-11-30)

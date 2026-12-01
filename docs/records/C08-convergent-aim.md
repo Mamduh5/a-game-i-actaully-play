@@ -14,6 +14,12 @@
 - **Reproduction and challenge.** Export Windows Dev with `res://dev/fixtures/c08_convergent_aim_peer_probe.tscn`. Run `python -B tools/qualification/verify_c08_convergent_aim_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm screened --rendered` and check that the far target is visible at launch. Challenge changed dart order, a second damage posting or a heading change after payment. The driver checks both local processes, the host drain diagnostics allowed under WP06, and render parity.
 - **Evidence and limits.** The 177-file manifest under `.qa-evidence/R20/convergent-aim-peers/evidence.sha256` hashes to `46108af5e78394206dd687f86d315c5c79d5ae00833a9971982fb52a0dc75aee`. `native/matrix.json` hashes to `cf6644510e3f2e2b0ca675e29aa120ed3b44fa1e874b62f7d5833789d323bb59`. The inspected 960×540 frame `native/rendered-guest-split/quills-12.png` shows both quills in flight. This witness uses controlled preparation and authenticated loopback. Ordinary acquisition, Guided Flight and evolved or copied volleys retain their gates.
 
+<a id="independent-r20-antigravity-disposition"></a>
+
+### Independent R20 disposition (Antigravity/Gemini, 2026-12-01)
+
+**APPROVED WITH NON-BLOCKING LIMITATIONS**. Tested `e69f69596f78a18d36b9c0d965d1842606512f3e` → `78d4cbb06a50f136739f42f896861e2a408dd669` (zero `src/` edits; cold import, 571/571 GUT / 28,377 assertions, 305-file Player audit/boot). Audited `verify_c08_convergent_aim_peers.py` dart order, heading-lock, launch visibility, and damage assertions; full matrix passed with byte-identical `matrix.json` digest `cf6644510e3f2e2b0ca675e29aa120ed3b44fa1e874b62f7d5833789d323bb59`, 16 valid PNG captures, and visually inspected `rendered-guest-split/quills-12.png`. Preserve `_fill_caster_slots` alongside `_power_for`/`_reward_power`/`_hero_for` when integrating `c10_lingering_peer_probe.gd`. Private loopback scope; ordinary acquisition, Guided Flight, and evolved/copied volleys remain open. [R20 review record](R20-independent-review.md#c08-aim-peers)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned P06 rank-five targeting for the original P02 Twin Quill, focused delivery tests and the native trial. The reviewed rank-four prediction and original Twin Quill are both in the candidate base. [C08](../IMPLEMENTATION_PLAN.md#c08) · [P06](../GDS.md#catalog-p06) · [Rank four](C08-rank-four.md#independent-disposition-2026-11-30) · [Twin Quill](C03.md)
