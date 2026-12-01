@@ -2,7 +2,17 @@
 
 ## Authenticated Geometry of Impact writer claim
 
-**IN PROGRESS.** Codex owns the Development-only native role witness on `work/r20-impact-discovery-peers` from `ad1e4ec31b318f549e6ed5c5b001f67c75232a48`. Retest the reviewed wall, no-Force, open, resting and braced layouts on both authenticated caster seats, including the movement between distinct targets. Use the closed contact fact and recipient position and health samples. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. Signed issuance retains its own gates.
+**RELEASED FOR REVIEW.** Codex owned the Dev-only role witness on `work/r20-impact-discovery-peers`.
+
+<a id="authenticated-geometry-of-impact-review-handoff"></a>
+
+## Authenticated Geometry of Impact review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `ad1e4ec31b318f549e6ed5c5b001f67c75232a48..76eb52dc4cb9efc626a3f3b6cf5375339a8fbcdb`. Verify two original Sword activations, two distinct targets, certified new wall approach and exact caster credit. Compare the host's recipient projection with the guest's decoded positions and health.
+
+Pinned Godot 4.7 cold import, **578/578 GUT** with 28,815 assertions, the 309-resource Windows Player audit and isolated boot passed. Both caster seats matched headless and rendered in all five arms. The Force arm credited the caster once at tick 61 after both bodies approached the wall by 13 units on ticks 1 and 61. The later resting contact at tick 121 added no fact. The open, unruned, resting and braced controls posted zero facts. Each recipient decoded ten matching poses and health samples. An authenticated guest caster acknowledged ticks 1 and 2 and reached the second target via normal input. The prior guest Collision Burst control and the original solo Force, resting and open pairs reproduced their receipts.
+
+Export Windows Dev with `res://dev/fixtures/wp21_impact_discovery_peer_probe.tscn`. Run `python -B tools/qualification/verify_wp21_impact_discovery_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm resting --rendered` and compare the identical final pose with the real approach in `force`. The 195-file manifest under `.qa-evidence/R20/impact-discovery-peers/evidence.sha256` hashes to `88555619deab4400cf94b0f818defc55cc5a1330a73146a6e9a8bec918485e64`. `native/matrix.json` hashes to `284ccc736b7368944885494a93a4851e9e1708a4d430da203d827bfb0a5f57cb`. The inspected guest frame at tick 61 shows both creatures at the wall and the caster at the second contact. Controlled local builds and loopback support this role witness. Authored encounters, moving-object witnesses, signed issuance and C47 acquisition remain open.
 
 ## Integration writer claim
 
