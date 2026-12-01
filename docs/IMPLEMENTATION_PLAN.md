@@ -580,7 +580,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 
 The isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#verification-and-decision) is **CLOSED** at `4e57e8e2e43d38eb94d95f7966af028db1860086`. Its paired timing supports retaining current sensing on `dev`.
 
-Codex owns the [WP18 spatial query filtering experiment](records/WP18-spatial-query-mask.md#writer-claim) on `work/r20-wp18-spatial-query-mask`.
+The isolated [WP18 spatial query filtering experiment](records/WP18-spatial-query-mask.md#verification-and-decision) is **CLOSED** at `33b4ea9cc7db31b0156392925ef9fe7c045e3673`. The timing variation supports retaining the current broad phase.
 
 Codex owns the [WP23 host admission clock correction](records/WP23-host-admission-clock.md#writer-claim) on `work/r20-wp23-host-admission-clock`.
 
