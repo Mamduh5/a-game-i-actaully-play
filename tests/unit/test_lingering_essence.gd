@@ -110,6 +110,26 @@ func test_bloodfire_keeps_the_duration_sampled_at_elimination_and_its_original_p
 		assert_null(arena.kernel.next_due())
 
 
+func test_guardian_expiry_uses_the_ranks_owned_at_valid_placement() -> void:
+	for rank: int in range(3):
+		var arena := Arena.new(&"W01", SharedEssence.HERO, false, &"", &"", {SharedEssence.HERO: true})
+		var rewards := _equip(arena, &"W01", [&"", &""], SharedEssence.HERO)
+		_learn(rewards, rank)
+		var guardian := LivingGuardian.new(arena.kernel, arena.geometry, HERO, rewards,
+			SharedEssence.new(HERO, &"W01"), 0, StarterHarness.HOSTILE | StarterHarness.FRIEND)
+		assert_eq(guardian.summon(1, RealmSweep.Point.new(100, 0)), COMMITTED)
+		_learn(rewards, 2)
+		var expiry: int = 1 + [300, 375, 450][rank]
+		assert_true(guardian.advance(expiry, []))
+		assert_eq(guardian.cues().size(), 1)
+		if not guardian.cues().is_empty():
+			assert_eq(guardian.cues()[0].ends, expiry)
+		assert_true(guardian.advance(expiry + 1, []))
+		assert_null(arena.kernel.actor_vitals(guardian.actor_id))
+		assert_null(arena.geometry.circle_center(guardian.actor_id, 1))
+		assert_null(arena.kernel.next_due())
+
+
 func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
 	var slots := _candidate_slots()
 	slots[1] = family

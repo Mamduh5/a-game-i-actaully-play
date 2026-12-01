@@ -42,6 +42,7 @@ var _object_fields: Dictionary[StringName, WorldObjectField] = {}
 var _enemies: Dictionary[StringName, WorldEnemy] = {}
 var _players: Dictionary[StringName, float] = {}
 var _ground_travel: Dictionary[StringName, GroundTravel] = {}
+var _guardians: Dictionary[StringName, bool] = {}
 var _sites: Dictionary[StringName, Schedule] = {}
 var _defeated_lives: Dictionary[StringName, int] = {}
 var _actor_mask := ACTORS
@@ -108,6 +109,14 @@ func track_player(id: StringName, close_call_margin: float = 0.0) -> bool:
 
 func introduce_enemy(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point) -> bool:
 	return _frame == null and _fault.is_empty() and _spawn(id, realm, rules, at)
+
+
+func track_guardian(id: StringName) -> bool:
+	if _kernel == null or _frame != null or id.is_empty() or _guardians.has(id) or _kernel.actor_vitals(id) != null:
+		return false
+	_guardians[id] = true
+	_actor_mask |= LivingGuardian.BODY
+	return true
 
 
 ## An authorized resurrection names the specific closed corpse. Retain
@@ -375,7 +384,7 @@ func _spawn_due(tick: int) -> void:
 
 
 func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point) -> bool:
-	if (_kernel == null or _kernel.arena_started() or id.is_empty() or _kernel.actor_snapshot(id) != null or rules == null
+	if (_kernel == null or _kernel.arena_started() or id.is_empty() or _guardians.has(id) or _kernel.actor_snapshot(id) != null or rules == null
 			or not rules.is_valid() or not _realms.has(realm) or _realms[realm].module_at(at).is_empty()):
 		return false
 	var geometry := _realms[realm].geometry()
@@ -413,6 +422,7 @@ func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
 	var result: Dictionary[StringName, WorldEnemy.Subject] = {}
 	var ids := _enemies.keys()
 	ids.append_array(_players.keys())
+	ids.append_array(_guardians.keys())
 	for id: StringName in _sorted(ids):
 		var actor := _kernel.actor_vitals(id)
 		if actor == null or not _realms.has(actor.realm):
@@ -430,6 +440,7 @@ func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
 		subject.airborne = _frame != null and _frame.airborne.has(id)
 		subject.close_call_margin = _players.get(id, 0.0)
 		subject.faction = _enemies[id].faction() if _enemies.has(id) else WorldEnemy.PARTY
+		subject.guardian = _guardians.has(id)
 		var travel: GroundTravel = _ground_travel.get(id)
 		if (_frame != null and not subject.airborne and travel != null and travel.last_tick == _frame.tick
 				and travel.position.x == at.x and travel.position.y == at.y):

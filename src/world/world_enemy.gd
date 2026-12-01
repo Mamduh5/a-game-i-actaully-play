@@ -5,6 +5,8 @@ extends RefCounted
 
 const PARTY := &"party"
 
+enum Interception { NONE, HIT, FAULT }
+
 class Rules:
 	var faction: StringName
 	var foes: Array[StringName] = []
@@ -26,6 +28,7 @@ class Rules:
 	var pursuit_ticks: int
 	var hunter: bool
 	var ground_only: bool
+	var shield_interceptable: bool
 
 	func is_valid() -> bool:
 		return (not faction.is_empty() and faction != PARTY and not family.is_empty()
@@ -61,6 +64,7 @@ class Rules:
 		captured.pursuit_ticks = pursuit_ticks
 		captured.hunter = hunter
 		captured.ground_only = ground_only
+		captured.shield_interceptable = shield_interceptable
 		return captured
 
 class Subject:
@@ -73,6 +77,7 @@ class Subject:
 	var at: RealmSweep.Point
 	var airborne: bool
 	var close_call_margin: float
+	var guardian: bool
 	var ground_since := -1
 	var ground_distance: int
 
@@ -127,7 +132,7 @@ func decide(kernel: CombatKernel, room: WorldExploration, settled: Dictionary[St
 	var geometry := room.geometry()
 	var blockers := WorldExploration.BLOCKER
 	var target := _detect(geometry, self_pose, settled, blockers)
-	if target != null and target.faction == PARTY and _rules.hunter:
+	if target != null and target.faction == PARTY and not target.guardian and _rules.hunter:
 		_pursuit = target.id
 		_last_seen = target.at
 		_remember_until = tick + mini(RunAuthority.MAX_TICK - tick, _rules.pursuit_ticks)
@@ -183,6 +188,12 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 	var held := _attack
 	var clear := _unobstructed(geometry, held.origin, held.center, blockers)
 	if clear:
+		if _rules.shield_interceptable and (targets & LivingGuardian.BODY) != 0:
+			match _intercept(geometry, subjects, tick, blockers):
+				Interception.FAULT: return false
+				Interception.HIT:
+					_attack = null
+					return held.delivery.finish()
 		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, targets)
 		if plan == null:
 			return false
@@ -223,6 +234,30 @@ func _ground_evasion(kernel: CombatKernel, floor: RealmGeometry, held: Strike, w
 		return false
 	var actor := kernel.actor_snapshot(watched.id)
 	return _threatens(actor, watched, tick) and actor.realm_visit == evidence.visit
+
+
+## A compatible strike has a settled release instant and an attack path.
+## Select the first actual shield on that path, then admit its exact shape at release.
+func _intercept(floor: RealmGeometry, subjects: Dictionary[StringName, Subject], tick: int,
+		blockers: int) -> Interception:
+	var held := _attack
+	var path := held.delivery.plan_sweep(floor, held.origin, held.center, 0.0, LivingGuardian.SHIELD, blockers)
+	if path == null:
+		return Interception.FAULT
+	for crossing: RealmGeometry.Contact in path.contacts:
+		var guard: Subject = subjects.get(crossing.entity)
+		if guard == null or not guard.guardian or guard.hp.sign_value <= 0 or not _hostile(guard.faction):
+			continue
+		var center := floor.circle_center(guard.id, crossing.shape)
+		var settled := held.delivery.plan_snapshot(floor, center, 0.0, LivingGuardian.SHIELD)
+		if settled == null:
+			return Interception.FAULT
+		for contact: RealmGeometry.Contact in settled.contacts:
+			if contact.entity == guard.id and contact.shape == crossing.shape:
+				var admitted := held.delivery.admit(tick, contact, guard.life, true)
+				return Interception.HIT if admitted == CombatDelivery.Result.ADMITTED else Interception.FAULT
+		return Interception.FAULT
+	return Interception.NONE
 
 
 func _narrow_miss(kernel: CombatKernel, floor: RealmGeometry, held: Strike, watched: Subject,
@@ -294,8 +329,8 @@ func _detect(geometry: RealmGeometry, self_pose: Subject, known: Dictionary[Stri
 		if other.id == _id or other.realm != self_pose.realm or other.hp.sign_value <= 0 or not _hostile(other.faction):
 			continue
 		var distance := _distance(self_pose.at, other.at)
-		var player_priority := _rules.hunter and other.faction == PARTY
-		var best_player := _rules.hunter and best != null and best.faction == PARTY
+		var player_priority := _rules.hunter and other.faction == PARTY and not other.guardian
+		var best_player := _rules.hunter and best != null and best.faction == PARTY and not best.guardian
 		var preferred := (player_priority and not best_player) or (player_priority == best_player and distance < best_distance)
 		if preferred and distance <= _rules.sight and _unobstructed(geometry, self_pose.at, other.at, blockers):
 			best = other

@@ -30,9 +30,16 @@ class ArenaTransfer:
 	var _revisions: Dictionary[RealmGeometry, int] = {}
 	var _departures: Dictionary[RealmGeometry, RealmGeometry] = {}
 	var _players: Dictionary[StringName, CombatantState] = {}
+	var _companions: Dictionary[StringName, CombatantState] = {}
 
 	func destination() -> RealmGeometry:
 		return _arena
+
+	func _departure_from(source: RealmGeometry) -> RealmGeometry:
+		if not _departures.has(source):
+			_revisions[source] = source.revision
+			_departures[source] = source.fork()
+		return _departures[source]
 
 class LayerReceipt:
 	var id: StringName
@@ -493,6 +500,7 @@ var _geometry: Dictionary[StringName, RealmGeometry] = {}
 var _blocker_masks: Dictionary[StringName, int] = {}
 var _arena: RealmGeometry
 var _retired_actors: Dictionary[StringName, bool] = {}
+var _retired_companions: Dictionary[StringName, CombatantState] = {}
 var _creator: StringName
 var _eligible: Array[StringName] = []
 var _terminal: Terminal
@@ -514,6 +522,52 @@ func add_actor(actor: CombatantState) -> bool:
 func actor_snapshot(id: StringName) -> CombatantState:
 	var actor: CombatantState = _actors.get(id)
 	return actor.copy() if actor != null else null
+
+
+## Payment, the companion life and its body enter the same open boundary.
+func deploy_companion(action: CombatAction, companion: CombatantState, at: RealmSweep.Point,
+		radius: float, category: int) -> bool:
+	var source := _activation_source(action)
+	if (source == null or source.provenance != CombatOrigin.Provenance.SEAT or not source.controller.is_empty()
+			or action.hp_cost != null or companion == null or not companion.is_valid()
+			or companion.provenance != source.provenance or companion.owner != source.owner
+			or companion.controller != source.id or companion.realm != source.realm or _actors.has(companion.id)):
+		return false
+	if _retired_actors.has(companion.id):
+		var previous: CombatantState = _retired_companions.get(companion.id)
+		if (previous == null or previous.controller != source.id or previous.owner != source.owner
+				or companion.life - 1 != previous.life):
+			return false
+	var floor: RealmGeometry = _geometry.get(source.realm)
+	var paid := source.copy()
+	if floor == null or not paid.pay_activation(action) or not floor.add_circle(companion.id, 0, at, radius, category):
+		return false
+	_actors[paid.id] = paid
+	_actors[companion.id] = companion.copy()
+	_retired_companions.erase(companion.id)
+	_retired_actors.erase(companion.id)
+	_latest_activation[action.origin.activation_stream_key()] = action.origin.activation
+	return true
+
+
+## Despawn an exact controlled life without manufacturing an elimination.
+func retire_companion(id: StringName, controller: StringName, life: int) -> bool:
+	var actor: CombatantState = _actors.get(id)
+	if (not _accepting() or controller.is_empty() or actor == null or actor.controller != controller
+			or actor.provenance != CombatOrigin.Provenance.SEAT or actor.life != life):
+		return false
+	var floor: RealmGeometry = _geometry.get(actor.realm)
+	if floor == null or floor.circle_center(id, 0) == null:
+		return false
+	var staged := floor.fork()
+	for slot: int in staged.circle_slots(id):
+		if not staged.remove_mutable(id, slot):
+			return false
+	floor.adopt(staged)
+	_actors.erase(id)
+	_bleeds.erase(id)
+	_burns.erase(id)
+	return true
 
 
 func bind_vital_exchange(actor: StringName, rewards: RunRewardQueue, tuning: StarterCombatRules) -> bool:
@@ -928,13 +982,21 @@ func stage_arena(now: CombatInstant, arena: RealmGeometry, blockers: int,
 				or actor.realm_visit == Quantity.INT_MAX or actor.realm != source.realm_id
 				or _geometry.get(source.realm_id) != source):
 			return null
-		if not transfer._departures.has(source):
-			transfer._revisions[source] = source.revision
-			transfer._departures[source] = source.fork()
-		var departure := transfer._departures[source]
+		var departure := transfer._departure_from(source)
 		if not _draft_arena_body(move.actor, source, departure, transfer._arena_draft, move.at, blockers):
 			return null
 		transfer._players[move.actor] = actor
+	for companion: CombatantState in _actors.values():
+		if companion.provenance != CombatOrigin.Provenance.SEAT or not transfer._players.has(companion.controller):
+			continue
+		var source: RealmGeometry = _geometry.get(companion.realm)
+		if source == null or source.circle_center(companion.id, 0) == null:
+			return null
+		var departure := transfer._departure_from(source)
+		for slot: int in source.circle_slots(companion.id):
+			if not departure.remove_mutable(companion.id, slot):
+				return null
+		transfer._companions[companion.id] = companion
 	return transfer
 
 
@@ -969,6 +1031,9 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 	for id: StringName in transfer._players:
 		if _actors.get(id) != transfer._players[id]:
 			return false
+	for id: StringName in transfer._companions:
+		if _actors.get(id) != transfer._companions[id]:
+			return false
 	var carried: Dictionary[StringName, CombatBleedLedger] = {}
 	var carried_burns: Dictionary[StringName, Dictionary] = {}
 	for id: StringName in transfer._players:
@@ -983,6 +1048,7 @@ func enter_arena(transfer: ArenaTransfer, now: CombatInstant) -> bool:
 	for id: StringName in _actors:
 		if not transfer._players.has(id):
 			_retired_actors[id] = true
+	_retired_companions = transfer._companions.duplicate()
 	_actors = transfer._players.duplicate()
 	for actor: CombatantState in _actors.values():
 		actor.realm = _arena.realm_id

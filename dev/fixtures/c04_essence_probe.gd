@@ -71,6 +71,17 @@ func _assemble(floor: WorldExploration) -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
 	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	if _encounter == null or not _encounter.place_enemy(TARGET, _enemy_rules(), RealmSweep.Point.new(126, 128)):
+		return false
+	if _mode == "covered":
+		var wall := RealmOutline.Edge.new()
+		wall.first = RealmSweep.Point.new(94, 102)
+		wall.last = RealmSweep.Point.new(94, 154)
+		return floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
+	return true
+
+
+func _enemy_rules() -> WorldEnemy.Rules:
 	var enemy := WorldEnemy.Rules.new()
 	enemy.faction = &"duelists"
 	enemy.family = &"fixture/essence"
@@ -82,14 +93,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = 18
 	enemy.recovery_ticks = 300
-	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(126, 128)):
-		return false
-	if _mode == "covered":
-		var wall := RealmOutline.Edge.new()
-		wall.first = RealmSweep.Point.new(94, 102)
-		wall.last = RealmSweep.Point.new(94, 154)
-		return floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
-	return true
+	return enemy
 
 
 func _physics_process(_delta: float) -> void:
@@ -125,7 +129,7 @@ func _physics_process(_delta: float) -> void:
 		match _mode:
 			"covered": ok = _sword.is_empty() and _launches.is_empty() and _contacts.is_empty() and hp.compare(Quantity.from_count(400)) == 0
 			"plain": ok = ok and _damage == [80, 80] and _launches == [1, 61]
-			"summoner": ok = ok and _damage == [80, 84] and _launches == [1, 59, 114] and not view.manual_ready
+			"summoner": ok = ok and _damage == [80, 84] and _launches == [1, 59, 114] and view.manual_ready
 		_finish(ok and (_capture.is_empty() or _captured), "complete")
 
 

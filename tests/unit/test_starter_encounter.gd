@@ -302,6 +302,181 @@ func test_encounter_manual_and_weapon_commit_at_the_closed_boundary_with_a_hidde
 	assert_true(StarterCombatRules.SIPHON in hits)
 
 
+func test_guardian_retires_with_its_realm_and_keeps_paid_recovery_at_gateway() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, SharedEssence.HERO, &"W02", true)
+	var guardian := encounter._seats[SEAT].guardian
+	var gate := encounter._floor.module_center(WorldTopology.GATEWAY)
+	var arena := SoloStarterRun._preparation_floor()
+	assert_true(encounter.configure_normal_gateway(arena, {SEAT: RealmSweep.Point.new(128, 128)}))
+	var world := encounter._floor.geometry()
+	assert_true(world.commit_circle_pose(SEAT, 0, RealmSweep.Point.new(gate.x - 24, gate.y)))
+	var scratch := DirAccess.create_temp("agip-guardian-gate")
+	var store := TerminalWriteStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.attach_ordinary_currency(ordinary))
+	assert_true(encounter.begin_ordinary_session(store))
+	var staged := RunParty.COLLAPSE_TICK - 2
+	encounter._closed_tick = staged
+	encounter._party._tick = staged
+	encounter._activity._tick = staged
+	encounter._seats[SEAT].orbit._last_tick = staged
+	assert_eq(encounter._kernel.advance_survival(CombatInstant.at_tick(staged)).result, CombatKernel.Result.CLOSED)
+	var summon := PlayerCommand.new(PlayerCommand.MANUAL, gate.x - 100, gate.y)
+	assert_eq(_submit(encounter, 1, summon), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	var original := encounter._kernel.actor_snapshot(guardian.actor_id)
+	assert_not_null(original)
+	assert_not_null(world.circle_center(guardian.actor_id, 0))
+	assert_not_null(world.circle_center(guardian.actor_id, 1))
+	assert_eq(ordinary.accrue("fixture/guardian-gate", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
+	store.commits_before_refusal = 0
+	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)), RunAuthority.Admission.QUEUED)
+	assert_false(encounter.close_tick())
+	assert_eq(encounter.view_for(SEAT).epoch, 1)
+	assert_not_null(world.circle_center(guardian.actor_id, 1))
+	assert_null(arena.circle_center(SEAT, 0))
+	assert_eq(store.balance(CURRENCY).sign_value, 0)
+	assert_false(encounter.close_tick())
+
+	store.commits_before_refusal = -1
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.view_for(SEAT).epoch, 2)
+	assert_eq(encounter.view_for(SEAT).tick, RunParty.COLLAPSE_TICK)
+	assert_null(encounter._kernel.actor_vitals(guardian.actor_id))
+	assert_null(world.circle_center(guardian.actor_id, 0))
+	assert_null(world.circle_center(guardian.actor_id, 1))
+	assert_true(guardian.cues().is_empty())
+	assert_false(encounter.view_for(SEAT).manual_ready)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+	var arena_summon := PlayerCommand.new(PlayerCommand.MANUAL, 188, 128)
+	var premature := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, encounter.next_tick(), 3,
+		arena_summon.action, arena_summon)
+	assert_eq(encounter.submit(SEAT, premature), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
+	assert_null(encounter._kernel.actor_vitals(guardian.actor_id))
+	var ready := staged + 1 + LivingGuardian.COOLDOWN
+	for tick: int in range(encounter.next_tick(), ready):
+		assert_true(encounter.close_tick(), "arena step %d" % tick)
+	assert_true(encounter.view_for(SEAT).manual_ready)
+	if original != null:
+		original.realm = RunSetup.FINAL_REALM
+		var owner := encounter._kernel.actor_snapshot(SEAT)
+		var stale := LivingGuardian._action(owner, ready, LivingGuardian.MANUAL, 1)
+		stale.cooldown = LivingGuardian.MANUAL
+		stale.cooldown_ticks = LivingGuardian.COOLDOWN
+		assert_false(encounter._kernel.deploy_companion(stale, original, RealmSweep.Point.new(158, 128),
+			LivingGuardian.BODY_RADIUS, LivingGuardian.BODY))
+	var cast := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, ready, 4, arena_summon.action, arena_summon)
+	assert_eq(encounter.submit(SEAT, cast), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	var replacement := encounter._kernel.actor_vitals(guardian.actor_id)
+	assert_not_null(replacement)
+	if replacement != null:
+		assert_eq(replacement.life, 2)
+		assert_eq(replacement.realm, RunSetup.FINAL_REALM)
+		assert_eq(replacement.hp.native_at_scale(0), LivingGuardian.HP)
+	assert_not_null(arena.circle_center(guardian.actor_id, 0))
+	assert_not_null(arena.circle_center(guardian.actor_id, 1))
+	assert_eq(encounter.fault(), &"")
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
+func test_guardian_intercepts_a_compatible_path_and_preserves_unguarded_and_area_hits() -> void:
+	for arm: String in ["front", "flank", "area", "destroy"]:
+		var encounter := _assemble({SEAT: 62.0}, SharedEssence.HERO)
+		var enemy := _foe()
+		enemy.windup_ticks = 2
+		enemy.attack_radius = 7.0
+		enemy.shield_interceptable = arm != "area"
+		if arm == "destroy":
+			enemy.damage = Quantity.from_count(LivingGuardian.HP)
+		assert_true(encounter.place_enemy(&"attacker", enemy, RealmSweep.Point.new(145, 128)))
+		assert_true(encounter.close_tick())
+		var cast := PlayerCommand.new(PlayerCommand.MANUAL, 128 if arm != "flank" else 62, 128 if arm != "flank" else 190)
+		assert_eq(_submit(encounter, 1, cast), RunAuthority.Admission.QUEUED)
+		assert_true(encounter.close_tick(), String(encounter.fault()))
+		var guardian: LivingGuardian = encounter._seats[SEAT].guardian
+		assert_not_null(encounter._kernel.actor_vitals(guardian.actor_id))
+		assert_true(encounter.close_tick(), String(encounter.fault()))
+		var expected_target := guardian.actor_id if arm in ["front", "destroy"] else SEAT
+		var hits: Array[StringName] = []
+		for outcome: Dictionary in encounter.closed_result()["outcomes"]:
+			if outcome.get("family") == enemy.family and outcome.get("damage"):
+				hits.append(outcome.target)
+				assert_eq(outcome.owner, &"attacker")
+		assert_eq(hits, [expected_target], arm)
+		assert_eq(encounter.view_for(SEAT).player.hp.native_at_scale(0), 100 if expected_target != SEAT else 84, arm)
+		var body := encounter._kernel.actor_vitals(guardian.actor_id)
+		if arm == "destroy":
+			assert_null(body)
+			assert_null(encounter._geometry.circle_center(guardian.actor_id, 1))
+			assert_true(guardian.cues().is_empty())
+		else:
+			assert_not_null(body)
+			if body != null:
+				assert_eq(body.hp.native_at_scale(0), 54 if arm == "front" else 70, arm)
+
+
+func test_guardian_refuses_sealed_placement_without_spending_its_cooldown() -> void:
+	var encounter := _assemble({SEAT: 62.0}, SharedEssence.HERO)
+	var wall := RealmOutline.Edge.new()
+	wall.first = RealmSweep.Point.new(82, 114)
+	wall.last = RealmSweep.Point.new(82, 142)
+	assert_true(encounter._geometry.add_segment(&"guardian-cover", 0, wall, WorldExploration.SEALED_BLOCKER, true))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 128, 128)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_true(encounter.view_for(SEAT).manual_ready)
+	var guardian: LivingGuardian = encounter._seats[SEAT].guardian
+	assert_null(encounter._kernel.actor_vitals(guardian.actor_id))
+	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.MANUAL, 20, 128)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_false(encounter.view_for(SEAT).manual_ready)
+	assert_eq(encounter._geometry.circle_center(guardian.actor_id, 0).x, 32.0)
+	assert_eq(_submit(encounter, 3, PlayerCommand.new(PlayerCommand.MANUAL, 62, 185)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_eq(encounter._geometry.circle_center(guardian.actor_id, 0).x, 32.0)
+	assert_eq(encounter._kernel.actor_snapshot(guardian.actor_id).life, 1)
+
+
+func test_guardian_keeps_its_dormant_shield_and_expires_while_the_guest_survives() -> void:
+	var encounter := _assemble({SEAT: 62.0, &"guest": 220.0}, SharedEssence.HERO)
+	var enemy := _foe()
+	enemy.damage = Quantity.from_count(100)
+	enemy.windup_ticks = 1
+	enemy.recovery_ticks = 500
+	enemy.attack_radius = 7.0
+	assert_true(encounter.place_enemy(&"slayer", enemy, RealmSweep.Point.new(62, 75)))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 128, 128)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_eq(encounter.view_for(SEAT).player.hp.sign_value, 0)
+	assert_eq(encounter.view_for(&"guest").player.hp.native_at_scale(0), 100)
+	var guardian: LivingGuardian = encounter._seats[SEAT].guardian
+	var body := encounter._geometry.circle_center(guardian.actor_id, 0)
+	var shield := encounter._geometry.circle_center(guardian.actor_id, 1)
+	assert_not_null(body)
+	assert_not_null(shield)
+	if body == null or shield == null:
+		return
+	for tick: int in range(3, LivingGuardian.LIFETIME + 2):
+		assert_true(encounter.close_tick(), String(encounter.fault()))
+		for outcome: Dictionary in encounter.closed_result()["outcomes"]:
+			assert_ne(outcome.get("family"), LivingGuardian.STRIKE)
+	assert_eq(encounter._geometry.circle_center(guardian.actor_id, 0).x, body.x)
+	assert_eq(encounter._geometry.circle_center(guardian.actor_id, 1).y, shield.y)
+	assert_true(encounter.close_tick(), String(encounter.fault()))
+	assert_null(encounter._kernel.actor_vitals(guardian.actor_id))
+	assert_null(encounter._geometry.circle_center(guardian.actor_id, 0))
+	assert_null(encounter._geometry.circle_center(guardian.actor_id, 1))
+	assert_true(_eliminations(encounter).is_empty())
+
+
 func test_peer_encounter_snapshot_preserves_closed_health_and_omits_covered_creatures() -> void:
 	var encounter := _encounter(90.0)
 	assert_true(encounter.place_enemy(&"covered", _foe(), RealmSweep.Point.new(344, 228)))

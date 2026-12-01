@@ -113,6 +113,12 @@ func _draw() -> void:
 			StarterCombatRules.FLASHFIRE: _circle(center, cue.reach, Color("#ffac71"), true)
 			StarterCombatRules.BLOODFIRE: _circle(center, cue.reach, Color("#de7149"), true)
 			StarterCombatRules.REPRISAL_PULSE: _circle(center, cue.reach, Color("#d999ff"), false)
+			LivingGuardian.MANUAL:
+				var ink := Color("#94ded0")
+				_circle(center, cue.reach, ink, true)
+				if cue.heading != null and cue.radius > 0.0:
+					var axis := Vector2(cue.heading.x, cue.heading.y)
+					_circle(center + axis * LivingGuardian.SHIELD_OFFSET, cue.radius, ink, false)
 			CombatCollisionBurst.ID: _circle(center, cue.reach, Color("#edac65"), false)
 			CombatDeathBloom.ID: _circle(center, cue.reach, Color("#d86da2"), true)
 			CombatDeathBloom.CONVERGENCE: _circle(center, cue.reach, Color("#ffd3ee"), true)

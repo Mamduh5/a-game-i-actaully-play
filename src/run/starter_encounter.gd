@@ -40,6 +40,7 @@ class Seat:
 	var speed: float
 	var vault: VaultTravel
 	var essence: SharedEssence
+	var guardian: LivingGuardian
 	var orbit: SpinningBlade
 	var familiar: SketchFamiliar
 	var mines: RunicMines
@@ -224,7 +225,13 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST
 		StarterCombatRules.CHRONOMANCER: seat.manual = StarterCombatRules.TIME_FRACTURE
 		StarterCombatRules.GRAVITY_WEAVER: seat.manual = StarterCombatRules.SINGULARITY
-		SharedEssence.HERO: seat.essence = SharedEssence.new(id, prep.weapon)
+		SharedEssence.HERO:
+			seat.manual = LivingGuardian.MANUAL
+			seat.essence = SharedEssence.new(id, prep.weapon)
+			seat.guardian = LivingGuardian.new(_kernel, _geometry, id, build.powers, seat.essence,
+				prep.upgrade_basis_points(&"manual_cooldown_recovery"), WorldActivity.ACTORS | PLAYER_BODY)
+			if not _activity.track_guardian(seat.guardian.actor_id):
+				return false
 		StarterCombatRules.BLOODBOUND: seat.manual = StarterCombatRules.CRIMSON_OFFERING
 		StarterCombatRules.ALCHEMIST: seat.manual = CombatTransmutation.ID
 		_: return false
@@ -454,6 +461,8 @@ func _finish_gateway(result: GatewayResult) -> bool:
 		seat.lance.enter_arena(_geometry)
 		seat.shard.enter_arena(_geometry)
 		seat.tether.enter_arena(_geometry)
+		if seat.guardian != null:
+			seat.guardian.enter_arena(_geometry)
 	if not _activity.enter_arena():
 		_fault = &"arena_transition"
 	return true
@@ -650,6 +659,8 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				or not seat.mines.advance(tick, seat.peak_damage) or not seat.lance.advance(tick, targets[id], seat.peak_damage)
 				or not seat.shard.advance(tick, targets[id]) or not seat.tether.advance(tick, targets[id])):
 			return false
+		if seat.guardian != null and not seat.guardian.advance(tick, targets[id]):
+			return false
 	return true
 
 
@@ -688,6 +699,8 @@ func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> Starte
 				occupied.append(at)
 		return (StarterCombat.Attempt.COMMITTED if seat.formation.place(tick, pointer, occupied,
 			seat.combat.commit_formation.bind(tick)) else StarterCombat.Attempt.REJECTED)
+	if seat.guardian != null:
+		return seat.guardian.summon(tick, pointer)
 	if seat.manual != StarterCombatRules.VAULT:
 		return seat.combat.try_manual(tick, pointer)
 	if seat.vault != null or not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
@@ -715,6 +728,9 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 	if not _queue_enemy_earnings(closed):
 		return false
 	for seat: Seat in _seats.values():
+		if (seat.guardian != null and closed.terminal == CombatKernel.Terminal.ACTIVE
+				and not seat.guardian.retire_ended(closed.due.tick)):
+			return false
 		if not seat.aim_samples.is_empty():
 			for hit: CombatKernel.Hit in closed.hits:
 				var motion := hit.displacement
@@ -843,6 +859,7 @@ func view_for(id: StringName) -> View:
 	view.player = _fighter(id, false)
 	view.defeated = _party.defeated
 	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null
+		and (seat.guardian == null or seat.guardian.ready_at(view.tick + 1))
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
 	view.barrier = Quantity.from_count(0)
 	var momentum := seat.combat.momentum_meter(view.tick)
@@ -868,8 +885,12 @@ func view_for(id: StringName) -> View:
 		if _visible(pose, threat.center):
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
-		if other.formation != null:
+		if other.formation != null and _geometry == _floor.geometry():
 			view.cues.append_array(other.formation.visible_cues(pose, SIGHT))
+		if other.guardian != null:
+			for guardian_cue: StarterCombat.Cue in other.guardian.cues():
+				if _visible(pose, guardian_cue.position):
+					view.cues.append(guardian_cue)
 		for cue: StarterCombat.Cue in other.combat.cues():
 			var sample := cue.visibility_sample if cue.visibility_sample != null else cue.position
 			if _visible(pose, sample) and _visible_direction(pose, cue):
