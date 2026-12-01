@@ -2,7 +2,7 @@
 
 ## Integration writer claim
 
-**IN PROGRESS.** Codex owns integration of reviewed `2dda12d88463873b624221c3158ca38803b1555e` with Enduring Influence on `work/r20-wp21-contact-status`, from `499ebce037275ad2af1cb42234aeb2488c768f24`. Preserve the existing contact producer and its opt-in evidence, and run the earlier movement and collision controls. [Exact R19 disposition](#temporary-codex-r19-disposition)
+**INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved opt-in force evidence and preserved Companion Mastery tracking. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)
 
 ## Writer claim
 

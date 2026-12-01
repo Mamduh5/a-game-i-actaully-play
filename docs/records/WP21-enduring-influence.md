@@ -2,7 +2,7 @@
 
 ## Integration writer claim
 
-**IN PROGRESS.** Codex owns the integration of reviewed `d4745c69fa24702352c7908be2b0aa8e84544ac0` with Geometry of Impact on `work/r20-wp21-contact-status`, from the staged Unbroken Motion composition `499ebce037275ad2af1cb42234aeb2488c768f24`. Keep the status predicate at closed publication and preserve the current arena and seat discovery guards. The Unbroken Motion regression precedes integration on `dev`. [Exact R19 disposition](#temporary-codex-r19-disposition)
+**INTEGRATED** at `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev`. Codex merged the approved status predicate at closed publication and retained the current seat discovery and arena guards. [Exact R19 disposition](#temporary-codex-r19-disposition) · [Merged verification](DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration)
 
 ## Writer claim
 

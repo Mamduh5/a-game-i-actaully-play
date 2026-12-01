@@ -573,8 +573,9 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C08 Convergent Aim authenticated roles | `78d4cbb06a50f136739f42f896861e2a408dd669` on `work/r20-convergent-aim-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Paid headings, both seats and recipient readback](records/C08-convergent-aim.md#authenticated-convergent-aim-review-handoff) |
 | C09 Bloom Convergence authenticated roles | `a72f1ee8694df3af25df87205d1ab39116a3004a` on `work/r20-bloom-convergence-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Both seats, closed cascade and cue expiry](records/C09-bloom-convergence.md#authenticated-bloom-convergence-review-handoff) |
 | WP21 Unbroken Motion producer | `6a8ceced8de09ac200d4e523233baa3fa26b8995` on `dev` | **INTEGRATED.** [Approved source, motion and rescue regressions](records/DEV-INTEGRATION-R19.md#wp21-unbroken-motion-integration) |
+| WP21 Enduring Influence and Geometry of Impact producers | `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev` | **INTEGRATED.** [Closed facts, Force and separate Bleed regressions](records/DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration) |
 
-Codex owns the approved [Enduring Influence](records/WP21-enduring-influence.md#integration-writer-claim) and [Geometry of Impact](records/WP21-geometry-of-impact.md#integration-writer-claim) integration on `work/r20-wp21-contact-status`.
+Codex owns the [WP18 expanded-load observation](records/WP18-expanded-load.md#writer-claim) on `work/r20-wp18-expanded-load`.
 
 ### R12 review queue
 
