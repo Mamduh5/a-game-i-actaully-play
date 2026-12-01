@@ -1,5 +1,9 @@
 # C08 Sharpsight Convergent Aim on Twin Quill
 
+## Authenticated Convergent Aim writer claim
+
+**IN PROGRESS.** Codex owns the Development-only native Twin Quill witness on `work/r20-convergent-aim-peers` from `e69f69596f78a18d36b9c0d965d1842606512f3e`. Use both authenticated caster roles, the original paid rank-three Familiar volley, the rank-five split and the screened, dodging and rank-four controls. Compare the closed host projection with the guest's independently decoded dart path and health. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [Integrated P06](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned P06 rank-five targeting for the original P02 Twin Quill, focused delivery tests and the native trial. The reviewed rank-four prediction and original Twin Quill are both in the candidate base. [C08](../IMPLEMENTATION_PLAN.md#c08) · [P06](../GDS.md#catalog-p06) · [Rank four](C08-rank-four.md#independent-disposition-2026-11-30) · [Twin Quill](C03.md)

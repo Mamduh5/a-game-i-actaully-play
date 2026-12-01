@@ -569,8 +569,9 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C24 partial motion contact times | `b10e3d8dc4e5d2040b5aa6a88656dbaff0f8118c` on `work/r20-c24-motion-interval` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Exact root comparison and detached resampling](records/C24-motion-interval.md#review-handoff) |
 | C05 H08 authenticated Transmutation | `7c87ca3c68bb70784e41e5eb3864fc26ac8abb4a` on `work/r20-transmutation-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Reliable guest manual, recipient quantities and expiry](records/C05-transmutation.md#authenticated-transmutation-review-handoff) |
 | WP21 Relentless Rhythm ordinary route and paid orbit | `86a85e7051ec6397e389e569537108925a0dd892` on `dev` | **INTEGRATED.** [Original paid repertoire and ordinary cold profile regression](records/DEV-INTEGRATION-R19.md#wp21-relentless-rhythm-integration) |
+| WP21 Companion Mastery original paid Familiar producer | `e69f69596f78a18d36b9c0d965d1842606512f3e` on `dev` | **INTEGRATED.** [Mastery, current Familiar and cadence regressions](records/DEV-INTEGRATION-R19.md#wp21-companion-mastery-integration) |
 
-Codex owns the [approved Companion Mastery producer integration](records/WP21-companion-mastery.md#dev-integration-writer-claim) on `work/r20-companion-mastery`.
+Codex owns the [authenticated Convergent Aim witness](records/C08-convergent-aim.md#authenticated-convergent-aim-writer-claim) on `work/r20-convergent-aim-peers`.
 
 ### R12 review queue
 

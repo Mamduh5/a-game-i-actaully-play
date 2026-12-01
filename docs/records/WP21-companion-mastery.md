@@ -33,4 +33,4 @@ Rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` · **APPROVED WITH NON-BLOC
 
 ## Dev integration writer claim
 
-**IN PROGRESS.** Codex owns integration of the isolated approved Familiar producer on `work/r20-companion-mastery`. Repeat the held payment and contact cases, the unlearned control, and current Convergent Aim and Peak Performance receipts. The candidate exercises the producer independently of the unreviewed Guardian gateway transition. Signed publication and ordinary H06 acquisition retain their gates.
+**INTEGRATED** at `e69f69596f78a18d36b9c0d965d1842606512f3e` after the exact merged tests and native Familiar, Convergent Aim and Peak Performance receipts passed. Signed publication and ordinary H06 acquisition retain their gates. [Merged regression](DEV-INTEGRATION-R19.md#wp21-companion-mastery-integration)
