@@ -576,7 +576,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | WP21 Enduring Influence and Geometry of Impact producers | `9f1ad79531906ebeddaf0997c007b98b43275e9c` on `dev` | **INTEGRATED.** [Closed facts, Force and separate Bleed regressions](records/DEV-INTEGRATION-R19.md#wp21-enduring-influence-and-geometry-of-impact-integration) |
 | WP18 Expanded party load across three active realms | `b68abfe256bd8c9b945a8d6500a611cf79d5269e` on `work/r20-wp18-expanded-load` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Matched authority, separate timing and outstanding capacity](records/WP18-expanded-load.md#expanded-load-review-handoff) |
 
-Codex owns the isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#writer-claim) on `work/r20-wp18-sight-order`.
+The isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#verification-and-decision) is **CLOSED** at `4e57e8e2e43d38eb94d95f7966af028db1860086`. Its paired timing supports retaining current sensing on `dev`.
 
 Codex owns the [authenticated Enduring Influence witness](records/WP21-enduring-influence.md#authenticated-enduring-influence-writer-claim) on `work/r20-enduring-influence-peers`.
 
