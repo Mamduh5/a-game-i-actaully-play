@@ -570,8 +570,7 @@ Resolve WP21-SO1 before building the live issued-discovery frontier. The accepte
 | C05 H08 authenticated Transmutation | `7c87ca3c68bb70784e41e5eb3864fc26ac8abb4a` on `work/r20-transmutation-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Reliable guest manual, recipient quantities and expiry](records/C05-transmutation.md#authenticated-transmutation-review-handoff) |
 | WP21 Relentless Rhythm ordinary route and paid orbit | `86a85e7051ec6397e389e569537108925a0dd892` on `dev` | **INTEGRATED.** [Original paid repertoire and ordinary cold profile regression](records/DEV-INTEGRATION-R19.md#wp21-relentless-rhythm-integration) |
 | WP21 Companion Mastery original paid Familiar producer | `e69f69596f78a18d36b9c0d965d1842606512f3e` on `dev` | **INTEGRATED.** [Mastery, current Familiar and cadence regressions](records/DEV-INTEGRATION-R19.md#wp21-companion-mastery-integration) |
-
-Codex owns the [authenticated Convergent Aim witness](records/C08-convergent-aim.md#authenticated-convergent-aim-writer-claim) on `work/r20-convergent-aim-peers`.
+| C08 Convergent Aim authenticated roles | `78d4cbb06a50f136739f42f896861e2a408dd669` on `work/r20-convergent-aim-peers` | **REVIEW REQUIRED.** Assigned non-writing reviewer. [Paid headings, both seats and recipient readback](records/C08-convergent-aim.md#authenticated-convergent-aim-review-handoff) |
 
 Codex owns the [authenticated Bloom Convergence witness](records/C09-bloom-convergence.md#authenticated-bloom-convergence-writer-claim) on `work/r20-bloom-convergence-peers`.
 

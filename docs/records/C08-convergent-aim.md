@@ -2,7 +2,17 @@
 
 ## Authenticated Convergent Aim writer claim
 
-**IN PROGRESS.** Codex owns the Development-only native Twin Quill witness on `work/r20-convergent-aim-peers` from `e69f69596f78a18d36b9c0d965d1842606512f3e`. Use both authenticated caster roles, the original paid rank-three Familiar volley, the rank-five split and the screened, dodging and rank-four controls. Compare the closed host projection with the guest's independently decoded dart path and health. Antigravity/Gemini or the assigned non-writing reviewer reviews the exact candidate. [Integrated P06](DEV-INTEGRATION-R19.md#convergent-aim-and-bloom-convergence)
+**RELEASED FOR REVIEW.** Codex owned the Development-only native Twin Quill witness on `work/r20-convergent-aim-peers`. The original rank-five gameplay checkpoint retains its [R19 disposition](#temporary-codex-r19-disposition).
+
+<a id="authenticated-convergent-aim-review-handoff"></a>
+
+## Authenticated Convergent Aim review handoff
+
+**REVIEW REQUIRED.** Antigravity/Gemini or the assigned non-writing reviewer reviews `e69f69596f78a18d36b9c0d965d1842606512f3e..78d4cbb06a50f136739f42f896861e2a408dd669` on `work/r20-convergent-aim-peers`. The scope is the Dev fixture, its shared fixture preparation hook and the verifier. Use the same paid rank-three Twin Quill on both caster seats and verify that each dart retains its own heading after launch. The independently decoded guest path and health must match the host's recipient projection.
+
+- **Verification.** Pinned Godot 4.7 cold import, **571/571 GUT** with 28,382 assertions, the 305-resource Windows Player exclusion audit and isolated boot passed. Both caster seats matched headless and rendered in all four arms. Each volley used the caster's P02 slot 3 activation at tick 9. Split hit near at 16 and far at 18. Screened and rank four hit near twice at 16, with identical fallback headings only in the screened arm. The dodging enemy evaded the second committed dart. Each hit removed 10 HP. All 13 recipient samples agreed per run. Guest caster acknowledgements were ticks 1 and 2. The Collision Burst `guest-opposed` and Beyond the Boundary `guest-staff-screen` controls reproduced their prior receipts, as did the original screened and rank-four solo pairs.
+- **Reproduction and challenge.** Export Windows Dev with `res://dev/fixtures/c08_convergent_aim_peer_probe.tscn`. Run `python -B tools/qualification/verify_c08_convergent_aim_peers.py <game.exe> <fresh-evidence-directory>`. Repeat `--caster guest --arm screened --rendered` and check that the far target is visible at launch. Challenge changed dart order, a second damage posting or a heading change after payment. The driver checks both local processes, the host drain diagnostics allowed under WP06, and render parity.
+- **Evidence and limits.** The 177-file manifest under `.qa-evidence/R20/convergent-aim-peers/evidence.sha256` hashes to `46108af5e78394206dd687f86d315c5c79d5ae00833a9971982fb52a0dc75aee`. `native/matrix.json` hashes to `cf6644510e3f2e2b0ca675e29aa120ed3b44fa1e874b62f7d5833789d323bb59`. The inspected 960×540 frame `native/rendered-guest-split/quills-12.png` shows both quills in flight. This witness uses controlled preparation and authenticated loopback. Ordinary acquisition, Guided Flight and evolved or copied volleys retain their gates.
 
 ## Writer claim
 
