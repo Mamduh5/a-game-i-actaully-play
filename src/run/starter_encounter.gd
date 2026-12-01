@@ -6,7 +6,6 @@ const PLAYER_BODY := 4
 const SIGHT := 420.0
 const ENDURING_TICKS := 210
 const COMMON_CURRENCY := ProfileShop.COMMON
-const TUNING: StarterCombatRules = preload("res://src/catalog/starter_combat.tres")
 const GATEWAY_REACH := 36.0
 const GATEWAY_PICK := 10.0
 
@@ -110,6 +109,7 @@ class View:
 	var cleared: bool
 
 var _floor: WorldExploration
+var _tuning: StarterCombatRules
 var _objects: WorldObjectField
 var _geometry: RealmGeometry
 var _kernel := CombatKernel.new()
@@ -142,6 +142,10 @@ static func assemble(setup: RunSetup, host: StringName, floor: WorldExploration,
 	encounter._progression = progression
 	encounter._floor = floor
 	encounter._geometry = floor.geometry()
+	# Resolve the typed resource after the encounter and catalog scripts have loaded.
+	encounter._tuning = load("res://src/catalog/starter_combat.tres") as StarterCombatRules
+	if encounter._tuning == null:
+		return null
 	# Object resources can also be the entry point for a standalone arena.
 	var object_catalog := load("res://src/world/objects/world_objects.tres") as WorldObjectCatalog
 	encounter._objects = WorldObjectField.create(floor, object_catalog, WorldActivity.ACTORS | PLAYER_BODY)
@@ -195,21 +199,21 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if actor.max_hp == null or actor.physical.rating == null or actor.magical.rating == null:
 		return false
 	actor.hp = QuantityLayerLedger.Pool.new(actor.max_hp, QuantityErrorBounds.new())
-	var margin := TUNING.close_call_margin if prep.hero == StarterCombatRules.ACROBAT else 0.0
-	if (not TUNING.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
-			or not _kernel.bind_vital_exchange(id, build.powers, TUNING)
+	var margin := _tuning.close_call_margin if prep.hero == StarterCombatRules.ACROBAT else 0.0
+	if (not _tuning.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
+			or not _kernel.bind_vital_exchange(id, build.powers, _tuning)
 			or not _kernel.bind_fracture(id, build.powers)
 			or not _kernel.bind_convergence(id, build.powers, prep.weapon)
 			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
-			or not _kernel.bind_reprisal(id, build.powers, TUNING, WorldActivity.ACTORS)
+			or not _kernel.bind_reprisal(id, build.powers, _tuning, WorldActivity.ACTORS)
 			or not _geometry.add_circle(id, 0, build.start, WorldExploration.STARTER_RADIUS, PLAYER_BODY)
 			or not _activity.track_player(id, margin)):
 		return false
 	var seat := Seat.new()
 	var movement_bonus := float(prep.upgrade_basis_points(&"movement")) / RunPreparation.BASIS_POINTS
 	seat.speed = PlayerControlState.REFERENCE_SPEED * (1.0 + movement_bonus)
-	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
+	seat.weapon = _tuning.weapon_for(build.preparation.weapon)
 	seat.powers = build.powers
 	seat.rhythm = RelentlessRhythm.new(id, seat.weapon.id)
 	seat.tracks_enduring_influence = &"R01" in prep.runes() and prep.weapon in [&"W01", &"W02", &"W03"]
@@ -241,7 +245,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		if not _kernel.bind_impact_discovery(id, foes):
 			return false
 		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
-	seat.combat = StarterCombat.create(TUNING, build.preparation.catalog, build.preparation,
+	seat.combat = StarterCombat.create(_tuning, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
@@ -705,7 +709,7 @@ func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> Starte
 		return seat.combat.try_manual(tick, pointer)
 	if seat.vault != null or not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
 		return StarterCombat.Attempt.REJECTED
-	var pending := VaultTravel.plan(_geometry, id, pointer, TUNING.vault_distance, TUNING.vault_steps)
+	var pending := VaultTravel.plan(_geometry, id, pointer, _tuning.vault_distance, _tuning.vault_steps)
 	if pending == null:
 		return StarterCombat.Attempt.REJECTED
 	var attempt := seat.combat.commit_vault(tick)
