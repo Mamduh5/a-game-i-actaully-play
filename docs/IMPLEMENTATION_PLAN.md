@@ -599,6 +599,8 @@ The [C24 native chronology regression](records/C24-live-chronology.md#native-chr
 
 The [C24 tied realm impulse step](records/C24-live-chronology.md#tied-realm-impulse-review-handoff) is **REVIEW REQUIRED** at `12f0abe0b890b1fa6b38b24aabb81fd00dfbd81a`. It settles certified ties in stable realm order ahead of combat. The previous scheduler failed the reverse-registration control. The candidate passed 609 GUT cases, Player audit and boot, and the native Pillar, Warhammer and expanded-load authority regressions. Continue the coherent pose and resampling owner after review of the shared scheduler. WP21 accepted-input replay and WP23 application-owned cooperative entry can proceed independently.
 
+The [WP23 guest application grant route](records/WP23-guest-grant-route.md#writer-claim) is **IN PROGRESS** from `20be952`. It binds the existing exchange to the acknowledged guest socket and trusted pairing. Antigravity/Gemini reviews the checkpoint before adoption.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
