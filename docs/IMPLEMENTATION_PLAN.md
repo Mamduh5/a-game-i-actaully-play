@@ -582,6 +582,8 @@ The isolated [WP18 enemy sight query experiment](records/WP18-sight-order.md#ver
 
 Codex owns the [WP18 spatial query filtering experiment](records/WP18-spatial-query-mask.md#writer-claim) on `work/r20-wp18-spatial-query-mask`.
 
+Codex owns the [WP23 host admission clock correction](records/WP23-host-admission-clock.md#writer-claim) on `work/r20-wp23-host-admission-clock`.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
