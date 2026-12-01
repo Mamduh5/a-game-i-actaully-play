@@ -595,6 +595,8 @@ The [R22 follow-up](#r22-follow-up-verification) records native verification of 
 
 [WP18 detached defense copies](records/WP18-defense-copy.md#independent-review-handoff) at `97e49a59a5ce704116ff09f6c2ee340212ab26b3` are **REVIEW REQUIRED**. The 32-run paired timing kept identical authority traces and supports independent review of the isolated optimization. The [exact-rate experiment](records/WP18-exact-rate-debit.md#experiment-decision) at `35975ef2658c3bc6a436a409bd929d8019ed0cd4` is **CLOSED**. Its paired timing supports retaining the current cursor path. The [WP21 Companion Mastery](records/WP21-companion-mastery-peers.md#independent-review-handoff) and [Unbroken Motion](records/WP21-unbroken-motion-peers.md#independent-review-handoff) authenticated witnesses are **REVIEW REQUIRED** at `b83b894ee2660285e990417e94e256e7e79f5243` and `f3138942c8553eef94d49e9834b3ebb12724068a`.
 
+The [C24 native chronology regression](records/C24-live-chronology.md#native-chronology-witness) is integrated at `0679f16d0d7eadd4fb4b9442dd45b121bb1e672a`. The 609-test run certified contact order after a preceding impulse and checked cancellation when a replacement motion separates. Continue the live scheduler and causal resampling owner against these vectors. C24 remains **IN PROGRESS**.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
