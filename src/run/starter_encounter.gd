@@ -4,6 +4,7 @@ extends RunAuthority
 
 const PLAYER_BODY := 4
 const SIGHT := 420.0
+const ENDURING_TICKS := 210
 const COMMON_CURRENCY := ProfileShop.COMMON
 const TUNING: StarterCombatRules = preload("res://src/catalog/starter_combat.tres")
 const GATEWAY_REACH := 36.0
@@ -53,6 +54,7 @@ class Seat:
 	var convergence: ConvergingForce
 	var qualified_area_attack := false
 	var unbroken_motion: UnbrokenMotion
+	var tracks_enduring_influence := false
 
 class EnemyEarning:
 	var amount: Quantity
@@ -120,6 +122,7 @@ var _resolved_frame: WorldActivity.Frame
 var _normal_gateway: RunFinalGateway
 var _final_floor: RealmGeometry
 var _gateway_inputs: Array[RunIntent] = []
+var _enduring_minimum_hp := Quantity.from_count(150)
 
 
 ## The run owner supplies already prepared builds and their own reward queues.
@@ -201,6 +204,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.weapon = TUNING.weapon_for(build.preparation.weapon)
 	seat.powers = build.powers
 	seat.rhythm = RelentlessRhythm.new(id, seat.weapon.id)
+	seat.tracks_enduring_influence = &"R01" in prep.runes() and prep.weapon in [&"W01", &"W02", &"W03"]
 	if (prep.hero in [StarterCombatRules.UNDYING, StarterCombatRules.ACROBAT, StarterCombatRules.CONDUCTOR]
 			and prep.weapon in [&"W01", &"W02", &"W03"]):
 		seat.unbroken_motion = UnbrokenMotion.new(id, seat.weapon.id)
@@ -507,9 +511,19 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 		var seat := _seats[evasion.seat]
 		if seat.unbroken_motion != null:
 			seat.unbroken_motion.observe_evasion(evasion)
+	var now := CombatInstant.at_tick(tick)
 	for id: StringName in _seats:
+		if not _party.can_control(id):
+			continue
 		var seat := _seats[id]
-		if seat.unbroken_motion != null and _party.can_control(id):
+		if seat.tracks_enduring_influence:
+			var fact := _kernel.sustained_weapon_bleed(id, now, ENDURING_TICKS, _enduring_minimum_hp)
+			if not fact.is_empty():
+				seat.tracks_enduring_influence = false
+				fact["discovery"] = StarterCombatRules.LINGERING_ESSENCE
+				fact["owner"] = id
+				outcomes.append({"discovery": fact})
+		if seat.unbroken_motion != null:
 			var life := _kernel.actor_vitals(id).life
 			var fact := seat.unbroken_motion.claim(tick, life)
 			if not fact.is_empty():
@@ -517,7 +531,7 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 				seat.unbroken_motion = null
 	if not _kernel.arena_started():
 		for id: StringName in _seats:
-			var state := _party.view(id, CombatInstant.at_tick(tick))
+			var state := _party.view(id, now)
 			_floor.observe_seat(id, state.realm if state.alive else &"", state.position)
 	return true
 

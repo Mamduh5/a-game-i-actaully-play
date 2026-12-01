@@ -727,6 +727,34 @@ func actor_vitals(id: StringName) -> ActorVitals:
 	return result
 
 
+## Only the published status on a living opponent can support the fact.
+func sustained_weapon_bleed(actor: StringName, now: CombatInstant, ticks: int, minimum_hp: Quantity) -> Dictionary:
+	var source: CombatantState = _actors.get(actor)
+	if (_group != null or _bleeds.is_empty() or source == null or not source.is_alive()
+			or source.provenance != CombatOrigin.Provenance.SEAT or source.owner != actor
+			or now == null or ticks <= 0 or minimum_hp == null or minimum_hp.sign_value <= 0):
+		return {}
+	var selected: CombatantState
+	var began: CombatInstant
+	var elapsed: int
+	for id: StringName in _bleeds:
+		var target := _actors[id]
+		if (target.realm != source.realm or target.provenance != CombatOrigin.Provenance.SPAWN
+				or not target.is_alive() or target.max_hp.compare(minimum_hp) < 0
+				or (selected != null and String(selected.id) <= String(id))):
+			continue
+		var start := _bleeds[id].weapon_bleed_since(actor, now)
+		var age := now.completed_ticks_since(start)
+		if age >= ticks:
+			selected = target
+			began = start
+			elapsed = age
+	if selected == null:
+		return {}
+	return {"target": selected.id, "target_life": selected.life, "source_life": source.life,
+		"began": began.tick, "verified_at": now.tick, "elapsed": elapsed}
+
+
 ## Called once before the seat's automatic attack decisions on this step.
 func advance_tempo(id: StringName, tick: int, basis_points: int, prepared_bonus: int, weapon_period: int) -> bool:
 	var actor: CombatantState = _actors.get(id)
