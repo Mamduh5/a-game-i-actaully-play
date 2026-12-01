@@ -4,6 +4,7 @@ extends RefCounted
 ## tick. Observer state has no input to spawning, decisions or delivery.
 
 const ACTORS := 2
+const GROUND_DISTANCE_SCALE := 1024
 
 class SpawnSite:
 	var id: StringName
@@ -19,6 +20,12 @@ class Schedule:
 	var next: int
 	var members: Array[StringName] = []
 
+class GroundTravel:
+	var first_tick: int
+	var last_tick: int
+	var position: RealmSweep.Point
+	var distance: int
+
 class Frame:
 	var tick: int
 	var spawns: Array[Array] = []
@@ -26,6 +33,7 @@ class Frame:
 	var terminal: CombatKernel.Terminal
 	var airborne: Dictionary[StringName, bool] = {}
 	var near_misses: Dictionary[StringName, bool] = {}
+	var ground_evasions: Array[WorldEnemy.GroundEvasion] = []
 
 var _kernel: CombatKernel
 var _random: RunRandom
@@ -33,6 +41,7 @@ var _realms: Dictionary[StringName, WorldExploration] = {}
 var _object_fields: Dictionary[StringName, WorldObjectField] = {}
 var _enemies: Dictionary[StringName, WorldEnemy] = {}
 var _players: Dictionary[StringName, float] = {}
+var _ground_travel: Dictionary[StringName, GroundTravel] = {}
 var _sites: Dictionary[StringName, Schedule] = {}
 var _defeated_lives: Dictionary[StringName, int] = {}
 var _actor_mask := ACTORS
@@ -183,7 +192,7 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 		for id: StringName in due:
 			var place: WorldEnemy.Subject = likeness.get(id)
 			if place == null or not _enemies[id].release(_kernel, _realms[place.realm].geometry(),
-					likeness, tick, WorldExploration.BLOCKER, _actor_mask, _frame.near_misses):
+					likeness, tick, WorldExploration.BLOCKER, _actor_mask, _frame.near_misses, _frame.ground_evasions):
 				_fault = &"world_delivery"
 				return null
 		_decisions_opened = true
@@ -281,6 +290,31 @@ func mark_airborne(id: StringName) -> bool:
 		return false
 	_frame.airborne[id] = true
 	return true
+
+
+## The ground movement owner records endpoints around its one settled step.
+## A gap or unexplained shift starts a new interval for any later strike.
+func record_ground_step(id: StringName, before: RealmSweep.Point, after: RealmSweep.Point) -> void:
+	if _frame == null or _decisions_opened or not _players.has(id) or before == null or after == null:
+		return
+	var track: GroundTravel = _ground_travel.get(id)
+	if track == null:
+		track = GroundTravel.new()
+		_ground_travel[id] = track
+	if track.last_tick == _frame.tick:
+		return
+	if (track.position == null or track.last_tick != _frame.tick - 1
+			or track.position.x != before.x or track.position.y != before.y):
+		track.first_tick = _frame.tick
+	var dx := after.x - before.x
+	var dy := after.y - before.y
+	var units := sqrt(dx * dx + dy * dy) * GROUND_DISTANCE_SCALE
+	if not is_finite(units) or units >= float(Quantity.INT_MAX):
+		# Leave the interval broken for a later legitimate step.
+		return
+	track.distance += mini(Quantity.INT_MAX - track.distance, floori(units))
+	track.last_tick = _frame.tick
+	track.position = after
 
 
 func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
@@ -392,6 +426,11 @@ func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
 		subject.airborne = _frame != null and _frame.airborne.has(id)
 		subject.close_call_margin = _players.get(id, 0.0)
 		subject.faction = _enemies[id].faction() if _enemies.has(id) else WorldEnemy.PARTY
+		var travel: GroundTravel = _ground_travel.get(id)
+		if (_frame != null and not subject.airborne and travel != null and travel.last_tick == _frame.tick
+				and travel.position.x == at.x and travel.position.y == at.y):
+			subject.ground_since = travel.first_tick
+			subject.ground_distance = travel.distance
 		result[id] = subject
 	return result
 
