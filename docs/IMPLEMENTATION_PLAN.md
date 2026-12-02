@@ -615,6 +615,8 @@ The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.m
 
 The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#writer-claim) is **IN PROGRESS** from `2d85037`. It records the original input epoch and both watermarks at an actual closed tick, including conflicts, overflow and idle steps. The command decoder and reward receipt retain their separate review assignments.
 
+The [WP21 opening owner after frontier advancement](records/WP21-opening-owner-after-advance.md#writer-claim) is **IN PROGRESS** from `dfe8b4b`. Challenge the approved opening claim before extending the run with a later durable input frontier.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
