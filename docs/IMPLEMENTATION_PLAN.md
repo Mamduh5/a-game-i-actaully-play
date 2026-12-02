@@ -611,9 +611,9 @@ The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#ind
 
 The [WP23 trusted local identity selection](records/WP23-trusted-identity-selection.md#independent-review-handoff) is **REVIEW REQUIRED** at `62b4656a8e931e0e0217c919fa0ccc6cb6f62ef1`. It binds a verified sealed image to the existing profile ledger. The 610-test suite, Player checks and both native ledger repetitions passed. The legacy native arm passed its exact-binary retry after an unwaived TLS diagnostic. Wrapping-key custody and the R22 guest grant route retain their own gates.
 
-The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.md#writer-claim) is **IN PROGRESS** from `fa4cee4`. It checks whether visibility queries can stop on the first certified obstruction while preserving existing results. The dense capacity and authored NF-04 gates remain open.
+The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.md#verification-and-decision) is **CLOSED** at `9aadaf887e394082fb7ed4032df0bb2b3c343c57`. All 32 expanded-load authority traces matched. Paired timing supported retaining the existing queries on `dev`. The dense capacity and authored NF-04 gates remain open.
 
-The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#writer-claim) is **IN PROGRESS** from `2d85037`. It records the original input epoch and both watermarks at an actual closed tick, including conflicts, overflow and idle steps. It can proceed independently of the command decoder and durable selector reviews.
+The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#writer-claim) is **IN PROGRESS** from `2d85037`. It records the original input epoch and both watermarks at an actual closed tick, including conflicts, overflow and idle steps. The command decoder and reward receipt retain their separate review assignments.
 
 ### R12 review queue
 
