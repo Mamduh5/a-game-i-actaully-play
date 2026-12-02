@@ -1,6 +1,6 @@
 # Storage-01 Development storage remediation
 
-**CHANGES REQUIRED (2026-12-02) — Owner hold on gameplay implementation remains in effect.** Codex owns this infrastructure change. Antigravity/Gemini independently reviewed `2b76436227dd1049002a129309be69f4ba323b26` (and handoff/merge head `555c1b4723964c8bbf43fa12be8a9526ef66a1b9`) against base `251011e9b7a4b13fa6a93daf1b86b822ae138aa1` and returned targeted corrections `F-01` through `F-04` below. Ordinary gameplay implementation remains suspended until the findings are corrected on `dev` and independently re-verified. The [operating policy](../../AGENTS.md#agents-storage) and [storage guide](../DEVELOPMENT_STORAGE.md) apply to all agents.
+**REVIEW REQUIRED (2026-12-02).** Codex corrected `F-01` through `F-04` on local `dev`. Antigravity/Gemini owns the targeted independent re-review. Ordinary gameplay implementation is suspended pending independent acceptance of Storage-01. [Corrected candidate and handoff](#storage-01-corrections) · [Operating policy](../../AGENTS.md#agents-storage) · [Storage guide](../DEVELOPMENT_STORAGE.md)
 
 ## A. Workstation and root causes
 
@@ -176,3 +176,43 @@ Record independent acceptance or findings on the implementation SHA. The Windows
 | `cold-explicit/player-pack.txt` | `3efa5416e9f795138876cfc88c58be1e5bba51c2bed352a52cb53dfa587b7cca` |
 | `wp25-exact/headless/receipt.json` | `29f7ac25d91b817c3028d1d6008f7424c13f41f5abffff673955c9fa29f820d7` |
 | `wp25-exact/rendered/receipt.json` | `29f7ac25d91b817c3028d1d6008f7424c13f41f5abffff673955c9fa29f820d7` |
+
+<a id="storage-01-corrections"></a>
+
+## I. Targeted corrections and review handoff (2026-12-02)
+
+**REVIEW REQUIRED.** Review corrected candidate `1be5cc60e0da701deba45eeba2bd22edf4fb6fee` against independent review base `8c7aba47a96474bc65193c1c45e10db5e527cce7`. The candidate contains the corrections and tests. This follow-up records the writer evidence for Antigravity/Gemini.
+
+| Finding | Affected files and correction | Focused writer verification |
+|---|---|---|
+| F-01 | `tools/storage.py` normalizes both path separators in the Windows process lookup and retains case-insensitive substring matching. Worktree checks and recovery share this lookup. | Live Windows subprocesses covered backslashes, uppercase forward slashes, mixed separators, a possible prefix reference and a recovery owner PID. An otherwise eligible synthetic linked worktree was held for a live forward-slash reference. A failed CIM lookup stopped the eligibility check. |
+| F-02 | `tools/qualification/verify_wp25_native_passage.py` and `tools/qualification/verify_wp32_peers.py` write the verdict receipt and raise `SystemExit(1)` inside `managed_job()` for a failed verdict. | Each script ran as a Python subprocess with synthetic peer results. Passing runs exited `0` and retired scratch. Failed verdicts exited `1`, wrote a failing receipt and kept both profiles and child TEMP diagnostics in `failed` jobs. Injected exceptions also exited `1` and retained those diagnostics. |
+| F-03 | `tools/storage.py` limits pressure retry to disposable scratch. Retained copies use read-only canonical path validation and SHA-256 checks, including the managed-scratch exclusion during cleanup revalidation. | Pressure reclaimed disposable scratch and refused allocation when the only reclaimable copy required explicit cleanup. An explicit plan retired a verified duplicate. The canonical template fixture stayed intact under wrong-hash and forged-target controls. Retained junctions and originals inside managed scratch were rejected. |
+| F-04 | `tools/storage.py` checks registry ownership before creating its internal lock. A sibling `AGIP-Storage.init.lock` serializes cold initialization. The initializer rechecks emptiness under that lock and validates the marker again under `registry.lock`. | Sentinel-only, foreign-marker and lock-only directories were rejected with their contents and directory write times intact. A newly inserted file blocked initialization when the initializer rechecked the directory. An empty directory initialized successfully, and the concurrent reservation test admitted one worker and retained the crashed worker's scratch. |
+
+The six focused pre-fix test methods reproduced all four findings after the first trial exposed two fixture setup issues. The corrected candidate passed **20/20** storage tests on Windows with Python 3.13.12, including the six subprocess verdict cases across WP25 and WP32. `tools/test_storage.py` contains the counterexamples and opposing controls. The candidate used synthetic Git worktrees, live Windows process queries and NTFS junctions. The peer verifier changes affect finalization after the runtime verdict, so the writer exercised the real Python entry points with synthetic peer runs.
+
+Section H remains applicable to the recorded legacy cleanup, canonical Godot templates, 5,646 retained files, 149 linked worktrees, cold imports, 609 GUT tests per run, Windows Player exports and representative native WP25 receipts. The prior findings document the failures on the earlier revision. Corrected behavior awaits independent re-review. The native and Web qualification gates still apply to their respective packages.
+
+Each managed batch reserved 4 MiB on D: and 256 KiB on C:. The candidate run peaked at **50,768 sampled file allocation bytes** across its synthetic scratch and retained-copy fixtures on D:, excluding directory metadata. All three managed jobs closed as `deleted`. Scratch returned to its preexisting 31-byte marker. The four writer evidence files occupy **23,848 logical bytes** on D:, and the three job records and cleanup receipts occupy **7,509 logical bytes** on C:. Startup preflight after the tests reported 45,931,671,552 free bytes on D: and 11,923,705,856 free bytes on C:, with an empty status and cleanup plan.
+
+| Evidence under `.qa-evidence/Storage-01/writer-targeted/` | SHA-256 |
+|---|---|
+| `baseline-negative.log` (first fixture trial) | `946bd08f2f5cdba4aed04a2af6676a41f4cd8f2d730ec0d1892ca750152fa1b9` |
+| `baseline-confirmed.log` (six pre-fix tests) | `f3f1927f277591a61302a0eaf259660ebdd336c434acb6e510359b505278873a` |
+| `candidate-suite.log` (20 passing tests) | `271e1653cbec588efccd8317e230de73828c9ac86a18bde413b555abd56bf721` |
+| `candidate-storage.json` (124 storage samples) | `aef5aa9043528fddde82a620005bd18b77ae203be5c90709ffcc01bdeee60294` |
+
+### Targeted independent re-review
+
+Review the exact diff and run the storage suite from the correction or its documentation-only successor. Use a fresh reviewer evidence directory. Challenge the live Windows path match and owner PID check, both verifiers' failed-job state and caller exit codes, the pressure retry with a verified redundant copy, and initialization around a non-empty unowned registry. Record the independent disposition against the candidate SHA above.
+
+```powershell
+git diff 8c7aba47a96474bc65193c1c45e10db5e527cce7 1be5cc60e0da701deba45eeba2bd22edf4fb6fee
+python -B tools/storage.py preflight startup
+$reviewEvidence = '.qa-evidence/Storage-01/reviewer-targeted'
+New-Item -ItemType Directory -Path $reviewEvidence -ErrorAction Stop
+python -B tools/storage.py run batch --task 'Storage-01 targeted re-review' --role reviewer --output $reviewEvidence --bytes "$($PWD.Path)=4194304" --bytes "$($env:LOCALAPPDATA)=262144" -- python -B tools/test_storage.py -v 2>&1 | Tee-Object -FilePath (Join-Path $reviewEvidence 'storage-tests.log')
+$LASTEXITCODE
+python -B tools/storage.py status
+```
