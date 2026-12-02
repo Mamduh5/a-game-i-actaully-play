@@ -324,6 +324,8 @@ Use a stable key comprising the original issuer's persistent public identity, un
 
 **The WP23 durable public profile pairing (`61a5ffa`) received independent R11 checkpoint approval.** Trusted local setup selects a local profile and installation plus the expected peer profile and public key fingerprint. The pin holds only the verified public association. Re-pairing selects a new verified tuple and old award authorization continues to use its immutable original binding. The native fixture reopens the profile pin before admission and grant exchange in both roles. The DTLS certificate and expected name use the existing WP06 pin. [Independent R11 review](records/WP23.md#independent-r11-host-grant-dispatch-guest-admission-and-durable-public-pairing-review-6ca5a56--0be59dc--61a5ffa)
 
+**R24 integrated the scoped WP23 grant route, local identity selection and opening-order checkpoints at `c9c7105`.** The guest grant route binds the READY controller to the selected host certificate and original open profile. The identity ledger pins the exact published sealed image and fingerprints. Reopen disclosure follows the latest committed opening generation and its matching settlement. Native fixture role reversal and cold disclosure reproduced the approved receipts. Application key custody and normal cooperative entry remain WP23 acceptance work. [R24 source, evidence and focused review](records/DEV-INTEGRATION-R24.md#r24-integration-and-review)
+
 <a id="tds-storage"></a>
 
 ### Transaction storage and fault boundaries (F-03, NF-02)

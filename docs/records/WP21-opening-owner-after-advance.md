@@ -42,3 +42,35 @@ The first control's focused invocation also discovered the rest of the unit suit
 ```text
 Storage job closed 7f20a463fac14d9b82cd9877ca0c3b52 complete
 ```
+
+<a id="wp21-so2-correction-handoff"></a>
+
+## WP21-SO2 corrected candidate
+
+**REVIEW REQUIRED.** Codex releases `0db6032628133fd6a6e41cd35b211d10aa0fa78c..2cb9d779882a2228708b15058e0b6203211e29e8` on `work/r24-wp21-opening-retry` to Antigravity/Gemini or the owner-assigned non-writing reviewer. It includes the original fence and a retry check on the composed WP23 opening-order store. The writer scope covers `ProfileOrdinarySession`, its existing solo opening tests and the underlying solo native entry fixture. [R24 source and composition](DEV-INTEGRATION-R24.md)
+
+A prepared legacy opening rechecks the durable run claim immediately before committing. A held claim read can recover availability through the exact pending operation, then checks the original owner again. The opening-aware path still arbitrates with its committed claim and resolves a lost result by the original operation and digest. A valid legacy start without a competing claim still commits, recovers its exact receipt and settles.
+
+On the composed base, control `9bad52dafc1376649c753f5b8b1ae4ade377695c` ran 619 tests. Only the independent retry regression failed, including the extra opening, generation and cold disclosure checks. The first fix `c1f2d28bfd15f2b0c8e69c20af8e779ed7aafd46` stopped that retry but incorrectly pre-read the legacy opening receipt even when the store was available. The existing ambiguous suspension and the added legacy lost-acknowledgement test detected the missed first write. The corrected candidate checks the claim first and consults the pending operation only when the claim read is unavailable.
+
+Pinned Godot 4.7 import, **619/619 GUT with 31,933 assertions**, the 321-resource Windows Player audit and boot passed. The native advanced solo runs in both display modes retained the original owner after advancing to tick 121, refused fresh legacy entry, and cold reopened at generation six with six common currency. A separate fresh run admitted. The unadvanced control reopened at generation five and the same balance. These runs exercised normal preparation and solo play with a controlled frontier advance. The staged legacy retry and exact ambiguous receipts are covered by the SQLite-backed tests.
+
+For re-review, repeat pinned import and GUT on the exact range and compare the reviewer test in `test_solo_opening_frontier.gd` across `9bad52d` and `2cb9d77`. Challenge fresh and staged legacy calls around the later frontier, the genuine owner's exact lost-acknowledgement retry, legacy first write and legacy exact retry without a competing claim, and the WP23 latest committed opening marker after cold reopen. Run the Dev `wp23_solo_entry_probe.tscn` with `advanced-owner` plus a fresh cold `read-solo`, and repeat without `advanced-owner`. Signed issuance, durable suffix and original-authority recovery retain their existing gates.
+
+| File under `.qa-evidence/R24/` | SHA-256 |
+|---|---|
+| `so2-control/gut.xml` | `f089820c10fc192e41e9c4e5e3b05a3b56615b054aac09bae3d824985b567b7d` |
+| `so2/gut.xml` | `aba3ecc4a7b001e3f98bdc8aad35f2f1e5465d5bf56b55e9c10d48c93b0b1c75` |
+| `so2-corrected/gut.xml` | `1a7d00e3a00637995b74708fda43bdb02c3ca69cf3ad1190ff688f9b39df60dc` |
+| `so2-corrected/player-manifest.txt` | `6338356ddd3ceba4329c51b5c051abd2b8e9ca407b883f0f21f4681d2180d759` |
+| `so2-corrected/native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `so2-corrected/native/advanced-owner/native-summary.json` | `7e6c0f2b5f78ee4a9334ff0e37adf074d9227a6a52a826606f33c11d409b6bee` |
+| `so2-corrected/dispatch-source.json` | `33cfd68c71b5dfa22f7dcf05d5e53f9f4dcca0d29739a95e47407cb529a1db74` |
+
+Keep the opening candidate and original reviewer evidence available. The opposing control and rejected first fix left their XML and log in the evidence folders above. The first corrected native invocation failed before launching an engine because the witness was invoked from the isolated checkout. Its standard console error and the successful root invocation identify the harness issue. These three job directories hold regenerable temporary data.
+
+```text
+Storage job closed 475fa1fc5c294408b10bd5c13fe426d9 complete
+Storage job closed 6a12067bf8244b04b20fa0fcadaff77b complete
+Storage job closed 4bc69d4b23404a638307e4406284c47a complete
+```
