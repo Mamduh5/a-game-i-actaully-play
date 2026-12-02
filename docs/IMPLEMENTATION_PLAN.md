@@ -613,7 +613,7 @@ The [WP23 trusted local identity selection](records/WP23-trusted-identity-select
 
 The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.md#verification-and-decision) is **CLOSED** at `9aadaf887e394082fb7ed4032df0bb2b3c343c57`. All 32 expanded-load authority traces matched. Paired timing supported retaining the existing queries on `dev`. The dense capacity and authored NF-04 gates remain open.
 
-The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#writer-claim) is **IN PROGRESS** from `2d85037`. It records the original input epoch and both watermarks at an actual closed tick, including conflicts, overflow and idle steps. The command decoder and reward receipt retain their separate review assignments.
+The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#independent-review-handoff) is **REVIEW REQUIRED** at `a4d4b2fbdeff3f41b44a9ce1b8b3f373e8238846`. The 610-test suite, Player checks and both native normal gateway and cold wallet arms passed. The command decoder and reward receipt retain their separate review assignments. Durable replay and authority recovery retain their gates.
 
 The [WP21 opening owner after frontier advancement](records/WP21-opening-owner-after-advance.md#writer-claim) is **IN PROGRESS** from `dfe8b4b`. Challenge the approved opening claim before extending the run with a later durable input frontier.
 
