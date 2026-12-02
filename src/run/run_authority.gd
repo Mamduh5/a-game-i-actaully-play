@@ -29,6 +29,7 @@ class ClosingTick:
 	var accepted: Array[Dictionary] = []
 	var conflicts: Array[Dictionary] = []
 	var overflowed: Array[StringName] = []
+	var watermarks: Dictionary[StringName, Array] = {}
 	var outcomes: Array[Dictionary] = []
 
 class PendingGateway:
@@ -50,6 +51,8 @@ var _inputs: Dictionary[StringName, SeatInputs] = {}
 var _random: RunRandom
 var _closed_tick: int
 var _observation: Dictionary = {}
+var _closed_input_epoch: int
+var _closed_input_watermarks: Dictionary[StringName, Array] = {}
 var _ordinary_currency: Array[OrdinaryCurrency] = []
 var _ordinary_session: ProfileOrdinarySession
 var _ordinary_opening_required := false
@@ -436,6 +439,8 @@ func close_tick() -> bool:
 	var published := _finish_resolved_tick(tick, _closing.outcomes)
 	if published:
 		_closed_tick = tick
+		_closed_input_epoch = _epoch
+		_closed_input_watermarks = _closing.watermarks
 		_publish(_closing.accepted, _closing.conflicts, _closing.overflowed, _closing.outcomes)
 		_closing = null
 	_resolving = false
@@ -470,6 +475,7 @@ func _resolve_open_tick(tick: int) -> ClosingTick:
 					accepted.append(intent)
 				stream.through = sequence
 			stream.pending.clear()
+		closing.watermarks[seat] = [inputs.primary.through, inputs.reliable.through]
 
 	for intent: RunIntent in accepted:
 		closing.accepted.append(intent.receipt())
@@ -480,6 +486,17 @@ func _resolve_open_tick(tick: int) -> ClosingTick:
 ## Detached authority result. View adapters must project their permitted subset.
 func closed_result() -> Dictionary:
 	return _observation.duplicate(true)
+
+
+## The last admitted batch, including idle ticks and exhausted sequences.
+## These cursors precede any subsequent realm or connection retirement.
+func closed_input_frame() -> Dictionary:
+	if _closed_input_watermarks.is_empty():
+		return {}
+	var frame := {"run": _identity["run"], "epoch": _closed_input_epoch, "tick": _observation["tick"],
+		"accepted": _observation["accepted"], "conflicts": _observation["conflicts"],
+		"overflowed": _observation["overflowed"], "watermarks": _closed_input_watermarks}
+	return frame.duplicate(true)
 
 
 ## The last closed admission/RNG frontier. Pending intents are never checkpointed.

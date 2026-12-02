@@ -48,6 +48,34 @@ func receipt() -> Dictionary:
 	return facts
 
 
+## Decode a closed receipt using its original tick context. The receiving
+## authority still owns admission, including the bound seat and watermarks.
+static func from_receipt(run: StringName, epoch: int, tick: int, value: Variant) -> RunIntent:
+	if run.is_empty() or epoch < 1 or tick < 1 or not value is Dictionary:
+		return null
+	var facts: Dictionary = value
+	if (facts.size() < 4 or facts.size() > 6 or not facts.get("realm") is StringName
+			or not facts.get("seat") is StringName or not facts.get("action") is StringName
+			or not facts.get("sequence") is int):
+		return null
+	var realm: StringName = facts["realm"]
+	var seat: StringName = facts["seat"]
+	var action: StringName = facts["action"]
+	var sequence: int = facts["sequence"]
+	var on_reliable: Variant = facts.get("reliable", false)
+	if realm.is_empty() or seat.is_empty() or action.is_empty() or sequence < 1 or not on_reliable is bool:
+		return null
+	var command: PlayerCommand
+	if facts.has("point"):
+		var point: Variant = facts["point"]
+		if not point is Array or point.size() != 2 or not point[0] is float or not point[1] is float:
+			return null
+		command = PlayerCommand.new(action, point[0], point[1])
+	var intent := RunIntent.new(run, epoch, realm, seat, tick, sequence, action, command)
+	intent.reliable = on_reliable
+	return intent if intent.valid_payload() and intent.receipt() == facts else null
+
+
 func valid_payload() -> bool:
 	if reliable and action not in PlayerCommand.RELIABLE_ACTIONS:
 		return false

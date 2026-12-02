@@ -38,6 +38,11 @@ func _exercise() -> void:
 		return
 	var witness := _witness(run, frontier)
 	await _capture("ordinary-opening.png")
+	if "accepted-command" in OS.get_cmdline_user_args():
+		var accepted := await _exercise_accepted_command(run, frontier)
+		if not accepted:
+			_fail("accepted movement receipt")
+			return
 	_click(run._end.get_global_rect().get_center())
 	if shell._solo != null or not _captures_ok:
 		_fail("ordinary exit")
@@ -51,6 +56,30 @@ func _exercise() -> void:
 	file.close()
 	print("WP21_SOLO_OPENING ", JSON.stringify({"passed": true, "witness": witness}))
 	get_tree().quit()
+
+
+func _exercise_accepted_command(run: SoloStarterRun, frontier: ProfileMutation.Frontier) -> bool:
+	var authority := run.authority
+	var before := authority.view_for(SoloStarterRun.SEAT).player.at
+	var destination := run._stage.to_global(Vector2(before.x + 48.0, before.y))
+	_click(destination, MOUSE_BUTTON_RIGHT)
+	for _attempt: int in range(8):
+		await get_tree().physics_frame
+		var closed := authority.closed_result()
+		for facts: Dictionary in closed["accepted"]:
+			if facts.get("action") != PlayerCommand.MOVE_TO:
+				continue
+			var bytes := var_to_bytes(facts)
+			var intent := RunIntent.from_receipt(StringName(frontier.run), frontier.epoch, closed["tick"], bytes_to_var(bytes))
+			if (intent == null or intent.seat_id != SoloStarterRun.SEAT or intent.realm_id != SoloStarterRun.REALM
+					or intent.sequence != authority.movement_acknowledgement(intent.seat_id)
+					or var_to_bytes(intent.receipt()) != bytes):
+				return false
+			await _capture("accepted-command.png")
+			print("WP21_ACCEPTED_COMMAND ", JSON.stringify({"action": intent.action, "epoch": str(intent.epoch),
+				"tick": str(intent.tick), "sequence": str(intent.sequence), "sha256": ProfileMutation.sha256(bytes)}))
+			return true
+	return false
 
 
 func _read_back() -> void:

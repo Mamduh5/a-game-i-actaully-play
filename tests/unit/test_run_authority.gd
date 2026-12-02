@@ -3,6 +3,15 @@ extends GutTest
 const FixtureRules := preload("res://dev/fixtures/run_authority_fixture_rules.gd")
 const Admission := RunAuthority.Admission
 
+class AdmissionRules extends RunAuthority:
+	var hold := false
+
+	func _supports_action(action: StringName) -> bool:
+		return action in PlayerCommand.ACTIONS
+
+	func _finish_resolved_tick(_tick: int, _outcomes: Array[Dictionary]) -> bool:
+		return not hold
+
 
 func test_only_matching_local_authority_starts_with_a_valid_roster() -> void:
 	var setup := _setup()
@@ -78,6 +87,56 @@ func test_batch_is_canonical_and_conflicting_duplicates_never_take_effect() -> v
 	assert_eq(first.checkpoint()["random"].keys(), [&"reward", &"world"])
 	assert_eq(first.closed_result()["conflicts"], [{"seat": &"seat-a", "sequence": 2}])
 	assert_eq(first.submit(&"seat-a", _intent(2, 2)), Admission.STALE_SEQUENCE)
+
+
+func test_closed_command_receipts_replay_through_ordinary_admission() -> void:
+	var setup := _setup()
+	var source := _start(setup)
+	var replay := _start(setup)
+	assert_eq(source.submit(&"seat-a", _intent(1, 1)), Admission.QUEUED)
+	assert_eq(source.submit(&"seat-a", _intent(1, 3, &"sample_reward")), Admission.QUEUED)
+	for tick: int in range(1, 4):
+		if tick == 3:
+			assert_eq(source.submit(&"seat-a", _intent(tick, 5)), Admission.QUEUED)
+		assert_true(source.close_tick())
+		var closed := source.closed_result()
+		for facts: Dictionary in closed["accepted"]:
+			var intent := RunIntent.from_receipt(setup.run_id, setup.epoch, closed["tick"],
+				bytes_to_var(var_to_bytes(facts)))
+			assert_not_null(intent)
+			assert_eq(replay.submit(&"different-seat", intent), Admission.WRONG_SEAT)
+			assert_eq(replay.submit(&"seat-a", intent), Admission.QUEUED)
+		assert_true(replay.close_tick())
+		assert_eq(replay.closed_result(), closed)
+		assert_eq(replay.checkpoint(), source.checkpoint())
+	assert_eq(replay.submit(&"seat-a", _intent(4, 5)), Admission.STALE_SEQUENCE)
+
+
+func test_command_receipt_preserves_exact_payload_and_rejects_malformed_fields() -> void:
+	var sequence := 9007199254740993
+	var point := PlayerCommand.new(PlayerCommand.MANUAL, -203.123456789, 185.987654321)
+	var original := RunIntent.new(&"run", 2, &"core", &"seat-a", 11, sequence, point.action, point)
+	original.reliable = true
+	var encoded := var_to_bytes(original.receipt())
+	var facts: Dictionary = bytes_to_var(encoded)
+	var recovered := RunIntent.from_receipt(original.run_id, original.epoch, original.tick, facts)
+	assert_not_null(recovered)
+	if recovered == null:
+		return
+	assert_eq(recovered.run_id, original.run_id)
+	assert_eq(recovered.epoch, 2)
+	assert_eq(recovered.tick, 11)
+	assert_eq(recovered.sequence, sequence)
+	assert_true(recovered.reliable and recovered.matches_payload(original))
+	assert_eq(var_to_bytes(recovered.receipt()), encoded)
+	for corrupted: Dictionary in [
+			{"realm": "core"}, {"seat": &""}, {"sequence": float(sequence)}, {"point": [INF, 0.0]},
+			{"point": [1, 0.0]}, {"point": null}, {"reliable": false}, {"action": PlayerCommand.MOVE_TO}, {"extra": 1}]:
+		var invalid := facts.duplicate(true)
+		invalid.merge(corrupted, true)
+		assert_null(RunIntent.from_receipt(&"run", 2, 11, invalid), str(corrupted))
+	assert_null(RunIntent.from_receipt(&"run", 2, 0, facts))
+	assert_null(RunIntent.from_receipt(&"run", 2, 11, []))
 
 
 func test_overflow_discards_only_the_saturating_seats_batch() -> void:
@@ -172,6 +231,68 @@ func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:
 	assert_eq(with_rewards.draw(&"world"), world_only.draw(&"world"))
 	assert_eq(with_rewards.checkpoint()[&"world"], world_only.checkpoint()[&"world"])
 	assert_ne(with_rewards.checkpoint()[&"world"][0], with_rewards.checkpoint()[&"reward"][0])
+
+
+func test_closed_input_frame_preserves_conflicted_watermarks_before_stream_retirement() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	var authority := AdmissionRules.new()
+	assert_true(authority.start(setup, &"original"))
+	assert_true(authority.closed_input_frame().is_empty())
+	var seat := &"seat-a"
+	var first := RunIntent.new(&"run", 2, &"core", seat, 1, 9007199254740992, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 12, 24))
+	var conflict := first.copy()
+	conflict.sequence += 1
+	for reliable: bool in [false, true]:
+		first.reliable = reliable
+		conflict.reliable = reliable
+		assert_eq(authority.submit(seat, first), Admission.QUEUED)
+		assert_eq(authority.submit(seat, conflict), Admission.QUEUED)
+		var alternative := conflict.copy()
+		alternative.command.x += 1
+		assert_eq(authority.submit(seat, alternative), Admission.CONFLICT)
+	var overflow := RunIntent.new(&"run", 2, &"side", &"seat-b", 1, 1, PlayerCommand.MOVE_AXES,
+		PlayerCommand.new(PlayerCommand.MOVE_AXES, 1, 0))
+	for sequence: int in range(1, RunAuthority.MAX_OPEN_INTENTS_PER_SEAT + 1):
+		overflow.sequence = sequence
+		assert_eq(authority.submit(overflow.seat_id, overflow), Admission.QUEUED)
+	overflow.sequence += 1
+	assert_eq(authority.submit(overflow.seat_id, overflow), Admission.QUEUE_FULL)
+	authority.hold = true
+	assert_false(authority.close_tick())
+	assert_true(authority.closed_input_frame().is_empty())
+	# A binding change can retire the reliable stream while a tick waits.
+	authority.retire_reliable_interactions(&"run", 2, seat, &"core")
+	authority.hold = false
+	assert_true(authority.close_tick())
+	var frame := authority.closed_input_frame()
+	assert_eq(frame.get("run"), &"run")
+	assert_eq(frame.get("epoch"), 2)
+	assert_eq(frame.get("tick"), 1)
+	assert_eq(frame.get("conflicts"), [{"seat": seat, "sequence": conflict.sequence},
+		{"seat": seat, "sequence": conflict.sequence, "reliable": true}])
+	assert_eq(frame.get("overflowed"), [&"seat-b"])
+	assert_eq(frame.get("accepted", []).size(), 2)
+	assert_eq(frame.get("watermarks", {}).get(seat), [conflict.sequence, conflict.sequence])
+	assert_eq(frame.get("watermarks", {}).get(&"seat-b"), [0, 0])
+	var detached := authority.closed_input_frame()
+	detached["watermarks"][seat][1] = 0
+	detached["accepted"].clear()
+	assert_eq(authority.closed_input_frame(), frame)
+	var restored := AdmissionRules.new()
+	assert_true(restored.restore(setup, &"original", authority.checkpoint()))
+	assert_true(restored.closed_input_frame().is_empty())
+	authority.hold = true
+	assert_false(authority.close_tick())
+	assert_eq(authority.closed_input_frame(), frame)
+	authority.hold = false
+	assert_true(authority.close_tick())
+	var idle := authority.closed_input_frame()
+	assert_eq(idle["tick"], 2)
+	assert_true(idle["accepted"].is_empty() and idle["conflicts"].is_empty() and idle["overflowed"].is_empty())
+	assert_eq(idle["watermarks"][seat], [conflict.sequence, 0])
 
 
 func _setup() -> RunSetup:

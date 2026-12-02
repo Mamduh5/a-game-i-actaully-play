@@ -76,8 +76,16 @@ func _exercise() -> void:
 	if not await _until(run, func() -> bool: return authority.next_tick() > selection_tick, 3):
 		_fail("selection tick")
 		return
+	var closed := authority.closed_result()
+	var accepted: Dictionary = closed.get("reward_request", {})
+	if accepted != {"run": run._setup.run_id, "epoch": run._setup.epoch, "tick": selection_tick,
+			"seat": PLAYER, "ordinal": offer.ordinal, "option": choice}:
+		_fail("accepted reward receipt")
+		return
+	print("WP21_REWARD_INPUT ", JSON.stringify({"passed": true, "epoch": accepted["epoch"],
+		"tick": str(accepted["tick"]), "seat": accepted["seat"], "ordinal": str(accepted["ordinal"]), "option": choice}))
 	var applied := false
-	for outcome: Dictionary in authority.closed_result().outcomes:
+	for outcome: Dictionary in closed.outcomes:
 		if outcome.has("manual"):
 			_fail("card click leaked to the ability")
 			return

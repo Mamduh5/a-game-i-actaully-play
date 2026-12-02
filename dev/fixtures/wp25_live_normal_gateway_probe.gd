@@ -81,6 +81,17 @@ func _exercise() -> void:
 			or _point(entry.player.at) != Vector2(128, 128)):
 		_fail("settled arrival")
 		return
+	var inputs := _run.authority.closed_input_frame()
+	var interactions: Array = inputs.get("accepted", []).filter(func(intent: Dictionary) -> bool:
+		return intent.get("action") == PlayerCommand.INTERACT and intent.get("realm") == before.realm)
+	if (inputs.get("run") != _run._setup.run_id or inputs.get("epoch") != before.epoch or inputs.get("tick") != entry.tick
+			or interactions.size() != 1 or interactions[0].get("seat") != PLAYER
+			or inputs.get("watermarks", {}).get(PLAYER, [0])[0] < interactions[0].get("sequence", 0)):
+		_fail("original gateway input boundary")
+		return
+	print("WP21_ADMISSION_FRAME ", JSON.stringify({"passed": true, "input_epoch": inputs["epoch"],
+		"published_epoch": entry.epoch, "tick": entry.tick, "command": interactions[0]["action"],
+		"realm": interactions[0]["realm"], "sequence": str(interactions[0]["sequence"])}))
 	await _capture("preparation.png")
 	if not await _walk_to(Vector2(158, 128)):
 		_fail("arena movement")

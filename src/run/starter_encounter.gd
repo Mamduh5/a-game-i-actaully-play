@@ -23,10 +23,6 @@ class TargetSample:
 	var life: int
 	var tick: int
 
-class RewardRequest:
-	var ordinal: int
-	var option: StringName
-
 class Seat:
 	var weapon: StarterWeapon
 	var manual: StringName
@@ -49,7 +45,6 @@ class Seat:
 	var piercing_mastery: PiercingMastery
 	var companion_mastery: CompanionMastery
 	var impact_mastery: GeometryOfImpact
-	var reward_request: RewardRequest
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
 	var peak_damage: Quantity
@@ -121,6 +116,7 @@ var _earning_accounts: Dictionary[StringName, OrdinaryCurrency] = {}
 var _enemy_earnings: Dictionary[StringName, EnemyEarning] = {}
 var _enemy_experience: Dictionary[StringName, Quantity] = {}
 var _progression: PartyProgression
+var _pending_reward: Dictionary = {}
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
@@ -372,17 +368,27 @@ func reward_offer(seat: StringName, ordinal: int) -> RunRewardQueue.Offer:
 
 ## The trusted local adapter stages at most one request for its seat per tick.
 func request_local_reward(seat: StringName, ordinal: int, option: StringName) -> bool:
-	if (_identity.get("role") != RunSetup.Role.SOLO or not can_open_earning_group()
+	if (_identity.get("role") != RunSetup.Role.SOLO or _resolving or _closed_tick >= MAX_TICK
+			or not _pending_reward.is_empty() or not can_open_earning_group()
 			or not _party.can_control(seat) or reward_offer(seat, ordinal) == null):
 		return false
-	var player := _seats[seat]
-	if player.reward_request != null:
-		return false
-	var request := RewardRequest.new()
-	request.ordinal = ordinal
-	request.option = option
-	player.reward_request = request
+	_pending_reward = {"run": _identity["run"], "epoch": _epoch, "tick": next_tick(),
+		"seat": seat, "ordinal": ordinal, "option": option}
 	return true
+
+
+## Local replay supplies the original seat and boundary, then uses normal admission.
+func replay_local_reward(bound_seat: StringName, value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	var request: Dictionary = value
+	if (request.size() != 6 or not request.get("run") is StringName or request["run"] != _identity.get("run")
+			or not request.get("epoch") is int or request["epoch"] != _epoch
+			or not request.get("tick") is int or request["tick"] != next_tick()
+			or not request.get("seat") is StringName or request["seat"] != bound_seat
+			or not request.get("ordinal") is int or not request.get("option") is StringName):
+		return false
+	return request_local_reward(bound_seat, request["ordinal"], request["option"])
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
@@ -425,6 +431,9 @@ func close_tick() -> bool:
 		return _exit == Exit.ACTIVE and _finish_gateway(retry_gateway())
 	if not super.close_tick():
 		return false
+	if not _pending_reward.is_empty():
+		_observation["reward_request"] = _pending_reward
+		_pending_reward = {}
 	var interactions := _gateway_inputs
 	_gateway_inputs = []
 	if _fault.is_empty() and not _party.defeated:
@@ -587,15 +596,13 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 
 
 func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
-	for id: StringName in _seats:
-		var seat := _seats[id]
-		var request := seat.reward_request
-		if request == null:
-			continue
-		seat.reward_request = null
-		var result := (_progression.compensate_if_stale(id, request.ordinal) if request.option.is_empty()
-			else _progression.select(id, request.ordinal, request.option))
-		outcomes.append({"seat": id, "reward": request.ordinal, "choice": request.option, "selection": result})
+	if not _pending_reward.is_empty():
+		var seat: StringName = _pending_reward["seat"]
+		var ordinal: int = _pending_reward["ordinal"]
+		var option: StringName = _pending_reward["option"]
+		var result := (_progression.compensate_if_stale(seat, ordinal) if option.is_empty()
+			else _progression.select(seat, ordinal, option))
+		outcomes.append({"seat": seat, "reward": ordinal, "choice": option, "selection": result})
 	for intent: RunIntent in accepted:
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)

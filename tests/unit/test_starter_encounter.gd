@@ -79,6 +79,9 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	assert_not_null(seat.shard.position())
 	assert_eq(seat.combat._momentum._waves.size(), 1)
 	assert_eq(ordinary.accrue("fixture/approach", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
+	var offer := seat.powers.read_offer(seat.powers.earn(ready_before))
+	assert_not_null(offer)
+	assert_true(encounter.request_local_reward(SEAT, offer.ordinal, &"P99"))
 	store.commits_before_refusal = 0
 	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.MOVE_AXES, 0, 1)), RunAuthority.Admission.QUEUED)
 	assert_eq(_submit(encounter, 3, tap), RunAuthority.Admission.QUEUED)
@@ -91,6 +94,9 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	if waiting.gateway != null:
 		assert_eq(waiting.gateway.x, gate.x)
 	assert_null(waiting.preparation)
+	var input: Dictionary = encounter.closed_result().get("reward_request", {})
+	assert_eq(input, {"run": RUN, "epoch": 1, "tick": RunParty.COLLAPSE_TICK,
+		"seat": SEAT, "ordinal": offer.ordinal, "option": &"P99"})
 	var carried_meter := seat.combat.momentum_meter(waiting.tick)
 	assert_not_null(carried_meter)
 	assert_false(encounter.close_tick())
@@ -104,6 +110,8 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	assert_eq(entered.tick, RunParty.COLLAPSE_TICK)
 	assert_eq(entered.realm, RunSetup.FINAL_REALM)
 	assert_eq(entered.epoch, 2)
+	assert_eq(encounter.closed_result().get("reward_request"), input)
+	assert_false(encounter.replay_local_reward(SEAT, input))
 	assert_null(entered.gateway)
 	assert_eq(entered.preparation.remaining_ticks, 600)
 	assert_eq(entered.player.hp.compare(waiting.player.hp), 0)
@@ -126,6 +134,7 @@ func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_cloc
 	var arena_move := RunIntent.new(RUN, 2, RunSetup.FINAL_REALM, SEAT, encounter.next_tick(), 4, walk.action, walk)
 	assert_eq(encounter.submit(SEAT, arena_move), RunAuthority.Admission.QUEUED)
 	assert_true(encounter.close_tick())
+	assert_false(encounter.closed_result().has("reward_request"))
 	assert_eq(encounter.view_for(SEAT).preparation.remaining_ticks, 599)
 	assert_gt(encounter.view_for(SEAT).player.at.x, 128.0)
 	for tick: int in range(2, 601):
@@ -690,15 +699,19 @@ func test_active_currency_deadline_holds_input_and_resumes_world_at_the_same_tic
 	var signer := Crypto.new().generate_rsa(2048)
 	var foe := _foe()
 	foe.windup_ticks = 2
-	var control := _encounter(62.0, &"H01", &"W01", foe)
+	var control := _encounter(62.0, &"H01", &"W01", foe, true)
 	var walk := PlayerCommand.new(PlayerCommand.MOVE_TO, 78, 128)
 	var siphon := PlayerCommand.new(PlayerCommand.MANUAL, 155, 128)
 	assert_true(control.close_tick())
 	assert_true(control.close_tick())
+	var offer := control._seats[SEAT].powers.earn(2)
+	assert_true(control.request_local_reward(SEAT, offer, &"P99"))
 	assert_eq(_submit(control, 1, walk), RunAuthority.Admission.QUEUED)
 	assert_eq(_submit(control, 2, siphon), RunAuthority.Admission.QUEUED)
 	assert_true(control.close_tick())
 	var expected := control.closed_result()
+	assert_eq(expected.get("reward_request"), {"run": RUN, "epoch": 1, "tick": 3,
+		"seat": SEAT, "ordinal": offer, "option": &"P99"})
 	var view := control.view_for(SEAT)
 	assert_eq(view.player.hp.native_at_scale(0), 84)
 	assert_eq(view.others[0].hp.native_at_scale(0), 76)
@@ -706,7 +719,7 @@ func test_active_currency_deadline_holds_input_and_resumes_world_at_the_same_tic
 	# With two or five reads the deadline falls before decisions or just
 	# before the combat wave publishes. The accepted commands are identical.
 	for reads: int in [1, 4]:
-		var encounter := _encounter(62.0, &"H01", &"W01", foe)
+		var encounter := _encounter(62.0, &"H01", &"W01", foe, true)
 		var scope := encounter.checkpoint().identity as Dictionary
 		var scratch := DirAccess.create_temp("agip-active-earning")
 		var store := TerminalWriteStore.new()
@@ -726,6 +739,8 @@ func test_active_currency_deadline_holds_input_and_resumes_world_at_the_same_tic
 		assert_true(encounter.close_tick())
 		assert_eq(ordinary.accrue("fixture/earlier-spawn", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
 		var previous := encounter.closed_result()
+		assert_eq(encounter._seats[SEAT].powers.earn(2), offer)
+		assert_true(encounter.request_local_reward(SEAT, offer, &"P99"))
 		assert_eq(_submit(encounter, 1, walk), RunAuthority.Admission.QUEUED)
 		assert_eq(_submit(encounter, 2, siphon), RunAuthority.Admission.QUEUED)
 		store.commits_before_refusal = 0
@@ -735,6 +750,7 @@ func test_active_currency_deadline_holds_input_and_resumes_world_at_the_same_tic
 		assert_eq(encounter.next_tick(), 3)
 		assert_true(encounter.has_unpublished_tick())
 		assert_eq(encounter.closed_result(), previous)
+		assert_false(encounter.request_local_reward(SEAT, offer, &"P05"))
 		assert_eq(encounter.movement_acknowledgement(SEAT), 0)
 		assert_null(encounter.view_for(SEAT))
 		assert_null(encounter.movement_state(SEAT, 1, 3))
@@ -868,6 +884,42 @@ func test_reward_is_frozen_until_one_valid_choice_reaches_the_bound_seats_combat
 	assert_eq(encounter.reward_ordinals(SEAT), [1])
 	assert_eq(encounter.reward_offer(SEAT, 1).options, first.options)
 	assert_false(encounter.request_local_reward(SEAT, 2, choice))
+
+
+func test_closed_reward_request_replays_the_original_choice_and_scope() -> void:
+	var original := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	var replay := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	for encounter: StarterEncounter in [original, replay]:
+		var foe := _foe()
+		foe.hp = Quantity.from_count(20)
+		assert_true(encounter.place_enemy(&"reward", foe, RealmSweep.Point.new(110, 128), 0, 212))
+		assert_true(encounter.close_tick())
+		assert_false(encounter.closed_result().has("reward_request"))
+	var choice: StringName = original.reward_offer(SEAT, 2).options.keys().front()
+	for option: StringName in [&"P99", &"", choice]:
+		var before := original.closed_result()
+		assert_true(original.request_local_reward(SEAT, 2, option))
+		assert_eq(original.closed_result(), before)
+		assert_true(original.close_tick())
+		var closed := original.closed_result()
+		var facts: Dictionary = bytes_to_var(var_to_bytes(closed.get("reward_request", {})))
+		assert_eq(facts, {"run": RUN, "epoch": 1, "tick": closed["tick"], "seat": SEAT, "ordinal": 2, "option": option})
+		for fields: Dictionary in [{"run": &"other"}, {"seat": &"other"}, {"tick": 1}, {"epoch": 2},
+				{"ordinal": 3}, {"ordinal": 2.0}, {"option": String(option)}, {"extra": true}]:
+			var changed := facts.duplicate()
+			changed.merge(fields, true)
+			assert_false(replay.replay_local_reward(SEAT, changed), str(fields))
+		assert_false(replay.replay_local_reward(&"other", facts))
+		assert_true(replay.replay_local_reward(SEAT, facts))
+		assert_false(replay.replay_local_reward(SEAT, facts))
+		facts["option"] = &"changed"
+		assert_true(replay.close_tick())
+		assert_eq(replay.closed_result(), closed)
+		assert_eq(replay._seats[SEAT].powers.checkpoint(), original._seats[SEAT].powers.checkpoint())
+		assert_false(replay.replay_local_reward(SEAT, closed["reward_request"]))
+	assert_eq(replay._seats[SEAT].powers.rank(choice), 1)
+	assert_true(replay.close_tick())
+	assert_false(replay.closed_result().has("reward_request"))
 
 
 func test_gameplay_currency_issues_for_a_late_nearby_guest_and_excludes_outside_guest() -> void:
@@ -1059,8 +1111,8 @@ static func _eliminations(encounter: StarterEncounter) -> Array[StringName]:
 
 
 static func _encounter(start_x: float, hero: StringName = &"H01", weapon: StringName = &"W01",
-		foe: WorldEnemy.Rules = null) -> StarterEncounter:
-	var encounter := _assemble({SEAT: start_x}, hero, weapon)
+		foe: WorldEnemy.Rules = null, earn_experience: bool = false) -> StarterEncounter:
+	var encounter := _assemble({SEAT: start_x}, hero, weapon, earn_experience)
 	var enemy := foe if foe != null else _foe()
 	return encounter if encounter != null and encounter.place_enemy(&"near", enemy, RealmSweep.Point.new(155, 128)) else null
 
