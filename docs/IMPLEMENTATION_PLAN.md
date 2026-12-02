@@ -611,6 +611,8 @@ The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#ind
 
 The [WP23 trusted local identity selection](records/WP23-trusted-identity-selection.md#independent-review-handoff) is **REVIEW REQUIRED** at `62b4656a8e931e0e0217c919fa0ccc6cb6f62ef1`. It binds a verified sealed image to the existing profile ledger. The 610-test suite, Player checks and both native ledger repetitions passed. The legacy native arm passed its exact-binary retry after an unwaived TLS diagnostic. Wrapping-key custody and the R22 guest grant route retain their own gates.
 
+The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.md#writer-claim) is **IN PROGRESS** from `fa4cee4`. It checks whether visibility queries can stop on the first certified obstruction while preserving existing results. The dense capacity and authored NF-04 gates remain open.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
