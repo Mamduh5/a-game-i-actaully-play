@@ -5,6 +5,21 @@ const Hero := &"hero"
 const Attacker := &"wildborn"
 const Enemy := &"legion"
 
+class TracedObjectField extends WorldObjectField:
+	var _order: Array[StringName]
+
+	func _init(world: WorldExploration, catalog: WorldObjectCatalog, order: Array[StringName]) -> void:
+		_world = world
+		_catalog = catalog
+		_creature_mask = WorldActivity.ACTORS
+		_order = order
+
+	func settle_wave_impulses(through: CombatInstant) -> bool:
+		if not super.settle_wave_impulses(through):
+			return false
+		_order.append(_world.geometry().realm_id)
+		return true
+
 class Room:
 	var layout := WorldTopology.generate_optional(122, Realm)
 	var exploration := WorldExploration.create(layout, [Hero])
@@ -85,8 +100,17 @@ func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries
 	for fraction: float in [0.5, 1.0]:
 		var room := Room.new()
 		var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
-		var objects := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+		var order: Array[StringName] = []
+		var objects := TracedObjectField.new(room.exploration, catalog, order)
+		var other_realm := &"inverted_archive"
+		var other_layout := WorldTopology.generate_optional(122, other_realm)
+		var other_world := WorldExploration.create(other_layout, [Hero])
+		var other_objects := TracedObjectField.new(other_world, catalog, order)
+		if fraction == 0.5:
+			assert_true(room.world.register_realm(other_world, other_objects))
 		assert_true(room.enter(objects))
+		if fraction == 1.0:
+			assert_true(room.world.register_realm(other_world, other_objects))
 		assert_true(room.add(Enemy, 30))
 		var floor := room.exploration.geometry()
 		var crate := room.point(0, 47)
@@ -101,6 +125,13 @@ func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries
 		origin.committed_at = CombatInstant.at_tick(1)
 		assert_true(objects.sample_wave(room.center, wave, 1, 20.0, origin, {}))
 		assert_not_null(objects.next_wave_impulse())
+		var other_center := other_layout.center(WorldTopology.ENTRY)
+		var other_crate := RealmSweep.Point.new(other_center.x, other_center.y + 47.0)
+		assert_true(other_objects.place(&"crate", &"loose_crate", other_crate))
+		var other_wave := other_world.geometry().certify_expanding_front(other_realm, other_center,
+			start, start + 16.0, WorldExploration.BLOCKER, Hero)
+		assert_true(other_objects.sample_wave(other_center, other_wave, 1, 20.0, origin, {}))
+		assert_eq(objects.next_wave_impulse().order_against(other_objects.next_wave_impulse()), RealmCircleTime.Order.SAME)
 		# Admit the later hit first. Each proof comes from a real crossing
 		# of the same target at x=26 relative to the room center.
 		var index := 0
@@ -110,19 +141,27 @@ func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries
 				0.0, WorldActivity.ACTORS, Hero)
 			assert_eq(sweep.contacts.size(), 1)
 			assert_true(room.hit(Hero, 1, index, 1, 1, null, sweep.contacts[0], 1))
-		var observations: Array[bool] = []
+		var observations: Array[Array] = []
 		assert_not_null(room.world.advance(1))
 		assert_true(objects.has_wave_impulses())
+		assert_true(other_objects.has_wave_impulses())
+		var previews := func() -> Array:
+			return [objects.preview_movable(&"crate", 2).motion.finish.y > crate.y,
+				other_objects.preview_movable(&"crate", 2).motion.finish.y > other_crate.y]
 		var play := func() -> bool:
-			observations.append(objects.preview_movable(&"crate", 2).motion.finish.y > crate.y)
+			observations.append(previews.call())
 			return true
 		var inspect := func(_closed: CombatKernel.WaveResult) -> bool:
-			observations.append(objects.preview_movable(&"crate", 2).motion.finish.y > crate.y)
+			observations.append(previews.call())
 			return true
 		assert_not_null(room.world.advance(2, null, play, inspect))
-		assert_eq(observations, [false, fraction == 0.5, fraction == 0.5, true])
+		var early := fraction == 0.5
+		assert_eq(observations, [[false, false], [early, early], [early, early], [true, true]])
+		assert_eq(order, [other_realm, Realm])
 		assert_false(objects.has_wave_impulses())
+		assert_false(other_objects.has_wave_impulses())
 		assert_eq(floor.circle_center(&"crate", 0).y, crate.y)
+		assert_eq(other_world.geometry().circle_center(&"crate", 0).y, other_crate.y)
 		assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 7)
 
 

@@ -235,8 +235,9 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 		if due == null and _kernel.pending_count() > 0:
 			_fault = &"world_combat_order"
 			return false
-		var object_field: WorldObjectField
-		for field: WorldObjectField in _object_fields.values():
+		var impulse_realms: Array[StringName] = []
+		for realm: StringName in _object_fields:
+			var field := _object_fields[realm]
 			if not field.has_wave_impulses():
 				continue
 			var arrival := field.next_wave_impulse()
@@ -244,24 +245,26 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 			if arrival == null or order == RealmCircleTime.Order.UNRESOLVED:
 				_fault = &"world_object_order"
 				return false
-			# On a tie, publish the already sampled impulse before combat.
-			# It changes momentum without resampling poses or advancing a body.
-			if order in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
+			if order == RealmCircleTime.Order.BEFORE:
 				due = arrival
-				object_field = field
+				impulse_realms.clear()
+			if order in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
+				impulse_realms.append(realm)
 		if due == null:
 			return true
 		var boundary := due.order_against(now)
 		if boundary == RealmCircleTime.Order.UNRESOLVED:
-			_fault = &"world_object_order" if object_field != null else &"world_combat_order"
+			_fault = &"world_combat_order" if impulse_realms.is_empty() else &"world_object_order"
 			return false
-		if boundary == RealmCircleTime.Order.AFTER or (not inclusive and object_field == null
+		if boundary == RealmCircleTime.Order.AFTER or (not inclusive and impulse_realms.is_empty()
 				and boundary == RealmCircleTime.Order.SAME):
 			return true
-		if object_field != null:
-			if not object_field.settle_wave_impulses(due):
-				_fault = &"world_object_impulse"
-				return false
+		# Tied, already sampled impulses change momentum before combat at this instant.
+		if not impulse_realms.is_empty():
+			for realm: StringName in _sorted(impulse_realms):
+				if not _object_fields[realm].settle_wave_impulses(due):
+					_fault = &"world_object_impulse"
+					return false
 			continue
 		var closed := _kernel.resolve_next(now, 8, authority)
 		match closed.result:
