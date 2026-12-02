@@ -34,4 +34,4 @@ The 63-file manifest at `.qa-evidence/WP21/boundary-b4f4f7b-r15/evidence.sha256`
 
 ## Authenticated seat follow-up
 
-The separate Dev witness at `8160244a5a609ec839e23371ec853a47fe3f4ad6` passed both caster assignments for open Sword, screened Sword and screened Staff. The new evidence is **REVIEW REQUIRED**. The original approval above retains its scope. [Native review handoff](WP21-boundary-peers.md#independent-review-handoff)
+The separate Dev witness at `8160244a5a609ec839e23371ec853a47fe3f4ad6` passed both caster assignments for open Sword, screened Sword and screened Staff. It was independently approved in R19 and is **INTEGRATED** at `a9340a4e144bd0986ab143a71f09ffdcfb2ab59b`. Durable personal issuance and legal acquisition retain their own evidence. [Peer disposition](WP21-boundary-peers.md#temporary-codex-r19-disposition) · [Integrated regression](DEV-INTEGRATION-R19.md#c09-and-wp21-authenticated-witness-integration)

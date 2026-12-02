@@ -1,5 +1,7 @@
 # WP18 Defense allocations during target copies
 
+**Current disposition.** The finish-first directive parks this optimization and its separate review assignment. The candidate and original timings remain evidence for WP37. WP18 closure uses the integrated full-step baseline. [Functional closure handoff](WP18.md#wp18-functional-closure)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned `src/combat/combatant_state.gd` and the focused defense copy test in `tests/unit/test_combat_kernel.gd` on `work/r21-wp18-defense-copy`, from `5a63d98ce212ee74d8beb7f364bc56f90087753c`. The copy constructs two detached defenses from their source values and avoids allocating defaults that would be replaced. Default actors, mutable defense isolation, authority publication and the WP04 numeric representation are preserved.
