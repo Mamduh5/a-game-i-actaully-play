@@ -2,7 +2,7 @@
 
 **Production implementation authorized on `dev` following independent architectural review of `f93725c`.** This is the delivery sequence for the native Windows full-content prototype of *A Game I Actually Play*. The plan has **8 milestones and 90 work packages** (42 systems, integration and qualification packages plus 48 content packages). The [current package table](#plan-status) and milestone exits record progress. Package records carry the evidence and history. The early playable increments test assumptions that could otherwise invalidate dozens of content entries. The delivery target is the complete catalog and **Stable, Complete and Replayable**.
 
-**Owner hold on gameplay implementation.** Storage-01 is independently accepted and closed; its storage hold is lifted. Resume ordinary gameplay work after Antigravity/Gemini independently accepts the finish-first workflow correction. Governance reconciliation may proceed within its claimed scope. [Storage-01](records/Storage-01.md#storage-01-final-review) · [Governance handoff](records/DEV-FINISH-FIRST.md)
+**Owner hold lifted (2026-12-02).** Both Storage-01 (`1be5cc60`) and the finish-first workflow correction (`b1c9c545`) are independently accepted and closed. Ordinary authorized development resumes on `dev` under finish-first priorities and the Storage-01 lifecycle. [Storage-01](records/Storage-01.md#storage-01-final-review) · [Governance acceptance](records/DEV-FINISH-FIRST.md#independent-review-disposition)
 
 | Where to start | Use |
 |---|---|
@@ -357,25 +357,22 @@ This table records the lifecycle of each started package. Every package card abs
 
 **Normal application progress.** The verified starter encounter supports ordinary solo preparation, combat and starter rewards. R19/R20 added the normal gateway and a playable solo Observatory approach, including conduit interaction, transfer, held-settlement retry and cold readback. Authenticated fixtures establish specific shared rules. The normal cooperative entry and award loop remain M4 work. [WP32 evidence](records/WP32.md) · [WP21 evidence](records/WP21.md) · [Playable Observatory](records/WP25-live-observatory.md#independent-r20-antigravity-disposition)
 
-**Execution during the hold.** Storage-01 (`1be5cc60`) is independently accepted and closed; the finish-first governance handoff remains the open maintenance review before gameplay resumes. Gameplay implementation is paused. Preserve the pre-hold claims and branches. WP18 and C07 have closure handoffs. C09 has focused peer evidence to reconcile, WP25 a bounded transfer check, and C06 a live consumer gap. [Governance record](records/DEV-FINISH-FIRST.md) · [Storage-01](records/Storage-01.md#storage-01-final-review)
-
-**After governance acceptance.** Finish WP18 to unlock C27 and WP27. Advance WP21 and WP23 so WP24 and WP33 can close M4. Use available lanes for the nearest existing closure and the narrow C24 contact contract that C06 and the other object consumers need. Complete the remaining active content and C24 before moving into unrelated work. Select Evolution, Fusion, enemies and world work through their actual dependencies. Favor normal application entry and legal control paths at each increment.
+**Active finish-first priorities.** Storage-01 (`1be5cc60`) and finish-first governance (`b1c9c545`) are independently accepted and closed, lifting the development hold. Prioritize WP18 and C07 closure reviews to unlock C27/WP27 and retire completed content, then advance WP21 and WP23 so WP24 and WP33 can close M4. Use available lanes for the nearest existing closure and the narrow C24 contact contract that C06 and the other object consumers need. Complete the remaining active content and C24 before moving into unrelated work. Select Evolution, Fusion, enemies and world work through their actual dependencies. Favor normal application entry and legal control paths at each increment. [Governance acceptance](records/DEV-FINISH-FIRST.md#independent-review-disposition) · [Storage-01](records/Storage-01.md#storage-01-final-review)
 
 <a id="plan-review-queue"></a>
 
 ### Active review queue
 
-Antigravity/Gemini has the following active review scopes. Exact individual candidate ranges and evidence live in the linked records. Storage-01 (`1be5cc60`) is independently accepted and closed ([record](records/Storage-01.md#storage-01-final-review)); preserve the gameplay assignments during the remaining finish-first governance hold.
+Antigravity/Gemini has the following active review scopes. Exact individual candidate ranges and evidence live in the linked records. Storage-01 (`1be5cc60`) and finish-first governance (`b1c9c545`) are independently accepted and closed ([Storage-01](records/Storage-01.md#storage-01-final-review) · [Governance](records/DEV-FINISH-FIRST.md#independent-review-disposition)).
 
 | Review scope | Stage | Candidate and decisive evidence |
 |---|---|---|
-| Finish-first governance | REVIEW REQUIRED | Review this maintenance batch against `af26fde9d83ffa3d332c7dc485cc5cf2b7024a59`. Verify status reconciliation, unchanged game acceptance and the WP18/WP37 split. [Exact candidate and handoff](records/DEV-FINISH-FIRST.md#independent-review) |
+| WP18 functional closure | CLOSURE REVIEW | Compare the approved full-step witnesses and their present applicability against the card and NF-04. Resolve any functional evidence gaps on the integrated candidate. [Handoff](records/WP18.md#wp18-functional-closure) |
+| C07 package closure | CLOSURE REVIEW | Verify the nine identities and required shared and negative cases on the integrated candidate. [Handoff](records/C07.md#c07-closure) |
 | R20 integrated composition | REVIEW REQUIRED ON DEV | `aaa959dcd8dedcb444a66b2ef0c5262e1a96f65f` in `888810c`. Challenge captured Sword Echo sector/retargeting, cue capacity, shared Guardian/shard/Formation transfer and startup. [Focused scope](records/DEV-INTEGRATION-R20.md#focused-composition-review) |
 | WP21 discovery, accepted input and opening ownership | REVIEW REQUIRED | Companion Mastery `b83b894` and Unbroken Motion `f313894` for caster facts and controls. Command `a82ba77`, reward `24c150d` and frame `a4d4b2f` for precision, held close and original epoch. Opening ownership `3800295` for legacy re-entry after frontier advancement. [Review inputs](records/WP21.md#wp21-current-acceptance) |
 | WP23 application grant route and identity | REVIEW REQUIRED | `0c86d11`, `7524079`, `62b4656`. Check opening order and matching settlement, READY and connection ownership, exact sealed identity, wrong selection and cold role reversal. [Review inputs](records/WP23.md#wp23-current-acceptance) |
 | C24 tied realm impulses | REVIEW REQUIRED | `12f0abe0b890b1fa6b38b24aabb81fd00dfbd81a`. Reverse registration and check same-instant combat and tick-end order. [Handoff](records/C24-live-chronology.md#tied-realm-impulse-review-handoff) |
-| WP18 functional closure | CLOSURE REVIEW | Compare the approved full-step witnesses and their present applicability against the card and NF-04. Resolve any functional evidence gaps on the integrated candidate. [Handoff](records/WP18.md#wp18-functional-closure) |
-| C07 package closure | CLOSURE REVIEW | Verify the nine identities and required shared and negative cases on the integrated candidate. [Handoff](records/C07.md#c07-closure) |
 
 **Pending integration.** The reconciled approvals through R20 have their landed revisions recorded. No separate approved gameplay candidate in this queue awaits a merge. R20's focused case is already on `dev`. The R22 rehearsal is writer compatibility evidence for some of the pending WP21, WP23 and C24 heads. [R20 map](records/DEV-INTEGRATION-R20.md#integration-on-dev) · [Rehearsal](records/R22-checkpoint-rehearsal.md)
 
