@@ -605,6 +605,10 @@ The [WP21 accepted command receipt](records/WP21-accepted-command-receipt.md#ind
 
 The [R22 compatibility rehearsal](records/R22-checkpoint-rehearsal.md) at `11796a8777beb0ad9f675649b775ed3dcc735a4f` exercised these three local candidates with WP23-O3. It passed 613 GUT cases, Player audit and boot, both native solo/cold modes and the scheduled authenticated role reversal. It is writer evidence on an isolated branch. Integration follows each checkpoint's independent disposition. The handoff records the remaining storage constraint and next work.
 
+### R23 continuation
+
+The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#writer-claim) is **IN PROGRESS** from `7c2ebfe`. It captures the input separately from its selection outcome and can proceed alongside review of the R22 command receipt.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
