@@ -21,39 +21,70 @@ param(
 . (Join-Path $PSScriptRoot 'agip_common.ps1')
 
 if (-not $Project) { $Project = Get-AgipRoot }
-$Project = (Resolve-Path $Project).Path
+$Project = (Resolve-Path -LiteralPath $Project).Path
 $engine = Get-AgipGodot $Godot
 Assert-AgipEngineVersion $engine | Out-Null
 
-if (-not $JUnit) { $JUnit = Join-Path ([IO.Path]::GetTempPath()) ("agip-gut-{0}.xml" -f [guid]::NewGuid()) }
-$JUnit = [IO.Path]::GetFullPath($JUnit)
-New-Item -ItemType Directory -Force -Path (Split-Path $JUnit) | Out-Null
-if (Test-Path $JUnit) { Remove-Item $JUnit }
+$requestedJUnit = [bool]$JUnit
+$requestedLog = [bool]$Log
+$extra = @()
+if ($requestedLog) { $extra += "$Log=16777216" }
+$job = New-AgipStorageJob -Workload gut -Project $Project -Task 'GUT tests' -OutputPath $JUnit -AdditionalBytes $extra
+$outcome = 'failed'
+try {
+    if (-not $requestedJUnit) { $JUnit = Join-Path $job.path 'gut.xml' }
+    if (-not $requestedLog) { $Log = Join-Path $job.path 'gut.log' }
+    $JUnit = [IO.Path]::GetFullPath($JUnit)
+    [IO.Directory]::CreateDirectory((Split-Path -LiteralPath $JUnit)) | Out-Null
+    if (Test-Path -LiteralPath $JUnit) { Remove-Item -LiteralPath $JUnit }
 
-$arguments = @('--headless', '--path', $Project, '-s', 'res://addons/gut/gut_cmdln.gd', '-gexit', "-gjunit_xml_file=$JUnit")
-if ($Probe) {
-    $arguments += @('-gconfig=', '-gdir=res://tests/probes', '-ginclude_subdirs', '-gprefix=test_')
-}
-
-$scriptLoadFailed = $false
-$code = Invoke-AgipGodot -Godot $engine -Arguments $arguments -LogPath $Log -ScriptLoadFailed ([ref]$scriptLoadFailed)
-
-$tests = 0; $failures = 0
-if (Test-Path $JUnit) {
-    [xml]$report = Get-Content $JUnit -Raw
-    foreach ($suite in $report.testsuites) {
-        $tests += [int]$suite.tests
-        $failures += [int]$suite.failures
+    $arguments = @('--headless', '--path', $Project, '-s', 'res://addons/gut/gut_cmdln.gd', '-gexit', "-gjunit_xml_file=$JUnit")
+    if ($Probe) {
+        $arguments += @('-gconfig=', '-gdir=res://tests/probes', '-ginclude_subdirs', '-gprefix=test_')
     }
-}
-Write-Host ("GUT exit={0} tests={1} failures={2} junit={3}" -f $code, $tests, $failures, $JUnit)
-if ($scriptLoadFailed) { Write-Host 'FAIL: Godot could not load a script during the test run.'; exit 5 }
+    $scriptLoadFailed = $false
+    $outcome = 'interrupted'
+    $code = Invoke-AgipGodot -Godot $engine -Arguments $arguments -LogPath $Log -ShowOutput:(-not $requestedLog) -ScriptLoadFailed ([ref]$scriptLoadFailed)
+    $outcome = 'failed'
 
-if ($Probe) {
-    if ($code -ne 0 -and $failures -ge 1) { Write-Host 'PROBE PASS: failing test propagated to a nonzero exit.'; exit 0 }
-    Write-Host 'PROBE FAIL: an intentionally failing test did not produce a failing exit.'; exit 4
+    $tests = 0
+    $failures = 0
+    $errors = 0
+    if (Test-Path -LiteralPath $JUnit) {
+        [xml]$report = Get-Content -LiteralPath $JUnit -Raw
+        foreach ($suite in $report.testsuites) {
+            $tests += [int]$suite.tests
+            $failures += [int]$suite.failures
+            $errors += [int]$suite.errors
+        }
+    }
+    Write-Host ("GUT exit={0} tests={1} failures={2} errors={3}" -f $code, $tests, $failures, $errors)
+    if ($requestedJUnit) { Write-Host "JUnit report is in '$JUnit'." }
+
+    if ($scriptLoadFailed) {
+        Write-Host 'FAIL: Godot could not load a script during the test run.'
+        $result = 5
+    } elseif ($Probe) {
+        if ($code -ne 0 -and $failures -ge 1 -and $errors -eq 0) {
+            Write-Host 'PROBE PASS: failing test propagated to a nonzero exit.'
+            $result = 0
+        } else {
+            Write-Host 'PROBE FAIL: an intentionally failing test did not produce a failing exit.'
+            $result = 4
+        }
+    } elseif ($code -ne 0) {
+        $result = $code
+    } elseif ($failures -gt 0 -or $errors -gt 0) {
+        Write-Host 'FAIL: JUnit reported failing tests or errors.'
+        $result = 1
+    } elseif ($tests -lt 1) {
+        Write-Host 'FAIL: zero tests discovered.'
+        $result = 3
+    } else {
+        $result = 0
+    }
+    if ($result -eq 0) { $outcome = 'complete' }
+} finally {
+    Complete-AgipStorageJob -Job $job -Outcome $outcome
 }
-if ($code -ne 0) { exit $code }
-if ($failures -gt 0) { Write-Host 'FAIL: JUnit reported failing tests.'; exit 1 }
-if ($tests -lt 1) { Write-Host 'FAIL: zero tests discovered.'; exit 3 }
-exit 0
+exit $result

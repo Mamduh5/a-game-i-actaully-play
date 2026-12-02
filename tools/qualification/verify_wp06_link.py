@@ -7,8 +7,9 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
-import tempfile
 import time
+
+from storage_support import ROOT, managed_job
 
 
 PAIRED = "fixture.local"
@@ -132,21 +133,22 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     exe, output = args.release.resolve(strict=True), args.output.resolve()
-    output.mkdir(parents=True, exist_ok=False)
     command = [exe]
     if args.control_project:
         command += ["--path", args.control_project.resolve(strict=True)]
     report = {}
-    with tempfile.TemporaryDirectory(prefix="agip-wp06-credentials-") as scratch:
-        credentials = Path(scratch)
+    with managed_job("WP06 link qualification", args.control_project or ROOT, "native-peers", output) as private:
+        output.mkdir(parents=True, exist_ok=False)
+        credentials = private / "credentials"
+        credentials.mkdir()
         for label in ("original", "replacement"):
             grant_fixture_identity(command, credentials, output, label)
         for name in ("paired-a", "wrong-name", "changed-anchor", "paired-b"):
             report[name] = exchange(command, output, credentials, name)
-    (output / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({case: result["passed"] for case, result in report.items()}))
-    if not all(result["passed"] for result in report.values()):
-        raise SystemExit(1)
+        (output / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({case: result["passed"] for case, result in report.items()}))
+        if not all(result["passed"] for result in report.values()):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

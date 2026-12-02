@@ -7,11 +7,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 
 sys.dont_write_bytecode = True
 from verify_wp06_link import ephemeral_port, peer_env, wait_for_host
 from verify_wp06_session import enroll, keygen, receipt, stop
+from storage_support import ROOT, managed_job
 
 PREFIX = "WP32_PEER "
 FAMILIES = {"sword": "W01", "bow": "W02"}
@@ -526,19 +526,23 @@ def main():
     loadout.add_argument("--spear", action="store_true", help="Equip the Spear in place of the Bow.")
     options = parser.parse_args()
     evidence = options.evidence.resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
     receipts = {}
-    for preset in options.host or FAMILIES:
-        output = evidence / f"host-{preset}"
-        output.mkdir()
-        with tempfile.TemporaryDirectory(prefix="agip-wp32-peers-") as directory:
-            receipts[preset] = verify(options.exe.resolve(strict=True), output, Path(directory), preset,
+    presets = options.host or FAMILIES
+    with managed_job("WP32 rendered native peers", ROOT, "native-peers", evidence,
+                     extra=[(evidence, (len(presets) - 1) * 64 * 1024**2)]) as scratch:
+        evidence.mkdir(parents=True, exist_ok=True)
+        for preset in presets:
+            output = evidence / f"host-{preset}"
+            output.mkdir()
+            private = scratch / preset
+            private.mkdir()
+            receipts[preset] = verify(options.exe.resolve(strict=True), output, private, preset,
                                       options.arcane_focus, options.chain_whip, options.chakram, options.warhammer,
                                       options.twin_daggers, options.spear)
-    passed = all(arm["passed"] for arm in receipts.values())
-    body = json.dumps({"passed": passed, "arms": receipts}, indent=2, sort_keys=True)
-    (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
-    print(body)
+        passed = all(arm["passed"] for arm in receipts.values())
+        body = json.dumps({"passed": passed, "arms": receipts}, indent=2, sort_keys=True)
+        (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
+        print(body)
     return 0 if passed else 1
 
 

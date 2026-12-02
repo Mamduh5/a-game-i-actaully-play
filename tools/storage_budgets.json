@@ -1,0 +1,16 @@
+{
+  "reserves_bytes": {"C:": 3221225472, "D:": 2147483648, "default": 1073741824},
+  "workloads": {
+    "startup": {},
+    "worktree": {"project": 8388608, "output": 67108864, "scratch": 33554432},
+    "import": {"project": 100663296, "output": 8388608, "scratch": 16777216, "app": 33554432},
+    "gut": {"project": 16777216, "output": 16777216, "scratch": 16777216, "app": 33554432},
+    "native-export": {"project": 16777216, "output": 167772160, "scratch": 134217728, "app": 33554432},
+    "web-export": {"project": 16777216, "output": 134217728, "scratch": 134217728, "app": 33554432},
+    "native-peers": {"output": 67108864, "scratch": 134217728, "app": 16777216},
+    "qualification": {"project": 100663296, "output": 268435456, "scratch": 134217728, "app": 33554432},
+    "archive": {},
+    "capture": {},
+    "batch": {}
+  }
+}

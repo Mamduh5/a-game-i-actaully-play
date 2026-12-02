@@ -8,7 +8,8 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
+
+from storage_support import managed_job
 
 
 COUNTER = """extends RefCounted
@@ -98,12 +99,12 @@ def main():
     args = parser.parse_args()
     project = args.project.resolve()
     output = args.output.resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    env = dict(os.environ, GODOT_MCP_RUNTIME="0", GODOT_MCP_EDITOR_PORT="16551")
-    with tempfile.TemporaryDirectory(prefix="agip-wp04-allocation-") as directory:
-        copy = Path(directory) / "checkout"
+    with managed_job("WP04 allocation qualification", project, "qualification", output) as directory:
+        output.mkdir(parents=True, exist_ok=False)
+        env = dict(os.environ, GODOT_MCP_RUNTIME="0", GODOT_MCP_EDITOR_PORT="16551")
+        copy = directory / "checkout"
         shutil.copytree(project, copy, ignore=shutil.ignore_patterns(
-            ".git", ".godot", ".qa-evidence", "source.zip", "roaming", "local"))
+            ".git", ".godot", ".qa-evidence", "build", "source.zip", "roaming", "local"))
         for path in (copy / "src/quantities").glob("*.gd"):
             instrument(path)
         tools = copy / "tools/qualification"

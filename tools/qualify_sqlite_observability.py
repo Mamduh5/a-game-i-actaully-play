@@ -10,6 +10,8 @@ import shutil
 import statistics
 import subprocess
 
+from storage import managed_job
+
 
 FIXTURE_SHA256 = "2f3e429004e57abfbf7a1809b735c7a4ac3feb798fed4176fead81113d983ebb"
 ENGINE_SHA256 = "b2ca888d5115a6cedee564764a2ee494a625f2ec2edbabd010fe33c9a88a6bf8"
@@ -100,13 +102,7 @@ def describe_receipt(receipt, journal):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--matrix", type=Path, required=True, help="Existing successful portable reviewer matrix")
-    parser.add_argument("--output", type=Path, required=True, help="Fresh disposable directory")
-    args = parser.parse_args()
-    matrix = args.matrix.resolve()
-    output = args.output.resolve()
+def verify(matrix, output):
     rows = json.loads((matrix / "results.json").read_text(encoding="utf-8"))
     if not any(row["name"] == "boot-c" and row.get("DELETE") == row.get("WAL") == "passed" for row in rows):
         raise ValueError("Expected a completed boot-c run in both journal modes")
@@ -141,6 +137,17 @@ def main():
     report = json.dumps(results, indent=2)
     (output / "observability.json").write_text(report + "\n", encoding="utf-8")
     print(report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--matrix", type=Path, required=True, help="Existing successful portable reviewer matrix")
+    parser.add_argument("--output", type=Path, required=True, help="Fresh local evidence directory")
+    args = parser.parse_args()
+    matrix, output = args.matrix.resolve(strict=True), args.output.resolve()
+    with managed_job("WP05 portable SQLite observability", matrix / "boot-c" / "checkout",
+                     "qualification", output):
+        verify(matrix, output)
 
 
 if __name__ == "__main__":

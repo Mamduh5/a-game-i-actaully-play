@@ -9,11 +9,11 @@ import json
 from pathlib import Path
 import shutil
 import sys
-import tempfile
 import time
 
 sys.dont_write_bytecode = True
 from verify_wp06_link import ADDRESS, ephemeral_port, launch, peer_env, wait_for_host
+from storage_support import ROOT, managed_job
 
 
 def session_env(directory, address):
@@ -265,9 +265,8 @@ def main():
         parser.error("--bind must be a private or loopback address")
     address = str(args.bind)
     exe, logs = args.release.resolve(strict=True), args.output.resolve()
-    logs.mkdir(parents=True, exist_ok=False)
-    with tempfile.TemporaryDirectory(prefix="agip-wp06-session-") as temporary:
-        secrets = Path(temporary)
+    with managed_job("WP06 native session qualification", ROOT, "native-peers", logs) as secrets:
+        logs.mkdir(parents=True, exist_ok=False)
         keygen(exe, secrets / "host", logs, "host")
         keygen(exe, secrets / "guest", logs, "guest")
         fingerprint = enroll(exe, secrets, logs)
@@ -280,12 +279,12 @@ def main():
             report["abrupt-reclaim"] = abrupt_reclaim(exe, secrets, logs, args.lost_acceptance, address, fingerprint)
         if args.repeat:
             report["repeat-sessions"] = repeat_sessions(exe, secrets, logs, address, fingerprint, args.repeat)
-    for result in report.values():
-        result["binding"] = "loopback" if args.bind.is_loopback else "local-private-interface"
-    (logs / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({mode: result["passed"] for mode, result in report.items()}))
-    if not all(result["passed"] for result in report.values()):
-        raise SystemExit(1)
+        for result in report.values():
+            result["binding"] = "loopback" if args.bind.is_loopback else "local-private-interface"
+        (logs / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({mode: result["passed"] for mode, result in report.items()}))
+        if not all(result["passed"] for result in report.values()):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

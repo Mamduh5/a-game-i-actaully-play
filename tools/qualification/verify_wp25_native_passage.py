@@ -7,11 +7,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 
 sys.dont_write_bytecode = True
 from verify_wp06_link import ephemeral_port, launch, peer_env, wait_for_host
 from verify_wp06_session import enroll, keygen, receipt, stop
+from storage_support import ROOT, managed_job
 
 
 def passage_facts(path, marker="WP25_NATIVE "):
@@ -264,9 +264,8 @@ def main():
     if options.realm != "silent_garden" and not (options.walk_return or options.rescue):
         parser.error("--realm requires --walk-return or --rescue")
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="agip-wp25-passage-") as directory:
-        secrets = Path(directory)
+    with managed_job("WP25 native passage", ROOT, "native-peers", evidence) as secrets:
+        evidence.mkdir(parents=True, exist_ok=True)
         for role in ("host", "guest"):
             keygen(exe, secrets / role, evidence, role)
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
@@ -275,9 +274,9 @@ def main():
                            options.rendered, options.walk_return, options.realm, rescue=options.rescue,
                            early_gateway=options.early_gateway, interrupt_rescue=options.interrupt_rescue,
                            host_rescue_expected=options.host_rescue)
-    body = json.dumps(result, indent=2, sort_keys=True)
-    (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
-    print(body)
+        body = json.dumps(result, indent=2, sort_keys=True)
+        (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
+        print(body)
     return 0 if result["passed"] else 1
 
 
