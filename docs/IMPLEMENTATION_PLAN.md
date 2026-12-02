@@ -609,7 +609,7 @@ The [R22 compatibility rehearsal](records/R22-checkpoint-rehearsal.md) at `11796
 
 The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#independent-review-handoff) is **REVIEW REQUIRED** at `24c150d9ad0d0cbae4c730b7247434ec94dbdd76`. It retains the receipt across storage holds and the original epoch during gateway transfer. Its 610-test suite, Windows Player checks, negative held-close control, ordinary rendered and headless choices and separate cold wallet reads passed. The R22 command receipt and durable suffix retain their own gates.
 
-The [WP23 trusted local identity selection](records/WP23-trusted-identity-selection.md#writer-claim) is **IN PROGRESS** from `298488a`. It binds a verified sealed image to its original profile ledger. Wrapping-key custody and the R22 guest grant route retain their own gates.
+The [WP23 trusted local identity selection](records/WP23-trusted-identity-selection.md#independent-review-handoff) is **REVIEW REQUIRED** at `62b4656a8e931e0e0217c919fa0ccc6cb6f62ef1`. It binds a verified sealed image to the existing profile ledger. The 610-test suite, Player checks and both native ledger repetitions passed. The legacy native arm passed its exact-binary retry after an unwaived TLS diagnostic. Wrapping-key custody and the R22 guest grant route retain their own gates.
 
 ### R12 review queue
 
