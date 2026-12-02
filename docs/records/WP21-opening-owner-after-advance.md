@@ -17,3 +17,28 @@ The held writer scope has candidate `3800295a6feb29f034663e98cb9eb310fcbecfc9` (
 | `advanced-owner/gut.xml` | `c9846a9d0471bf0164ee09b06a9e6d1752831d90cee06aedcffeefd39ffdb6c4` |
 | `advanced-owner/native-summary.json` | `2494608b78d00854ed6d9af354bdebee29581a9f21a133b38d3c7dc1eb106614` |
 | `advanced-owner/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**CHANGES REQUESTED — WP21-SO2.** The owner-authorized substitute Codex reviewer examined `dfe8b4b1344353e5a18c40fb21ef6eae00cb5f3b..3800295a6feb29f034663e98cb9eb310fcbecfc9`. Pinned Windows cold import and the exact 610-test inventory passed, including the candidate's fresh legacy refusal and its active and cold readbacks.
+
+A failed legacy call to `RunAuthority.begin_ordinary_session(store)` leaves a prepared `ProfileOrdinarySession` on that authority. On the same open SQLite profile, the original opening-aware authority then commits its ownership claim and advances the frontier to tick one. A fresh legacy attempt correctly returns `false`. The previously prepared attempt retries `open()` and bypasses the new check in `ProfileOrdinarySession.prepare()`. It returns `true` and commits a second `/open` marker, taking the ledger from generation two to three while the genuine owner's claim remains present. After genuine settlement and cold reopen the profile has generation four instead of three. This affects the legacy retry contract and blocks integration of this checkpoint.
+
+The opposing control overlaid one reviewer test on the archived candidate. It discovered all 611 expected tests and failed only that test, at the retry, unchanged-ledger and cold-generation assertions. An isolated composition added the exact WP23-O3 `ProfileStore` change from `0c86d11`. The same test was the only failure among five focused cases. It also reproduced a cold possible-exposure notice after the genuine owner settled, because the later unauthorized opening was still present. Codex as writer should make the ownership decision hold through legacy retries and ambiguous commit resolution. Retest fresh and previously staged legacy calls, the true owner's exact lost-acknowledgement retry, cold readback, separate run entry and the WP23 ordering interaction on the corrected tree. Signed discovery, durable suffix coverage and recovery retain their package gates.
+
+| Reviewer evidence under `.qa-evidence/substitute-codex-2026-12-03/` | SHA-256 |
+|---|---|
+| `wp21-opening-review.gdpart` | `22403b6e4523c6a8bd5420480daee667ecc1782acac79ca35b81232ec9ea7231` |
+| `wp21-opening-retry-control/gut.xml` | `74225056630d5935395d44229eb1f338a03c6f67aed41effa9f082e06a4d0ec3` |
+| `wp21-opening-retry-control/gut.log` | `75f97878f69eeeec5ba26d73ab0dc1fcc1f659c7e20aa8c0f0dd9b9c282fcc9a` |
+| `wp21-opening-retry-control/source.json` | `94dcb16eb945fa256c096ce007db2ebe1ff9d19a5b5ddc1b8cd4391a5bf2f31c` |
+| `wp21-opening-composed-control/gut.xml` | `33c8ccd3136149d4099fc232a94ca3018960e32e5028db2d00c3bd0d73d74d3f` |
+| `wp21-opening-composed-control/source.json` | `f917d32d5f806680631f502689879ca5921e33a9e2f9e251a222e13f4fd31bd0` |
+
+The first control's focused invocation also discovered the rest of the unit suite. The independent inventory comparison confirmed that the only additional method was the reviewer control and that it was the only failure. The Git archive and generated import and profile state can be regenerated. Its failure logs and test inputs are retained above.
+
+```text
+Storage job closed 7f20a463fac14d9b82cd9877ca0c3b52 complete
+```

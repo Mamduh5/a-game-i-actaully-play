@@ -22,3 +22,17 @@ Reproduce pinned import/GUT and `test_closed_input_frame_preserves_conflicted_wa
 | `gut.xml` | `f86ce98d070cfb85ffe74c2e4f3d0d95262805eb98d4072072f6ff5206e9eb93` |
 | `native-summary.json` | `fdfc9c4b5eade588053cc061ffd26ff697d1e487dff6c35a59d4a4ac20366e86` |
 | `rendered/preparation.png` | `21af21db27fdb06e2e0eeede0c86261cf32d1f907dda2a0d702684a689e026d6` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION.** The owner-authorized substitute Codex reviewer examined `2d85037d33add01731843703bcf063ceab75b1c9..a4d4b2fbdeff3f41b44a9ce1b8b3f373e8238846`. Both stream cursors are sampled with the admitted batch. The last published frame remains readable while a later tick waits, and a restored checkpoint starts with no synthetic closed input.
+
+All nine focused authority tests passed on a cold import, with the expected inventory. The held-then-retired stream control retained the earlier conflict sequence and overflow facts. The next idle frame reflected the reliable reset. The hash-verified Windows Dev build repeated the normal gateway input in headless and rendered modes. It recorded Overworld `interact` in epoch one, then published the transfer in epoch two at ticks 90022 and 90024 respectively. It refused the early and out-of-reach inputs, observed the exact 600-tick deadline with final `[1, 0, 0]` samples and cold-read both settled balances, six and nine common, with clear activity markers. Rendered inspection showed the ten-second preparation and available reward panel. The archived Player exclusion audit was reproduced.
+
+The exact command decoder from `a82ba77` was also overlaid on the admission head. An independent test replayed both typed streams at sequence `9007199254740993` across a held close and reliable retirement. It refused a command from the wrong bound seat and a stale primary sequence. The next tick accepted reliable sequence one and both authorities closed the same watermarks. All ten focused cases passed. `wp21-frame-command-composed/gut.xml` hashes to `676746bc057aa1b5d829540c9b2607ecbd057a83f00cde1109acd202fa884ebe`.
+
+The closed frame is a runtime observation. Preserve durable stream retirement, suffix coverage and replay, signed issuance and WP24 recovery as acceptance requirements. Recheck the observation on the integrated command, reward and frame tree.
+
+Reviewer evidence is under `.qa-evidence/substitute-codex-2026-12-03/`. `wp21-frame-native/summary.json` hashes to `90d1bdb0bbd95b5cd04fdb90e722f948d73d001e90b57103aca8417a9c3b3efc`. The original and cold logs, binary identity and inspected preparation capture are in `wp21-frame-native/`.

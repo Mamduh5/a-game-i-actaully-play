@@ -23,3 +23,15 @@ Reproduce with the pinned import/GUT runners and `test_closed_reward_request_rep
 | `reward/native-summary.json` | `e4df66e547df13b5b2ee6249a72c777400b156831a5fe23650fd70c3df60fd2d` |
 | `reward/rendered/reward.png` | `3a7bc957a9e195f7978f72530390cbd476dcf201bb456d3784b66dc230f97dbb` |
 | `reward-hold-control/writer-evidence.sha256` (5 files) | `df8b195a37d2a91cf4da55d81d49f7125f9c750575234cc5c81fe2130b101488` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION.** The owner-authorized substitute Codex reviewer examined `7c2ebfefaf23dc6e6aef0579397a1dd0b865648c..24c150d9ad0d0cbae4c730b7247434ec94dbdd76`. The retained request names the original selection boundary and remains available through a refused tick close. The outcome reports which selection or compensation the authority actually accepted.
+
+The cold archive discovered and passed all 23 focused encounter tests. They include a malformed or wrong-seat replay, a refused compensation request, one rank acquisition, a hold on either side of player decisions, and an old-epoch choice on gateway entry. Two fresh native profiles on the hash-verified Windows Dev build earned offer one and clicked a displayed card. Headless selected P07 at tick eight and rendered selected P02 at tick ten. The recorded option matched the earned card, movement remained available with the panel open, and the rendered arm produced a P02 hit. Cold readback confirmed six common with a clear activity marker in each profile. Both live runs carried 110 XP. The rendered frame showed the frozen cards during combat. The archived Player exclusion audit was reproduced.
+
+Verify the combined closed receipt behavior after integration. Complete durable suffix capture and replay, signer custody and signed issuance under the package acceptance criteria.
+
+Reviewer evidence is under `.qa-evidence/substitute-codex-2026-12-03/`. `wp21-reward-native/summary.json` hashes to `d10bbade1911fa848ae9f5c3b6f884dcf466b3f3f9a8442b7088846b77dec744`. The original and cold logs, binary identity and inspected reward capture are in `wp21-reward-native/`.

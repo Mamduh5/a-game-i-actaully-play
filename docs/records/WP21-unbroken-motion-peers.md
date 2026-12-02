@@ -15,3 +15,18 @@ Source `e0752d5c04f2ce682bbf9c939b7acfa9a9f308aa` adds the independent scene and
 The first rendered guest-stationary receipt omitted the sequenced tick-62 acknowledgement. The verifier refused completion despite matching authority samples. One retry of that exact case on the same binary passed. Keep the original failure at `authenticated/rendered-guest-stationary/receipt.json` and its replacement at `stationary-ack-retest/receipt.json`. `matrix-provenance.json` identifies the exact receipt path and digest for every accepted run.
 
 Export Windows Dev with `res://dev/fixtures/wp21_unbroken_motion_peer_probe.tscn` and run `python -B tools/qualification/verify_wp21_unbroken_motion_peers.py <game.exe> <fresh-evidence-directory>`. Challenge the two guest movements, when the visible warning clears, and the nonhostile and no-hit controls. The 211-file manifest under `.qa-evidence/R22-integration/r21-unbroken-motion/` hashes to `730df3d956d1b3c2ffd8bd929789cd75e70dd62268153415143d76e94409ab0e`. `verified-matrix.json` hashes to `1f738c4a20e0e0c77f7a3f0579350975b9e0ea3d920ece9b8486e3f127822757` and `matrix-provenance.json` to `727b807d108e68bf44b78c06c2841e1cda674c1cec4c386efb439428f0709397`. Ordinary acquisition, signed issuance and the other native hero arms retain their gates.
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS.** The owner-authorized substitute Codex reviewer examined `3f5d2525525001e4ad2b99debd8d45c9e32168b3..f3138942c8553eef94d49e9834b3ebb12724068a`. A fresh Windows Dev export completed all 16 private-loopback arms and matched the archived accepted matrix. The two Undying caster roles each earned one P17 fact at tick 91 after two Sword hits, two certified evasions and 94,172 ground quanta. The stationary, safe and no-hit controls produced no fact. The guest acknowledged both movements and both display modes matched all 15 projected samples per arm. The archived Windows Player exclusion audit was reproduced.
+
+Independent grading verified all 211 manifest entries and all replacement receipts against raw peer logs. It refused the wrong fact owner, a fact on the opposite seat, a missing late movement acknowledgement and peer projections that agreed while retaining the warning at its release. The driver's file-length check accepted malformed PNG bytes in a control. The rendered verdict uses decoded captures and direct inspection of the positive guest view. The first warning was visible at tick 18 and cleared at tick 91. The historical missed acknowledgement and its successful retry remain in the writer evidence.
+
+The approval covers the Undying fixture and the demonstrated authenticated facts. The other starter hero arms, normal acquisition, durable signed issuance and career settlement remain due.
+
+| Reviewer evidence under `.qa-evidence/substitute-codex-2026-12-03/` | SHA-256 |
+|---|---|
+| `wp21-motion-native/matrix/matrix.json` | `c2d9885e6de8aea9527ac157d24b3ecc08e453368cd306a3a6295db3c9ba0ca1` |
+| `motion-evidence-audit.json` | `c015c35769b2769a0940a6456a1554a47d58f414bef59a1a49186aeb233099fa` |

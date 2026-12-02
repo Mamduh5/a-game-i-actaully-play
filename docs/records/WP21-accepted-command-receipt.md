@@ -22,3 +22,15 @@ The next suffix step needs the accepted reward request, the effects of conflicts
 | `gut.xml` | `581744f91763ce0ca5a93d38f2fd92eeeb83c837b69dffe1662802535e5bb9cc` |
 | `native-summary.json` | `0d48a7f2f5008fef0d06bc020dc4122dad641a35f08a0ac0f380841dfc6ad009` |
 | `rendered/accepted-command.png` | `1c6f0497d3e678f03baec8c1f68e273a343ebaba3bbc2538eca86410a784ceb2` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION.** The owner-authorized substitute Codex reviewer examined `152b577c1c8ee5e9a1eaf32218d00d10ee9f283f..a82ba770a6fc6e82bd2774e70051e74a28e2481b`. The decoder reconstructs the canonical typed payload at the supplied original boundary. The authority still validates the seat, realm, stream and sequence.
+
+Pinned cold import and all ten focused authority tests passed with the expected inventory. The typed controls preserved sequence `9007199254740993`, exact coordinates and the separate reliable stream, rejected malformed payloads and stale sequence, and reproduced the original results and RNG frontier through ordinary admission. The hash-verified Windows Dev pack repeated native Start Solo and the ordinary viewport right-click in both display modes. Each run recorded `move_to` at epoch one, tick one and sequence one. A new process matched each run's own generation-two opening and authority digest. The rendered frame showed the movement indicator over the starter encounter. The archived Player exclusion audit was reproduced.
+
+Integrate with the reward and admission-frame checkpoints and verify the results on the composed tree. Complete durable interval coverage, replay, signer custody and signed discovery issuance before claiming the WP21 progression or WP24 recovery contract.
+
+Reviewer evidence is under `.qa-evidence/substitute-codex-2026-12-03/`. `wp21-command-native/summary.json` hashes to `b793a36ed080bccba228f2f1621dcda677353471ea85b8fbaad912e6c2833d96`. The same directory contains the binary identity, original and cold logs, and inspected rendered frame.

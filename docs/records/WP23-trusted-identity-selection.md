@@ -23,3 +23,21 @@ Reproduce pinned cold import and GUT, including `test_profile_retains_one_exact_
 | `ledger-first/receipt.json` and `ledger-repeat/receipt.json` | `3e36b3e1bd3ff3735171b06528cc0233bcf354d9c623aa5d7d9da86270b88f3f` |
 | `legacy-retry/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
 | `legacy/receipt.json` (unwaived diagnostic) | `906abf6bc7a22ede00aaec30eb63492400652cbcbf8afcf0d1b7b4027d09fe41` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION.** The owner-authorized substitute Codex reviewer examined `298488a5365fc0fdaf87fa8e22813e9a9e3a4d25..62b4656a8e931e0e0217c919fa0ccc6cb6f62ef1`. The writer publishes and authenticates the sealed image before committing the exact selection. Reopen checks the profile, committed request digest, selected image hash, signing identity and certificate before use. A retry of the first choice preserves its generation.
+
+The exact Windows cold archive passed 610/610 tests, including the refused write, lost commit acknowledgement, wrong wrapping key, alternate ciphertext and cold reopen. An independent test damaged the selected file while the successful SQLite write's acknowledgement was withheld. The selector refused the intact alternate before and after cold reopen and preserved the damaged selected bytes. All eight focused cases passed. The independently rerun private-loopback ledger and legacy modes used the hash-verified source, pack, executable and SQLite build. The ledger mode refused an intact alternate and substituted bytes at the selected location, reopened the restored original and passed with each selected identity as host after cold provisioning. Both native receipts matched the recorded successful arms byte for byte. The archived Windows Player exclusion audit was reproduced.
+
+Application wrapping-key custody, rotation, interactive cooperative entry and original-host recovery remain due. Compose the selected identity with both grant routes and test the normal entry path before package closure.
+
+| Reviewer evidence under `.qa-evidence/substitute-codex-2026-12-03/` | SHA-256 |
+|---|---|
+| `wp23-selection-native/binary-native-dev.json` | `879a2113417cac17577ced9b9dad239120394b4d34849599044ba5dd330fcd5d` |
+| `wp23-selection-native/ledger/receipt.json` | `3e36b3e1bd3ff3735171b06528cc0233bcf354d9c623aa5d7d9da86270b88f3f` |
+| `wp23-selection-native/legacy/receipt.json` | `c209f123f9993b52ed88b99b8f2b969e76fabe7ce219f59c3bac1aaf07336cdc` |
+| `wp23-selection-review.gdpart` | `a1ad8f4bad9af31f24b76238233af3d49bb7647db6311c19865aec45386f36be` |
+| `wp23-selection-controls/gut.xml` | `27ac8f9560c8e6d9989603fca9321b535958d7e83a1a684738f4a3f6e0ade23e` |

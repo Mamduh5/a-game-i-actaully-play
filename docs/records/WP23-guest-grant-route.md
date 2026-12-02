@@ -24,3 +24,31 @@ Run the pinned import/GUT commands and `test_guest_grant_route_requires_selected
 | `R22-wp23-guest-grant-verified/earned-owned/receipt.json` | `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf` |
 | `R22-wp23-guest-grant-closure-control/writer-evidence.sha256` | `968e107708c4a7abbd481e80ddb2e3729a7b4ee891edf17aed6d367246589435` |
 | `R22-wp23-guest-grant/writer-evidence.sha256` (initial GUT failure) | `1f2fe5268163d88b3af19277a827ab0eec43f3da222c6d646bb616af91f33917` |
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION.** The owner-authorized substitute Codex reviewer examined `20be9529843c8173bd743b54723dc6d100c6414a..7524079beb8f0f965326d30a69a04a6c90f3e361`. The route requires READY on the selected DTLS certificate and the original SQLite connection. The application passes frames yielded by that socket's pump and owns the reliable send callback. The exchange still resolves each entitlement using the signed original binding.
+
+The exact cold archive passed 610/610 tests. The focused controls refused work before READY, with another certificate, after departure, at a stale generation and after same-label profile reopen. The old route cannot bind the reopened profile. An independent control let the first send callback start departure. It prevented the second send, preserved both pending grants, rejected the old route after reopening the same SQLite file and resent both envelopes through a fresh route. All 14 focused cases passed.
+
+The candidate's exact scheduled and earned Windows Dev binaries were checked against the source, pack, executable and SQLite hashes. Independent private-loopback runs repeated the guest-only and combined host/guest dispatch paths plus the earned path. The cold role reversals preserved the original envelope, withheld acknowledgement and once-only delivery. Both scheduled receipts and the earned receipt matched the accepted bytes, including the earned balance of 40 in the cold guest profile. Only the previously scoped host-drain diagnostic occurred. The archived Windows Player exclusion audit was reproduced.
+
+Compose the route with trusted local identity, the application's socket pump and key custody before ordinary cooperative entry. Important and terminal grants through that entry and WP24 original-host recovery remain package gates.
+
+| Reviewer evidence under `.qa-evidence/substitute-codex-2026-12-03/` | SHA-256 |
+|---|---|
+| `wp23-route-native/binary-native-scheduled.json` | `ede4d6f9c68241c8d20803a489bfc691cd854a5a69843d9e455a0d2d205bbdb6` |
+| `wp23-route-native/binary-native-earned-owned.json` | `6cefa03037f7b2ffbcf75bee5a79b0674fe631417b7016d16a8f271aa72a0278` |
+| `wp23-route-native/scheduled/receipt.json` and `guest-only/receipt.json` | `2281222cbf67532cf834260d9274b20257705f677ac595cbd14d484e7e358cf4` |
+| `wp23-route-native/earned/receipt.json` | `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf` |
+| `wp23-route-review-fixed.gdpart` | `37db41944f565d119d6a4dc5b6193d96961a434742fa422f3ddb01291f216069` |
+| `wp23-route-controls-retest/gut.xml` | `8dfdf339f8291b5a2f663d3706d8d7b96b25925b0d525443350f774520c0a7c7` |
+| `wp23-route-controls/gut.log` (initial reviewer setup failure) | `f17a012f35663c2ef38a93f670d5ef53609c051b3373a1055e0075efa5624016` |
+
+The initial reviewer test attempted to issue separate occurrences in one group and the grant issuer correctly refused it. The passing retest used separate lawful issuance transactions. The control, report and diagnostics are retained outside the disposable source and import staging.
+
+```text
+Storage job closed b6e8684d450a49b4bfb996f3aa8f60e3 complete
+```

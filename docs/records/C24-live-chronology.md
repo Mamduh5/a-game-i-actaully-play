@@ -30,3 +30,38 @@ Reproduce with the pinned import/GUT runners and `test_world_orders_certified_ob
 ## Remaining live work
 
 The live step owner must present coherent realm poses at the selected contact instant and resample affected suffixes after causal changes. Use the chronology vectors within a host-step fixture and replay with changed registration order, tied contact, route obstruction and separation controls. Creature damage and control, pickup settlement, C25 and C26 retain their gates. The package remains **IN PROGRESS**.
+
+<a id="substitute-codex-disposition"></a>
+
+## Independent disposition (Codex, 2026-12-03)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS.** The owner-authorized substitute Codex reviewer examined `d555b3c3c9aed69e86ef757c106316de051817c5..12f0abe0b890b1fa6b38b24aabb81fd00dfbd81a`. Cold import and all 13 focused world-activity tests passed. The scheduler replaces a later proposal with the earliest certified group, sorts tied realm fields before same-instant combat and preserves the tick-end input ordering.
+
+The separately archived reviewer probe passed 125 checks against `12f0abe`. It used three fields with reversed registration, a later proposal replaced by an earlier tie, a tick-end tie and an unresolved next impulse. The same probe failed three ordering checks on the old scheduler from `d555b3c`. The candidate settled momentum without advancing object poses. An unresolved group returned `world_object_order` before settlement.
+
+The reviewer verified the pinned native files and the exact source delta from `e0e3afa35a6a4628dc994d5570cc91d98d0ec5ed` to the reviewed head. That delta changes only the unit test. Two Fallen Pillar and five Warhammer headless/rendered pairs matched their retained receipts. The tip collision settled 48 damage with no resting impact. The route stayed reachable. The inspected captures show the compound pillar before impact and stopped at the receiver, and the covered-tip Warhammer arm. Quiet and dense traces matched the retained authority results after a warmup and one pair per load. Dense step p95 was 30.420 ms rendered and 29.926 ms headless. Dense capacity remains a WP37 qualification. The archived Player exclusion audit was reproduced.
+
+An initial rendered Pillar case reported a successful simulation receipt after two physics ticks arrived before one draw. The second signal connection failed and the stopped capture was absent. That attempt is retained. The exact same build passed the rendered consumer matrix with fixed 60 Hz frame pacing and all required images. Use complete capture checks for this fixture. The expanded workload used its normal rendered pacing.
+
+Integrate the exact scheduler scope and verify its consumers on `dev`. Coherent live poses, causal resampling, authoritative creature HP/control, finite pickup settlement and the C25/C26 package prerequisites remain open.
+
+| Reviewer evidence under `.qa-evidence/substitute-codex-2026-12-03/` | SHA-256 |
+|---|---|
+| `c24-exact/gut.xml` | `637a53da9ba22754c89604d95f3387048f1d6a55eceae7e2786ea62153a4a708` |
+| `c24-tied-adversarial/probe-result.json` | `71535b3155a6063113cadcd07743d9337b7e6919f3315928faa479028bfb15db` |
+| `c24-tied-base-adversarial/probe-result.json` | `ab561faada720ccd9d32d60dd87698ba543acd725e985db9180be6990f129f69` |
+| `c24-native-fixed-frame/binary-native-dev.json` | `1282d7d032675ce0e75feca927230f882e2e36f1feaca8f988715cc229e860bb` |
+| `c24-native-fixed-frame/c24_pillar_probe-impact/rendered/stopped.png` | `ee692fbc97cb2a5803d0d594c1bf758e68cdb565f6131977c0753e6fe5aab536` |
+| `c24-native-fixed-frame/expanded/conditions.json` | `b1b6d9f63b19ee1177b6a7c0af3d2c3288b632e8c4238b1168cf09a00a408daa` |
+| `c24-native-fixed-frame/expanded/timing.csv` | `f24c2a7ff2ecb8ad2c2819cb1afb6578b23a1b17917b3a7c1b906eeeca85e9c3` |
+| `decoded-c24-captures.json` (28 rendered captures) | `bee28a56dc38d896a885edaca7ab9908c93b6a1103d61b316cfcc8a8061ba60e` |
+| `c24-native-retest/c24_pillar_probe-impact/rendered/runtime.log` | `bb5bc8d9e63a61b8912204ea320605f2f8cf764bf1f4ce3cfe9dcc92c22f027c` |
+
+The interrupted C24 reviewer jobs contained empty temporary directories. The separate original probe, logs and test report remain under `.qa-evidence/closure-batch-r24/`. The two subsequent launch and capture attempts are retained in `c24-native/` and `c24-native-retest/`. Their source staging is rebuildable from the exact archived candidates.
+
+```text
+Storage job closed 067b06e15fd14d79a10fa30750a48211 complete
+Storage job closed 62933e4d8e9c4e379f103e1629da7500 complete
+Storage job closed c2a28f28862f4282a379575fe5d46d3f complete
+Storage job closed fb9739376a6a4d31b9e3632ab4323962 complete
+```
