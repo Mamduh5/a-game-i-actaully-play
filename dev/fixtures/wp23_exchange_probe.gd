@@ -21,6 +21,7 @@ var _dispatch: ProfileGrantExchange.Dispatch
 var _dispatch_peer: ENetPacketPeer
 var _dropped_ack: bool
 var _host_grants: ProfileGrantHost
+var _guest_grants: ProfileGrantGuest
 var _grant_connection: int
 var _scheduled_first := false
 var _socket: NativeSessionGuest
@@ -67,6 +68,11 @@ func _ready() -> void:
 		var paired := _load_peer_key(_host_args[4])
 		_host_grants = ProfileGrantHost.create(_session, _store, _identity_key)
 		if _host_grants == null or paired == null or not _host_grants.pair_profile(_peer_profile(), paired):
+			_finish(false)
+			return
+	if _socket != null and _paired_public != null:
+		_guest_grants = ProfileGrantGuest.create(_socket, _store, _identity_key, _peer_profile(), _host_id, _paired_public)
+		if _guest_grants == null:
 			_finish(false)
 			return
 	if _reverse and _store.grant_binding(Original, "bob") == null:
@@ -259,9 +265,12 @@ func _host_command(command: NativeSessionHost.Command) -> bool:
 
 func _guest_ready(peer: ENetPacketPeer) -> bool:
 	if not _reverse:
-		return (_retain_original()
-			and _send_payload(peer, 1, PackedByteArray(Start)) == OK)
+		var retained := (_retain_original() if _guest_grants == null else
+			_guest_grants.retain_original(Original, "V42.6/R1", _catalog_revision()).status == Commit.COMMITTED)
+		return retained and _send_payload(peer, 1, PackedByteArray(Start)) == OK
 	if _background:
+		if _guest_grants != null:
+			return true
 		var key := _load_peer_key(OS.get_environment("AGIP_WP23_DISPATCH_PEER"))
 		if key == null:
 			return false
@@ -289,7 +298,9 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 		return super._accept(peer, frame)
 	if _guest_stage != 3 or frame.generation != EPOCH or frame.sequence != _received.size() + 1:
 		return false
-	var result := _exchange.receive(frame)
+	var result := _exchange.receive(frame) if _guest_grants == null else _guest_grants.receive(frame)
+	if result == null:
+		return false
 	_received.append(result.receipt.status)
 	if not _reverse:
 		if result.receipt.status != Commit.COMMITTED or result.reply.is_empty():
@@ -307,6 +318,9 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 	if _socket != null:
 		_left = _socket.leave() == OK
 		_fenced_leave = _socket.send(RELIABLE, _sent + 1, PackedByteArray(Start)) == ERR_UNAUTHORIZED
+		if _guest_grants != null:
+			_fenced_leave = (_fenced_leave and _guest_grants.receive(frame) == null
+				and _guest_grants.poll(Time.get_ticks_msec(), _send_dispatch) == ERR_UNAUTHORIZED)
 	else:
 		_left = _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) == OK
 	return _left
@@ -326,6 +340,9 @@ func _pump_socket() -> void:
 	if batch.proposal:
 		_retained = _socket.proposed_credential()
 		_fenced_before_ack = _socket.send(RELIABLE, 1, PackedByteArray(Start)) == ERR_UNAUTHORIZED
+		if _guest_grants != null:
+			_fenced_before_ack = (_fenced_before_ack
+				and _guest_grants.poll(Time.get_ticks_msec(), _send_dispatch) == ERR_UNAUTHORIZED)
 		if (_retained.size() != NativeJoinChallenge.DIGEST_SIZE or not _fenced_before_ack
 				or _socket.acknowledge() != OK):
 			_finish(false)
@@ -365,9 +382,15 @@ func _run_guest() -> void:
 
 
 func _poll_dispatch() -> void:
-	if _dispatch != null and not _left:
-		if _dispatch.poll(Time.get_ticks_msec(), _send_dispatch) != OK:
-			_finish(false)
+	if _left:
+		return
+	var result := OK
+	if _guest_grants != null and _background and _guest_stage == 3:
+		result = _guest_grants.poll(Time.get_ticks_msec(), _send_dispatch)
+	elif _dispatch != null:
+		result = _dispatch.poll(Time.get_ticks_msec(), _send_dispatch)
+	if result != OK:
+		_finish(false)
 
 
 func _send_dispatch(payload: PackedByteArray) -> Error:

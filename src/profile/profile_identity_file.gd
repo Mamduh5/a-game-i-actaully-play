@@ -3,6 +3,64 @@ extends RefCounted
 ## Immutable local sealed images. The application retains the selection and wrapping key.
 
 const MAX_BYTES := ProfileLocalIdentity.HEADER_BYTES + ProfileLocalIdentity.MAX_PADDED_BYTES + ProfileLocalIdentity.TAG_BYTES
+const SELECTION_OPERATION := "local-identity/selection"
+const SELECTION_VERSION := "local-identity/v1"
+
+
+## A durable profile selects one authenticated image. The caller keeps the wrapping key.
+static func select_for_profile(store: ProfileStore, root: String, image: PackedByteArray,
+		wrapping_key: PackedByteArray, signer: String, certificate: PackedByteArray) -> ProfileStore.Receipt:
+	var refused := ProfileStore.Receipt.new()
+	refused.id = SELECTION_OPERATION
+	refused.status = ProfileStore.CommitResult.INVALID
+	if store == null or image.is_empty() or image.size() > MAX_BYTES:
+		return refused
+	var selection := ProfileMutation.sha256(image)
+	var mutation := _selection_mutation(store.identity(), selection, signer, certificate.hex_encode())
+	if mutation == null:
+		return refused
+	var prior := store.lookup(SELECTION_OPERATION)
+	match prior.status:
+		ProfileStore.CommitResult.COMMITTED:
+			if prior.digest != mutation.record().sha256_text():
+				prior.status = ProfileStore.CommitResult.CONFLICT
+			elif reopen(root, selection, wrapping_key, store.identity(), signer, certificate) == null:
+				prior.status = ProfileStore.CommitResult.INVALID
+			else:
+				prior.status = ProfileStore.CommitResult.DUPLICATE
+			return prior
+		ProfileStore.CommitResult.MISSING:
+			if publish(root, image, wrapping_key, store.identity(), signer, certificate) != selection:
+				return refused
+			return store.commit_confirmed(mutation)
+		_:
+			return prior
+
+
+static func reopen_selected(store: ProfileStore, root: String, wrapping_key: PackedByteArray) -> ProfileLocalIdentity:
+	if store == null:
+		return null
+	var receipt := store.lookup(SELECTION_OPERATION)
+	var claim := store.sole_committed_claim(receipt)
+	var fields := claim.split("/")
+	if fields.size() != 6:
+		return null
+	var mutation := _selection_mutation(store.identity(), fields[3], fields[4], fields[5])
+	if mutation == null or mutation.claims[0] != claim or mutation.record().sha256_text() != receipt.digest:
+		return null
+	return reopen(root, fields[3], wrapping_key, store.identity(), fields[4], fields[5].hex_decode())
+
+
+static func _selection_mutation(profile: String, selection: String, signer: String, certificate: String) -> ProfileMutation:
+	if (not ProfileStore.valid_identity(profile) or not ProfileMutation.valid_digest(selection)
+			or not ProfileMutation.valid_digest(signer) or not ProfileMutation.valid_digest(certificate)):
+		return null
+	var mutation := ProfileMutation.new()
+	mutation.id = SELECTION_OPERATION
+	mutation.rules = SELECTION_VERSION
+	mutation.catalog = SELECTION_VERSION
+	mutation.claims = ["/".join([SELECTION_VERSION, profile, selection, signer, certificate])]
+	return mutation
 
 
 ## Retrying with the same sealed bytes returns the same selection.

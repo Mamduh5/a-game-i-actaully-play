@@ -87,6 +87,11 @@ func identity() -> String:
 	return _identity
 
 
+## Local connection owners can fence a route when this store closes or reopens.
+func open_connection_id() -> int:
+	return _db.get_instance_id() if _db != null else 0
+
+
 func diagnostic() -> String:
 	return _diagnostic
 
@@ -106,12 +111,17 @@ func checkpoint() -> Dictionary:
 func latest_ordinary_session() -> Receipt:
 	if not _available():
 		return _receipt(CommitResult.UNAVAILABLE, "")
-	# The fixed-width session sequence sorts on the existing operation index.
+	# Preparation reserves the operation ID. The opening commit establishes activity order.
 	var row: Variant = _select_one(_db, ("SELECT operation FROM receipts WHERE operation>=? AND operation<? "
-		+ "ORDER BY operation DESC LIMIT 1"), [ORDINARY_SESSION_PREFIX, "ordinary-session0"])
+		+ "AND substr(operation, -5)='/open' ORDER BY generation DESC LIMIT 1"),
+		[ORDINARY_SESSION_PREFIX, "ordinary-session0"])
 	if row == null:
 		return _receipt(CommitResult.UNAVAILABLE, "")
-	return _receipt(CommitResult.MISSING, "") if row.is_empty() else _lookup(_db, row.operation)
+	if row.is_empty():
+		return _receipt(CommitResult.MISSING, "")
+	var opening: String = row.operation
+	var settled := _lookup(_db, opening.trim_suffix("/open") + "/settled")
+	return _lookup(_db, opening) if settled.status == CommitResult.MISSING else settled
 
 
 func frontier(run_id: String) -> Dictionary:
@@ -228,6 +238,23 @@ func lookup_claim(claim: String) -> Receipt:
 	if row == null:
 		return _receipt(CommitResult.UNAVAILABLE, "")
 	return _receipt(CommitResult.MISSING, "") if row.is_empty() else _lookup(_db, row.operation)
+
+
+## Read the single claim from the exact confirmed operation's immutable request.
+func sole_committed_claim(receipt: Receipt) -> String:
+	if (receipt == null or receipt.status != CommitResult.COMMITTED or not _available()
+			or not ProfileMutation.valid_id(receipt.id) or not ProfileMutation.valid_digest(receipt.digest)):
+		return ""
+	var row: Variant = _select_one(_db, "SELECT request FROM receipts WHERE operation=? AND digest=?",
+		[receipt.id, receipt.digest])
+	if row == null or not row.get("request") is String or row.request.sha256_text() != receipt.digest:
+		return ""
+	var fields: Variant = JSON.parse_string(row.request)
+	if (not fields is Array or fields.size() != 9 or fields[0] != 1 or fields[1] != receipt.id
+			or not fields[5] is Dictionary or fields[5].size() != 1):
+		return ""
+	var claim: Variant = fields[5].keys()[0]
+	return claim if claim is String and ProfileMutation.valid_id(claim) else ""
 
 
 func commit(mutation: ProfileMutation) -> Receipt:

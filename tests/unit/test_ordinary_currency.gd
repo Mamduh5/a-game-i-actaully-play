@@ -304,6 +304,38 @@ func test_ordinary_disclosure_is_private_and_compares_the_latest_activity_marker
 	assert_true(other.close())
 
 
+func test_disclosure_uses_committed_opening_order_after_cold_reopen() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-committed-order")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var reserved := ProfileOrdinarySession.prepare(store, "reserved", "V42.6/R1", "fixture")
+	assert_not_null(reserved)
+	var other := ProfileMutation.new()
+	other.id = "unrelated-commit"
+	other.rules = "V42.6/R1"
+	other.catalog = "fixture"
+	assert_eq(store.commit_confirmed(other).status, Commit.COMMITTED)
+	var first := ProfileOrdinarySession.prepare(store, "first", "V42.6/R1", "fixture")
+	assert_not_null(first)
+	assert_true(first.open())
+	assert_true(first.settle())
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(reserved.open())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	assert_eq(store.latest_ordinary_session().generation, 4)
+	assert_true(reserved.settle())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_eq(store.latest_ordinary_session().generation, 5)
+	assert_true(store.close())
+
+
 func test_failed_flush_retains_original_batch_then_reconciles_lost_success() -> void:
 	if not OS.has_feature("windows"):
 		return

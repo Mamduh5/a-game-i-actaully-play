@@ -21,6 +21,19 @@ class GrantSession extends NativeSessionHost:
 			NativeSessionFrame.channel(kind))
 		return _driver.receive(connection, frame, tick)
 
+class GuestGrantSession extends NativeSessionGuest:
+	func _init(certificate: PackedByteArray) -> void:
+		_host_certificate = certificate.duplicate()
+		_generation = 3
+		_admission = NativeGuestAdmission.new()
+		_admission._state = NativeGuestAdmission.State.ACCEPTED
+
+	func confirm_ready() -> void:
+		_admission._state = NativeGuestAdmission.State.READY
+
+	func begin_departure() -> void:
+		_leaving = true
+
 var _issuer: CryptoKey
 var _guest: CryptoKey
 var _outsider: CryptoKey
@@ -482,6 +495,71 @@ func test_host_grants_follow_the_local_pair_and_current_acknowledged_controller(
 	assert_true(issuer.close())
 	assert_eq(host.poll(900, send), ERR_UNAUTHORIZED)
 	assert_true(guest.close())
+
+
+func test_guest_grant_route_requires_selected_host_current_generation_and_open_profile() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-guest-grant-route")
+	var separate := DirAccess.create_temp("agip-guest-grant-other-root")
+	var issued := ProfileStore.new()
+	var received := ProfileStore.new()
+	assert_eq(issued.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(received.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var binding := _binding()
+	assert_eq(ProfileGrantSettlement.retain_original_binding(issued, binding, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.issue(issued, _issuer, [_entitlement(binding, "guest-pair", 17)],
+		_frontier(binding.run, 1)).status, Commit.COMMITTED)
+	var grant := ProfileGrant.open_authorization(issued.pending_grants()[0].body, binding)
+	var exchange := ProfileGrantExchange.new(issued, _issuer)
+	var frame := _grant_frame(exchange.delivery(binding.run, binding.recipient, grant.key))
+	assert_not_null(frame)
+	var certificate := "selected-host".sha256_buffer()
+	var socket := GuestGrantSession.new(certificate)
+	var route := ProfileGrantGuest.create(socket, received, _guest, "alice", certificate, _public(_issuer))
+	var wrong := ProfileGrantGuest.create(socket, received, _guest, "alice", "different-host".sha256_buffer(), _public(_issuer))
+	assert_not_null(route)
+	assert_not_null(wrong)
+	var sent: Array[PackedByteArray] = []
+	var send := func(payload: PackedByteArray) -> Error:
+		sent.append(payload)
+		return OK
+	assert_null(route.receive(frame))
+	assert_eq(route.retain_original(binding.run, binding.rules, binding.catalog).status, Commit.INVALID)
+	assert_eq(route.poll(1, send), ERR_UNAUTHORIZED)
+	assert_eq(received.checkpoint().generation, 0)
+	certificate.fill(0)
+	socket.confirm_ready()
+	assert_null(wrong.receive(frame))
+	assert_eq(wrong.retain_original(binding.run, binding.rules, binding.catalog).status, Commit.INVALID)
+	assert_eq(wrong.poll(2, send), ERR_UNAUTHORIZED)
+	assert_eq(route.retain_original(binding.run, binding.rules, binding.catalog).status, Commit.COMMITTED)
+	assert_eq(received.grant_binding(binding.run, binding.recipient).fields(), binding.fields())
+	frame.generation = 2
+	assert_null(route.receive(frame))
+	frame.generation = 3
+	var applied := route.receive(frame)
+	assert_not_null(applied)
+	assert_eq(applied.receipt.status, Commit.COMMITTED)
+	assert_eq(route.receive(frame).receipt.status, Commit.DUPLICATE)
+	assert_eq(received.balance(Currency).native_at_scale(0), 17)
+	assert_eq(route.poll(3, send), OK)
+	assert_true(sent.is_empty())
+	var departing := GuestGrantSession.new("selected-host".sha256_buffer())
+	departing.confirm_ready()
+	var departing_route := ProfileGrantGuest.create(departing, received, _guest, "alice",
+		"selected-host".sha256_buffer(), _public(_issuer))
+	departing.begin_departure()
+	assert_null(departing_route.receive(frame))
+	assert_eq(departing_route.poll(4, send), ERR_UNAUTHORIZED)
+	assert_true(received.close())
+	assert_eq(received.open("bob", separate.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(route.poll(5, send), ERR_UNAUTHORIZED)
+	assert_null(route.receive(frame))
+	assert_eq(route.retain_original(binding.run, binding.rules, binding.catalog).status, Commit.INVALID)
+	assert_eq(received.checkpoint().generation, 0)
+	assert_true(received.close())
+	assert_true(issued.close())
 
 
 static func _grant_peer_proof(session: GrantSession, connection: int, seat: int, credential: PackedByteArray,

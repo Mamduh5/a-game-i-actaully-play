@@ -12,6 +12,7 @@ class Batch:
 var _link := NativeDtlsLink.new()
 var _admission: NativeGuestAdmission
 var _peer: ENetPacketPeer
+var _host_certificate: PackedByteArray
 var _generation: int
 var _timeout: int
 var _deadline: int
@@ -33,6 +34,7 @@ func dial(address: String, port: int, pin: NativeHostPin, generation: int, run: 
 	var result := _link.dial(address, port, pin.name, pin.certificate())
 	if result == OK:
 		_admission = admission
+		_host_certificate = pin.issuer
 		_generation = generation
 		_timeout = timeout_ms
 		_deadline = now + timeout_ms
@@ -41,6 +43,14 @@ func dial(address: String, port: int, pin: NativeHostPin, generation: int, run: 
 
 func ready() -> bool:
 	return not _ended and not _leaving and _admission != null and _admission.state == NativeGuestAdmission.State.READY
+
+
+func admitted_to(certificate: PackedByteArray) -> bool:
+	return ready() and not _host_certificate.is_empty() and _host_certificate == certificate
+
+
+func controls_frame(frame: NativeSessionFrame) -> bool:
+	return ready() and frame != null and frame.generation == _generation
 
 
 func proposed_credential() -> PackedByteArray:

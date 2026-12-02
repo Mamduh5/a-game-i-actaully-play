@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -97,7 +98,35 @@ def check_publication(exe, scratch, evidence):
         raise RuntimeError("Publication replaced the damaged record")
 
 
-def verify(exe, scratch, evidence):
+def check_ledger_selection(exe, scratch, evidence):
+    source = scratch / "alice"
+    pointer = source / "selected-image.sha256"
+    selected = pointer.read_text(encoding="ascii")
+    original_path = source / f"{selected}.sealed-identity"
+    original = original_path.read_bytes()
+    if hashlib.sha256(original).hexdigest() != selected:
+        raise RuntimeError("Ledger provisioning selected different ciphertext")
+    complete(exe, evidence / "selection-reseal.log", scratch / "reseal", "reseal-local", "alice", source)
+    alternate = pointer.read_text(encoding="ascii")
+    other_path = source / f"{alternate}.sealed-identity"
+    replacement = other_path.read_bytes()
+    if alternate == selected or hashlib.sha256(replacement).hexdigest() != alternate:
+        raise RuntimeError("The alternate ciphertext was not published")
+    complete(exe, evidence / "selection-cold.log", scratch / "selection-cold", "inspect-local", "alice", source)
+    try:
+        original_path.write_bytes(replacement)
+        complete(exe, evidence / "selection-substituted.log", scratch / "selection-substituted",
+                 "inspect-local", "alice", source, expected=1)
+        if original_path.read_bytes() != replacement or other_path.read_bytes() != replacement:
+            raise RuntimeError("Reopen modified an identity image")
+    finally:
+        original_path.write_bytes(original)
+    complete(exe, evidence / "selection-restored.log", scratch / "selection-restored",
+             "inspect-local", "alice", source)
+    return {"alternate_selection_refused": True, "substituted_original_refused": True, "restored_original_reopened": True}
+
+
+def verify(exe, scratch, evidence, ledger_selection=False):
     public = {}
     for profile in ("alice", "bob"):
         directory = scratch / profile
@@ -113,7 +142,9 @@ def verify(exe, scratch, evidence):
     if public["alice"]["signer"] == public["bob"]["signer"]:
         raise RuntimeError("Distinct profiles shared a signing identity")
 
-    check_publication(exe, scratch, evidence)
+    selection = check_ledger_selection(exe, scratch, evidence) if ledger_selection else None
+    if not ledger_selection:
+        check_publication(exe, scratch, evidence)
 
     # Refuse to open Alice's sealed material for Bob before constructing a host.
     complete(exe, evidence / "wrong-profile.log", scratch / "wrong-profile", "host", ephemeral_port("127.0.0.1"),
@@ -123,19 +154,24 @@ def verify(exe, scratch, evidence):
         raise RuntimeError("A mismatched local profile offered transport credentials")
     arms = {host: paired_exchange(exe, scratch, evidence, host, guest, public[host])
             for host, guest in (("alice", "bob"), ("bob", "alice"))}
-    return {"passed": all(arm["passed"] for arm in arms.values()), "wrong_profile_refused": True, "arms": arms}
+    result = {"passed": all(arm["passed"] for arm in arms.values()), "wrong_profile_refused": True, "arms": arms}
+    if selection is not None:
+        result["selected_ledger"] = selection
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument("--ledger-selection", action="store_true")
     options = parser.parse_args()
     exe = options.exe.resolve(strict=True)
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=False)
+    os.environ["AGIP_WP23_LEDGER_SELECTION"] = "1" if options.ledger_selection else "0"
     with tempfile.TemporaryDirectory(prefix="agip-wp23-local-identity-") as directory:
-        result = verify(exe, Path(directory), evidence)
+        result = verify(exe, Path(directory), evidence, options.ledger_selection)
     body = json.dumps(result, indent=2, sort_keys=True) + "\n"
     (evidence / "receipt.json").write_bytes(body.encode())
     print(body, end="")

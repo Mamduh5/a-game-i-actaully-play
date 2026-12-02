@@ -18,6 +18,10 @@ func _ready() -> void:
 		set_process(false)
 		get_tree().quit(0 if _reopen_local(args[1], args[2]) != null else 1)
 		return
+	if args.size() == 3 and args[0] == "reseal-local":
+		set_process(false)
+		get_tree().quit(0 if _stage_unselected_image(args[1], args[2]) else 1)
+		return
 	if args.size() == 3 and args[0] == "provision-local":
 		set_process(false)
 		get_tree().quit(0 if _provision_local(args[1], args[2]) else 1)
@@ -80,8 +84,19 @@ static func _provision_local(profile: String, directory: String) -> bool:
 		return false
 	var wrap := Crypto.new().generate_random_bytes(ProfileLocalIdentity.WRAPPING_KEY_BYTES)
 	var sealed := identity.seal(wrap)
-	var selection := ProfileIdentityFile.publish(directory, sealed, wrap, profile,
-		identity.signing_fingerprint(), identity.certificate_fingerprint())
+	var selection: String
+	if _ledger_selection_enabled():
+		var store := ProfileStore.new()
+		if store.open(profile, directory.path_join("profiles")) != ProfileStore.OpenResult.OPENED:
+			return false
+		var chosen := ProfileIdentityFile.select_for_profile(store, directory, sealed, wrap,
+			identity.signing_fingerprint(), identity.certificate_fingerprint())
+		if not store.close() or chosen.status != ProfileStore.CommitResult.COMMITTED:
+			return false
+		selection = ProfileMutation.sha256(sealed)
+	else:
+		selection = ProfileIdentityFile.publish(directory, sealed, wrap, profile,
+			identity.signing_fingerprint(), identity.certificate_fingerprint())
 	var key := identity.signing_key()
 	var public := {"name": identity.paired_name(), "signer": identity.signing_fingerprint(),
 		"certificate": identity.certificate_fingerprint().hex_encode()}
@@ -92,12 +107,41 @@ static func _provision_local(profile: String, directory: String) -> bool:
 
 
 static func _reopen_local(profile: String, directory: String) -> ProfileLocalIdentity:
+	var wrap := FileAccess.get_file_as_bytes(directory.path_join(WRAP_FILE))
+	if _ledger_selection_enabled():
+		var store := ProfileStore.new()
+		if store.open(profile, directory.path_join("profiles")) != ProfileStore.OpenResult.OPENED:
+			return null
+		var identity := ProfileIdentityFile.reopen_selected(store, directory, wrap)
+		return identity if store.close() else null
 	var public: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(PUBLIC_FILE)))
 	if not public is Dictionary or not public.get("signer") is String or not public.get("certificate") is String:
 		return null
 	return ProfileIdentityFile.reopen(directory, FileAccess.get_file_as_string(directory.path_join(SELECTION_FILE)),
-		FileAccess.get_file_as_bytes(directory.path_join(WRAP_FILE)), profile, public["signer"],
-		String(public["certificate"]).hex_decode())
+		wrap, profile, public["signer"], String(public["certificate"]).hex_decode())
+
+
+static func _ledger_selection_enabled() -> bool:
+	return OS.get_environment("AGIP_WP23_LEDGER_SELECTION") == "1"
+
+
+static func _stage_unselected_image(profile: String, directory: String) -> bool:
+	if not _ledger_selection_enabled():
+		return false
+	var local := _reopen_local(profile, directory)
+	if local == null:
+		return false
+	var wrap := FileAccess.get_file_as_bytes(directory.path_join(WRAP_FILE))
+	var image := local.seal(wrap)
+	var signer := local.signing_fingerprint()
+	var certificate := local.certificate_fingerprint()
+	var alternative := ProfileIdentityFile.publish(directory, image, wrap, profile, signer, certificate)
+	var store := ProfileStore.new()
+	if alternative.is_empty() or store.open(profile, directory.path_join("profiles")) != ProfileStore.OpenResult.OPENED:
+		return false
+	var chosen := ProfileIdentityFile.select_for_profile(store, directory, image, wrap, signer, certificate)
+	var unchanged: bool = chosen.status == ProfileStore.CommitResult.CONFLICT and store.checkpoint().generation == 1
+	return store.close() and unchanged and _write(directory.path_join(SELECTION_FILE), alternative.to_ascii_buffer())
 
 
 static func _republish(profile: String, source: String, destination: String) -> bool:
