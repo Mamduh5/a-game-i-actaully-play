@@ -607,7 +607,7 @@ The [R22 compatibility rehearsal](records/R22-checkpoint-rehearsal.md) at `11796
 
 ### R23 continuation
 
-The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#writer-claim) is **IN PROGRESS** from `7c2ebfe`. It captures the input separately from its selection outcome and can proceed alongside review of the R22 command receipt.
+The [WP21 accepted solo reward request](records/WP21-reward-input-receipt.md#independent-review-handoff) is **REVIEW REQUIRED** at `24c150d9ad0d0cbae4c730b7247434ec94dbdd76`. It retains the receipt across storage holds and the original epoch during gateway transfer. Its 610-test suite, Windows Player checks, negative held-close control, ordinary rendered and headless choices and separate cold wallet reads passed. The R22 command receipt and durable suffix retain their own gates.
 
 ### R12 review queue
 
