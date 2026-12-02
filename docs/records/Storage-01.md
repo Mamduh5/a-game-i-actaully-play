@@ -1,6 +1,6 @@
 # Storage-01 Development storage remediation
 
-**REVIEW REQUIRED (2026-12-02).** Codex corrected `F-01` through `F-04` on local `dev`. Antigravity/Gemini owns the targeted independent re-review. Ordinary gameplay implementation is suspended pending independent acceptance of Storage-01. [Corrected candidate and handoff](#storage-01-corrections) · [Operating policy](../../AGENTS.md#agents-storage) · [Storage guide](../DEVELOPMENT_STORAGE.md)
+**ACCEPTED / CLOSED (2026-12-02).** Antigravity/Gemini independently re-reviewed and accepted the Storage-01 corrections (`1be5cc60e0da701deba45eeba2bd22edf4fb6fee`, handoff `af26fde9d83ffa3d332c7dc485cc5cf2b7024a59`) and lifted the Storage-01 development hold. [Final independent review](#storage-01-final-review) · [Operating policy](../../AGENTS.md#agents-storage) · [Storage guide](../DEVELOPMENT_STORAGE.md)
 
 ## A. Workstation and root causes
 
@@ -216,3 +216,45 @@ python -B tools/storage.py run batch --task 'Storage-01 targeted re-review' --ro
 $LASTEXITCODE
 python -B tools/storage.py status
 ```
+
+<a id="storage-01-final-review"></a>
+
+## J. Final targeted independent re-review and closure (Antigravity/Gemini, 2026-12-02)
+
+- **Disposition:** **ACCEPTED / CLOSED** — `F-01` through `F-04` are resolved. Storage-01 is closed and its storage development hold is lifted on `dev`. The separate finish-first governance review hold introduced at `b1c9c545129c493133c5dd6860b9fe945bc2f386` remains untouched and outside this session's scope.
+- **Reviewer:** Antigravity / Gemini (independent non-writing reviewer).
+- **Audited revisions:** Previous reviewed revision `8c7aba47a96474bc65193c1c45e10db5e527cce7` → correction candidate `1be5cc60e0da701deba45eeba2bd22edf4fb6fee` → documentation handoff `af26fde9d83ffa3d332c7dc485cc5cf2b7024a59` (recorded on `dev` on top of unrelated governance commit `b1c9c545129c493133c5dd6860b9fe945bc2f386`, which did not modify Storage-01 code or records).
+- **Reviewer evidence root:** `.qa-evidence/Storage-01/reviewer-targeted/` (`reviewer-targeted-evidence.sha256`, **4 files**, SHA-256 `bcdf52c4dd818bced181bf5fb5e9dae04be52be3e62f022a62e13a26958ea426`).
+
+### 1. Diff integrity, writer evidence and reused Section H evidence
+
+- **Scope integrity:** `git diff --stat 8c7aba47..1be5cc60` touches strictly 4 files (`tools/storage.py`, `tools/test_storage.py`, `tools/qualification/verify_wp25_native_passage.py`, `tools/qualification/verify_wp32_peers.py`), and `1be5cc60..af26fde9` touches only `docs/records/Storage-01.md`. Gameplay code (`src/`), tests (`tests/`), `addons/`, `project.godot`, `export_presets.cfg` and product specifications were not altered. `main` stayed at `3adf0e3d9fb55b7f2275015e564a55199fdc816f`, and all 149 linked worktrees (150 total worktree entries) remain registered and present.
+- **Writer-targeted evidence hashes:** Independently re-hashed all 4 files under `.qa-evidence/Storage-01/writer-targeted/` (`baseline-negative.log`, `baseline-confirmed.log`, `candidate-suite.log`, `candidate-storage.json`); all 4/4 matched the SHA-256 digests recorded in Section I (`23,848` logical bytes total).
+- **Reused Section H evidence:** Previously accepted independent verification of the legacy cleanup (450 canonical template copies, ~31.87 GB recovered), 5,646 retained evidence files across 6 manifests, 149 linked worktrees, cold SQLite imports, 609/609 GUT + failure probe, 319-resource Windows Player exports and isolated boot, and WP25 headless/rendered exact receipts (`29f7ac25...`) remains valid because `1be5cc60` does not alter export/import wrappers, legacy manifests or gameplay/peer runtimes.
+
+### 2. Independent verification of `F-01` through `F-04`
+
+- **Storage regression suite:** Executed `python -B tools/test_storage.py -v` inside managed reviewer batch `e2dfc6bafd2e460dbadbc856e3e7abf8` (`tools/storage.py run batch --role reviewer`, 4 MiB D: / 256 KiB C: reservation). Passed **20/20** tests in `12.373s` (`exit 0`), automatically retiring scratch to `deleted` (`status` returned `[]`, `.qa-evidence/AGIP-Scratch` held only the 31-byte `.agip-storage` marker).
+- **Independent adversarial suite:** Executed `.qa-evidence/Storage-01/reviewer-targeted/targeted-adversarial.py` exclusively against isolated `TemporaryDirectory` fixtures inside managed reviewer batch `dff454197a324990bfa751bbab7b4e8c` (`exit 0`, automatically retired to `deleted`). All four targeted finding suites passed:
+
+| Finding | Resolution status | Independent adversarial verification |
+|---|---|---|
+| `F-01` | **RESOLVED** | Matched all 6 literal special-character Windows path variants (spaces, `[brackets]`, `(parens)`, `$var`, single quotes; backslash, posix, uppercase posix, mixed lower, nested posix and conservative prefix) via `live_processes()` without regex/wildcard/variable expansion. Verified CLI `storage.py worktree-check` holds live forward-slash and mixed-nested references while excluding its own caller PID, CLI `storage.py recover` refuses both a live `owner_pid` and a live forward-slash scratch reference after owner exit, and mocked CIM failure propagates conservatively. |
+| `F-02` | **RESOLVED** | Verified `verify_wp32_peers.py` two-arm partial failure (`sword` pass + `bow` fail) exits `1`, writes failing `receipt.json`, closes the job in `state: "failed"`, retains both arms' peer scratch and child `TEMP` diagnostics, and stays excluded from `cleanup-plan`. Verified `verify_wp25_native_passage.py --early-gateway --rendered` failing verdict exits `1` and retains host/guest profiles + `TEMP` in `state: "failed"`, `KeyboardInterrupt` holds scratch in `state: "interrupted"`, `--replay-return` failure exits `1` with zero storage jobs, and subsequent pressure retries preserve all failed/interrupted diagnostics. Audited all remaining `managed_job` callers in `tools/` with no further bypasses found. |
+| `F-03` | **RESOLVED** | Verified mixed-retention pressure retry reclaims only closed `disposable` scratch while preserving closed `verified-redundant`, `required-evidence`, `archivable` and `failed` jobs, and refuses allocation when only `verified-redundant` remains. Verified a read-only (`S_IREAD`) NTFS-hardlinked canonical fixture under `Godot/export_templates/4.7.stable` retains unchanged `mtime_ns` and bytes through `close(..., auto=True)` (stays `complete`, not auto-deleted) and explicit `plan` + `execute`. Confirmed scratch-to-canonical hardlinks fail sealing, job-JSON `retained` paths rewritten into `AGIP-Scratch` are held by `verify_retained()`, and nested NTFS junctions inside `retained` are rejected as reparse points. |
+| `F-04` | **RESOLVED** | Verified 9 unowned/hostile registry shapes (ordinary file, subdir-only, foreign marker, corrupt non-UTF8 marker, directory `.agip-storage`, lock-only, pre-existing sibling `AGIP-Storage.init.lock`, regular file at `AGIP-Storage`, and NTFS junction at `AGIP-Storage.init.lock`) are all rejected with zero mutation to directory contents, `mtime_ns` or parent directory. Verified 8 simultaneous Windows subprocesses racing cold initialization on both nonexistent and pre-existing empty `AGIP-Storage` directories all exit `0` with 8/8 serialized jobs created and retired. Verified a concurrent waiter encountering an empty half-written `.agip-storage` while `AGIP-Storage.init.lock` is held blocks cleanly and succeeds after ownership write completes, and a pre-existing owned registry does not create a spurious `AGIP-Storage.init.lock`. |
+
+### 3. Reviewer harness scratch reconciliation and evidence hashes
+
+Two initial reviewer runs of `targeted-adversarial.py` failed on test-harness script typos (`f1460703d5e0426ba6e851bdbbf4dff3` and `3ddc44add56b4629bb784355053fa4cd`) and were held in `failed` state with only empty `temp/` directories remaining after `TemporaryDirectory` cleanup. Their tracked closure lines below authorize live `storage.py recover` and cleanup reconciliation on the workstation registry:
+
+Storage job closed f1460703d5e0426ba6e851bdbbf4dff3 complete
+Storage job closed 3ddc44add56b4629bb784355053fa4cd complete
+
+| Reviewer evidence under `.qa-evidence/Storage-01/reviewer-targeted/` | SHA-256 |
+|---|---|
+| `reviewer-targeted-evidence.sha256` (4 files) | `bcdf52c4dd818bced181bf5fb5e9dae04be52be3e62f022a62e13a26958ea426` |
+| `storage-tests.log` (20/20 passing) | `4b61e53324bfec277d0e17412fca66326ff557d67520ca3526c3429b434acda6` |
+| `targeted-adversarial.py` | `1d74af5bff904942cb31ee6c432cf3cee4747c0de87793bd45664efc695cab31` |
+| `targeted-adversarial.json` | `94f1dda4d98ec4f9d2074633c240a37accd8c3c8118b9f29373ee30c2c71deaa` |
+| `targeted-adversarial.log` | `2788c230c5f8333ffc873f28b7699fc26d40166b4b0772989335cab7d81837cf` |

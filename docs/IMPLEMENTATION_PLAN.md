@@ -2,7 +2,7 @@
 
 **Production implementation authorized on `dev` following independent architectural review of `f93725c`.** This is the delivery sequence for the native Windows full-content prototype of *A Game I Actually Play*. The plan has **8 milestones and 90 work packages** (42 systems, integration and qualification packages plus 48 content packages). The [current package table](#plan-status) and milestone exits record progress. Package records carry the evidence and history. The early playable increments test assumptions that could otherwise invalidate dozens of content entries. The delivery target is the complete catalog and **Stable, Complete and Replayable**.
 
-**Owner hold on gameplay implementation.** Resume ordinary gameplay work after Antigravity/Gemini independently accepts Storage-01 and the finish-first workflow correction. Governance reconciliation may proceed within its claimed scope. [Storage-01](records/Storage-01.md#storage-01-corrections) · [Governance handoff](records/DEV-FINISH-FIRST.md)
+**Owner hold on gameplay implementation.** Storage-01 is independently accepted and closed; its storage hold is lifted. Resume ordinary gameplay work after Antigravity/Gemini independently accepts the finish-first workflow correction. Governance reconciliation may proceed within its claimed scope. [Storage-01](records/Storage-01.md#storage-01-final-review) · [Governance handoff](records/DEV-FINISH-FIRST.md)
 
 | Where to start | Use |
 |---|---|
@@ -357,19 +357,18 @@ This table records the lifecycle of each started package. Every package card abs
 
 **Normal application progress.** The verified starter encounter supports ordinary solo preparation, combat and starter rewards. R19/R20 added the normal gateway and a playable solo Observatory approach, including conduit interaction, transfer, held-settlement retry and cold readback. Authenticated fixtures establish specific shared rules. The normal cooperative entry and award loop remain M4 work. [WP32 evidence](records/WP32.md) · [WP21 evidence](records/WP21.md) · [Playable Observatory](records/WP25-live-observatory.md#independent-r20-antigravity-disposition)
 
-**Execution during the hold.** Storage-01 re-review and this governance handoff are the current maintenance scopes. Gameplay implementation is paused. Preserve the pre-hold claims and branches. WP18 and C07 have closure handoffs. C09 has focused peer evidence to reconcile, WP25 a bounded transfer check, and C06 a live consumer gap. [Governance record](records/DEV-FINISH-FIRST.md) · [Storage-01](records/Storage-01.md#storage-01-corrections)
+**Execution during the hold.** Storage-01 (`1be5cc60`) is independently accepted and closed; the finish-first governance handoff remains the open maintenance review before gameplay resumes. Gameplay implementation is paused. Preserve the pre-hold claims and branches. WP18 and C07 have closure handoffs. C09 has focused peer evidence to reconcile, WP25 a bounded transfer check, and C06 a live consumer gap. [Governance record](records/DEV-FINISH-FIRST.md) · [Storage-01](records/Storage-01.md#storage-01-final-review)
 
-**After both acceptances.** Finish WP18 to unlock C27 and WP27. Advance WP21 and WP23 so WP24 and WP33 can close M4. Use available lanes for the nearest existing closure and the narrow C24 contact contract that C06 and the other object consumers need. Complete the remaining active content and C24 before moving into unrelated work. Select Evolution, Fusion, enemies and world work through their actual dependencies. Favor normal application entry and legal control paths at each increment.
+**After governance acceptance.** Finish WP18 to unlock C27 and WP27. Advance WP21 and WP23 so WP24 and WP33 can close M4. Use available lanes for the nearest existing closure and the narrow C24 contact contract that C06 and the other object consumers need. Complete the remaining active content and C24 before moving into unrelated work. Select Evolution, Fusion, enemies and world work through their actual dependencies. Favor normal application entry and legal control paths at each increment.
 
 <a id="plan-review-queue"></a>
 
 ### Active review queue
 
-Antigravity/Gemini has the following review scopes. Exact individual candidate ranges and evidence live in the linked records. Preserve the gameplay assignments during the hold and schedule any required runtime reproduction after storage acceptance.
+Antigravity/Gemini has the following active review scopes. Exact individual candidate ranges and evidence live in the linked records. Storage-01 (`1be5cc60`) is independently accepted and closed ([record](records/Storage-01.md#storage-01-final-review)); preserve the gameplay assignments during the remaining finish-first governance hold.
 
 | Review scope | Stage | Candidate and decisive evidence |
 |---|---|---|
-| Storage-01 corrections | REVIEW REQUIRED | `8c7aba47a96474bc65193c1c45e10db5e527cce7` → `1be5cc60e0da701deba45eeba2bd22edf4fb6fee`. Independent re-review of F-01 through F-04. [Storage handoff](records/Storage-01.md#storage-01-corrections) |
 | Finish-first governance | REVIEW REQUIRED | Review this maintenance batch against `af26fde9d83ffa3d332c7dc485cc5cf2b7024a59`. Verify status reconciliation, unchanged game acceptance and the WP18/WP37 split. [Exact candidate and handoff](records/DEV-FINISH-FIRST.md#independent-review) |
 | R20 integrated composition | REVIEW REQUIRED ON DEV | `aaa959dcd8dedcb444a66b2ef0c5262e1a96f65f` in `888810c`. Challenge captured Sword Echo sector/retargeting, cue capacity, shared Guardian/shard/Formation transfer and startup. [Focused scope](records/DEV-INTEGRATION-R20.md#focused-composition-review) |
 | WP21 discovery, accepted input and opening ownership | REVIEW REQUIRED | Companion Mastery `b83b894` and Unbroken Motion `f313894` for caster facts and controls. Command `a82ba77`, reward `24c150d` and frame `a4d4b2f` for precision, held close and original epoch. Opening ownership `3800295` for legacy re-entry after frontier advancement. [Review inputs](records/WP21.md#wp21-current-acceptance) |

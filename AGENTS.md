@@ -6,7 +6,7 @@ Applies to Codex and Google Antigravity throughout this repository. The owner de
 
 ## Current authorization
 
-**Gameplay implementation is suspended by the owner.** Preserve current claims and evidence. Resume ordinary gameplay work after Antigravity/Gemini independently accepts Storage-01 and the finish-first workflow correction. Governance and status reconciliation can proceed during the hold within their claimed scope. [Storage review handoff](docs/records/Storage-01.md#storage-01-corrections) · [Governance handoff](docs/records/DEV-FINISH-FIRST.md)
+**Gameplay implementation is suspended by the owner.** Preserve current claims and evidence. Storage-01 is independently accepted and closed; its storage hold is lifted. Resume ordinary gameplay work after Antigravity/Gemini independently accepts the finish-first workflow correction. Governance and status reconciliation can proceed during the hold within their claimed scope. [Storage-01 acceptance](docs/records/Storage-01.md#storage-01-final-review) · [Governance handoff](docs/records/DEV-FINISH-FIRST.md)
 
 **Production implementation authorized.** The owner has authorized production implementation of the V42.6/R1 baseline. The final independent architectural review of the six-document snapshot at `f93725ca4d7ce9d3d1846639b5f613fad3ed5fc1` concluded **APPROVE WITH PACKAGE-SPECIFIC QUALIFICATION GATES**. Development follows the [implementation plan](docs/IMPLEMENTATION_PLAN.md#plan-workflow) under Bounded Autonomous Development. Every package-specific qualification gate remains mandatory, including WP04 numeric adoption, WP05 SQLite adoption, WP06 authenticated native transport and WP18 offscreen equivalence.
 
