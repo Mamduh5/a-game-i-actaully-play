@@ -1,6 +1,6 @@
 # Storage-01 Development storage remediation
 
-**Writer verification complete. Independent review required.** Codex owns this infrastructure change. Antigravity/Gemini is the independent reviewer. The owner suspended ordinary gameplay implementation through independent acceptance of this change. Work stayed on local `dev`, starting at `251011e9b7a4b13fa6a93daf1b86b822ae138aa1`. The [operating policy](../../AGENTS.md#agents-storage) and [storage guide](../DEVELOPMENT_STORAGE.md) apply to all agents.
+**CHANGES REQUIRED (2026-12-02) — Owner hold on gameplay implementation remains in effect.** Codex owns this infrastructure change. Antigravity/Gemini independently reviewed `2b76436227dd1049002a129309be69f4ba323b26` (and handoff/merge head `555c1b4723964c8bbf43fa12be8a9526ef66a1b9`) against base `251011e9b7a4b13fa6a93daf1b86b822ae138aa1` and returned targeted corrections `F-01` through `F-04` below. Ordinary gameplay implementation remains suspended until the findings are corrected on `dev` and independently re-verified. The [operating policy](../../AGENTS.md#agents-storage) and [storage guide](../DEVELOPMENT_STORAGE.md) apply to all agents.
 
 ## A. Workstation and root causes
 
@@ -109,3 +109,70 @@ The workstation evidence is under `.qa-evidence/Storage-01/`. The writer manifes
 | `final-space-and-jobs.json` | `9426d4350d3625b5f6d05ab6c051bdf4ef9c0ef5ae8df6f31f99c9c7fd3b009f` |
 
 Record independent acceptance or findings on the implementation SHA. The Windows checks above cover the representative storage workflow and WP25 witness. Web export and package-specific qualification retain their existing verification gates. The owner hold stays in effect pending independent acceptance.
+
+## H. Independent review (Antigravity/Gemini, 2026-12-02)
+
+- **Disposition:** **CHANGES REQUIRED** — withhold acceptance and keep the owner hold on ordinary gameplay implementation in effect until targeted corrections `F-01` through `F-04` are resolved on `dev` and re-verified.
+- **Reviewer:** Antigravity / Gemini (independent non-writing reviewer).
+- **Audited revisions:** Base `251011e9b7a4b13fa6a93daf1b86b822ae138aa1` → implementation `2b76436227dd1049002a129309be69f4ba323b26` → handoff `4e5c811581c0bfeb0d33ab02652e2783863932b9` / merge head `555c1b4723964c8bbf43fa12be8a9526ef66a1b9`.
+- **Reviewer evidence root:** `.qa-evidence/Storage-01/reviewer-first/` (`reviewer-evidence.sha256`, **50 files**, SHA-256 `ca98e96eff253bd0826b30ed2d151a3dbbc55ec193eabe1a26ab8f2c19662f4a`).
+
+### 1. Independently verified controls and claims
+
+- **Repository diff and governance/QAS integrity:** `git diff --stat 251011e9..555c1b47` touches exactly 21 files (storage tooling, wrappers, 6 qualification integrations, `.qa-evidence/README.md`, `AGENTS.md`, `docs/DEVELOPMENT_STORAGE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/records/Storage-01.md`). Gameplay code (`src/`), tests (`tests/`), `addons/`, `project.godot`, `export_presets.cfg`, `GDD.md`, `GDS.md`, `TDS.md` and `QAS.md` are untouched. `main` stayed at `3adf0e3d9fb55b7f2275015e564a55199fdc816f`. No testing requirement, GUT failure/empty-discovery check, pack exclusion, qualification gate or independent review gate was weakened (`run_gut.ps1` strengthened error handling to reject JUnit `errors > 0`).
+- **Legacy cleanup manifest, disk recovery and retained evidence:**
+  - Verified all 9 hashes in the Section G table and all **72/72** files in `writer-evidence.sha256` (`5c77a4db40e715edb69b89f9dbae8ea2639676fc083ec937017e4454ff45c24a`).
+  - Confirmed `legacy-cleanup-plan.json` and `legacy-cleanup-result-retry.json` removed strictly 450 copies of the 3 canonical Windows Godot 4.7 templates (`windows_release_x86_64.exe`, `windows_debug_x86_64.exe`, `windows_debug_x86_64_console.exe`, 150 each) across the 4 documented scopes, recovering **8,293,089,280 bytes on C:** and **23,577,894,912 bytes on D:** (~31.87 GB total). None of the 450 paths existed inside any of the 149 linked worktrees, and all 3 canonical installed templates under `%APPDATA%\Godot\export_templates\4.7.stable` remain intact at their recorded SHA-256 digests.
+  - Independently re-hashed **5,574/5,574** retained evidence files across all 6 historical manifests with **0 failures**: `R17-R18-integration/composed` (267), `R17-R18-integration/cue-composition` (123), `r19-codex-review` (1,438), `r17-r18-codex-review` (1,474), `temporary-codex-review-2026-11-30` (589, manifest `d835c9a425980ae818b64eb04453cccc57c7e0d9f479fb4dd14242164aeb01fc`), and `r20-antigravity-review` (1,683, manifest `f223afd926de51ae26e431add77d7cc703f20360a587c7ee6d609e8e48d22921`). Combined with `writer-evidence.sha256` (72), **5,646/5,646** files verified intact.
+  - Verified all **149/149** linked worktrees match `worktrees-before.json` and `worktrees-after.json` (paths, heads, branches, directories present).
+- **Baseline synthetic suite and independent adversarial synthetic controls:**
+  - `python -B tools/test_storage.py -v` passed **14/14** tests.
+  - Independent adversarial controls (`reviewer-first/independent-challenges.py`, isolated `TemporaryDirectory` fixtures only) passed **9/9** baseline challenge suites (`C01`–`C09`): Windows path containment (17 dangerous paths including trailing dots/spaces, NTFS ADS colons, UNC/device paths, reserved names and file-as-ancestor), checkout `.qa-evidence` scratch containment, hardlink attacks before sealing and post-plan swaps, cross-job lease/double-close/tampered-seal/duplicate-plan ownership checks, 4-way multi-process reservation lock serialization and case-variant `godot_cache` exclusion, nested interrupted-cleanup resume and mid-delete tamper holds, insufficient-space CLI/open-state/PowerShell-wrapper preflight rejection without scratch creation, archive manifest/symlink rejection and bounded decompression against forged `file_size` headers, and worktree retirement guards (primary, uncommitted closure, open lease, locked worktree).
+  - Separate CLI end-to-end verification confirmed `storage_archive.py create`/`verify`/`verify --restore` roundtrip integrity and `storage.py run` passing retirement vs failing diagnostic retention.
+- **End-to-end real workflow reproduction (`AGIP_STORAGE_ROLE=reviewer`):**
+  - Ran `python -B .qa-evidence/Storage-01/reproduce.py reviewer-first`. Both `cold-explicit` and `cold-default` archives of `251011e9` passed cold SQLite bootstrap/import, **609/609 GUT** (plus failing probe propagation on `cold-explicit`), 319-file Windows Player pack audit and isolated boot (`has_dev_fixtures=false`, `flavor=player`), peaking at **144,407,320 allocated bytes** and returning to **0 bytes** after retirement.
+  - Exact WP25 source `2128aad2` reproduced both headless and rendered early-gateway witnesses at the exact receipt SHA-256 `29f7ac25d91b817c3028d1d6008f7424c13f41f5abffff673955c9fa29f820d7`, peaking at **136,227,608 allocated bytes** and returning to **0 bytes**. Both 960×540 guest captures (`approach.png` at tick 7, `arena.png` at tick 8 beside downed host) were visually inspected.
+  - Post-run `python -B tools/storage.py status` returned `[]`, and `.qa-evidence/AGIP-Scratch` returned to only the 31-byte `.agip-storage` marker.
+
+### 2. Targeted findings requiring correction before acceptance
+
+- **`F-01` (High — Live process detection bypass on forward-slash paths):**
+  - **Location:** `tools/storage.py:515-533` (`live_processes`), used by `check_worktree()` (`tools/storage.py:557`) and `recover` (`tools/storage.py:677`).
+  - **Defect:** `live_processes()` performs substring matching against canonical backslash `$needle` without normalizing `\` and `/` on `$_.ExecutablePath` and `$_.CommandLine` (unlike `legacy_template_cleanup.py:83`, which normalized `.Replace('\','/')`). On Windows, Git, Python (`Path.as_posix()`), Godot and `docs/DEVELOPMENT_STORAGE.md:35` routinely pass forward-slash paths (`D:/...`).
+  - **Reproduction (`reviewer-first/independent-challenges.py`, `F-01`):** A live process referencing a linked worktree via forward slashes (`C:/.../f01_linked`) was missed by `check_worktree()`, which returned `eligible_for_normal_git_removal: true` with empty holds, whereas the same process with backslashes was properly held. The same bypass affects `storage.py recover`.
+  - **Required fix:** Normalize path separators (`\` ↔ `/`) case-insensitively on both `$needle` and process `ExecutablePath`/`CommandLine` in `live_processes()`, and add a Windows synthetic regression test in `tools/test_storage.py` covering forward-slash command lines for both `worktree-check` and `recover` (or `live_processes`).
+
+- **`F-02` (High — Failed WP25 and WP32 qualification runs falsely close as `complete`/`deleted` and delete peer scratch):**
+  - **Location:** `tools/qualification/verify_wp25_native_passage.py:267-280` and `tools/qualification/verify_wp32_peers.py:531-546`.
+  - **Defect:** Both scripts place `return 0 if result["passed"] else 1` / `return 0 if passed else 1` **outside** the `with managed_job(...)` block (unlike `verify_wp06_link.py:150-151` and `verify_wp06_session.py:286-287`, which raise `SystemExit(1)` inside the `with` block). When a peer check fails (`passed == False`), `managed_job()` exits without exception, records the job as `complete`, and immediately auto-deletes the job's scratch directory (`secrets`/`private`, holding peer runtime `APPDATA`/`LOCALAPPDATA` profiles, keygen/enrollment state and child `TEMP`/`TMP` diagnostics).
+  - **Reproduction (`reviewer-first/independent-challenges.py`, `F-02`):** Exiting `managed_job()` normally before returning `1` produced `state: "deleted"` and `scratch_exists: False` despite failure.
+  - **Required fix:** Raise `SystemExit(1)` inside the `with managed_job(...)` block whenever `not result["passed"]` (`verify_wp25_native_passage.py`) or `not passed` (`verify_wp32_peers.py`), and add a synthetic test verifying `managed_job()` retains scratch in `state: "failed"` on `SystemExit(1)`.
+
+- **`F-03` (Medium — `verified-redundant` pressure-retry auto-deletion and read-only canonical path rejection):**
+  - **Location:** `tools/storage.py:291-297` (`check`), `tools/storage.py:373, 388` (`finish_row` / `verify_retained`).
+  - **Defect:** (a) While `finish_row(..., auto=True)` deliberately withholds automatic deletion for `retention == "verified-redundant"` so it requires explicit cleanup planning, `check(..., try_cleanup=True)` runs `self.execute(self.plan())` across all eligible jobs and silently auto-deletes closed `verified-redundant` jobs under disk pressure. (b) `finish_row` and `verify_retained` validate the read-only `--retained` reference path with `local_path(retained, managed=True)`, which rejects canonical installed toolchain paths containing `Godot` or `export_templates` even though `verify_retained` only hashes files read-only.
+  - **Reproduction (`reviewer-first/independent-challenges.py`, `F-03`):** Both behaviors reproduced cleanly in isolated fixtures.
+  - **Required fix:** Restrict pressure-retry automatic cleanup in `check(..., try_cleanup=True)` to `retention == "disposable"` (leaving `verified-redundant` for explicit `cleanup-plan` + `cleanup`), and use `local_path(retained)` (keeping the `agip-scratch` exclusion and plain-ancestor/non-reparse checks) for read-only verification in `finish_row`/`verify_retained`, with synthetic tests in `tools/test_storage.py`.
+
+- **`F-04` (Low — Rejecting an unowned `AGIP-Storage` directory leaves behind a side-effect `registry.lock`):**
+  - **Location:** `tools/storage.py:210-215` (`Storage.locked()`).
+  - **Defect:** `locked()` creates `registry.lock` inside `self.home` before verifying that an existing directory lacking `.agip-storage` is empty, leaving a newly created 1-byte `registry.lock` in the rejected unowned directory.
+  - **Reproduction (`reviewer-first/independent-challenges.py`, `F-04`):** Rejecting an unowned `AGIP-Storage` containing `existing.txt` mutated it to `['existing.txt', 'registry.lock']`.
+  - **Required fix:** Reject an existing non-empty directory lacking `.agip-storage` before creating `registry.lock` (and recheck under the lock), and add a synthetic test asserting zero directory mutation on rejection.
+
+### 3. Reviewer evidence hashes (`.qa-evidence/Storage-01/reviewer-first/`)
+
+| Reviewer evidence | SHA-256 |
+|---|---|
+| `reviewer-evidence.sha256` (50 files) | `ca98e96eff253bd0826b30ed2d151a3dbbc55ec193eabe1a26ab8f2c19662f4a` |
+| `storage-samples.json` | `59cfd4b07aa8f1175deebe764d24f4b0309a6268d7c937e5fe97ce65f8e318d6` |
+| `independent-challenges.py` | `8de04e6ee2ad72be612f2783883b070743bd0879690052f891da8c27f5e1b731` |
+| `independent-challenges.json` | `a4c8afc6a64420dbf8a44bacf0a826281298b58383d151dc7c1facd104e83948` |
+| `independent-challenges.log` | `1406058a0d477f31789c3f2d80985d3f023143d225720df40ccd2ec11ac91af4` |
+| `test-storage-reviewer.log` | `a21d1d744ca9fb35337a7de26ff7cfafe9706e55a41af6f2bbffa8fa325c7aa4` |
+| `retained-manifests-recheck.json` | `df9d24839595ea90e34c765365a16b800f91fd163e0c4ae46a3c5163ea9adf98` |
+| `cold-explicit/gut.xml` | `8e2e7dec5fe5052a015795bbd3e883971789a05496c3f94273b0940f95d9a461` |
+| `cold-explicit/probe.xml` | `d505c47a600470910d54f13831fcf886e2ad68022023eee0e7ca32b58b7cf82d` |
+| `cold-explicit/player-pack.txt` | `3efa5416e9f795138876cfc88c58be1e5bba51c2bed352a52cb53dfa587b7cca` |
+| `wp25-exact/headless/receipt.json` | `29f7ac25d91b817c3028d1d6008f7424c13f41f5abffff673955c9fa29f820d7` |
+| `wp25-exact/rendered/receipt.json` | `29f7ac25d91b817c3028d1d6008f7424c13f41f5abffff673955c9fa29f820d7` |
