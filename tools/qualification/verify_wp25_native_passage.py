@@ -277,7 +277,9 @@ def main():
         body = json.dumps(result, indent=2, sort_keys=True)
         (evidence / "receipt.json").write_text(body + "\n", encoding="utf-8")
         print(body)
-    return 0 if result["passed"] else 1
+        if not result["passed"]:
+            raise SystemExit(1)
+    return 0
 
 
 if __name__ == "__main__":

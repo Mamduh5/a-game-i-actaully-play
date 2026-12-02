@@ -1,6 +1,8 @@
-"""Synthetic controls for storage management. Uses simulated free space."""
+"""Synthetic controls for storage management with simulated pressure."""
 
+from contextlib import ExitStack, contextmanager
 from hashlib import sha256
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -11,7 +13,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from storage import Storage, check_worktree, git, local_path
+from storage import Storage, check_worktree, exclusive_lock, git, live_processes, local_path
 from storage_archive import create_archive, manifest_from, verify_zip
 from storage_inventory import inspect_roots
 
@@ -60,6 +62,16 @@ class StorageTests(unittest.TestCase):
         file.write_bytes(data)
         return file
 
+    def retained_directory(self, *parts):
+        # A managed test batch needs its synthetic retained copy outside the outer scratch too.
+        scratch_ancestors = [path for path in self.root.parents if path.name.lower() == "agip-scratch"]
+        parent = scratch_ancestors[-1].parent if scratch_ancestors else self.root
+        directory = TemporaryDirectory(prefix="agip-retained-test-", dir=parent)
+        self.addCleanup(directory.cleanup)
+        retained = Path(directory.name).joinpath(*parts)
+        retained.mkdir(parents=True, exist_ok=True)
+        return retained
+
     def test_active_paused_failed_and_required_evidence_are_held(self):
         active, paused, failed, evidence, archived, removable = (
             [self.begin() for _ in range(3)] +
@@ -95,8 +107,7 @@ class StorageTests(unittest.TestCase):
         self.assertTrue(all(path.is_file() for path in (file, unknown, outside)))
 
     def test_retained_copy_hash_is_checked_before_sealing_and_after_planning(self):
-        retained = self.project / "evidence"
-        retained.mkdir()
+        retained = self.retained_directory("Godot", "export_templates", "4.7.stable")
         original = retained / "same.bin"
         original.write_bytes(b"wrong")
         job = self.begin("verified-redundant")
@@ -105,6 +116,9 @@ class StorageTests(unittest.TestCase):
             self.close(job, retained=retained)
         original.write_bytes(b"exact")
         self.close(job, retained=retained)
+        tampered = self.plan()
+        tampered["entries"][0]["path"] = str(retained)
+        self.assertEqual(self.execute(tampered)[0]["state"], "held")
         plan = self.plan()
         original.write_bytes(b"wrong")
         self.assertEqual(self.execute(plan)[0]["state"], "held")
@@ -113,8 +127,18 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.execute(self.plan())[0]["state"], "deleted")
         self.assertEqual(original.read_bytes(), b"exact")
 
+    def test_retained_copy_cannot_be_inside_managed_scratch(self):
+        original = self.begin()
+        duplicate = self.begin("verified-redundant")
+        self.scratch_file(original, "same.bin", b"exact")
+        self.scratch_file(duplicate, "same.bin", b"exact")
+        with self.assertRaisesRegex(ValueError, "outside disposable scratch"):
+            self.close(duplicate, retained=Path(original["path"]))
+        self.assertEqual(self.plan()["entries"], [])
+
     def test_protected_traversing_or_unowned_scratch_is_rejected(self):
         for path in (self.root / ".codex" / "AGIP-Scratch",
+                     self.root / "Godot" / "export_templates" / "AGIP-Scratch",
                      self.root / "x" / ".." / "AGIP-Scratch"):
             with patch.dict(os.environ, {"AGIP_SCRATCH_ROOT": str(path)}), self.assertRaises(ValueError):
                 self.begin()
@@ -123,6 +147,43 @@ class StorageTests(unittest.TestCase):
         sentinel.write_bytes(b"unowned")
         with self.assertRaisesRegex(ValueError, "ownership marker"):
             self.begin()
+        self.assertEqual(sentinel.read_bytes(), b"unowned")
+
+    def test_unowned_registry_rejection_does_not_mutate_directory(self):
+        for filename, contents in (("existing.txt", b"keep"), (".agip-storage", b"foreign marker"),
+                                   ("registry.lock", b"")):
+            with self.subTest(filename=filename):
+                home = self.root / filename / "AGIP-Storage"
+                home.mkdir(parents=True)
+                sentinel = home / filename
+                sentinel.write_bytes(contents)
+                before = home.stat().st_mtime_ns
+                with self.assertRaisesRegex(ValueError, "storage registry"):
+                    with Storage(home=home).locked():
+                        self.fail("Unowned registry was accepted")
+                self.assertEqual(list(home.parent.iterdir()), [home])
+                self.assertEqual(list(home.iterdir()), [sentinel])
+                self.assertEqual(home.stat().st_mtime_ns, before)
+                self.assertEqual(sentinel.read_bytes(), contents)
+
+        self.home.mkdir()
+        with self.storage.locked():
+            self.assertEqual(self.storage.rows(), [])
+
+    def test_registry_initialization_rechecks_ownership_under_lock(self):
+        sentinel = self.home / "arrived-during-initialization"
+
+        @contextmanager
+        def insert_before_revalidation(path):
+            with exclusive_lock(path):
+                sentinel.write_bytes(b"unowned")
+                yield
+
+        with patch("storage.exclusive_lock", insert_before_revalidation):
+            with self.assertRaisesRegex(ValueError, "Unowned storage registry"):
+                with self.storage.locked():
+                    self.fail("Registry claimed a directory changed before lock acquisition")
+        self.assertEqual(list(self.home.iterdir()), [sentinel])
         self.assertEqual(sentinel.read_bytes(), b"unowned")
 
     @unittest.skipUnless(os.name == "nt", "Windows NTFS junction control")
@@ -140,6 +201,10 @@ class StorageTests(unittest.TestCase):
         with patch.dict(os.environ, {"AGIP_SCRATCH_ROOT": str(self.root / "junction" / "AGIP-Scratch")}):
             with self.assertRaisesRegex(ValueError, "Reparse"):
                 self.begin()
+        duplicate = self.begin("verified-redundant")
+        self.scratch_file(duplicate, "sentinel", b"outside")
+        with self.assertRaisesRegex(ValueError, "Reparse"):
+            self.close(duplicate, retained=self.root / "junction")
         self.assertEqual(sentinel.read_bytes(), b"outside")
 
     def test_cold_preflight_rejection_does_not_create_scratch(self):
@@ -183,6 +248,23 @@ class StorageTests(unittest.TestCase):
         self.storage.begin("control after reclaim", "writer", self.project, "startup", extra=[(self.project, 75)])
         self.assertFalse(deleted.exists())
         self.assertTrue(kept.is_file())
+
+    def test_pressure_retry_preserves_verified_redundant_until_explicit_cleanup(self):
+        retained = self.retained_directory()
+        original = retained / "same.bin"
+        original.write_bytes(b"verified copy")
+        job = self.begin("verified-redundant")
+        duplicate = self.scratch_file(job, "same.bin", b"verified copy")
+        result = self.storage.close(job["id"], job["token"], "complete", retained, auto=True)
+        self.assertEqual(result["state"], "complete")
+
+        self.storage.free = lambda volumes: simulated_free(50 if duplicate.exists() else 100)(volumes)
+        with self.assertRaisesRegex(RuntimeError, "Insufficient storage"):
+            self.storage.begin("pressure", "writer", self.project, "startup", extra=[(self.project, 75)])
+        self.assertEqual(duplicate.read_bytes(), original.read_bytes())
+        self.assertEqual(self.execute(self.plan())[0]["state"], "deleted")
+        self.assertFalse(duplicate.exists())
+        self.assertEqual(original.read_bytes(), b"verified copy")
 
     def test_interrupted_cleanup_can_revalidate_remaining_entries(self):
         job = self.begin()
@@ -248,6 +330,61 @@ class StorageTests(unittest.TestCase):
             result = check_worktree(self.storage, self.project, target, record)
         self.assertTrue(result["eligible_for_normal_git_removal"], result["holds"])
 
+        with subprocess.Popen([sys.executable, "-B", "-c", "import sys; sys.stdin.read()", target.as_posix()],
+                              stdin=subprocess.PIPE):
+            with self.storage.locked():
+                result = check_worktree(self.storage, self.project, target, record)
+            self.assertFalse(result["eligible_for_normal_git_removal"])
+            self.assertIn("Current process references the worktree.", result["holds"])
+
+        with self.storage.locked(), patch("storage.subprocess.check_output",
+                                          side_effect=subprocess.CalledProcessError(1, "CIM")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                check_worktree(self.storage, self.project, target, record)
+
+    @unittest.skipUnless(os.name == "nt", "Windows process-path matching")
+    def test_live_processes_recognizes_path_variants_and_owner(self):
+        target = self.project / "Referenced Path"
+        command = [sys.executable, "-B", "-c", "import sys; sys.stdin.read()"]
+        references = (str(target), target.as_posix().upper(), str(target.parent) + "/referenced path",
+                      f"{target.as_posix()}-possibly-related")
+        with ExitStack() as stack:
+            peers = [stack.enter_context(subprocess.Popen([*command, reference], stdin=subprocess.PIPE))
+                     for reference in references]
+            other = stack.enter_context(subprocess.Popen([*command, "unrelated"], stdin=subprocess.PIPE))
+            self.assertCountEqual(live_processes(target), [peer.pid for peer in peers])
+            self.assertIn(other.pid, live_processes(target, other.pid))
+        self.assertEqual(live_processes(target), [])
+
+    def test_peer_verifier_exit_status_controls_diagnostic_retention(self):
+        exe = self.project / "synthetic.exe"
+        exe.touch()
+        for verifier in ("verify_wp25_native_passage", "verify_wp32_peers"):
+            for outcome, exit_code in (("pass", 0), ("fail", 1), ("error", 1)):
+                with self.subTest(verifier=verifier, outcome=outcome):
+                    evidence = self.project / f"{verifier}-{outcome}"
+                    child = subprocess.run([sys.executable, "-B", __file__, "--peer-verifier-worker", verifier,
+                                            outcome, str(exe), str(evidence)], capture_output=True, text=True,
+                                           timeout=20)
+                    self.assertEqual(child.returncode, exit_code, child.stderr)
+                    with self.storage.locked():
+                        row, = [row for row in self.storage.rows() if row["output"] == str(evidence)]
+                    path = Path(row["path"])
+                    if outcome == "error":
+                        self.assertIn("Synthetic peer exception", child.stderr)
+                    else:
+                        receipt = json.loads((evidence / "receipt.json").read_text(encoding="utf-8"))
+                        self.assertEqual(receipt["passed"], outcome == "pass")
+                    if outcome == "pass":
+                        self.assertEqual(row["state"], "deleted")
+                        self.assertFalse(path.exists())
+                    else:
+                        self.assertEqual(row["state"], "failed")
+                        self.assertEqual([file.read_bytes() for file in path.rglob("peer-profile.log")],
+                                         [b"diagnostic", b"diagnostic"])
+                        self.assertEqual((path / "temp" / "child.log").read_bytes(), b"child diagnostic")
+                        self.assertNotIn(row["id"], {entry["id"] for entry in self.plan()["entries"]})
+
     def test_archive_roundtrip_and_invalid_contents(self):
         original = self.project / "receipts"
         original.mkdir()
@@ -280,7 +417,35 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(sum(row["hardlink_aliases"] for row in rows), 1)
 
 
+def peer_verifier_worker(verifier, outcome, exe, evidence):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "qualification"))
+    module = import_module(verifier)
+    sys.argv = [module.__file__, exe, evidence]
+    callback = "run_peers" if verifier == "verify_wp25_native_passage" else "verify"
+    if callback == "verify":
+        sys.argv += ["--host", "sword"]
+
+    def keygen(_exe, role_dir, _evidence, _role):
+        role_dir.mkdir()
+        (role_dir / "guest.pub").touch()
+        (role_dir / "peer-profile.log").write_bytes(b"diagnostic")
+
+    def peer_result(executable, output, scratch, *args, **kwargs):
+        if callback == "verify":
+            for role in ("host", "guest"):
+                keygen(executable, scratch / role, output, role)
+        (Path(os.environ["TEMP"]) / "child.log").write_bytes(b"child diagnostic")
+        if outcome == "error":
+            raise RuntimeError("Synthetic peer exception")
+        return {"passed": outcome == "pass"}
+
+    with patch.object(module, "keygen", keygen), patch.object(module, "enroll"), patch.object(module, callback, peer_result):
+        return module.main()
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 6 and sys.argv[1] == "--peer-verifier-worker":
+        sys.exit(peer_verifier_worker(*sys.argv[2:]))
     if len(sys.argv) == 3 and sys.argv[1] == "--allocation-worker":
         project = Path(sys.argv[2])
         try:

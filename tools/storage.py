@@ -203,18 +203,32 @@ class Storage:
 
     @contextmanager
     def locked(self):
-        # Initialize the root under the same OS lock used for reservations.
         root = local_path(self.home, managed=True)
         if root.name != "AGIP-Storage":
             raise ValueError("Registry must use a dedicated AGIP-Storage directory.")
         root.mkdir(parents=True, exist_ok=True)
-        with exclusive_lock(root / "registry.lock"):
+        ownership = "AGIP storage registry v1\n"
+
+        def is_owned():
             marker = local_path(root / ".agip-storage")
-            if not marker.exists():
-                if {path.name for path in root.iterdir()} != {"registry.lock"}:
-                    raise ValueError(f"Unowned storage registry: {root}")
-                marker.write_text("AGIP storage registry v1\n", encoding="utf-8")
-            if marker.read_text(encoding="utf-8") != "AGIP storage registry v1\n":
+            try:
+                return marker.read_text(encoding="utf-8") == ownership
+            except FileNotFoundError:
+                return False
+
+        if not is_owned():
+            # Serialize first use outside the directory until ownership is established.
+            init_lock = root.with_name("AGIP-Storage.init.lock")
+            if any(root.iterdir()) and not init_lock.exists():
+                raise ValueError(f"Unowned storage registry: {root}")
+            with exclusive_lock(init_lock):
+                if not is_owned():
+                    if any(root.iterdir()):
+                        raise ValueError(f"Unowned storage registry: {root}")
+                    with local_path(root / ".agip-storage").open("x", encoding="utf-8") as marker:
+                        marker.write(ownership)
+        with exclusive_lock(root / "registry.lock"):
+            if not is_owned():
                 raise ValueError(f"Invalid storage registry: {root}")
             self.registry = local_path(root / "jobs", managed=True)
             self.registry.mkdir(exist_ok=True)
@@ -291,7 +305,7 @@ class Storage:
     def check(self, required, *, try_cleanup=False):
         report = self.space(required)
         if try_cleanup and any(row["margin_bytes"] < 0 for row in report.values()):
-            plan = self.plan()
+            plan = self.plan(retention="disposable")
             if plan["entries"]:
                 self.execute(plan)
                 report = self.space(required)
@@ -370,10 +384,7 @@ class Storage:
             if row["retention"] == "verified-redundant":
                 if not retained:
                     raise ValueError("A verified retained directory is required.")
-                original = local_path(retained, managed=True)
-                if any(part.lower() == "agip-scratch" for part in original.parts):
-                    raise ValueError("Retained evidence must be outside disposable scratch.")
-                row["retained"] = str(original)
+                row["retained"] = str(local_path(retained))
                 self.verify_retained(row)
         row["state"] = outcome
         row["updated_utc"] = utc_now()
@@ -385,7 +396,10 @@ class Storage:
                 if key not in {"token_digest", "sealed", "content_hashes"}}
 
     def verify_retained(self, row):
-        retained = local_path(row["retained"], managed=True)
+        # Retained copies can be in protected toolchain directories and are read-only.
+        retained = local_path(row["retained"])
+        if any(part.lower() == "agip-scratch" for part in retained.parts):
+            raise ValueError("Retained evidence must be outside disposable scratch.")
         for relative, expected in row["content_hashes"].items():
             if sha256(retained / relative) != expected:
                 raise ValueError(f"Retained bytes have changed: {relative}")
@@ -410,10 +424,12 @@ class Storage:
     def seal(self, row):
         return fingerprint((row["sealed"], row["content_hashes"]))
 
-    def plan(self, identities=None):
+    def plan(self, identities=None, *, retention=None):
         entries, held = [], []
         for row in self.rows():
             if identities is not None and row["id"] not in identities:
+                continue
+            if retention is not None and row["retention"] != retention:
                 continue
             try:
                 current = self.eligible(row)
@@ -517,12 +533,15 @@ def live_processes(path, owner_pid=0):
         raise RuntimeError("Workstation process checks require Windows.")
     # Pass the path as data. Emit only PIDs, never command lines.
     command = (
-        "$needle=$env:AGIP_STORAGE_PROCESS_TARGET; $owner=[int]$env:AGIP_STORAGE_PROCESS_OWNER; "
+        "$needle=$env:AGIP_STORAGE_PROCESS_TARGET.Replace('/','\\'); "
+        "$owner=[int]$env:AGIP_STORAGE_PROCESS_OWNER; "
         "$caller=[int]$env:AGIP_STORAGE_PROCESS_CALLER; "
         "Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { "
         "$_.ProcessId -ne $PID -and $_.ProcessId -ne $caller -and (($owner -gt 0 -and $_.ProcessId -eq $owner) -or "
-        "($_.ExecutablePath -and $_.ExecutablePath.IndexOf($needle,[StringComparison]::OrdinalIgnoreCase) -ge 0) -or "
-        "($_.CommandLine -and $_.CommandLine.IndexOf($needle,[StringComparison]::OrdinalIgnoreCase) -ge 0)) } "
+        "($_.ExecutablePath -and $_.ExecutablePath.Replace('/','\\').IndexOf($needle,"
+        "[StringComparison]::OrdinalIgnoreCase) -ge 0) -or "
+        "($_.CommandLine -and $_.CommandLine.Replace('/','\\').IndexOf($needle,"
+        "[StringComparison]::OrdinalIgnoreCase) -ge 0)) } "
         "| Select-Object -ExpandProperty ProcessId"
     )
     result = subprocess.check_output(
