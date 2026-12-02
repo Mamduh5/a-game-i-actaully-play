@@ -613,6 +613,8 @@ The [WP23 trusted local identity selection](records/WP23-trusted-identity-select
 
 The [WP18 frozen-path clearance experiment](records/WP18-frozen-path-clearance.md#writer-claim) is **IN PROGRESS** from `fa4cee4`. It checks whether visibility queries can stop on the first certified obstruction while preserving existing results. The dense capacity and authored NF-04 gates remain open.
 
+The [WP21 closed input admission frame](records/WP21-closed-admission-frame.md#writer-claim) is **IN PROGRESS** from `2d85037`. It records the original input epoch and both watermarks at an actual closed tick, including conflicts, overflow and idle steps. It can proceed independently of the command decoder and durable selector reviews.
+
 ### R12 review queue
 
 All eight isolated sources are integrated on `dev` at `8c690f7`. The table preserves the original verdicts. [Integration retest](records/R12-composition.md#integration-on-dev)
