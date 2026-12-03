@@ -63,6 +63,14 @@ The composed build passed **667/667 GUT** with 33,381 assertions, the 327-file W
 
 The next normal application scope is [trusted peer setup](WP23-peer-pairing-entry.md). Host and guest entry, signed discovery issuance, important and terminal award settlement, identity renewal and WP24/WP33 recovery retain their gates.
 
+### Landed provider worktree retirement
+
+The independently reviewed R41 scope and verified R43 composition are on `dev`. The original branches retain the candidates. The writer and reviewer logs, rendered captures and associated artifacts remain at the cited paths outside these worktrees. Inspection found only regenerable Godot caches in the ignored directories. The peer setup worktree remains claimed.
+
+Storage worktree closed a854ec83eb5ee128ee7bb042b274acc6d420cac9 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R41\platform-custody-worktree
+
+Storage worktree closed 76882024176a855c6b556f8da3ef193b0515b705 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R43\platform-composition-worktree
+
 <a id="independent-antigravity-disposition"></a>
 
 ## Independent Antigravity disposition (WP23 production Windows profile identity)
