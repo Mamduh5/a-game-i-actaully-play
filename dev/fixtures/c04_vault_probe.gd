@@ -5,6 +5,8 @@ const SEAT := &"acrobat"
 const RUN := &"c04-vault"
 const REALM := WorldTopology.OVERWORLD
 const SOLID := &"fixture/obstacle"
+const CRATE := &"fixture/crate"
+const CRATE_START_X := 158.0
 
 var _stage := StarterEncounterView.new()
 var _router := PlayerInputRouter.new()
@@ -15,6 +17,9 @@ var _low := true
 var _wide := false
 var _close_call := false
 var _gravity := false
+var _gravity_objects := false
+var _crate_at_reversal: float
+var _crate_final: float
 var _pulled := false
 var _sequence: int
 var _committed := false
@@ -31,7 +36,8 @@ func _ready() -> void:
 	_wide = args.size() > 1 and args[1] == "low-wide"
 	_low = args.size() < 2 or args[1] == "low" or _wide
 	_close_call = args.size() > 1 and args[1] == "close-call"
-	_gravity = args.size() > 1 and args[1] == "gravity"
+	_gravity_objects = args.size() > 1 and args[1] == "gravity-objects"
+	_gravity = _gravity_objects or (args.size() > 1 and args[1] == "gravity")
 	RenderingServer.set_default_clear_color(Color("#202b29"))
 	_stage.position = Vector2(435, 148)
 	_stage.scale = Vector2.ONE * 1.55
@@ -79,6 +85,8 @@ func _begin() -> bool:
 		return false
 	_encounter = StarterEncounter.assemble(setup, SEAT, world, {SEAT: build})
 	if _encounter == null:
+		return false
+	if _gravity_objects and not _encounter.place_object(CRATE, &"loose_crate", RealmSweep.Point.new(CRATE_START_X, 175)):
 		return false
 	_stage.prepare([Vector2i.ZERO], world.geometry(), solids, Vector2(256, 128), Vector2(216, 192))
 	var foe := WorldEnemy.Rules.new()
@@ -166,12 +174,28 @@ func _observe_gravity(tick: int, view: StarterEncounter.View) -> void:
 		_pulled = absf(foe.at.x - 157.2) < 0.01 and foe.hp.native_at_scale(0) == 100
 		await _snap("pull.png")
 		set_physics_process(true)
-	elif tick == 26:
+	elif _gravity_objects and tick == 25:
+		_crate_at_reversal = _view_object_x(view)
+		set_physics_process(false)
+		await _snap("object-pulled.png")
+		set_physics_process(true)
+	elif tick == (30 if _gravity_objects else 26):
 		set_physics_process(false)
 		var foe := view.others[0]
+		if _gravity_objects:
+			_crate_final = _view_object_x(view)
 		await _snap("reversal.png")
+		var object_motion := not _gravity_objects or (_crate_at_reversal > 0.0
+			and _crate_at_reversal < CRATE_START_X and _crate_final > _crate_at_reversal)
 		_finish(_committed and _pulled and not _capture_fault and foe.hp.native_at_scale(0) == 78
-			and absf(foe.at.x - 175.4) < 0.01)
+			and absf(foe.at.x - 175.4) < 0.01 and object_motion)
+
+
+func _view_object_x(view: StarterEncounter.View) -> float:
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == WorldObjectField.OBJECT_CUE:
+			return cue.position.x
+	return 0.0
 
 
 func _click(at: Vector2, button: MouseButton) -> void:
@@ -204,6 +228,10 @@ func _finish(passed: bool) -> void:
 		facts["pulled"] = _pulled
 		facts["foe_x"] = final.others[0].at.x if final != null and not final.others.is_empty() else 0
 		facts["foe_hp"] = final.others[0].hp.native_at_scale(0) if final != null and not final.others.is_empty() else 0
+		if _gravity_objects:
+			facts["crate_initial"] = CRATE_START_X
+			facts["crate_pulled"] = _crate_at_reversal
+			facts["crate_reversed"] = _crate_final
 		print("C04_GRAVITY ", JSON.stringify(facts))
 	else:
 		facts["low"] = _low
