@@ -1,6 +1,6 @@
 # C04 Singularity and movable objects
 
-**REVIEW REQUIRED.** Codex owns H05 movable-object force on `work/r51-c04-gravity-objects`. Base `02d831aea2d3f6dbf400b01c08889c921d9dd55d`, candidate `9a5225f073c9bcdfb1b7d359a6c43fd92289ce3a`, tree `eec69d9a27a6318e178d79162ef54bc3e5ecba32`. Antigravity/Gemini independently reviews the settled motion and ownership.
+**INTEGRATED.** Antigravity/Gemini independently approved `02d831aea2d3f6dbf400b01c08889c921d9dd55d..9a5225f073c9bcdfb1b7d359a6c43fd92289ce3a`, tree `eec69d9a27a6318e178d79162ef54bc3e5ecba32`. The H05 movable-object scope landed through `cd39073507aab682ff39a8626d11096cd30d990a`. [Integration](#r56-h05-landed)
 
 The existing inward action and scheduled reversal each certify the current movable footprints and path to a member. Each exposed placement takes one impulse per phase. Each impulse keeps its paid phase's source slot and uses the C24 movement, collision, mass and resistance rules. The inward impulse's free-travel bound stops that phase from pulling a member through the center. The existing 16/14 base distances, 1.30 multiplier and 24-tick interval supply the starting tuning for both phases. C46 retains legal career discovery. [H05](../GDS.md#catalog-h05) · [C04](../IMPLEMENTATION_PLAN.md#c04) · [C24](C24.md)
 
@@ -72,3 +72,16 @@ Storage job closed 2fc8ced394ef42809adadcf0572a6952 complete
 Storage job closed 148a660791514cfcb0511d5f977da1b7 complete
 
 Storage job closed 495f9ca32b6b41f2a8bc6a578284e968 complete
+
+<a id="r56-h05-landed"></a>
+
+## H05 integration on dev
+
+Integrated exact composition `cd39073507aab682ff39a8626d11096cd30d990a` from `5d65d844b5c44430833fbc942c358481cbffdf24`, tree `43293818c3c80b8e9fb9939dc988524f25bd2f19`. All four changed files match the independently approved candidate. The composition passed 679/679 GUT across 76 scripts, the 335-file Windows Player audit and isolated boot, and both native modes of the H05 object and Warhammer exposed-tip witnesses. Native receipt hashes matched the approved standalone candidate. H06 ownership and compatible shield coverage remain open in C04, and C46 owns legal H05 career acquisition.
+
+| Evidence under `.qa-evidence/R56/verified/` | SHA-256 |
+|---|---|
+| `gut.xml` | `c4acfa39b949624998dbbf6aa40d80fb962f4ebfe31d66d1522e76178011ff0b` |
+| `player-manifest.txt` | `5f003394ed7bd3e88b6d25ab536ff4ad6cbe8877ff540f92ceda76dbae512e92` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
