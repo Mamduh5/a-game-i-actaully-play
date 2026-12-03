@@ -107,6 +107,12 @@ Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
 | `native/summary.json` | `1b04f2c5bb52ca13651fc32a78fc79ab2f8b107ba1b97b68218a09b9bf3d4180` |
 | `native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
 | `native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
+
+<a id="r42-c24-landed"></a>
+
+### C24 landed on dev
+
+After the independent R40 and R38 dispositions, Codex integrated all 34 C24 source, test and Dev fixture changes from the verified rehearsal into `dev` at `0ab4849112fdc09ac5b68fe4faa84a27ff1aeffa`, tree `03c507c7e1825788d9cb00b69d77b036f593fd74`. The full production, test, fixture, engine project, export, addon and tool inputs are byte-identical to the tested R42 candidate. Its 665-test, Windows Player and native results above apply to this landed source. Normal solo openings now support deliberate object contact from the nine reviewed weapons, finite stock and cold settlement, incidental faction object damage and replay through the original collection tick. Regional placement, authored acquisition, remaining consumers and C24 closure retain their gates. [R40 disposition](#independent-antigravity-r40-disposition) · [R38 disposition](C24.md#independent-antigravity-r38-disposition)
 | `learned-headless/summary.json` | `b3223df9ccd7e3ec27cd57c5f9b853a19d45e299126f98b47f3616ba9011205d` |
 | `observatory-headless/summary.json` | `f21d46b9b1f871801ee0e4ae30ac712d67196d91c9006cc7e65651d9b8c25980` |
 
