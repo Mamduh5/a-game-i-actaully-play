@@ -1,0 +1,5 @@
+# WP23 original binding through the normal private room
+
+**IN PROGRESS.** Codex owns `PrivateRoomPanel`, its configured rules and roster, and its normal native Host and Join witness on `work/r64-wp23-normal-binding` from `7f651022ff07032c501fc2b2bff8275bc6fc0c34`. Antigravity/Gemini reviews the transition from admitted private transport to the durable run binding. The approved room and binding adapter are already integrated. [Room](WP23-private-room.md#r60-private-room-landed) · [Binding](WP23-private-run-binding.md#r62-run-binding-landed)
+
+The ordinary room waits for the original binding after private admission. Use the local profile and the confirmed pairing, retry a refused write against the same offer, and expose the gameplay binding only within that connected room. Two independently opened native profiles must retain the same guest binding in both host assignments. Keep normal back and quit behavior. The host's durable encounter opening and actual shared gameplay retain their gates. [Host opening](WP23-host-opening.md) · [M4](../IMPLEMENTATION_PLAN.md#m4)
