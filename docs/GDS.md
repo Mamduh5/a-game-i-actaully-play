@@ -1805,6 +1805,8 @@ Earned permanent currencies/discoveries survive defeat under the **later V40.13 
 
 Regional variants may change effects, not just skins: Wilds roots/boulders/seed pods; Expanse crystals/storage/machinery; Forgotten Lands urns/sarcophagi/bone barricades/relics. These are regional variation directions, not an extra unbounded mandatory item catalog. Individual durability and attack compatibility govern destruction by players, enemies or environmental impacts.
 
+**C24 provisional opening supply under OWNER-T04 and O40.** New solo openings try one Supply Container beside the first encounter, in the first route-safe authored position. It uses the same cover and finite currency rules as other Supply Containers. The stored recipe version determines the placement layout when the opening is rebuilt. Adjust the positions and stock after owner playtesting. [C24 record](records/C24.md#c24-sword-supply-review)
+
 ### 16.2 Six movable object types
 
 | Object | Physical profile and use |
