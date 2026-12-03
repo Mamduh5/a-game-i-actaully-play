@@ -113,3 +113,21 @@ Two superseded reviewer probe-iteration runs (`3acf3a0c...`, `d233a398...`) stop
 Storage job closed 3acf3a0c4e014f41b39e3066e0c80a71 complete
 
 Storage job closed d233a39862fe4831a561ac17cb0b8134 complete
+
+<a id="r59-reliquary-landed"></a>
+
+## R59 verified integration
+
+**INTEGRATED.** The reviewed `2f076bd71d22b8667f3d2c10545b8f19b5f121aa` landed at `b4e8d2becef38a118e133569e2060f2acafc7421`. Verification used `cbd75b03..f9fe87813b1e6e085cc98a695c29bd8daa4b3d6f` (tree `7c863a8cc2426f236b89a6a405aeb3651af8b922`). All files outside `docs/` are identical at the verified and landed heads. The shared setup helper preserves both the earlier formation position parameter and the Reliquary test's regional anchor.
+
+Cold import and 685/685 GUT passed across 76 scripts with 34,122 assertions. The 335-file Windows Player exclusion audit and isolated boot passed. Both native arms revealed the clue through normal input, broke the cache with Staff and retained the same 11-currency pickup exactly once after reopening. The receipt, the original 20-check counterexample retest and all three rendered captures match the independent evidence above byte for byte. The eleven Architect, Gravity Weaver and Warhammer overlap arms retained their earlier native results.
+
+| Evidence under `.qa-evidence/R59/verified/` | SHA-256 |
+|---|---|
+| `gut.xml` | `830f918681346094f8ec3bfc9862369ec129c94539392eb21489b698c4440eea` |
+| `player-manifest.txt` | `5f003394ed7bd3e88b6d25ab536ff4ad6cbe8877ff540f92ceda76dbae512e92` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
+| `counterexample.log` | `cbfaa5a54035c13be01ab01ed218f3059db327e2c7ea99a7a2de30ffa03eeeefe` |
+| `summary.json` | `df9526741172ec835b51972febaeacb7ddb807aff6d8090639eff5ed9c2c15f4` |
+| `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
