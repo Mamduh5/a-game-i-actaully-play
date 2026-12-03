@@ -70,3 +70,17 @@ Storage job closed 2ecad814557b4307b8c9ab7c7beb281d complete
 **INTEGRATED.** The independently approved `9bad50e813e0ee065d0e64612258fb6eccb285ca` landed at `9fd4b9cbde618a70d6d937152cd91d68de35216d`, tree `c2608506a231c0ad021afc07624444ccf939af43`, with prior development head `8a16b005b5c06368edda3349830416d2e19364be`. The pre-merge tree and the realized tree matched. Every file outside `docs/` is byte-identical to the independent candidate, including project settings, dependency inputs, Dev fixtures and tests. The review's 677/677 GUT, 65/65 adversarial checks, 335-file Windows Player audit and five matching native drivers apply to those inputs.
 
 Open a profile, set up or open its Windows identity and use **Pair a peer**. The normal profile now verifies and reopens the selected peer. The integrated connection owner authenticates the private invitation, keeps the application socket fenced until READY and retains the guest's proposal under Windows protection before acknowledging. Normal controls for starting and joining the shared run, cooperative gameplay, important grants and whole-run recovery still need their own acceptance. [Independent disposition](#independent-antigravity-disposition) · [M4 exit](../IMPLEMENTATION_PLAN.md#m4)
+
+### Integrated worktree closure
+
+The checked source branches remain reachable and the independent evidence remains in its separate reviewed directory. The five inactive linked checkouts have clean source, no outstanding ownership or storage lease and only regenerable cache files.
+
+Storage worktree closed 7027d1ce39eb9d846c01d8db9c6a0ff4dc69289e D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R44\pairing-worktree
+
+Storage worktree closed 270e474925959a28025f6765c4474cf44f926e6e D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R45\invitation-worktree
+
+Storage worktree closed 8da5c5df281c1a47639efc488d9f800d4529e0de D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R47\reclaim-worktree
+
+Storage worktree closed d9f6f1cbc8627ae90be01f610173c613b49635e4 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R48\ack-worktree
+
+Storage worktree closed 9bad50e813e0ee065d0e64612258fb6eccb285ca D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R49\native-entry-worktree
