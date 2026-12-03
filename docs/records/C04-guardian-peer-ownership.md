@@ -23,6 +23,24 @@ Run `.qa-evidence/R24/export_dispatch.py` on the exact imported source and `.qa-
 | `front-bow/host/guardian.png` | `ce7958e67d1300f32d9c1540e2f03b116e73001598f03a18bfc918730cf443cd` |
 | `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
 
+### Superseded writer scratch
+
+The successful native run superseded four stopped fixture attempts. Their export or startup diagnostics remain in the explicit evidence folders below. The held directories contained only empty scratch or generated peer fixtures, synthetic profile databases and regenerable caches. Each failed process exited before reconciliation.
+
+| Diagnostic under `.qa-evidence/R57/` | SHA-256 |
+|---|---|
+| `verification/dispatch-export.log` | `316d0d44f8dce00ad26d55d16f75dd77c997357e617ae7e1477e30b150153c80` |
+| `verification-typed/front-bow/host.log` and `verification-rank/front-bow/host.log` | `d2aeee1430fe289eb89face51f23d8fc79cefd98bac2b720541ea5d937d00195` |
+| `verification-rotated/front-bow/keygen-host.log` | `53dbd786fb6f7f2ff00cebdcccaac0d0bea764b01c041c0dfc98bd64c4ce215b` |
+
+Storage job closed 28fb24cf53694b5b92d29ea9eabce856 complete
+
+Storage job closed 3307851f6dbe4bf49844cb2788d07cb5 complete
+
+Storage job closed 877605d322b446719ffdd78ec6911154 complete
+
+Storage job closed af725a667b7c49528f6269f5fa404e30 complete
+
 <a id="independent-antigravity-disposition"></a>
 
 ## Independent Antigravity disposition (C04 Guardian and Familiar peer ownership)
