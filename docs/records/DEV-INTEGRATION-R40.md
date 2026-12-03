@@ -123,6 +123,8 @@ Storage worktree closed ac2dd11eb5613f1c6982831da3c343f76a80eec9 D:\Mamduh\Perso
 Storage worktree closed 892b0b5976ad89b2d0533ed947b4d25bdd001de0 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R42\faction-composition-worktree
 
 Storage worktree closed a0339c478259cf07325734b7e7b7a0a1a9ff5015 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R38\faction-object-worktree
+
+Normal Git removal retired all three worktrees after verification of the cache-only inventory. The measured free-space gain on D: was 66,293,760 bytes. The original branches and evidence remain available.
 | `learned-headless/summary.json` | `b3223df9ccd7e3ec27cd57c5f9b853a19d45e299126f98b47f3616ba9011205d` |
 | `observatory-headless/summary.json` | `f21d46b9b1f871801ee0e4ae30ac712d67196d91c9006cc7e65651d9b8c25980` |
 
