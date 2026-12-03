@@ -16,6 +16,8 @@ var guest_connection: int:
 
 var _profile: ProfileStore
 var _profile_connection: int
+var _local_signer: String
+var _peer_fingerprint: String
 var _host: NativeSessionHost
 var _guest: NativeSessionGuest
 var _run: PackedByteArray
@@ -49,7 +51,7 @@ static func host(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint
 	if socket.listen(offer.address, offer.port, local.signing_key(), local.certificate()) != OK:
 		offer.clear_credential()
 		return null
-	var entry := _bound(profile, offer)
+	var entry := _bound(profile, local, pair, offer)
 	entry._host = socket
 	entry._invitation = offer
 	entry._invitation_expires = expiry
@@ -68,7 +70,7 @@ static func join(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint
 	if offer.seat != GUEST_SEAT:
 		offer.clear_credential()
 		return null
-	var entry := _bound(profile, offer)
+	var entry := _bound(profile, local, pair, offer)
 	entry._protection = ProfileWindowsProtection.new(tree)
 	entry._custody = ProfileGuestReclaim.bind(profile, local.signing_fingerprint(), pin.issuer, offer.run,
 		offer.seat, entry._protection.protect, entry._protection.unprotect)
@@ -126,6 +128,15 @@ func ready() -> bool:
 	return (_host.controls(_guest_connection) if _host != null else _guest != null and _guest.ready())
 
 
+func owns_profile(profile: ProfileStore) -> bool:
+	return profile == _profile and _owns_profile()
+
+
+func owns_pairing(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: String) -> bool:
+	return (owns_profile(profile) and local != null and local.signing_fingerprint() == _local_signer
+		and fingerprint == _peer_fingerprint)
+
+
 func host_socket() -> NativeSessionHost:
 	return _host if ready() else null
 
@@ -175,10 +186,13 @@ func _owns_profile() -> bool:
 	return _profile.open_connection_id() == _profile_connection
 
 
-static func _bound(profile: ProfileStore, offer: NativeSessionInvitation) -> PrivateCooperativeEntry:
+static func _bound(profile: ProfileStore, local: ProfileLocalIdentity, pair: ProfilePeerPairing,
+		offer: NativeSessionInvitation) -> PrivateCooperativeEntry:
 	var entry := PrivateCooperativeEntry.new()
 	entry._profile = profile
 	entry._profile_connection = profile.open_connection_id()
+	entry._local_signer = local.signing_fingerprint()
+	entry._peer_fingerprint = pair.card_fingerprint
 	entry._run = offer.run
 	entry._generation = offer.generation
 	return entry

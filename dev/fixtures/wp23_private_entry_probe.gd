@@ -46,7 +46,7 @@ func _open_entry() -> void:
 	var invitation := folder.path_join("private.invitation")
 	if _role == "host":
 		_entry = PrivateCooperativeEntry.host(profile, local, args[3], "127.0.0.1", args[2].to_int(),
-			RUN_LABEL.sha256_buffer(), 1)
+			_run_token(args[1]), 1)
 		if (_entry == null or not _write_text(invitation, _entry.invitation_text())
 				or not _write_text(folder.path_join("entry.ready"), "ready")):
 			_finish(false)
@@ -58,6 +58,10 @@ func _open_entry() -> void:
 			return
 	_deadline = Time.get_ticks_msec() + 12000
 	set_process(true)
+
+
+func _run_token(_host_profile: String) -> PackedByteArray:
+	return RUN_LABEL.sha256_buffer()
 
 
 func _process(_delta: float) -> void:
