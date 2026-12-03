@@ -530,7 +530,7 @@ func apply_impulse(id: StringName, force: RealmSweep.Point, at: CombatInstant,
 ## All seats sample the same settled footprints. Only the first exposed
 ## member of each movable placement consumes this activation's contact.
 func sample_wave(center: RealmSweep.Point, contacts: RealmGeometry.SweepCandidates, tick: int,
-		distance: float, origin: CombatOrigin, reached: Dictionary[StringName, bool]) -> bool:
+		distance: float, origin: CombatOrigin, reached: Dictionary[StringName, bool], inward: bool = false) -> bool:
 	var geometry := _world.geometry()
 	if (center == null or origin == null or not is_finite(distance) or distance <= 0.0 or contacts == null
 			or contacts.revision != geometry.revision or not contacts.unresolved.is_empty()):
@@ -554,9 +554,12 @@ func sample_wave(center: RealmSweep.Point, contacts: RealmGeometry.SweepCandidat
 		var length := sqrt(dx * dx + dy * dy)
 		if length == 0.0:
 			continue
-		# The sum of the attenuated free steps gives the authored distance
-		# for unit mass and zero resistance.
-		var speed := distance * (1.0 - TICK_RETENTION) / SECONDS_PER_TICK
+		# In free motion this phase cannot pull a member past the center.
+		# Its mass and resistance still govern the actual displacement.
+		var travel := minf(distance, length * placement.profile.mass) if inward else distance
+		var speed := travel * (1.0 - TICK_RETENTION) / SECONDS_PER_TICK
+		if inward:
+			speed = -speed
 		var pulse := WaveImpulse.new()
 		pulse.object = contact.entity
 		pulse.at = at

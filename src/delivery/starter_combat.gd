@@ -65,6 +65,7 @@ class Hammer:
 
 class GravityField:
 	var delivery: CombatDelivery
+	var action: CombatAction
 	var cue: Cue
 
 var _rules: StarterCombatRules
@@ -618,11 +619,13 @@ func _place_gravity(tick: int, source: CombatantState, center: RealmSweep.Point,
 	pull.push_center = selected
 	pull.radial_distance = _force_strength(_rules.gravity_pull)
 	pull.radial_pull = true
-	if _instant_delivery(pull, tick, victims.contacts) != Attempt.COMMITTED:
+	if (_instant_delivery(pull, tick, victims.contacts) != Attempt.COMMITTED
+			or not _sample_gravity_objects(selected, pull, tick)):
 		waiting.finish()
 		return Attempt.FAULT
 	_gravity = GravityField.new()
 	_gravity.delivery = waiting
+	_gravity.action = reversal
 	var due := tick + _rules.gravity_delay
 	_gravity.cue = _ring(StarterCombatRules.SINGULARITY, PlayerControlState.copy_point(selected),
 		_rules.gravity_radius, due, due + 10)
@@ -643,6 +646,14 @@ func _gravity_contacts(center: RealmSweep.Point) -> RealmGeometry.SweepCandidate
 			clear.append(contact)
 	targets.contacts = clear
 	return targets
+
+
+func _sample_gravity_objects(center: RealmSweep.Point, action: CombatAction, tick: int) -> bool:
+	if _objects == null or not _objects.has_movable_placements():
+		return true
+	var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, center, _rules.gravity_radius,
+		WorldExploration.BLOCKER, _actor)
+	return _objects.sample_wave(center, contacts, tick, action.radial_distance, action.origin, {}, action.radial_pull)
 
 
 func _place_fracture(tick: int, source: CombatantState, center: RealmSweep.Point, selected: RealmSweep.Point) -> Attempt:
@@ -819,7 +830,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 	if _gravity != null and _gravity.cue.impact <= tick:
 		var contacts := _gravity_contacts(_gravity.cue.position)
 		if (tick != _gravity.cue.impact or contacts == null or not _admit_all(_gravity.delivery, contacts.contacts, tick)
-				or not _gravity.delivery.finish()):
+				or not _gravity.delivery.finish() or not _sample_gravity_objects(_gravity.cue.position, _gravity.action, tick)):
 			return false
 		_effects.append(_gravity.cue)
 		_gravity = null
