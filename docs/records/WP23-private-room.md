@@ -24,3 +24,35 @@ Reproduce with `.qa-evidence/R54/run_private_room_native.py` and the managed Win
 | `alice-guest-connected.png` | `f210948cc38b48ff3cbde62270ad0e02f7058315b90f9a09135283a029475fbe` |
 
 Storage job closed 4896056b08c34284a73bcc807e74c1dc complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (WP23 normal private room)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `f4b19833003b655fa504759b5910550259fed419..5c59545d75b5dff0c7a60fe4798c1f3c4d24b921` (tree `de65bbf3abb186f2aec2edd4f1e4c5072ed5ada1`, branch `work/r54-wp23-private-room`). Reviewed independently by Antigravity/Gemini on 2026-12-04. Package `WP23` remains **IN PROGRESS** pending cooperative run binding, live cooperative award/reconciliation flow and remaining M4 gates.
+
+- **Writer evidence audit:** Verified all 8/8 writer SHA-256 hashes under `.qa-evidence/R54/verified/` verbatim on disk, and visually inspected rendered `alice-host-connected.png` and `alice-guest-connected.png`.
+- **Independent clean-archive verification (`5c59545d`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):**
+  - Passed cold import, **677/677 GUT (`0` failures, `0` errors)**, 339-file Windows Player export audit (`213658a6...`) and isolated boot (`150bd020...`), both matching writer hashes byte-for-byte.
+  - Rebuilt the fixture-only Windows Dev dispatcher from the clean archive and re-ran `.qa-evidence/R54/run_private_room_native.py` across cold Windows pairing and both rendered `alice->bob` and `bob->alice` Host/Join/READY/Leave sessions: `private-room.json` (`dfedf750...`) matched writer receipts byte-for-byte (`3` scoped WP06 host-drain diagnostics per host arm, `0` guest errors), and reviewer rendered screenshots (`alice-host-connected.png` `804c8692...`, `alice-guest-connected.png` `c3e4fd34...`) were visually inspected and confirmed clean.
+  - **Independent adversarial probe (`probe_r54_private_room.gd`, `43/43` checks, `0` failures):** Verified `Private co-op` remains hidden until local identity opens, hides preparation layout on entry, and masks `%RoomInvitation` (`secret = true`); verified unpaired fingerprint, public IP (`1.1.1.1`), empty invitation, and malformed invitation are rejected with zero transport leak; verified cancel-before-READY on both host and guest drains cleanly and returns to preparation; verified invitation expiry makes Copy a no-op and auto-drains/resets controls with expiry status; verified READY disables Copy and clears guest invitation text, guest departure resets host controls, and hosting room 2 generates fresh random `run` bytes and a distinct invitation; verified closed and replaced local profile stores (`open_connection_id()` change) fence a live room and refuse subsequent Host attempts; and verified `request_orderly_quit()` during an active room waits for full transport drain before emitting `returned`.
+- **Non-blocking limitations retained:** Scope covers normal preparation Host/Join lifecycle and profile fencing only; cooperative run binding (`R55`), shared run assembly, live reward/reconciliation/fault coverage and M4 exit (`WP24`, `WP33`) retain their gates. Note: an unused failed-join masked string stays in the hidden `%RoomInvitation` field until panel reopen clears it via `_reset_controls()`, which does not expose text or weaken custody.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r54-private-room/` | SHA-256 |
+|---|---|
+| `probe_r54_private_room.gd` | `917b68fffa61f75aa88ddf880dded01c05c00a095d96ea285d0684ccca7c48c8` |
+| `adversarial.log` | `3d0ccc3caf2a26c0510c9bc635df55bf7f639c0167b8916468585061955e259f` |
+| `gut.xml` | `8cc54d17777f4dca24ea9e92a181ed3c4cdc3a69998421ae485f4216ff708bf6` |
+| `player-manifest.txt` | `213658a6b13f470b0804790bea45a013ce6aa0c810a8864a0e08e1e32e4aea65` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
+| `alice-host-connected.png` | `804c86925cc27eecd6f4949c606ddaafd93349f5b87af7b5c307611e7a77b997` |
+| `alice-guest-connected.png` | `c3e4fd340c68d291b9c7d7e1463cf42d394ac72b0bb79f3d8d3fefe3350248d0` |
+
+Three superseded reviewer probe/dispatcher-name runs (`69af3be6...`, `2fd7fe79...`, `d611b50e...`) stopped cleanly and were superseded by the clean auto-deleted passing run `4d8eaeeb31bb4fe1b6f79e90f5eaef93`.
+
+Storage job closed 69af3be6b5ff40368c570aee7bdc15c4 complete
+
+Storage job closed 2fd7fe79db674d9cb67b35664d608a4f complete
+
+Storage job closed d611b50e1dd04f6fb0b7d551e02d8b8b complete
