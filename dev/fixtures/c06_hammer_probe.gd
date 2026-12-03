@@ -8,6 +8,9 @@ const SEED := 3207
 const FRONT := &"front"
 const RIM := &"rim"
 const ABOVE := &"above"
+const CRATE := &"crate"
+const RECEIVER := &"receiver"
+const CRATE_START_Y := 182.0
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -19,12 +22,14 @@ var _launches: Array[int] = []
 var _hits: Array[Array] = []
 var _radii: Array[float] = []
 var _object_steps: Array[Array] = []
+var _impacts: Array[Array] = []
+var _visible_crate := false
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 2 or args[0] not in ["plain", "force", "screen", "miss",
-			"pillar", "pillar-cover", "pillar-tip-cover", "pillar-force"] or not DirAccess.dir_exists_absolute(args[1]):
+			"pillar", "pillar-cover", "pillar-tip-cover", "pillar-force", "crate-contact", "crate-cover"] or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
@@ -43,7 +48,8 @@ func _ready() -> void:
 	title.text = {"plain": "Warhammer / Crushing Shockwave", "force": "Warhammer / Equipped Force",
 		"screen": "Warhammer / Stone screen", "miss": "Warhammer / Committed miss",
 		"pillar": "Warhammer / Fallen Pillar", "pillar-cover": "Fallen Pillar / Cover",
-		"pillar-tip-cover": "Fallen Pillar / Covered tip", "pillar-force": "Fallen Pillar / Equipped Force"}[_mode]
+		"pillar-tip-cover": "Fallen Pillar / Covered tip", "pillar-force": "Fallen Pillar / Equipped Force",
+		"crate-contact": "Warhammer / Crate impact", "crate-cover": "Warhammer / Crate behind cover"}[_mode]
 	add_child(title)
 
 
@@ -58,6 +64,12 @@ func _assemble(floor: WorldExploration) -> bool:
 		var wall := RealmOutline.Edge.new()
 		wall.first = RealmSweep.Point.new(110, 156)
 		wall.last = RealmSweep.Point.new(122 if _mode == "pillar-tip-cover" else 193, 156)
+		if not floor.geometry().add_segment(&"screen", 0, wall, WorldExploration.BLOCKER, false):
+			return false
+	if _mode == "crate-cover":
+		var wall := RealmOutline.Edge.new()
+		wall.first = RealmSweep.Point.new(96, 156)
+		wall.last = RealmSweep.Point.new(118, 156)
 		if not floor.geometry().add_segment(&"screen", 0, wall, WorldExploration.BLOCKER, false):
 			return false
 	var roster: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
@@ -95,6 +107,13 @@ func _assemble(floor: WorldExploration) -> bool:
 	target.recovery_ticks = 1
 	var above := target.copy()
 	above.ground_reachable = false
+	if _mode.begins_with("crate"):
+		var receiver := target.copy()
+		receiver.effective_mass = 8.0
+		receiver.displacement_resistance = 1.0
+		if (_encounter == null or not _encounter.place_enemy(RECEIVER, receiver, RealmSweep.Point.new(107, 199.2))
+				or not _encounter.place_object(CRATE, &"loose_crate", RealmSweep.Point.new(107, CRATE_START_Y))):
+			return false
 	return (_encounter != null and _encounter.place_enemy(FRONT, target, RealmSweep.Point.new(117, 128))
 		and _encounter.place_enemy(RIM, target, RealmSweep.Point.new(185, 128))
 		and _encounter.place_enemy(ABOVE, above, RealmSweep.Point.new(111, 112))
@@ -121,8 +140,11 @@ func _physics_process(_delta: float) -> void:
 			_launches.append(tick)
 		if outcome.get("family") == &"W05":
 			_hits.append([tick, outcome.stage, outcome.target, outcome.damage, outcome.pushed])
-	if _mode.begins_with("pillar"):
-		var at := _encounter._geometry.circle_center(&"pillar", 0)
+		if outcome.get("family") == &"object_impact":
+			_impacts.append([tick, outcome.owner, outcome.target, outcome.damage])
+	var object := CRATE if _mode.begins_with("crate") else &"pillar"
+	if _mode.begins_with("crate") or _mode.begins_with("pillar"):
+		var at := _encounter._geometry.circle_center(object, 0)
 		if at == null:
 			_finish(false, "object pose")
 			return
@@ -137,6 +159,8 @@ func _physics_process(_delta: float) -> void:
 			return
 		if cue.id == StarterWeapon.HAMMER_FRONT:
 			_radii.append(cue.reach)
+		if cue.id == WorldObjectField.OBJECT_CUE and _mode.begins_with("crate") and cue.position.y > CRATE_START_Y:
+			_visible_crate = true
 	_stage.display(view)
 	if tick in [9, 19, 23, 30] and not _capture_dir.is_empty():
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
@@ -158,6 +182,8 @@ func _scoped_view(tick: int) -> StarterEncounter.View:
 
 
 func _verify(view: StarterEncounter.View) -> bool:
+	if _mode.begins_with("crate"):
+		return _verify_crate(view)
 	var forced := _mode in ["force", "pillar-force"]
 	var missed := _mode == "miss"
 	var screened := _mode == "screen"
@@ -173,6 +199,24 @@ func _verify(view: StarterEncounter.View) -> bool:
 		and _sample(ABOVE) == [111.0, 100] and view.player.at.y > 177.0
 		and _encounter.movement_acknowledgement(SEAT) == 1 and _finished_cues(view)
 		and _radii == [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0])
+
+
+func _verify_crate(view: StarterEncounter.View) -> bool:
+	if (not _saved or _launches != [1] or _object_steps.size() != 33
+			or _encounter.movement_acknowledgement(SEAT) != 1 or view.player.at.y <= 177.0):
+		return false
+	var y: float = _object_steps.back()[2]
+	var body := _encounter._objects._placed[CRATE].momentum
+	if _mode == "crate-cover":
+		return (body._influences.is_empty() and _impacts.is_empty() and not _visible_crate
+			and _object_steps.all(func(row: Array) -> bool: return row[2] == CRATE_START_Y)
+			and _sample(RECEIVER)[1] == 100)
+	if body._influences.size() != 1 or _impacts.size() != 1:
+		return false
+	var entry: WorldMomentum.Influence = body._influences.values()[0]
+	return (y > CRATE_START_Y and _visible_crate and _impacts[0].slice(1) == [SEAT, RECEIVER, true]
+		and entry.origin.owner == SEAT and entry.origin.activation == 1 and entry.origin.committed_at.tick == 1
+		and _hits.all(func(row: Array) -> bool: return row[2] != RECEIVER) and _sample(RECEIVER)[1] == 99)
 
 
 func _verify_object() -> bool:
@@ -228,7 +272,13 @@ func _finish(passed: bool, step: String) -> void:
 	if _encounter != null and step == "settlement":
 		samples = {FRONT: _sample(FRONT), RIM: _sample(RIM), ABOVE: _sample(ABOVE)}
 	if not _object_steps.is_empty():
-		samples["pillar_steps"] = _object_steps
+		if _mode.begins_with("crate"):
+			samples["crate_steps"] = _object_steps
+			samples["receiver"] = _sample(RECEIVER)
+			samples["impacts"] = _impacts
+			samples["visible_crate"] = _visible_crate
+		else:
+			samples["pillar_steps"] = _object_steps
 	print("C06_HAMMER ", JSON.stringify({"passed": passed, "step": step, "mode": _mode,
 		"launches": _launches, "hits": _hits, "radii": _radii, "samples": samples}))
 	get_tree().quit(0 if passed else 1)
