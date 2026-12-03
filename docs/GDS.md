@@ -628,6 +628,8 @@ Neutral magical damage, no innate element/status, and zero base mana cost. Compa
 
 **C01 provisional delivery values under OWNER-T04 and O26.** The Bow travels 600 units per second. The Staff's sigil shows its fixed area for 0.4 seconds before impact. Physical terrain or a compatible blocker can stop a Sword strike between the source and target center, intercept a Bow arrow, or make a Staff placement unavailable. Once placed, a sigil resolves across its authored ground area. These choices await owner playtest. [C01 record](records/C01.md)
 
+**C24 Staff object contact under §§2.2 and 16.1.** The chosen compatible object's footprint is the target of placement. Intervening eligible geometry still blocks placement. A paid sigil samples the compatible live footprints inside its fixed ground area at impact and retains the original owner's offense and attribution. [C24 record](records/C24.md#c24-staff-objects-review)
+
 ### W04. Spear - unlockable
 <a id="catalog-w04"></a>
 
