@@ -16,3 +16,13 @@ The regional position tuning, concealed Buried Reliquary discovery, authored acq
 | `native/stock-replay.json` | `a2648ca909bf40824dac5f0b69117ccf45df1aea2fc6531f7d47a2a0420e0437` |
 | `observatory-headless/summary.json` | `6b7d6bedb6495be0b9a4fd9a47370ec843a9fc5291e74dec5970a828cede2abd` |
 | `normal-profile/platform-profile.json` | `3303a9f80b8374b64f8ec36256af0a0ea343504ea84caa689b609050d034b29a` |
+
+## Regional worktree retirement
+
+The independent reviewer accepted the regional range and the verified composition landed. The three original branches still identify the exact candidates. The required logs, receipts and rendered captures are outside the worktrees at their cited paths. Inspection found clean source and only regenerative Godot cache files. The R39 development scratch with the superseded missing-profile fixture has also been reconciled through managed cleanup.
+
+Storage worktree closed 305651efc2dabd9cd91833d095ef90196ecba580 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R39\regional-object-worktree
+
+Storage worktree closed 8a7bd059182e35ff54cdb1698f25971afbf081d6 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R39\regional-composition-worktree
+
+Storage worktree closed 7e04c389a0c47f0b514ae572d71977a4b089011d D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R46\region-composition-worktree
