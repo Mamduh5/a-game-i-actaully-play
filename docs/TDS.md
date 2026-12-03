@@ -326,6 +326,8 @@ Use a stable key comprising the original issuer's persistent public identity, un
 
 **R24 integrated the scoped WP23 grant route, local identity selection and opening-order checkpoints at `c9c7105`.** The guest grant route binds the READY controller to the selected host certificate and original open profile. The identity ledger pins the exact published sealed image and fingerprints. Reopen disclosure follows the latest committed opening generation and its matching settlement. Native fixture role reversal and cold disclosure reproduced the approved receipts. Application key custody and normal cooperative entry remain WP23 acceptance work. [R24 source, evidence and focused review](records/DEV-INTEGRATION-R24.md#r24-integration-and-review)
 
+**WP23 Windows identity custody and profile entry landed at `46b7f3e`.** An exclusive local profile explicitly creates or reopens its original signer and certificate. The Windows current-user provider handles the wrapping key through a bounded private child pipe, and the profile keeps the exact selected identity. Separate native processes verified matching cold fingerprints and selection under the same account. Solo preparation remains available when local protection is unavailable. Peer connection setup, identity renewal and portable recovery retain their gates. [Provider disposition and integration](records/WP23-platform-provider.md#r43-provider-landed)
+
 <a id="tds-storage"></a>
 
 ### Transaction storage and fault boundaries (F-03, NF-02)
