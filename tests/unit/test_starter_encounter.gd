@@ -208,6 +208,54 @@ func test_paid_warhammer_moves_the_pillar_on_encounter_ticks() -> void:
 	assert_gt(settled.y, origin.y, "Published encounter ticks moved the pillar south")
 
 
+func test_singularity_moves_exposed_objects_and_resamples_the_reversal() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H05")
+	var center := RealmSweep.Point.new(118, 128)
+	var crate := RealmSweep.Point.new(150, 165)
+	var covered := RealmSweep.Point.new(104, 80)
+	var arriving := RealmSweep.Point.new(195, 128)
+	assert_true(encounter.place_object(&"crate", &"loose_crate", crate))
+	assert_true(encounter.place_object(&"covered", &"loose_crate", covered))
+	assert_true(encounter.place_object(&"arriving", &"loose_crate", arriving))
+	assert_true(encounter._floor.place_route_solid(&"screen", RealmSweep.Point.new(111, 104), 6.0))
+	var field := encounter._objects
+	var body := field._placed[&"crate"].momentum
+	var hidden := field._placed[&"covered"].momentum
+	var late := field._placed[&"arriving"].momentum
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 250, 128)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(body._influences.is_empty())
+	assert_true(encounter.view_for(SEAT).manual_ready)
+	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.MANUAL, center.x, center.y)), RunAuthority.Admission.QUEUED)
+	for tick: int in range(2, 26):
+		assert_true(encounter.close_tick(), "Closed pull tick %d" % tick)
+		assert_eq(encounter.fault(), &"")
+	assert_false(encounter.view_for(SEAT).manual_ready)
+	assert_eq(body._influences.size(), 1, "The inward delivery applies once")
+	var inward := encounter._geometry.circle_center(&"crate", 0)
+	assert_lt(inward.x, crate.x)
+	assert_lt(inward.y, crate.y)
+	assert_lt(body.velocity().x, 0.0)
+	assert_true(hidden._influences.is_empty())
+	assert_true(late._influences.is_empty())
+	assert_not_null(encounter._floor.move_route_solid(&"arriving", RealmSweep.Point.new(174, 128)))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.fault(), &"")
+	assert_eq(body._influences.size(), 2, "The reversal applies once")
+	assert_eq(late._influences.size(), 1, "The reversal admits a newly exposed body")
+	assert_true(hidden._influences.is_empty(), "Cover applies during both phases")
+	assert_gt(encounter._geometry.circle_center(&"crate", 0).x, inward.x)
+	assert_gt(late.velocity().x, 0.0)
+	for entry: WorldMomentum.Influence in body._influences.values():
+		assert_eq(entry.origin.owner, SEAT)
+		assert_eq(entry.origin.owner_life, 1)
+		assert_eq(entry.origin.committed_at.tick, 2)
+		var pulled := entry.origin.source_slot == StarterCombat.GRAVITY_PULL_SLOT
+		assert_true(entry.x < 0.0 if pulled else entry.x > 0.0)
+
+
 func test_normal_warhammer_resolves_a_container_at_its_paid_impact() -> void:
 	for blocked: bool in [false, true]:
 		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
