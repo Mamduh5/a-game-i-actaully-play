@@ -674,6 +674,8 @@ Naturally pierces compatible creatures. A creature may take one ordinary hit in 
 
 **C06 provisional Chakram under OWNER-T04 and O27.** A radius-six blade travels ten units per tick on its paid heading up to 260 units. An outbound obstruction starts the return from the certified clear position. Reverse the outbound heading at the turn, then steer up to 30 degrees per tick toward the owner's original life in the same realm. Physical contact with that body catches the blade. A compatible wall wins an equal-time tie, and the caught blade's sweep ends at the body. Return interception or the 86-step lifetime also ends the blade. Up to three paid blades can coexist. An equipped Force Rune follows the real travel direction on each pass. Adjust the authored travel, turn, lifetime and active limit after owner playtesting. [C06 record](records/C06.md#chakram-review-handoff)
 
+**C24 Chakram object contact under §§2.2 and 16.1.** Ordinary targeting can select a known physical-compatible object. A compatible obstruction reached on the real path receives one hit from that pass and stops further travel in the same interval. Protected cover wins a co-first interception. Outward interception begins the return, and return interception ends the flight. Both passes retain the original payment and ownership. [C24 record](records/C24.md#c24-chakram-objects-review)
+
 ### W08. Chain Whip - unlockable
 <a id="catalog-w08"></a>
 
