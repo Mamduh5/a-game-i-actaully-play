@@ -8,6 +8,12 @@ All seven native arms passed. Headless and rendered receipts matched for exposed
 
 The arm equips W05 on a controlled local authoritative encounter and checks a serialized recipient view. The separate two-process W05 delivery witnesses retain their prior scope. C46 owns ordinary weapon acquisition, and the W04/W09 shield cases stay open. [Previous motion review](C06-hammer-objects.md) · [C06](../IMPLEMENTATION_PLAN.md#c06)
 
+<a id="r63-hammer-landed"></a>
+
+### R63 verified integration
+
+The independently approved fixture landed at `6e9974c509660a7441c4d3724955849b664bfefa`. The exact verified composition was `eb42fc960c60689563573896b17e1688ddd5bd74`. All seven native arms passed again, and `.qa-evidence/R63/hammer/summary.json` matches the independent receipt `7de46b140c2ea4bbcba9b1fd8886fc979d6e3e103297c16048dc26294913836f`. Player inputs retain the exact 685-test and 341-file pack and boot evidence from R62. [R62 verification](WP23-private-run-binding.md#r62-run-binding-landed)
+
 | Evidence under `.qa-evidence/R53/native/` | SHA-256 |
 |---|---|
 | `summary.json` | `7de46b140c2ea4bbcba9b1fd8886fc979d6e3e103297c16048dc26294913836f` |

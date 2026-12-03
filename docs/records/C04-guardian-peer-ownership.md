@@ -23,6 +23,18 @@ Run `.qa-evidence/R24/export_dispatch.py` on the exact imported source and `.qa-
 | `front-bow/host/guardian.png` | `ce7958e67d1300f32d9c1540e2f03b116e73001598f03a18bfc918730cf443cd` |
 | `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
 
+<a id="r63-guardian-landed"></a>
+
+### R63 verified integration
+
+The independently reviewed three Dev fixture files landed at `fcd0309f054e13d69acec68a4dffe3c4691fe0ec`. The verified composition was `eb42fc960c60689563573896b17e1688ddd5bd74`, tree `11786ff30f617300d28430283a0160ce92b50d9b`. Production, tests and Windows Player inputs match the verified original binding composition. Both protected role assignments and the area control reproduced the approved combat receipts. The guests decoded 27, 18 and 25 matching views respectively. The runner allows differences in the number of delivered sequenced views and requires every received view to match its authoritative projection. The final reliable view closed each session at tick 76. The rendered Summoner-as-guest capture matches the independent image.
+
+| Evidence under `.qa-evidence/R63/verified/` | SHA-256 |
+|---|---|
+| `summary.json` | `b5be0b53513dcb1041c1d33b09cf8879e3bef0f5beb2485ba9cfb4cb5dc99eaf` |
+| `dispatch-source.json` | `12b31554c0e3024b6442fd684b4743fa808cba1dbb232286cba2f5c90c2d4cfb` |
+| `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
+
 ### Superseded writer scratch
 
 The successful native run superseded four stopped fixture attempts. Their export or startup diagnostics remain in the explicit evidence folders below. The held directories contained only empty scratch or generated peer fixtures, synthetic profile databases and regenerable caches. Each failed process exited before reconciliation.
