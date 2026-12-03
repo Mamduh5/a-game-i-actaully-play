@@ -78,3 +78,9 @@ The first route attempt exposed the preview root’s mouse filter consuming righ
 Storage job closed 990e40db3b2c4ec1bb377500a97040e2 complete
 
 [Evidence hash index](../../.qa-evidence/ART-04/writer/candidate/evidence.sha256) has 32 entries and SHA-256 `b22e508767bb92aac00f3428947750a05c1d8a002e0e766d20b8dfa2d7637221`. The MP4 decoded through all frames and has SHA-256 `2d476beeb0e4d790980282385cf063157d1b02aa92bdb0ab0ea8bf0832a6d3eb`. The nine-layer OpenRaster archive and source PNG hashes passed the assembly integrity checks.
+
+A clean archive of `146766e28873e622506a0d186ac000232bc29eca` imported in Godot 4.7 and launched the preview under Compatibility. The snapshot started without a Godot cache. The local LFS masters matched their committed object hashes. The receipt has SHA-256 `0e17c934bc97f40f8d91ae0e672804cce4879a17d2f4ba97bee20b82b0fef374`. The bridge detail pass used [the retained original terrain crop](../../.qa-evidence/ART-04/writer/image-inputs/bridge-detail-guide.png), SHA-256 `f1cbdc20007dd06d0aa74d5e067b8ff4560611c274d9f330d22848b42cf547dc`. [Clean-source receipt](../../.qa-evidence/ART-04/writer/cold/cold-receipt.json) · [Import log](../../.qa-evidence/ART-04/writer/cold/import/import.log) · [Clean launch](../../.qa-evidence/ART-04/writer/cold/launch.log)
+
+The initial archive preparation exited before import because its LFS helper command was unavailable. The corrected preparation authenticated the checked-out masters directly. The original diagnostic is retained, and the failed scratch archive matched a fresh archive of the same commit. [Archive preparation diagnostic](../../.qa-evidence/ART-04/writer/cold/first-attempt.txt)
+
+Storage job closed 6d308c8f08c2444dbfbc12088eac2875 complete
