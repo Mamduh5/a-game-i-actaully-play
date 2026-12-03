@@ -71,6 +71,8 @@ Storage worktree closed a854ec83eb5ee128ee7bb042b274acc6d420cac9 D:\Mamduh\Perso
 
 Storage worktree closed 76882024176a855c6b556f8da3ef193b0515b705 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R43\platform-composition-worktree
 
+Normal Git removal retired both cache-only worktrees. The measured free-space gain on D: was 44,359,680 bytes. The candidate refs and cited evidence remain available.
+
 <a id="independent-antigravity-disposition"></a>
 
 ## Independent Antigravity disposition (WP23 production Windows profile identity)
