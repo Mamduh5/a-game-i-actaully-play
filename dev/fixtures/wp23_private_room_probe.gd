@@ -1,0 +1,149 @@
+extends Node
+## Use the actual preparation controls with two cold, already paired profiles.
+
+const SHELL := preload("res://src/app/main.tscn")
+
+var _app: Variant
+var _panel: PrivateRoomPanel
+var _role: String
+var _folder: String
+var _connected := false
+var _saved := false
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 5 or args[0] not in ["host", "guest"] or not DirAccess.dir_exists_absolute(args[4]):
+		_finish(false, "arguments")
+		return
+	_role = args[0]
+	_folder = args[4]
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = args[1]
+	_press(_app.get_node("%OpenProfile"))
+	await get_tree().process_frame
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
+		_finish(false, "cold profile")
+		return
+	_press(_app.get_node("%OpenPrivateRoom"))
+	await get_tree().process_frame
+	_panel = _app.get_node("PrivateRoom")
+	if not _panel.visible:
+		_finish(false, "private room")
+		return
+	_panel.get_node("%RoomFingerprint").text = args[3]
+	_panel.get_node("%RoomPort").value = args[2].to_int()
+	if _role == "host":
+		if not await _host():
+			_finish(false, "host session")
+			return
+	elif not await _guest():
+		_finish(false, "guest session")
+		return
+	_finish(true, "returned")
+
+
+func _host() -> bool:
+	_panel.get_node("%RoomAddress").text = "8.8.8.8"
+	_press(_panel.get_node("%HostPrivate"))
+	await get_tree().process_frame
+	if _panel.draining() or not _panel._status.text.contains("private IP"):
+		return false
+	_panel.get_node("%RoomAddress").text = "127.0.0.1"
+	_press(_panel.get_node("%HostPrivate"))
+	await get_tree().process_frame
+	if not _panel.draining() or _panel._entry.ready():
+		return false
+	_press(_panel.get_node("%CopyInvitation"))
+	await get_tree().process_frame
+	var invitation := DisplayServer.clipboard_get()
+	if invitation.is_empty() or not _write("invitation", invitation):
+		return false
+	if not _write("ready", "ready") or not await _until(_is_connected, 17000):
+		return false
+	if not await _capture("host-connected.png") or not _write("connected", "ready"):
+		return false
+	if not await _until(func() -> bool: return _panel._closing, 12000):
+		return false
+	print("WP23_PRIVATE_ROOM host-draining")
+	if not await _until(func() -> bool: return not _panel.draining(), 5000):
+		return false
+	if not _panel._status.text.contains("left the private room"):
+		return false
+	_press(_panel.get_node("%LeaveRoom"))
+	return await _until(_back_at_preparation, 3000)
+
+
+func _guest() -> bool:
+	_panel.get_node("%RoomInvitation").text = "invalid invitation"
+	_press(_panel.get_node("%JoinPrivate"))
+	await get_tree().process_frame
+	if _panel.draining() or not _panel._status.text.contains("could not be used"):
+		return false
+	_panel.get_node("%RoomInvitation").text = FileAccess.get_file_as_string(_folder.path_join("invitation"))
+	_press(_panel.get_node("%JoinPrivate"))
+	if not await _until(_is_connected, 14000) or not await _capture("guest-connected.png"):
+		return false
+	if not _panel.get_node("%RoomInvitation").text.is_empty():
+		return false
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("connected")), 6000):
+		return false
+	_press(_panel.get_node("%LeaveRoom"))
+	return await _until(_back_at_preparation, 6000)
+
+
+func _press(button: Button) -> void:
+	var point := button.get_global_rect().get_center()
+	for pressed: bool in [true, false]:
+		var input := InputEventMouseButton.new()
+		input.position = point
+		input.global_position = point
+		input.pressed = pressed
+		input.button_index = MOUSE_BUTTON_LEFT
+		get_viewport().push_input(input, true)
+
+
+func _until(test: Callable, delay_msec: int) -> bool:
+	var deadline := Time.get_ticks_msec() + delay_msec
+	while Time.get_ticks_msec() < deadline:
+		if test.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _is_connected() -> bool:
+	_connected = (_panel._entry != null and _panel._entry.ready()
+		and _panel._status.text.begins_with("Connected to"))
+	return _connected
+
+
+func _back_at_preparation() -> bool:
+	return not _panel.visible and not _panel.draining() and _app.get_node("Layout").visible
+
+
+func _capture(name: String) -> bool:
+	await RenderingServer.frame_post_draw
+	_saved = get_viewport().get_texture().get_image().save_png(_folder.path_join(name)) == OK
+	return _saved
+
+
+func _write(name: String, value: String) -> bool:
+	var file := FileAccess.open(_folder.path_join(name), FileAccess.WRITE)
+	return file != null and file.store_string(value)
+
+
+func _finish(passed: bool, stage: String) -> void:
+	print("WP23_PRIVATE_ROOM ", JSON.stringify({"passed": passed, "stage": stage, "role": _role,
+		"connected": _connected, "captured": _saved}))
+	if passed:
+		_app.request_orderly_quit()
+	else:
+		get_tree().quit(1)

@@ -24,6 +24,8 @@ const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrad
 @onready var _start_button: Button = %StartSolo
 @onready var _prepare_identity_button: Button = %PrepareIdentity
 @onready var _peer_setup_button: Button = %OpenPeerSetup
+@onready var _private_room_button: Button = %OpenPrivateRoom
+@onready var _private_room: PrivateRoomPanel = $PrivateRoom
 @onready var _peer_setup: PanelContainer = $PeerSetup
 @onready var _own_pairing_fingerprint: LineEdit = %OwnPairingFingerprint
 @onready var _peer_card: LineEdit = %PeerCard
@@ -49,6 +51,7 @@ var _starting: SoloStarterRun
 var _owns_profile: bool
 var _identity_protection: ProfileWindowsProtection
 var _local_identity: ProfileLocalIdentity
+var _selected_peer_fingerprint := ""
 var _identity_pending := false
 var _return_pending: bool
 var _quit_requested := false
@@ -73,6 +76,8 @@ func _ready() -> void:
 		_start_button.pressed.connect(_start_solo)
 		_prepare_identity_button.pressed.connect(_prepare_local_identity)
 		_peer_setup_button.pressed.connect(_show_peer_setup)
+		_private_room_button.pressed.connect(_show_private_room)
+		_private_room.returned.connect(_return_from_private_room)
 		%CopyPairingCard.pressed.connect(_copy_pairing_text.bind(false))
 		%CopyPairingFingerprint.pressed.connect(_copy_pairing_text.bind(true))
 		%ConfirmPairing.pressed.connect(_confirm_pairing)
@@ -175,6 +180,7 @@ func _prepare_local_identity() -> void:
 		return
 	_prepare_identity_button.text = "Local identity ready"
 	_peer_setup_button.show()
+	_private_room_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
 
@@ -221,7 +227,24 @@ func _confirm_pairing() -> void:
 		_pairing_status.text = "The peer identity could not be verified or saved. Check the card and fingerprint."
 		return
 	_peer_card.clear()
+	_selected_peer_fingerprint = fingerprint
 	_pairing_status.text = "Paired with %s." % peer.peer_profile
+
+
+func _show_private_room() -> void:
+	if (_local_identity == null or _identity_pending or _quit_requested or _starting != null
+			or _solo != null or not _layout.visible):
+		return
+	if _private_room.open_room(_profile, _local_identity, _selected_peer_fingerprint):
+		_layout.hide()
+
+
+func _return_from_private_room() -> void:
+	if _quit_requested:
+		request_orderly_quit()
+		return
+	_layout.show()
+	_private_room_button.grab_focus()
 
 
 func _refresh_equipment_choices() -> void:
@@ -259,7 +282,8 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 func _start_solo() -> void:
 	if (_quit_requested or _shop == null or _solo != null or _identity_pending
-			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible or _peer_setup.visible):
+			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible
+			or _peer_setup.visible or _private_room.visible):
 		return
 	if _starting == null:
 		var hero: StringName = _hero_choice.get_selected_metadata()
@@ -313,6 +337,7 @@ func _lock_preparation(locked: bool) -> void:
 	_equipment_button.disabled = locked
 	_prepare_identity_button.disabled = locked or _local_identity != null
 	_peer_setup_button.disabled = locked
+	_private_room_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
 
@@ -342,6 +367,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hide_candidate_pool()
 	elif _peer_setup.visible:
 		_hide_peer_setup()
+	elif _private_room.visible:
+		_private_room.close_room()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -419,6 +446,9 @@ func request_orderly_quit() -> void:
 		_identity_protection.cancel()
 	if _solo != null:
 		_solo.freeze_for_exit()
+	if _private_room.draining():
+		_private_room.close_room()
+		return
 	var pending: RunAuthority = _authority if _starting == null else _starting.authority
 	if pending == null or pending.settle_orderly_quit():
 		set_process(false)
