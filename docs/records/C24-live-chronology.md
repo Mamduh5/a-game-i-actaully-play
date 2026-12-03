@@ -51,7 +51,7 @@ The focused cases match the offline 1/2, 3/5, 3/4 and 5/6 ordering and preserve 
 
 Pinned cold import passed. On the exact head, the suite passed 621 of 622 tests with one failure, the retained ordinary Warhammer movement regression. All five new checks passed and there were no script-load errors. A fresh Windows Dev export reproduced both Fallen Pillar and all five Warhammer fixture receipts in headless and rendered runs. The inspected captures show the pillar stopped at its tip receiver and the Warhammer front reaching the exposed tip. The 321-resource Windows Player pack audit and isolated boot passed. The native fixture path still exercises the existing explicit motion call.
 
-The host drain still needs to choose and publish the shared pose boundary before each due event, settle contact groups, resample after response or storage resume and advance through the rest of the tick. Until that connection, the ordinary encounter failure remains. Creature HP and control, finite pickups and C24 package closure remain open.
+This checkpoint preceded the [live host connection](#c24-live-motion-review). It retains the opposing ordinary-encounter result and prefix evidence.
 
 | File under `.qa-evidence/R28/` | SHA-256 |
 |---|---|
@@ -74,6 +74,42 @@ Storage job closed 923df7a7dba44575aad292313b001c28 complete
 Storage job closed b17be3b252ff4263a89d122626c7fb24 complete
 
 Storage job closed 81edfcebbb154c9196672e3b64cd2373 complete
+
+<a id="c24-live-motion-review"></a>
+
+### Independent review of live host motion
+
+**REVIEW REQUIRED.** Codex releases the W05 and live object-motion boundary on `work/r28-c24-live-motion`. Antigravity/Gemini or the owner-assigned non-writing reviewer checks `4d33bddd1d28ae1103f4e21d44ddb0e13a4b622b..8f3340be8bbd41020be3ab7cc09f547d91579ea4`, tree `34f542bca916e4570fb586a2e0fe8601f4298838`. Scope covers the preceding joint prefix, the ordinary host drain, shared motion and field reaction order, and the W05 fixture using closed encounter ticks.
+
+- The world chooses the earliest pending physical, field, or combat event using exact time comparison. It publishes certified poses for the represented interval leading to that event. Each fixed frame keeps its motion cursor and the affected bodies through an earnings wait. Route constraints can halt a path without an impact and leave the still-legal paths moving. The root maintains stable realm and member ordering.
+- Solid contact uses the existing relative-mass and strongest-normal rules. A mirrored moving pair makes one causal contact group, and the existing isolated-pair transfer can change the remaining paths. The live test records two one-unit durability debits from one accepted transfer, movement on the resampled suffix, and an independent crate advancing through the interval. The route control protects the reserved rescue approach while the separate crate completes its motion. The ordinary W05 test now passes. The SQLite refusal and retry preserve the held pose and apply the next displacement once.
+- Exact pinned cold import and **624/624 GUT with 32,088 assertions** passed. All 14 native cases passed. The two direct Pillar controls and the unchanged Warhammer hit receipts match the prior results. Full cover leaves the pillar still. An exposed tip moves only over the remainder of the certified arrival interval and then attenuates once per subsequent tick. The native driver checked all 33 poses analytically in headless and rendered modes. The inspected ordinary and covered-tip renders show the host-published compound pose. Windows Player passed the 321-resource exclusion audit and isolated boot.
+- The expanded three-realm runs reproduce the accepted quiet and dense authority receipts in both display modes. One measured pair followed warmup. Dense p95 was 26.698 ms rendered and 29.302 ms headless. WP37 retains capacity qualification.
+- Reproduce with the pinned import/GUT and Windows exports. Use `.qa-evidence/R24/export_dispatch.py <checkout> <reviewer-output>` and run `.qa-evidence/R28/run_live_motion.py <reviewer-output>` and `.qa-evidence/R28/run_live_expanded.py <checkout> <reviewer-output>` in managed native workloads. Challenge a physical contact tied with combat, a same-tick stored-cursor retry, and a route-clamped mover with another legal path. Attach separate reviewer evidence. Authoritative creature HP/control posting, durable pickup settlement, C24 closure and C25/C26 prerequisites remain open.
+
+| File under `.qa-evidence/R28/` | SHA-256 |
+|---|---|
+| `live-candidate/gut.xml` | `5ff60463db01d9760e5db6863e09d9487e71a57ec69e618320ed328eb235bbed` |
+| `live-candidate/dispatch-source.json` | `c0074ed5489166b4ff82cb3ff3b60e4f254ccff6de33cae8b8413e117bf6a54b` |
+| `live-candidate/native/live-motion.json` | `e6e5a5f47dd23edc26444948427cc735c3e81d907cb24396795e1a52c90bc133` |
+| `live-candidate/native/hammer/pillar/rendered/hammer-30.png` | `f971b6e6406bdac2242b53b1e2a15a3017c15a831abe622cff5675ba23d2323a` |
+| `live-candidate/native/hammer/pillar-tip-cover/rendered/hammer-30.png` | `3b6b06566e3dec641ae41a90ec5a81247f2ea8ec9483c2126f9d9971236c2a80` |
+| `live-candidate/expanded/conditions.json` | `189e114def57b0122dee1b6699a8de607d55cf16e9b7bf049243b985106f635e` |
+| `live-candidate/expanded/timing.csv` | `0c4a7ed70870f8825476dabbe979ba4ed32cc4f3e27f6197306fd2feda47f8b9` |
+| `live-candidate/player-manifest.txt` | `6338356ddd3ceba4329c51b5c051abd2b8e9ca407b883f0f21f4681d2180d759` |
+| `live-candidate/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `run_live_motion.py` | `09a863534009fa84a498b15c3fe1156075e6508b2028b1da0d262857bc55e6d7` |
+| `run_live_expanded.py` | `4e2d56d1ea909a0762becdfda57acbe031a47ecd8e958ec0d223955bb887f88e` |
+
+The preceding writer trials are retained under `live-first/`, `live-contacts/`, `live-corrected/` and `live-full-tests/`. They exposed obsolete detached-motion assertions, test script parse errors and one exact floating-point position assertion. The corrected suite includes all 70 test scripts. The four failed jobs left no files in managed scratch.
+
+Storage job closed a8c5a88eb13a4fb5a84c45b7ed4a8555 complete
+
+Storage job closed 7ae62a6f86ac40e7a29394e0246b1f63 complete
+
+Storage job closed b1e9c040a1b94941b3efec643800593a complete
+
+Storage job closed 288a1981168e419e82495c2664d3472c complete
 
 <a id="substitute-codex-disposition"></a>
 
