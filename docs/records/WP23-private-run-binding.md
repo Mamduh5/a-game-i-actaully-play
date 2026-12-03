@@ -12,6 +12,22 @@ The host writes its own and the guest's original award bindings before publishin
 
 Reproduce with `.qa-evidence/R55/run_private_binding.py` and the managed Windows Dev dispatcher. Independently challenge a crossed locally stored signer or peer, unconfirmed host-side binding, wrong session sequence or generation, and loss after a guest commits with its acknowledgement still in flight. Check both original binding receipts from separate cold processes.
 
+<a id="r62-run-binding-landed"></a>
+
+## R62 verified integration
+
+**INTEGRATED.** Reviewed `4c395affb414ed0816986ceba807b8b6d817b866` landed at `b603000c472036afdeca1f2ca72f95f96b3f9fa5`. The eight reviewed files match `4c4e867e..4f1c85f9426a24d37deb3db35f353b5333b72827` (tree `9c7dfc933881dfc529103c1bc056d2f06070af6a`). The verified composition and landed head match outside `docs/`.
+
+Cold import, the 685-test GUT inventory and 341-file Windows Player audit and isolated boot passed. Both native role assignments refused a crossed catalog, a stale generation and a blocked store write. Each accepted the retry once and recovered the same guest document on both sides in fresh processes. Both normal room assignments also passed, with their earlier room receipt unchanged. The tick-zero authority opening and live award and recovery routes remain WP23 and M4 work. [Host opening](WP23-host-opening.md) · [M4](../IMPLEMENTATION_PLAN.md#m4)
+
+| Evidence under `.qa-evidence/R62/` | SHA-256 |
+|---|---|
+| `verified/gut.xml` | `f4a2fba8a6685d32407fb2b80a2b3897d8ab4d54f6fb4fb560cfdd2b370620f3` |
+| `verified/player-manifest.txt` | `d465f050264a4c698f1810f86254ac4cc5d402d25dcf79321871c8807ca44156` |
+| `verified/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `verified/private-run-binding.json` | `650f6e4678b7e92fbc79a8fe00cbdfad588297aa0f9ceaf645d3b8541fd25da1` |
+| `room-regression/private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
+
 | Evidence under `.qa-evidence/R55/verified/` | SHA-256 |
 |---|---|
 | `gut.xml` | `220ecd96c38cc69fa7506d80a6efee48ac87102054ece844d0477e27cce0d411` |
