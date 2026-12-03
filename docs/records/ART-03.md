@@ -1,6 +1,8 @@
-# ART-03 — Awaiting Owner Artistic Review
+# ART-03 — Owner-accepted illustration quality and map concept
 
 Codex authored this concept on `art/v.01` from `6437fd6edf4c411c7374d61cb805eddcdf89724c`, the owner-accepted ART-02 calibration. The attached map brief supplies the geography and deliverables. The owner's ART-03 supplement supplies the artistic benchmark and approval gate. The earlier Undying work supplies the registered adult silhouette and ground anchor.
+
+The owner reviewed `5122aa3a8b3d2ddcd223cc6be9886aaae842581b` and accepted the general illustration quality and map-design direction. The individual scenes still feel inconsistent together and may create visual noise in play. [ART-04](ART-04.md) carries the separate visual cohesion gate. Environment asset production depends on owner approval of the continuous playable benchmark.
 
 ## Review the candidate
 
@@ -35,7 +37,7 @@ The original *Graphite-Watercolor Fantasy Countryside Reference Sheet.png* is st
 | Unfinished boundary | The initial arch-and-tree composition echoed the reference scene. The revised plate puts the white void against a concave chalk scarp, with detached geology and short pencil guides. Stronger violet remains at the erased strata. The physical cliff edge appears before the erasure. |
 | Monument and readability | The Worldtree base uses offset roots and a recess, with the crown beyond the frame. The existing Undying is visible in each nominal 75 px study. The atlas, lighter pasture, denser ravine and edge plate probe distinct detail densities. Crowds, warning contrast during live play and obscured actor depth still need runtime evidence. |
 
-Only the owner can approve that the local studies match the benchmark. Environment asset production waits for that approval.
+The owner's acceptance covers local illustration quality and the map concept. The combined environment and gameplay presentation await the owner's ART-04 visual cohesion decision.
 
 ## World geography
 
@@ -93,6 +95,6 @@ The native runner used Godot 4.7 stable (`5b4e0cb0f`), Compatibility on Intel UH
 
 The evidence index contains 27 original files and has SHA-256 `5319303f8e19acd8a05119441ec00e8dd1a92a2f0bb5cecb61427f39c034b517`. Archive validation checked the two OpenRaster stacks, all 20 layer entries and the world map composite against the annotated PNG.
 
-The initial capture failed a fixture-script type check before loading. The diagnostic is retained in [the initial native log](../../.qa-evidence/ART-03/native/native.log), SHA-256 `d3007e5cfea54bb819c7e9f3a79f071958c2b609c380c326c188f5e41c40e768`. The typed comparison and final art passed the managed rerun. The original failed job's scratch contained an empty temporary directory after process exit. Native comparison frames, revised-mill evidence and the owner art review materials remain local while review is pending.
+The initial capture failed a fixture-script type check before loading. The diagnostic is retained in [the initial native log](../../.qa-evidence/ART-03/native/native.log), SHA-256 `d3007e5cfea54bb819c7e9f3a79f071958c2b609c380c326c188f5e41c40e768`. The typed comparison and final art passed the managed rerun. The original failed job's scratch contained an empty temporary directory after process exit. The native comparison frames, revised-mill evidence and review materials remain available as the accepted baseline for ART-04.
 
 Storage job closed 00b197843b2a4ca8bd950aa5f8430de5 complete
