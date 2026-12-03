@@ -31,6 +31,10 @@ Reproduce with the pinned import/GUT runners and `test_world_orders_certified_ob
 
 The live step owner must present coherent realm poses at the selected contact instant and resample affected suffixes after causal changes. Use the chronology vectors within a host-step fixture and replay with changed registration order, tied contact, route obstruction and separation controls. Creature damage and control, pickup settlement, C25 and C26 retain their gates. The package remains **IN PROGRESS**.
 
+### Live Warhammer motion writer claim
+
+**IN PROGRESS.** Codex owns the live motion boundary for the W05 consumer on `work/r28-c24-live-motion`, beginning from `dev` `b95dbe9e50f0bae088b11b9061e56d89e546a035`. The scope starts at `WorldActivity` and `WorldObjectField` and includes their Warhammer witnesses. First reproduce paid momentum that leaves the Fallen Pillar stationary on ordinary encounter ticks. Then settle actual host-driven motion with coherent poses, contact ordering and exact retry. The earlier fixture's explicit post-step call remains a control. Antigravity/Gemini or the owner-assigned non-writing reviewer checks the substantial shared boundary.
+
 <a id="substitute-codex-disposition"></a>
 
 ## Independent disposition (Codex, 2026-12-03)
