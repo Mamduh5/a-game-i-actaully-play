@@ -6,6 +6,7 @@ const PLAYER_BODY := 4
 const SIGHT := 420.0
 const ENDURING_TICKS := 210
 const COMMON_CURRENCY := ProfileShop.COMMON
+const CONTAINER_REACH := 36.0
 const GATEWAY_REACH := 36.0
 const GATEWAY_PICK := 10.0
 
@@ -61,6 +62,12 @@ class EnemyEarning:
 	var occurrence: String
 	var presence: RunEncounterPresence
 
+class ContainerPickup:
+	var contents: WorldExploration.ContainerContents
+	var recipients: Array[OrdinaryCurrency] = []
+	var mutation: ProfileMutation
+	var flushed: bool
+
 class Fighter:
 	var id: StringName
 	var at: RealmSweep.Point
@@ -115,6 +122,7 @@ var _enemies: Array[StringName] = []
 var _earning_accounts: Dictionary[StringName, OrdinaryCurrency] = {}
 var _enemy_earnings: Dictionary[StringName, EnemyEarning] = {}
 var _enemy_experience: Dictionary[StringName, Quantity] = {}
+var _pending_pickups: Array[ContainerPickup] = []
 var _progression: PartyProgression
 var _pending_reward: Dictionary = {}
 var _fault: StringName
@@ -402,7 +410,15 @@ func solo_replay_witness() -> String:
 	if progress == null or view == null or view.player == null:
 		return ""
 	var pose := view.player.at
-	return ProfileMutation.sha256(var_to_bytes([saved, progress.image, _observation,
+	var observation := closed_result()
+	var outcomes: Array[Dictionary] = []
+	for outcome: Dictionary in observation["outcomes"]:
+		# Detached discovery replay cannot settle profile currency. The
+		# original pickup receipt stays in the ordinary ledger.
+		if not (outcome.has("container") and outcome.has("issued")):
+			outcomes.append(outcome)
+	observation["outcomes"] = outcomes
+	return ProfileMutation.sha256(var_to_bytes([saved, progress.image, observation,
 		pose.x, pose.y, QuantityCodec.encode(view.player.hp), QuantityCodec.encode(view.barrier)]))
 
 
@@ -439,6 +455,12 @@ func can_open_earning_group() -> bool:
 
 func _supports_action(action: StringName) -> bool:
 	return action in PlayerCommand.ACTIONS
+
+
+func settle_orderly_quit() -> bool:
+	if not _pending_pickups.is_empty() and (not close_tick() or not _pending_pickups.is_empty()):
+		return false
+	return super.settle_orderly_quit()
 
 
 func close_tick() -> bool:
@@ -511,6 +533,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 			_fault = _activity.fault() if not _activity.fault().is_empty() else &"encounter_boundary"
 			outcomes.assign([{"fault": _fault}])
 			return true
+	if not _settle_container_pickups(outcomes):
+		return false
+	if not _fault.is_empty():
+		outcomes.assign([{"fault": _fault}])
+		return true
 	if not _party.close_tick(tick):
 		if _party.settlement_pending:
 			return false
@@ -649,6 +676,8 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		targets[id] = _targets(at, _seats[id], tick)
 	if not _sample_enemy_earnings(CombatInstant.at_tick(tick)):
 		return false
+	if not _stage_container_pickups():
+		return false
 	for intent: RunIntent in accepted:
 		var id := intent.seat_id
 		var seat := _seats[id]
@@ -687,6 +716,60 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			return false
 		if seat.guardian != null and not seat.guardian.advance(tick, targets[id]):
 			return false
+	return true
+
+
+func _stage_container_pickups() -> bool:
+	if _objects == null or _earning_accounts.is_empty():
+		return true
+	var stock: Dictionary[StringName, ContainerPickup] = {}
+	for id: StringName in _party.initialized_seats():
+		if (not _party.can_control(id) or _seats[id].vault != null or _realms[id] != _geometry.realm_id
+				or _kernel.actor_vitals(id).hp.sign_value <= 0):
+			continue
+		for contents: WorldExploration.ContainerContents in _objects.reachable_contents(id, 0, CONTAINER_REACH):
+			if contents.item != &"ordinary_currency":
+				continue
+			var pickup: ContainerPickup = stock.get(contents.placement)
+			if pickup == null:
+				pickup = ContainerPickup.new()
+				pickup.contents = contents
+				stock[contents.placement] = pickup
+			pickup.recipients.append(_earning_accounts[id])
+	var ids := stock.keys()
+	ids.sort()
+	var host := _earning_accounts[_party.host_seat()]
+	for id: StringName in ids:
+		var pickup := stock[id]
+		pickup.mutation = host.draft_container_pickup(_geometry.realm_id, pickup.contents, pickup.recipients)
+		if pickup.mutation == null:
+			return false
+		_pending_pickups.append(pickup)
+	return true
+
+
+func _settle_container_pickups(outcomes: Array[Dictionary]) -> bool:
+	if _pending_pickups.is_empty():
+		return true
+	var host := _earning_accounts[_party.host_seat()]
+	while not _pending_pickups.is_empty():
+		var pickup := _pending_pickups.front() as ContainerPickup
+		if not pickup.flushed:
+			for recipient: OrdinaryCurrency in pickup.recipients:
+				if not flush_ordinary_currency(recipient.recipient()):
+					return false
+			pickup.flushed = true
+		var status := host.settle_container_pickup(pickup.mutation)
+		match status:
+			ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE:
+				if _floor.consume_container_contents(pickup.contents):
+					outcomes.append({"container": pickup.contents.placement, "issued": status == ProfileStore.CommitResult.COMMITTED})
+					_pending_pickups.pop_front()
+					continue
+			ProfileStore.CommitResult.MISSING, ProfileStore.CommitResult.UNAVAILABLE, ProfileStore.CommitResult.UNKNOWN:
+				return false
+		_fault = &"container_settlement"
+		return true
 	return true
 
 
@@ -862,6 +945,9 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 			sample.life = actor.life
 			sample.tick = tick
 		result.append(candidate)
+	for candidate: PlayerTargeting.Candidate in seat.combat.object_attack_candidates():
+		if candidate.compatible and _visible(from, candidate.position, candidate.id):
+			result.append(candidate)
 	return result
 
 
@@ -947,6 +1033,13 @@ func view_for(id: StringName) -> View:
 		var link := other.tether.visible_segment()
 		if link.size() == 2 and _visible(pose, link[0]) and _visible(pose, link[1]):
 			view.tethers.append(link)
+	if _objects != null:
+		for object: PlayerTargeting.Candidate in _objects.attack_candidates(WorldObjectProfile.ALL_DAMAGE):
+			if _visible(pose, object.position, object.id):
+				view.cues.append(_object_cue(WorldObjectField.OBJECT_CUE, object.position, object.pick_radius, view.tick))
+		for stock: RealmSweep.Point in _objects.released_currency_positions():
+			if _visible(pose, stock):
+				view.cues.append(_object_cue(WorldObjectField.CURRENCY_CUE, stock, 4.0, view.tick))
 	return view
 
 
@@ -979,8 +1072,18 @@ func _visible_direction(from: RealmSweep.Point, cue: StarterCombat.Cue) -> bool:
 	return _visible(from, end)
 
 
-func _visible(from: RealmSweep.Point, at: RealmSweep.Point) -> bool:
+static func _object_cue(id: StringName, at: RealmSweep.Point, radius: float, tick: int) -> StarterCombat.Cue:
+	var result := StarterCombat.Cue.new()
+	result.id = id
+	result.position = at
+	result.reach = radius
+	result.impact = tick
+	result.ends = tick
+	return result
+
+
+func _visible(from: RealmSweep.Point, at: RealmSweep.Point, except_entity: StringName = &"") -> bool:
 	if from == null or at == null or (from.x - at.x) ** 2 + (from.y - at.y) ** 2 > SIGHT ** 2:
 		return false
-	var sight := _geometry.certify_frozen_path(_geometry.realm_id, from, at, 0.0, WorldExploration.BLOCKER)
+	var sight := _geometry.certify_frozen_path(_geometry.realm_id, from, at, 0.0, WorldExploration.BLOCKER, except_entity)
 	return sight != null and sight.contacts.is_empty() and sight.unresolved.is_empty()

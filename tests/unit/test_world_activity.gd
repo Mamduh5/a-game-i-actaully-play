@@ -27,13 +27,13 @@ class Room:
 	var world := WorldActivity.new(kernel, 122)
 	var center := layout.center(WorldTopology.ENTRY)
 
-	func enter(objects: WorldObjectField = null) -> bool:
+	func enter(objects: WorldObjectField = null, hit_points: int = 20) -> bool:
 		var hero := CombatantState.new()
 		hero.id = Hero
 		hero.owner = Hero
 		hero.realm = Realm
 		hero.life = 1
-		hero.max_hp = Quantity.from_count(20)
+		hero.max_hp = Quantity.from_count(hit_points)
 		hero.hp = QuantityLayerLedger.Pool.new(hero.max_hp, QuantityErrorBounds.new())
 		return (world.register_realm(exploration, objects) and kernel.add_actor(hero)
 			and exploration.geometry().add_circle(Hero, 0, point(0, 0), 4, WorldActivity.ACTORS)
@@ -94,6 +94,171 @@ class Room:
 		return (contact.entity == Enemy
 			and delivery.admit(due, contact, target_life, true) == CombatDelivery.Result.ADMITTED
 			and delivery.finish())
+
+	func stage_strike(field: WorldObjectField, at: RealmSweep.Point, due: CombatInstant, damage: int) -> bool:
+		var proof := exploration.geometry().certify_circle_snapshot(Realm, at, 0, WorldExploration.BLOCKER)
+		if proof == null or proof.contacts.size() != 1:
+			return false
+		var action := CombatAction.new()
+		action.source = Hero
+		action.source_life = 1
+		action.family = &"W01"
+		action.origin = CombatOrigin.new()
+		action.origin.owner = Hero
+		action.origin.activation = 1
+		action.origin.committed_at = due
+		var component := CombatAction.Component.new()
+		component.base = Quantity.from_count(damage)
+		action.components = [component]
+		var paid := CombatDelivery.activate(kernel, action, Realm)
+		return paid != null and paid.finish() and field.stage_paid_strike(action, proof.contacts)
+
+	func offer_projectile(field: WorldObjectField, destination: RealmSweep.Point, tick: int, damage: int = 24,
+			family: StringName = &"W02") -> WorldObjectField.ProjectileStep:
+		var action := CombatAction.new()
+		action.source = Hero
+		action.source_life = 1
+		action.family = family
+		action.origin = CombatOrigin.new()
+		action.origin.owner = Hero
+		action.origin.activation = tick
+		action.origin.committed_at = CombatInstant.at_tick(tick)
+		var component := CombatAction.Component.new()
+		component.base = Quantity.from_count(damage)
+		action.components = [component]
+		var step := WorldObjectField.ProjectileStep.new()
+		step.tick = tick
+		step.start = exploration.geometry().circle_center(Hero, 0)
+		step.finish = destination
+		step.action = action
+		if family == &"W07":
+			var outward_end := RealmSweep.Point.new(destination.x + 10, destination.y)
+			step.flight = CombatReturningFlight.create(kernel, action, Realm, step.start, outward_end, 10)
+			step.flight_step = step.flight.propose(null, destination.x - step.start.x, 0)
+			step.radius = 6.0
+		else:
+			step.delivery = CombatDelivery.activate(kernel, action, Realm)
+		step.targets = WorldActivity.ACTORS
+		step.hostiles = WorldActivity.ACTORS
+		step.blockers = WorldExploration.BLOCKER
+		return step if field.offer_projectile(step) else null
+
+
+func test_normal_faction_attack_releases_exposed_compatible_stock() -> void:
+	for material: StringName in [&"exposed", &"covered", &"incompatible"]:
+		var room := Room.new()
+		var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+		var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+		assert_true(room.enter(field))
+		assert_true(room.add(Attacker, 55, [WorldEnemy.PARTY]))
+		var rules := room.world._enemies[Attacker]._rules
+		rules.attack_range = 80
+		rules.attack_radius = 42
+		rules.damage = Quantity.from_count(12)
+		if material == &"incompatible":
+			rules.damage_kind = CombatAction.Damage.MAGICAL
+		var profile := &"stone_boulder" if material == &"incompatible" else &"supply_container"
+		assert_true(field.place(&"stock", profile, room.point(40, -18)))
+		assert_not_null(room.world.advance(1))
+		var threat := room.world._enemies[Attacker].threat()
+		assert_not_null(threat)
+		if threat == null:
+			continue
+		assert_eq(threat.impact_tick, 3)
+		if material == &"covered":
+			var edge := RealmOutline.Edge.new()
+			edge.first = room.point(48, -12)
+			edge.last = room.point(48, -6)
+			assert_true(room.exploration.geometry().add_segment(&"cover", 0, edge, WorldExploration.SEALED_BLOCKER, true))
+		assert_not_null(room.world.advance(2))
+		assert_not_null(room.exploration.geometry().circle_center(&"stock", 0))
+		var release := room.world.advance(3)
+		assert_not_null(release)
+		if release == null:
+			continue
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 8)
+		assert_eq(release.object_results.size(), 1 if material == &"exposed" else 0)
+		if material == &"exposed":
+			assert_null(room.exploration.geometry().circle_center(&"stock", 0))
+			assert_eq(room.exploration.checkpoint().get("released_containers", []).size(), 1)
+			if release.object_results.size() == 1 and release.object_results[0].damage.size() == 1:
+				var source: CombatOrigin = release.object_results[0].damage[0].origin
+				assert_eq(source.provenance, CombatOrigin.Provenance.SPAWN)
+				assert_eq(source.owner, Attacker)
+				assert_eq(source.committed_at.tick, 1)
+		else:
+			var durability: Quantity = room.exploration._durability.get(&"stock")
+			assert_not_null(durability)
+			if durability != null:
+				assert_eq(durability.native_at_scale(0), 80 if material == &"incompatible" else 12)
+
+
+func test_faction_and_player_strikes_share_a_single_durability_wave() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Attacker, 55, [WorldEnemy.PARTY]))
+	var rules := room.world._enemies[Attacker]._rules
+	rules.attack_range = 80
+	rules.attack_radius = 42
+	rules.damage = Quantity.from_count(6)
+	var at := room.point(40, -18)
+	assert_true(field.place(&"stock", &"supply_container", at))
+	assert_not_null(room.world.advance(1))
+	assert_not_null(room.world.advance(2))
+	var player_strike := func() -> bool: return room.stage_strike(field, at, CombatInstant.at_tick(3), 6)
+	var release := room.world.advance(3, null, player_strike)
+	assert_not_null(release)
+	if release == null:
+		return
+	assert_eq(release.object_results.size(), 1)
+	assert_eq(room.exploration.checkpoint().get("released_containers", []).size(), 1)
+	if release.object_results.size() != 1:
+		return
+	var debits := release.object_results[0].damage
+	assert_eq(debits.size(), 2)
+	if debits.size() == 2:
+		assert_eq(debits[0].origin.owner, Attacker)
+		assert_eq(debits[0].remaining.native_at_scale(0), 6)
+		assert_eq(debits[1].origin.owner, Hero)
+		assert_true(debits[1].destroyed)
+
+
+func test_faction_strike_releases_a_secondary_hit_with_faction_ownership() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field, 100))
+	assert_true(room.add(Attacker, 55, [WorldEnemy.PARTY, Enemy]))
+	assert_true(room.add(Enemy, -11))
+	var rules := room.world._enemies[Attacker]._rules
+	rules.attack_range = 80
+	rules.attack_radius = 42
+	rules.damage = Quantity.from_count(12)
+	assert_true(field.place(&"crystal", &"volatile_crystal", room.point(40, -18)))
+	assert_not_null(room.world.advance(1))
+	assert_not_null(room.world.advance(2))
+	var release := room.world.advance(3)
+	assert_not_null(release)
+	if release == null:
+		return
+	assert_null(room.exploration.geometry().circle_center(&"crystal", 0))
+	assert_eq(room.kernel.actor_vitals(Attacker).hp.native_at_scale(0), 10)
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 70)
+	var deaths: Array[CombatKernel.Hit] = []
+	for group: CombatKernel.WaveResult in release.combat:
+		deaths.append_array(group.eliminations)
+	assert_eq(deaths.size(), 1)
+	if deaths.size() != 1:
+		return
+	var death := deaths[0]
+	assert_eq(death.target, Enemy)
+	assert_eq(death.source, Attacker)
+	assert_eq(death.environmental_source, &"crystal")
+	assert_eq(death.origin.provenance, CombatOrigin.Provenance.SPAWN)
+	assert_eq(death.origin.owner, Attacker)
+	assert_eq(death.origin.committed_at.tick, 1)
 
 
 func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries() -> void:
@@ -160,9 +325,507 @@ func test_world_orders_certified_object_impulses_with_combat_and_tick_boundaries
 		assert_eq(order, [other_realm, Realm])
 		assert_false(objects.has_wave_impulses())
 		assert_false(other_objects.has_wave_impulses())
-		assert_eq(floor.circle_center(&"crate", 0).y, crate.y)
-		assert_eq(other_world.geometry().circle_center(&"crate", 0).y, other_crate.y)
+		var expected_advance := (1.0 - fraction) * 20.0 * (1.0 - WorldObjectField.TICK_RETENTION) / 1.4 * 0.92
+		assert_almost_eq(floor.circle_center(&"crate", 0).y, crate.y + expected_advance, 0.000001)
+		assert_almost_eq(other_world.geometry().circle_center(&"crate", 0).y, other_crate.y + expected_advance, 0.000001)
 		assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 7)
+
+
+func test_world_posts_a_physical_contact_then_resamples_the_remaining_paths() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	var geometry := room.exploration.geometry()
+	var placements := {&"left": room.point(-42, 42), &"receiver": room.point(-23.5, 42),
+		&"elsewhere": room.point(-42, 82)}
+	for id: StringName in placements:
+		assert_true(field.place(id, &"loose_crate", placements[id]))
+		field._placed[id].momentum = WorldMomentum.create(1.0, 0.0)
+	var start := CombatInstant.at_tick(0)
+	assert_true(field.apply_impulse(&"left", RealmSweep.Point.new(60, 0), start, null, &"test_contact"))
+	assert_true(field.apply_impulse(&"elsewhere", RealmSweep.Point.new(120, 0), start, null, &"other_motion"))
+	var frame := room.world.advance(1)
+	assert_not_null(frame)
+	if frame == null:
+		return
+	assert_eq(frame.object_results.size(), 1)
+	if frame.object_results.size() == 1:
+		var result := frame.object_results[0]
+		assert_eq(result.damage.size(), 2)
+		for debit: WorldExploration.SolidDamage in result.damage:
+			assert_eq(debit.neutral_cause, &"test_contact")
+			assert_eq(debit.paid.native_at_scale(0), 1)
+	assert_almost_eq(geometry.circle_center(&"left", 0).x, room.point(-41.3, 42).x, 0.000001)
+	assert_almost_eq(geometry.circle_center(&"receiver", 0).x, room.point(-23.2, 42).x, 0.000001)
+	assert_almost_eq(geometry.circle_center(&"elsewhere", 0).x, room.point(-40, 82).x, 0.000001)
+	var next := room.world.advance(2)
+	assert_not_null(next)
+	if next != null:
+		assert_true(next.object_results.is_empty())
+
+
+func test_live_neutral_kinetic_contact_posts_creature_hp_without_player_credit() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Enemy, 30))
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Enemy, 0, room.point(-28.5, 42)))
+	assert_true(field.place(&"crate", &"loose_crate", room.point(-42, 42)))
+	field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+	assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), CombatInstant.at_tick(0),
+		null, &"fixture_rockslide"))
+	var frame := room.world.advance(1)
+	assert_not_null(frame)
+	if frame == null:
+		return
+	var contacts: Array[WorldObjectField.CreatureImpact] = []
+	for result: WorldObjectField.Resolution in frame.object_results:
+		contacts.append_array(result.creature_impacts)
+	assert_eq(contacts.size(), 1)
+	if contacts.size() == 1:
+		assert_eq(contacts[0].collision.contact.entity, Enemy)
+		assert_eq(contacts[0].collision.impact.neutral_cause, &"fixture_rockslide")
+		assert_null(contacts[0].collision.impact.primary)
+		assert_eq(contacts[0].damage.native_at_scale(0), 1, "Damage uses the actual reduced mass")
+		assert_true(contacts[0].collision.transferred)
+	var hits: Array[CombatKernel.Hit] = []
+	for group: CombatKernel.WaveResult in frame.combat:
+		hits.append_array(group.hits)
+	assert_eq(hits.size(), 1)
+	if hits.size() == 1:
+		assert_eq(hits[0].origin.provenance, CombatOrigin.Provenance.ENVIRONMENT)
+		assert_eq(hits[0].neutral_cause, &"fixture_rockslide")
+		assert_eq(hits[0].environmental_source, &"crate")
+		assert_eq(hits[0].source, &"")
+		assert_not_null(hits[0].displacement)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 9, "The closed contact removed one HP")
+	assert_almost_eq(geometry.circle_center(Enemy, 0).x, room.point(-27.9, 42).x, 0.000001)
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 20)
+
+
+func test_delayed_faction_collapse_keeps_the_cause_and_spares_nonfoes() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Attacker, 60, [Enemy]))
+	assert_true(room.add(Enemy, 30))
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Enemy, 0, room.point(-42, 70)))
+	assert_true(geometry.commit_circle_pose(Hero, 0, room.point(-30, 20)))
+	var pillar := room.point(-42, 42)
+	assert_true(field.place(&"pillar", &"brittle_pillar", pillar))
+	var proof := geometry.certify_circle_snapshot(Realm, pillar, 0.0, WorldExploration.BLOCKER)
+	assert_not_null(proof)
+	if proof == null or proof.contacts.size() != 1:
+		return
+	var origin := CombatOrigin.new()
+	origin.provenance = CombatOrigin.Provenance.SPAWN
+	origin.owner = Attacker
+	origin.owner_life = 1
+	origin.activation = 1
+	origin.committed_at = CombatInstant.at_tick(1)
+	var contact := WorldObjectField.ContactDamage.new()
+	contact.contact = proof.contacts[0]
+	contact.origin = origin
+	contact.kind = CombatAction.Damage.PHYSICAL
+	contact.amount = Quantity.from_count(30)
+	assert_not_null(field.settle_contacts(Realm, origin.committed_at, 1, [contact]))
+	assert_eq(field.warnings().size(), 1)
+	for tick: int in range(1, 37):
+		assert_not_null(room.world.advance(tick))
+	var warnings := room.world.threats(Realm)
+	assert_eq(warnings.size(), 1)
+	if warnings.size() == 1:
+		assert_eq(warnings[0].start_tick, 1)
+		assert_eq(warnings[0].impact_tick, 37)
+		assert_eq(warnings[0].radius, 54.0)
+	assert_true(room.world.threats(&"overworld").is_empty())
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 10)
+	var frame := room.world.advance(37)
+	assert_not_null(frame)
+	if frame == null or frame.combat.size() != 1:
+		fail_test("Expected an ordinary combat group for the due collapse")
+		return
+	var closed := frame.combat[0]
+	assert_eq(closed.due.tick, 37)
+	assert_eq(closed.hits.size(), 1)
+	assert_eq(closed.eliminations.size(), 1)
+	if closed.eliminations.size() == 1:
+		var hit := closed.eliminations[0]
+		assert_eq(hit.origin.provenance, CombatOrigin.Provenance.SPAWN)
+		assert_eq(hit.origin.occurrence_key(), origin.occurrence_key())
+		assert_eq(hit.source, Attacker)
+		assert_eq(hit.source_life, 1)
+		assert_eq(hit.environmental_source, &"pillar")
+		assert_true(hit.neutral_cause.is_empty())
+		assert_eq(hit.target, Enemy)
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 20)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 0)
+	assert_eq(field.pending_count(), 0)
+	assert_true(room.world.threats(Realm).is_empty())
+
+
+func test_object_contact_and_an_ordinary_hit_share_the_exact_combat_wave() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Enemy, 30))
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Enemy, 0, room.point(-28.5, 42)))
+	assert_true(field.place(&"crate", &"loose_crate", room.point(-42, 42)))
+	field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+	var shot := geometry.certify_circle_sweep(Realm, room.point(-37.5, 42), room.point(-27.5, 42),
+		0.0, WorldActivity.ACTORS, Hero)
+	assert_not_null(shot)
+	if shot == null or shot.contacts.size() != 1:
+		return
+	assert_true(room.hit(Hero, 1, 1, 1, 1, null, shot.contacts[0], 2))
+	assert_not_null(room.world.advance(1))
+	var start := CombatInstant.at_tick(1)
+	assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), start, null, &"fixture_rockslide"))
+	var tick := room.world.advance(2)
+	assert_not_null(tick)
+	if tick == null or tick.combat.size() != 1:
+		fail_test("The tied effects must close in one group")
+		return
+	var closed := tick.combat[0]
+	var due := CombatInstant.at_contact(1, shot.contacts[0].proof)
+	assert_eq(closed.due.order_against(due), RealmCircleTime.Order.SAME)
+	assert_eq(closed.waves, 1)
+	assert_eq(closed.hits.size(), 2)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 7)
+
+
+func test_projectiles_resample_a_blocker_after_an_earlier_same_interval_impulse() -> void:
+	for family: StringName in [&"W02", &"W07"]:
+		for crosses: bool in [true, false]:
+			_check_moving_blocker(family, crosses)
+
+
+func _check_moving_blocker(family: StringName, crosses: bool) -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Enemy, 70))
+	var starting_y := -18.0 if crosses else 0.0
+	assert_true(field.place(&"crate", &"loose_crate", room.point(40, starting_y)))
+	field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+	var launch := func() -> bool: return room.offer_projectile(field, room.point(80, 0), 1, 24, family) != null
+	assert_not_null(room.world.advance(1, null, launch))
+	if field._projectile_steps.size() != 1:
+		fail_test("Expected one paid projectile from the opening phase.")
+		return
+	var step := field._projectile_steps[0]
+	var impulse := WorldObjectField.WaveImpulse.new()
+	impulse.object = &"crate"
+	var at := 0.125 if family == &"W07" and not crosses else 0.25
+	impulse.at = CombatInstant.at_contact(1, RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, at, at))
+	impulse.force = RealmSweep.Point.new(0, 3600)
+	impulse.origin = CombatOrigin.new()
+	impulse.origin.owner = Hero
+	impulse.origin.source_slot = 2
+	impulse.origin.activation = 1
+	impulse.origin.committed_at = CombatInstant.at_tick(1)
+	field._wave_impulses.append(impulse)
+	var frame := room.world.advance(2)
+	assert_not_null(frame)
+	if frame == null or step == null:
+		return
+	assert_eq(step.ended, family == &"W02" or crosses)
+	if family == &"W07":
+		assert_eq(step.flight.phase, CombatReturningFlight.Phase.RETURNING if crosses else CombatReturningFlight.Phase.OUTWARD)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 10 if crosses else 0)
+	if crosses:
+		assert_eq(frame.object_results.size(), 1)
+		if frame.object_results.size() == 1:
+			assert_eq(frame.object_results[0].damage[0].solid, &"crate")
+			assert_eq(frame.object_results[0].damage[0].origin.occurrence_key(), step.action.origin.occurrence_key())
+		assert_null(room.exploration.geometry().circle_center(&"crate", 0))
+		if family == &"W07":
+			_check_return_interception(room, field, step)
+	else:
+		assert_true(frame.object_results.is_empty())
+		assert_not_null(room.exploration.geometry().circle_center(&"crate", 0))
+
+
+func _check_return_interception(room: Room, field: WorldObjectField, outward: WorldObjectField.ProjectileStep) -> void:
+	var anchor := room.point(58, 0)
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Hero, 0, anchor), "Move the room fixture's owner beyond the return obstruction.")
+	if not field.place(&"return_crate", &"loose_crate", room.point(40, 0)):
+		fail_test("Expected the proven crate placement to be available after the previous crate broke.")
+		return
+	var returning := WorldObjectField.ProjectileStep.new()
+	returning.tick = 3
+	returning.flight = outward.flight
+	returning.flight_step = returning.flight.propose(anchor, 80, 4)
+	returning.start = returning.flight_step.start
+	returning.finish = returning.flight_step.desired
+	returning.action = outward.action
+	returning.radius = outward.radius
+	returning.targets = outward.targets
+	returning.hostiles = outward.hostiles
+	returning.blockers = outward.blockers
+	var third := room.world.advance(3, null, func() -> bool: return field.offer_projectile(returning))
+	var fourth := room.world.advance(4)
+	assert_not_null(third)
+	assert_not_null(fourth)
+	if third == null or fourth == null:
+		return
+	assert_eq(returning.flight.phase, CombatReturningFlight.Phase.FINISHED)
+	assert_null(geometry.circle_center(&"return_crate", 0))
+	var impacts := third.object_results + fourth.object_results
+	assert_eq(impacts.size(), 1, "The return settles one durability wave.")
+	if impacts.size() != 1:
+		return
+	assert_eq(impacts[0].damage.size(), 1)
+	if impacts[0].damage.size() != 1:
+		return
+	var origin: CombatOrigin = impacts[0].damage[0].origin
+	assert_eq(origin.owner, Hero)
+	assert_eq(origin.activation, 1)
+	assert_eq(origin.delivery_part, int(CombatReturningFlight.Phase.RETURNING))
+
+
+func test_bow_opening_overlap_joins_the_combat_group_that_already_has_a_hit() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Attacker, 70))
+	assert_true(room.add(Enemy, 30))
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Enemy, 0, room.point(1, 0)))
+	var witness := geometry.certify_circle_snapshot(Realm, room.point(1, 0), 0.0, WorldActivity.ACTORS, Hero)
+	assert_not_null(witness)
+	if witness == null or witness.contacts.size() != 1:
+		return
+	assert_true(room.hit(Attacker, 1, 1, 1, 1, null, witness.contacts[0], 1))
+	var opening := func() -> bool: return room.offer_projectile(field, room.point(80, 0), 1, 3) != null
+	var frame := room.world.advance(1, null, opening)
+	assert_not_null(frame)
+	if frame != null:
+		assert_eq(frame.combat.size(), 1)
+		if frame.combat.size() == 1:
+			assert_eq(frame.combat[0].hits.size(), 2)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 6)
+	assert_not_null(room.world.advance(2))
+
+
+func test_protected_cover_intercepts_a_projectile_tied_with_a_breakable_member() -> void:
+	for family: StringName in [&"W02", &"W07"]:
+		_check_projectile_cover_tie(family)
+
+
+func _check_projectile_cover_tie(family: StringName) -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(field.place(&"a_crate", &"loose_crate", room.point(40, 0)))
+	var edge := RealmOutline.Edge.new()
+	edge.first = room.point(31, -2)
+	edge.last = room.point(31, 2)
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.add_segment(&"z_protected", 0, edge, WorldExploration.SEALED_BLOCKER, true))
+	var launch := func() -> bool: return room.offer_projectile(field, room.point(80, 0), 1, 24, family) != null
+	assert_not_null(room.world.advance(1, null, launch))
+	if field._projectile_steps.size() != 1:
+		fail_test("Expected one paid projectile from the opening phase.")
+		return
+	var step := field._projectile_steps[0]
+	var preview := field.plan_motion_interval(1, 0, 1, null, Callable(), room.kernel)
+	assert_not_null(preview)
+	if preview == null or preview.projectiles.is_empty():
+		fail_test("Expected a certified interception.")
+		return
+	assert_eq(preview.projectiles[0].contact.entity, &"z_protected")
+	var frame := room.world.advance(2)
+	assert_not_null(frame)
+	if frame != null and step != null:
+		assert_true(step.ended)
+		assert_true(frame.object_results.is_empty())
+		if family == &"W07":
+			assert_eq(step.flight.phase, CombatReturningFlight.Phase.RETURNING)
+	assert_not_null(geometry.circle_center(&"a_crate", 0))
+
+
+func test_bow_and_kinetic_contact_debit_one_container_at_the_same_endpoint() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Hero, 0, room.point(-59, 42)))
+	assert_true(field.place(&"crate", &"loose_crate", room.point(-2, 42)))
+	assert_true(field.place(&"supply", &"supply_container", room.point(-22, 42)))
+	field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+	var launch := func() -> bool: return room.offer_projectile(field, room.point(-32, 42), 1, 10) != null
+	assert_not_null(room.world.advance(1, null, launch))
+	assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(-60, 0), CombatInstant.at_tick(1),
+		null, &"fixture_roll"))
+	var preview := field.plan_motion_interval(1, 0.0, 1.0, null, Callable(), room.kernel)
+	assert_not_null(preview)
+	if preview == null or preview.due == null or preview.projectile_due == null:
+		fail_test("Expected simultaneous certified endpoint contacts.")
+		return
+	assert_eq(preview.projectile_due.order_against(CombatInstant.at_tick(2)), RealmCircleTime.Order.SAME)
+	assert_eq(preview.projectile_due.order_against(preview.due), RealmCircleTime.Order.SAME)
+	var frame := room.world.advance(2)
+	assert_not_null(frame)
+	if frame == null or frame.object_results.size() != 1:
+		fail_test("Expected a single shared durability wave.")
+		return
+	var hits := frame.object_results[0].damage.filter(
+		func(hit: WorldExploration.SolidDamage) -> bool: return hit.solid == &"supply")
+	assert_eq(hits.size(), 2)
+	if hits.size() == 2:
+		assert_eq(hits[0].paid.native_at_scale(0), 10)
+		assert_eq(hits[0].origin.owner, Hero)
+		assert_eq(hits[1].paid.native_at_scale(0), 2)
+		assert_eq(hits[1].neutral_cause, &"fixture_roll")
+		assert_true(hits[1].destroyed)
+	assert_eq(room.exploration.checkpoint().released_containers.size(), 1)
+
+
+func test_paid_opening_strike_and_exact_endpoint_impact_share_one_durability_wave() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	var supply := room.point(-22, 42)
+	assert_true(field.place(&"crate", &"loose_crate", room.point(-42, 42)))
+	assert_true(field.place(&"supply", &"supply_container", supply))
+	field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+	assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), CombatInstant.at_tick(0), null, &"fixture_roll"))
+	var preview := field.plan_motion_interval(0, 0.0, 1.0, WorldObjectField.LiveMotion.new())
+	assert_not_null(preview)
+	if preview == null or preview.due == null:
+		fail_test("Expected the crate to meet the supply at the end of the interval.")
+		return
+	var due := CombatInstant.at_tick(1)
+	assert_eq(preview.due.order_against(due), RealmCircleTime.Order.SAME)
+	var strike := func() -> bool: return room.stage_strike(field, supply, due, 10)
+	var frame := room.world.advance(1, null, strike)
+	assert_not_null(frame)
+	if frame == null or frame.object_results.size() != 1:
+		fail_test("Expected one object durability wave.")
+		return
+	var supply_hits := frame.object_results[0].damage.filter(
+		func(hit: WorldExploration.SolidDamage) -> bool: return hit.solid == &"supply")
+	assert_eq(supply_hits.size(), 2)
+	if supply_hits.size() == 2:
+		assert_eq(supply_hits[0].paid.native_at_scale(0), 10)
+		assert_eq(supply_hits[0].origin.owner, Hero)
+		assert_false(supply_hits[0].destroyed)
+		assert_eq(supply_hits[1].paid.native_at_scale(0), 2)
+		assert_eq(supply_hits[1].neutral_cause, &"fixture_roll")
+		assert_true(supply_hits[1].destroyed)
+	assert_eq(room.exploration.checkpoint().released_containers.size(), 1)
+
+
+func test_due_reaction_shares_cover_with_a_sword_break_at_the_same_instant() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	assert_true(room.add(Enemy, 30))
+	var geometry := room.exploration.geometry()
+	var pillar := room.point(-52, 42)
+	var supply := room.point(-27, 42)
+	assert_true(geometry.commit_circle_pose(Enemy, 0, room.point(-10, 42)))
+	assert_true(field.place(&"pillar", &"brittle_pillar", pillar))
+	assert_true(field.place(&"supply", &"supply_container", supply))
+	var proof := geometry.certify_circle_snapshot(Realm, pillar, 0, WorldExploration.BLOCKER)
+	assert_not_null(proof)
+	if proof == null or proof.contacts.size() != 1:
+		return
+	var opening := WorldObjectField.ContactDamage.new()
+	opening.contact = proof.contacts[0]
+	opening.kind = CombatAction.Damage.PHYSICAL
+	opening.amount = Quantity.from_count(30)
+	opening.neutral_cause = &"fixture_collapse"
+	assert_not_null(field.settle_contacts(Realm, CombatInstant.at_tick(0), 0, [opening]))
+	for tick: int in range(1, 36):
+		assert_not_null(room.world.advance(tick))
+	var due := CombatInstant.at_tick(36)
+	assert_eq(field.next_reaction().order_against(due), RealmCircleTime.Order.SAME)
+	var frame := room.world.advance(36, null, func() -> bool: return room.stage_strike(field, supply, due, 20))
+	assert_not_null(frame)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 10,
+		"The attack and the warned blast must read the same intact cover.")
+	assert_null(geometry.circle_center(&"supply", 0))
+	assert_eq(field.pending_count(), 0)
+
+
+func test_creature_contact_respects_player_ownership_revival_and_airborne_state() -> void:
+	for condition: String in ["owned", "revival", "airborne", "exposed"]:
+		var room := Room.new()
+		var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+		var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+		assert_true(room.enter(field))
+		var geometry := room.exploration.geometry()
+		var at := room.point(-28.5, 42)
+		assert_true(geometry.commit_circle_pose(Hero, 0, at))
+		assert_true(field.place(&"crate", &"loose_crate", room.point(-42, 42)))
+		field._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+		var first := room.world.advance(1, null, func() -> bool:
+			return condition != "airborne" or room.world.mark_airborne(Hero))
+		assert_not_null(first)
+		var origin: CombatOrigin
+		var neutral := &"fixture_rockslide"
+		var start := CombatInstant.at_tick(1)
+		if condition == "owned":
+			origin = CombatOrigin.new()
+			origin.owner = Hero
+			origin.owner_life = 1
+			origin.activation = 1
+			origin.committed_at = start
+			neutral = &""
+		if condition == "revival":
+			room.kernel._actors[Hero].revival_protected_until = CombatInstant.at_tick(3)
+		assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), start, origin, neutral))
+		var frame := room.world.advance(2)
+		assert_not_null(frame)
+		if frame == null:
+			continue
+		var eligible := condition == "exposed"
+		assert_eq(frame.combat.size(), int(eligible), condition)
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 19 if eligible else 20, condition)
+		assert_almost_eq(geometry.circle_center(Hero, 0).x, at.x + (0.6 if eligible else 0.0), 0.000001, condition)
+		if condition == "airborne":
+			assert_almost_eq(geometry.circle_center(&"crate", 0).x, room.point(-41, 42).x, 0.000001)
+
+
+func test_world_halts_only_the_paths_that_would_cut_a_reserved_approach() -> void:
+	var room := Room.new()
+	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
+	var field := WorldObjectField.create(room.exploration, catalog, WorldActivity.ACTORS)
+	assert_true(room.enter(field))
+	var geometry := room.exploration.geometry()
+	assert_true(room.exploration.reserve_route_approach(&"rescue", room.point(0, 58)))
+	assert_true(field.place(&"pillar", &"fallen_pillar", room.point(-64, 58)))
+	assert_true(field.place(&"crate", &"loose_crate", room.point(48, 42)))
+	for id: StringName in [&"pillar", &"crate"]:
+		field._placed[id].momentum = WorldMomentum.create(1.0, 0.0)
+	var start := CombatInstant.at_tick(0)
+	assert_true(field.apply_impulse(&"pillar", RealmSweep.Point.new(1200, 0), start, null, &"pillar_motion"))
+	assert_true(field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), start, null, &"crate_motion"))
+	var frame := room.world.advance(1)
+	assert_not_null(frame)
+	if frame == null:
+		return
+	assert_true(frame.object_results.is_empty())
+	assert_gt(geometry.circle_center(&"pillar", 0).x, room.point(-64, 58).x)
+	assert_lt(geometry.circle_center(&"pillar", 0).x, room.point(-58, 58).x)
+	assert_almost_eq(geometry.circle_center(&"crate", 0).x, room.point(49, 42).x, 0.000001)
+	assert_false(room.exploration.physical_route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
 
 
 func test_frost_does_not_interrupt_a_committed_world_strike() -> void:

@@ -7,6 +7,8 @@ const SECONDS_PER_TICK := 1.0 / 60.0
 const TICK_RETENTION := 0.96
 const ENERGY_PER_DAMAGE := 480.0
 const MAX_IMPACT_DAMAGE := 48
+const OBJECT_CUE := &"world_object"
+const CURRENCY_CUE := &"released_currency"
 
 class Placement:
 	var profile: WorldObjectProfile
@@ -60,16 +62,91 @@ class Collision:
 	var contact: RealmGeometry.Contact
 	var impact: WorldMomentum.Impact
 	var transferred: bool
+	var creature_transfer: bool
 
 class Movement:
 	var route: WorldExploration.SolidMotion
 	var collisions: Array[Collision] = []
+
+class MotionContact:
+	var mover: StringName
+	var contact: RealmGeometry.Contact
+
+
+class ProjectileStep:
+	var tick: int
+	var start: RealmSweep.Point
+	var finish: RealmSweep.Point
+	var action: CombatAction
+	var delivery: CombatDelivery
+	var flight: CombatReturningFlight
+	var flight_step: CombatReturningFlight.Step
+	var radius: float
+	var targets: int
+	var hostiles: int
+	var blockers: int
+	var reached: Dictionary[StringName, int] = {}
+	var exhausts: bool
+	var ended: bool
+
+
+class ProjectileContact:
+	var step: ProjectileStep
+	var contact: RealmGeometry.Contact
+	var life: int
+	var stop: RealmSweep.Point
+	var caught: bool
+
+
+class MotionInterval:
+	var geometry_revision: int
+	var due: CombatInstant
+	var contacts: Array[MotionContact] = []
+	var projectile_due: CombatInstant
+	var projectiles: Array[ProjectileContact] = []
+	var _field: WorldObjectField
+	var _tick: int
+	var _first: float
+	var _last: float
+	var _versions: Dictionary[StringName, Array] = {}
+	var _paths: RealmGeometry
+	var _movers: Array[StringName] = []
+	var _route_stops: Array[StringName] = []
+	var _creature_contact: Callable
+
+	func append_contact(mover: StringName, contact: RealmGeometry.Contact, at: CombatInstant) -> bool:
+		if at == null or at.order_against(at) != RealmCircleTime.Order.SAME:
+			return false
+		var order := at.order_against(due) if due != null else RealmCircleTime.Order.BEFORE
+		if order == RealmCircleTime.Order.UNRESOLVED:
+			return false
+		if order == RealmCircleTime.Order.AFTER:
+			return true
+		if order == RealmCircleTime.Order.BEFORE:
+			due = at
+			contacts.clear()
+		var member := MotionContact.new()
+		member.mover = mover
+		member.contact = contact
+		contacts.append(member)
+		return true
+
+
+class LiveMotion:
+	var halted: Dictionary[StringName, int] = {}
+	var movers: Dictionary[StringName, bool] = {}
+
 
 ## One certified instant can contain direct deliveries and kinetic impacts.
 class ContactGroup:
 	var at: CombatInstant
 	var hits: Array[ContactDamage] = []
 	var collisions: Array[Collision] = []
+
+
+class ContactClaims:
+	var at: CombatInstant
+	var durability: Array[DamageClaim] = []
 
 
 class ContactStep:
@@ -135,6 +212,9 @@ var _latest: CombatInstant
 var _delivery_at: CombatInstant
 var _reaction_at: CombatInstant
 var _wave_impulses: Array[WaveImpulse] = []
+var _strike_at: CombatInstant
+var _strike_contacts: Array[ContactDamage] = []
+var _projectile_steps: Array[ProjectileStep] = []
 var _has_movable := false
 
 
@@ -189,6 +269,24 @@ func has_movable_placements() -> bool:
 	return _has_movable
 
 
+func offer_projectile(step: ProjectileStep) -> bool:
+	if (step == null or step.ended or step.tick <= 0 or step.start == null or step.finish == null
+			or step.action == null or (step.delivery == null and (step.flight == null or step.flight_step == null))
+			or not is_finite(step.radius) or step.radius < 0.0 or step.targets <= 0 or step.blockers <= 0
+			or (_projectile_steps.size() > 0 and _projectile_steps[0].tick != step.tick)):
+		return false
+	_projectile_steps.append(step)
+	return true
+
+
+func has_projectile_steps() -> bool:
+	return not _projectile_steps.is_empty()
+
+
+func has_placements() -> bool:
+	return not _placed.is_empty()
+
+
 ## The clue owner calls this after satisfying the authored discovery condition.
 func discover(id: StringName) -> bool:
 	var placement: Placement = _placed.get(id)
@@ -219,10 +317,90 @@ func attack_candidates(damage_mask: int) -> Array[PlayerTargeting.Candidate]:
 	return result
 
 
+func accepts_strike(contact: RealmGeometry.Contact, kind: CombatAction.Damage) -> bool:
+	return contact != null and _object_member(contact) and can_target(contact.entity, kind)
+
+
+func can_target(id: StringName, kind: CombatAction.Damage) -> bool:
+	var placement := _live(id)
+	return placement != null and placement.profile.accepts(kind)
+
+
+## The delivery owner calls this only after its normal activation has paid.
+## Stationary samples belong to the opening instant of their contact tick.
+func stage_paid_strike(action: CombatAction, contacts: Array[RealmGeometry.Contact], contact_tick: int = -1) -> bool:
+	if contacts.is_empty():
+		return true
+	if action == null or action.origin == null or action.components.size() != 1:
+		return false
+	var at := CombatInstant.at_tick(contact_tick) if contact_tick >= 0 else action.origin.committed_at
+	if (not _can_advance(at) or not action.origin.valid_for(at)
+			or (_strike_at != null and at.order_against(_strike_at) != RealmCircleTime.Order.SAME)):
+		return false
+	var component := action.components[0]
+	var amount := QuantityFormula.amplified_damage(component.base, component.categories)
+	if amount == null or amount.sign_value < 0:
+		return false
+	if amount.sign_value == 0:
+		return true
+	var staged: Array[ContactDamage] = []
+	for contact: RealmGeometry.Contact in contacts:
+		if not accepts_strike(contact, component.kind):
+			return false
+		var due := CombatInstant.at_contact(at.tick, contact.proof)
+		if due == null or due.order_against(at) != RealmCircleTime.Order.SAME:
+			return false
+		var hit := ContactDamage.new()
+		hit.contact = contact.copy()
+		hit.kind = component.kind
+		hit.amount = amount
+		hit.origin = action.origin.copy()
+		staged.append(hit)
+	_strike_at = at
+	_strike_contacts.append_array(staged)
+	return true
+
+
+## The ending sweep, opening strikes and already-due reactions share one
+## durability wave. Only newly triggered reactions see the changed geometry.
+func settle_contact_boundary(at: CombatInstant, gathered: ContactClaims) -> Resolution:
+	var due := next_reaction()
+	var reacts := due != null and due.order_against(at) == RealmCircleTime.Order.SAME
+	if _strike_contacts.is_empty() and (gathered == null or gathered.durability.is_empty()):
+		return settle_reactions(at) if reacts else Resolution.new()
+	if ((_strike_at != null and _strike_at.order_against(at) != RealmCircleTime.Order.SAME)
+			or (gathered != null and gathered.at.order_against(at) != RealmCircleTime.Order.SAME)):
+		return null
+	var claims: Array[DamageClaim] = []
+	if gathered != null:
+		claims.append_array(gathered.durability)
+	var prepared := _prepare_contacts(_world.geometry().realm_id, at, at.tick, _strike_contacts, [], claims)
+	if prepared == null:
+		return null
+	var reactions: Array[StringName] = []
+	if reacts and not _sample_due_reactions(at, claims, prepared, reactions):
+		return null
+	var result := _post_contact_group(at, claims, prepared)
+	if result != null:
+		if reacts:
+			_commit_reactions(at, reactions)
+		_strike_at = null
+		_strike_contacts.clear()
+	return result
+
+
 ## A qualified pickup consumes a physical stock once. The host owns the
 ## collector's liveness and any subsequent inventory or durable currency post.
 func take_contents(id: StringName, actor: StringName, shape: int, reach: float) -> Contents:
 	return _world.take_container_contents(id, actor, shape, reach, _creature_mask, _catalog.revision)
+
+
+func reachable_contents(actor: StringName, shape: int, reach: float) -> Array[Contents]:
+	return _world.reachable_container_contents(actor, shape, reach, _creature_mask, _catalog.revision)
+
+
+func released_currency_positions() -> Array[RealmSweep.Point]:
+	return _world.released_stock_positions(&"ordinary_currency", _catalog.revision)
 
 
 ## Collect the complete interval before posting its first group. The caller
@@ -263,11 +441,17 @@ func plan_contact_step(start_tick: int, hits: Array[ContactDamage], collisions: 
 ## contacts per logical instant. Targeting alone supplies no durability damage.
 func settle_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits: Array[ContactDamage],
 		collisions: Array[Collision] = []) -> Resolution:
+	var claims: Array[DamageClaim] = []
+	var prepared := _prepare_contacts(realm, at, start_tick, hits, collisions, claims)
+	return _post_contact_group(at, claims, prepared) if prepared != null else null
+
+
+func _prepare_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits: Array[ContactDamage],
+		collisions: Array[Collision], claims: Array[DamageClaim]) -> Resolution:
 	if (realm != _world.geometry().realm_id or not _can_advance(at)
 			or (_delivery_at != null and _delivery_at.order_against(at) != RealmCircleTime.Order.BEFORE)
 			or (_reaction_at != null and _reaction_at.order_against(at) == RealmCircleTime.Order.SAME)):
 		return null
-	var claims: Array[DamageClaim] = []
 	var seen: Dictionary[String, bool] = {}
 	var deliveries: Dictionary[String, ContactDamage] = {}
 	var result := Resolution.new()
@@ -320,6 +504,10 @@ func settle_contacts(realm: StringName, at: CombatInstant, start_tick: int, hits
 			amount = profile.durability
 		if amount > 0:
 			claims.append(_kinetic_debit(collision.mover, collision, amount))
+	return result
+
+
+func _post_contact_group(at: CombatInstant, claims: Array[DamageClaim], result: Resolution) -> Resolution:
 	if not _orderable(claims):
 		return null
 	_delivery_at = at
@@ -420,6 +608,483 @@ func settle_wave_impulses(through: CombatInstant) -> bool:
 	return true
 
 
+## Propose the first physical contact over an interval of linear motion.
+## All movers read the same start poses. The detached targets must all be
+## staged before sweeping any mover. Navigation and response own publication.
+func plan_motion_interval(tick: int, first: float, last: float, step: LiveMotion = null,
+		creature_contact: Callable = Callable(), kernel: CombatKernel = null) -> MotionInterval:
+	if not (0.0 <= first and first < last and last <= 1.0):
+		return null
+	var start := CombatInstant.at_contact(tick, RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, first, first))
+	if not _can_advance(start):
+		return null
+	var geometry := _world.geometry()
+	var result := MotionInterval.new()
+	result.geometry_revision = geometry.revision
+	result._field = self
+	result._tick = tick
+	result._first = first
+	result._last = last
+	result._creature_contact = creature_contact
+	var movers: Dictionary[StringName, RealmSweep.Point] = {}
+	var seconds := SECONDS_PER_TICK * (last - first)
+	var ids := _placed.keys()
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	for id: StringName in ids:
+		var placement := _live(id)
+		if placement == null or placement.momentum == null or tick <= placement.last_motion_tick:
+			continue
+		var velocity := placement.momentum.velocity()
+		if velocity == null:
+			return null
+		result._versions[id] = [placement.momentum, placement.momentum.revision]
+		if ((step == null or step.halted.get(id, -1) != placement.momentum.revision)
+				and (velocity.x != 0.0 or velocity.y != 0.0)):
+			movers[id] = RealmSweep.Point.new(velocity.x * seconds, velocity.y * seconds)
+			result._movers.append(id)
+	if movers.is_empty():
+		return result if _plan_projectiles(result, geometry, kernel) else null
+	var draft := geometry.fork()
+	result._paths = draft
+	for id: StringName in movers:
+		var offset := movers[id]
+		var slots := geometry.circle_slots(id)
+		if slots.is_empty():
+			return null
+		for slot: int in slots:
+			var center := geometry.circle_center(id, slot)
+			var finish := RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)
+			if not draft.stage_circle_motion(id, slot, finish):
+				return null
+	for id: StringName in movers:
+		var paths := _motion_contacts(result, draft, id)
+		if paths == null or not paths.unresolved.is_empty():
+			return null
+		for contact: RealmGeometry.Contact in paths.contacts:
+			contact.proof = contact.proof.in_tick_interval(first, last)
+			if contact.proof == null:
+				return null
+			contact.time = contact.proof.earliest
+			if not result.append_contact(id, contact, CombatInstant.at_contact(tick, contact.proof)):
+				return null
+	if step != null:
+		_limit_live_routes(result)
+	return result if _plan_projectiles(result, draft, kernel) else null
+
+
+## Reuse the staged blocker paths used by physical contacts. Any earlier
+## event discards this proposal and the next suffix samples the new shapes.
+func _plan_projectiles(plan: MotionInterval, geometry: RealmGeometry, kernel: CombatKernel, opening: bool = false) -> bool:
+	for step: ProjectileStep in _projectile_steps:
+		if step.ended:
+			continue
+		if step.tick != plan._tick or kernel == null:
+			return false
+		var start := _projectile_point(step, plan._first)
+		var finish := start if opening else _projectile_point(step, plan._last)
+		var path := (step.flight.plan_interval(step.flight_step, geometry, start, finish,
+			step.radius, step.targets, step.blockers, _projectile_blocker_priority) if step.flight != null else
+			step.delivery.plan_sweep(geometry, start, finish, step.radius, step.targets, step.blockers,
+				false, _projectile_blocker_priority))
+		if path == null:
+			return false
+		var obstruction := path.blocker
+		var stop := path.finish
+		var caught := false
+		if step.flight != null and step.flight_step.phase == CombatReturningFlight.Phase.RETURNING:
+			var catch_radius := step.flight_step.catch_radius
+			var anchor := step.flight_step.return_anchor
+			if catch_radius > 0.0:
+				var proof := RealmCircleTime.new().measure(start, finish, step.radius, anchor, anchor, catch_radius)
+				if proof == null or proof.outcome == RealmCircleTime.Result.UNRESOLVED:
+					return false
+				if proof.outcome == RealmCircleTime.Result.HIT:
+					var order := proof.order_against(obstruction.proof) if obstruction != null else RealmCircleTime.Order.BEFORE
+					if order == RealmCircleTime.Order.UNRESOLVED:
+						return false
+					if order == RealmCircleTime.Order.BEFORE:
+						obstruction = RealmGeometry.Contact.new()
+						obstruction.proof = proof
+						stop = RealmSweep.Point.new(lerpf(start.x, finish.x, proof.earliest),
+							lerpf(start.y, finish.y, proof.earliest))
+						caught = true
+		for candidate: RealmGeometry.Contact in path.contacts:
+			if caught:
+				var order := candidate.proof.order_against(obstruction.proof)
+				if order == RealmCircleTime.Order.UNRESOLVED:
+					return false
+				if order != RealmCircleTime.Order.BEFORE:
+					continue
+			var actor := kernel.actor_snapshot(candidate.entity)
+			if (actor == null or actor.realm != geometry.realm_id or not actor.is_alive()
+					or step.reached.get(candidate.entity, 0) == actor.life
+					or (step.flight == null and actor.prevents_hit)):
+				continue
+			if not _queue_projectile_contact(plan, step, candidate, actor.life, null, false):
+				return false
+			if step.flight == null:
+				obstruction = null
+				break
+		if obstruction != null and not _queue_projectile_contact(plan, step, obstruction, 0, stop, caught):
+			return false
+	return true
+
+
+func _queue_projectile_contact(plan: MotionInterval, step: ProjectileStep, contact: RealmGeometry.Contact,
+		life: int, stop: RealmSweep.Point, caught: bool) -> bool:
+	contact.proof = contact.proof.in_tick_interval(plan._first, plan._last)
+	var due := CombatInstant.at_contact(plan._tick, contact.proof)
+	if due == null or due.order_against(due) != RealmCircleTime.Order.SAME:
+		return false
+	contact.time = contact.proof.earliest
+	var order := due.order_against(plan.projectile_due) if plan.projectile_due != null else RealmCircleTime.Order.BEFORE
+	if order == RealmCircleTime.Order.UNRESOLVED:
+		return false
+	if order == RealmCircleTime.Order.AFTER:
+		return true
+	if order == RealmCircleTime.Order.BEFORE:
+		plan.projectile_due = due
+		plan.projectiles.clear()
+	var hit := ProjectileContact.new()
+	hit.step = step
+	hit.contact = contact
+	hit.life = life
+	hit.stop = stop
+	hit.caught = caught
+	plan.projectiles.append(hit)
+	return true
+
+
+## Opening contacts join the current combat group before travel continues.
+func gather_opening_projectiles(at: CombatInstant, kernel: CombatKernel, group: ContactClaims) -> bool:
+	var plan := MotionInterval.new()
+	plan._field = self
+	plan._tick = at.tick
+	plan._last = 1.0
+	return (_plan_projectiles(plan, _world.geometry(), kernel, true)
+		and (plan.projectile_due == null or settle_projectile_contacts(plan, at, group)))
+
+
+func _projectile_blocker_priority(contact: RealmGeometry.Contact) -> int:
+	return int(accepts_strike(contact, CombatAction.Damage.PHYSICAL))
+
+
+static func _projectile_point(step: ProjectileStep, fraction: float) -> RealmSweep.Point:
+	return RealmSweep.Point.new(lerpf(step.start.x, step.finish.x, fraction),
+		lerpf(step.start.y, step.finish.y, fraction))
+
+
+func settle_projectile_contacts(plan: MotionInterval, due: CombatInstant, group: ContactClaims) -> bool:
+	if (plan._field != self or plan.projectile_due == null or plan.projectile_due.order_against(due) != RealmCircleTime.Order.SAME
+			or group.at.order_against(due) != RealmCircleTime.Order.SAME):
+		return false
+	var hits: Array[ContactDamage] = []
+	for arrival: ProjectileContact in plan.projectiles:
+		var step := arrival.step
+		var contact := arrival.contact
+		if step.ended or not _projectile_steps.has(step):
+			return false
+		if arrival.life > 0:
+			if step.flight != null:
+				if step.reached.get(contact.entity, 0) == arrival.life:
+					continue
+				var result := step.flight.admit_interval(step.flight_step, plan._tick, contact, arrival.life,
+					(contact.category & step.hostiles) != 0)
+				if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
+					return false
+				step.reached[contact.entity] = arrival.life
+				continue
+			var position := _projectile_point(step, contact.time)
+			if step.delivery.admit(plan._tick, contact, arrival.life, (contact.category & step.hostiles) != 0,
+					0, position) != CombatDelivery.Result.ADMITTED:
+				return false
+		elif not arrival.caught and accepts_strike(contact, CombatAction.Damage.PHYSICAL):
+			var component := step.action.components[0]
+			var amount := QuantityFormula.amplified_damage(component.base, component.categories)
+			if amount == null or amount.sign_value < 0:
+				return false
+			if amount.sign_value > 0:
+				var hit := ContactDamage.new()
+				hit.contact = contact
+				hit.kind = component.kind
+				hit.amount = amount
+				hit.origin = step.action.origin.copy()
+				if step.flight != null:
+					hit.origin.delivery_part = int(step.flight_step.phase)
+				hits.append(hit)
+		if step.flight != null:
+			if not step.flight.settle_interval(step.flight_step, arrival.stop, not arrival.caught, arrival.caught):
+				return false
+		elif not step.delivery.finish():
+			return false
+		step.ended = true
+	return hits.is_empty() or _prepare_contacts(_world.geometry().realm_id, due, plan._tick, hits, [], group.durability) != null
+
+
+func finish_projectile_interval(tick: int) -> bool:
+	for step: ProjectileStep in _projectile_steps:
+		if step.tick != tick:
+			return false
+		if step.ended:
+			continue
+		if step.flight != null:
+			if not step.flight.settle_interval(step.flight_step, step.finish, false, false):
+				return false
+		elif step.exhausts:
+			if not step.delivery.finish():
+				return false
+			step.ended = true
+	_projectile_steps.clear()
+	return true
+
+
+func _motion_contacts(plan: MotionInterval, geometry: RealmGeometry, id: StringName) -> RealmGeometry.SweepCandidates:
+	var paths := geometry.certify_staged_body(id, WorldExploration.BLOCKER | _creature_mask)
+	if paths != null and plan._creature_contact.is_valid():
+		var compatible := func(contact: RealmGeometry.Contact) -> bool:
+			return (contact.category & _creature_mask) == 0 or plan._creature_contact.call(contact.entity)
+		paths.contacts.assign(paths.contacts.filter(compatible))
+		paths.unresolved.assign(paths.unresolved.filter(compatible))
+	return paths
+
+
+## A protected route can stop motion before the first geometric collision.
+## Keep a stable maximal cohort that can continue beyond that boundary.
+func _limit_live_routes(plan: MotionInterval) -> void:
+	var limit := plan._last
+	if plan.due != null and plan.due.tick == plan._tick:
+		limit = plan.due.proof_snapshot().earliest
+	if limit <= plan._first or _route_accepts_prefix(plan, limit, plan._movers):
+		return
+	var safe := plan._first
+	var blocked := limit
+	for attempt: int in 24:
+		var split := (safe + blocked) * 0.5
+		if split == safe or split == blocked:
+			break
+		if _route_accepts_prefix(plan, split, plan._movers):
+			safe = split
+		else:
+			blocked = split
+	var continuing: Array[StringName] = []
+	for id: StringName in plan._movers:
+		continuing.append(id)
+		if not _route_accepts_prefix(plan, blocked, continuing):
+			continuing.pop_back()
+			plan._route_stops.append(id)
+	plan.due = _motion_instant(plan._tick, safe)
+	plan.contacts.clear()
+
+
+func _route_accepts_prefix(plan: MotionInterval, through: float, movers: Array[StringName]) -> bool:
+	var paths := _motion_prefix(plan, through)
+	return paths != null and _world.prepare_solid_prefix(plan.geometry_revision, paths, movers) != null
+
+
+## Commit a common contact-free prefix. The selected event must be settled
+## separately, using the exact cohort retained by the interval.
+func commit_motion_prefix(plan: MotionInterval, through: float) -> bool:
+	if (plan == null or plan._field != self or not (plan._first < through and through <= plan._last)
+			or _world.geometry().revision != plan.geometry_revision):
+		return false
+	var start := CombatInstant.at_contact(plan._tick,
+		RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, plan._first, plan._first))
+	var at := CombatInstant.at_contact(plan._tick,
+		RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, through, through))
+	if (not _can_advance(start) or not _can_advance(at)
+			or (plan.due != null and at.order_against(plan.due) != RealmCircleTime.Order.BEFORE)):
+		return false
+	if not _current_motion(plan):
+		return false
+	if not plan._movers.is_empty():
+		var prefix := plan._paths.motion_prefix((through - plan._first) / (plan._last - plan._first))
+		if prefix == null:
+			return false
+		for id: StringName in plan._movers:
+			var proof := _motion_contacts(plan, prefix, id)
+			if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
+				return false
+		if not _world.publish_solid_prefix(plan.geometry_revision, prefix, plan._movers):
+			return false
+	_latest = at
+	return true
+
+
+func _current_motion(plan: MotionInterval) -> bool:
+	if plan == null or plan._field != self or _world.geometry().revision != plan.geometry_revision:
+		return false
+	for id: StringName in plan._versions:
+		var body := _live(id)
+		var stamp: Array = plan._versions[id]
+		if body == null or body.momentum != stamp[0] or body.momentum.revision != stamp[1]:
+			return false
+	return true
+
+
+## Advance the retained paths to the selected event. At physical contact the
+## exact occurrence survives a conservative retreat of the stored coordinates.
+func settle_motion_boundary(plan: MotionInterval, through: float, due: CombatInstant,
+		contact_due: bool, step: LiveMotion, creatures: Dictionary[StringName, WorldMomentum] = {},
+		gathered: ContactClaims = null) -> Resolution:
+	if (not _current_motion(plan) or not _can_advance(due) or through < plan._first or through > plan._last
+			or (contact_due and plan.due.order_against(due) != RealmCircleTime.Order.SAME)):
+		return null
+	var result := Resolution.new()
+	if plan._movers.is_empty():
+		return result
+	var lower := plan._first
+	var upper := through
+	var scratch := PackedByteArray()
+	scratch.resize(8)
+	if contact_due and upper > lower:
+		var endpoint := _motion_instant(plan._tick, upper)
+		if endpoint.order_against(due) == RealmCircleTime.Order.SAME:
+			upper = maxf(lower, RealmBounds.adjacent(upper, false, scratch))
+	var path := _motion_prefix(plan, upper)
+	var at_limit := _world.prepare_solid_prefix(plan.geometry_revision, path, plan._movers) if path != null else null
+	var prepared := at_limit if _contact_free(plan, path) else null
+	if prepared == null and upper > lower:
+		for attempt: int in 55:
+			var fraction := (lower + upper) * 0.5
+			if fraction == lower or fraction == upper:
+				break
+			var draft := _motion_prefix(plan, fraction)
+			var accepted := _world.prepare_solid_prefix(plan.geometry_revision, draft, plan._movers) if draft != null else null
+			if accepted != null and _contact_free(plan, draft):
+				prepared = accepted
+				lower = fraction
+			else:
+				upper = fraction
+	for id: StringName in plan._movers:
+		var body := _live(id)
+		var near := _world.solid_contact_neighborhood(id, WorldObjectMotion.CONTACT_GAP, _creature_mask)
+		if near == null:
+			return null
+		body.momentum.refresh_contacts(near)
+		if through > plan._first:
+			step.movers[id] = true
+	if prepared != null and not _world.commit_solid_prefix(plan.geometry_revision, prepared):
+		return null
+	if contact_due and not plan._route_stops.is_empty():
+		for id: StringName in plan._route_stops:
+			step.halted[id] = _live(id).momentum.revision
+		return result
+	if not contact_due:
+		# A rounded endpoint can be farther than the certified safe prefix.
+		# The next proposal reads the committed poses at the event boundary.
+		return result
+	return _settle_motion_contacts(plan, due, step, creatures, gathered)
+
+
+static func _motion_instant(tick: int, fraction: float) -> CombatInstant:
+	return CombatInstant.at_contact(tick, RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, fraction, fraction))
+
+
+func _motion_prefix(plan: MotionInterval, through: float) -> RealmGeometry:
+	return plan._paths.motion_prefix((through - plan._first) / (plan._last - plan._first))
+
+
+func _contact_free(plan: MotionInterval, prefix: RealmGeometry) -> bool:
+	if prefix == null:
+		return false
+	for id: StringName in plan._movers:
+		var proof := _motion_contacts(plan, prefix, id)
+		if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
+			return false
+	return true
+
+
+func _settle_motion_contacts(plan: MotionInterval, due: CombatInstant, step: LiveMotion,
+		creatures: Dictionary[StringName, WorldMomentum], gathered: ContactClaims) -> Resolution:
+	var neighbors: Dictionary[StringName, Dictionary] = {}
+	var groups: Dictionary[String, WorldExploration.SolidContacts] = {}
+	var movers: Dictionary[String, StringName] = {}
+	var geometry := _world.geometry()
+	for member: MotionContact in plan.contacts:
+		var mover := member.mover
+		var contact := member.contact
+		neighbors.get_or_add(mover, {})[contact.entity] = true
+		neighbors.get_or_add(contact.entity, {})[mover] = true
+		# A pair of moving solids has two directed proofs. Its stable
+		# orientation owns the impulse and shared damage debit.
+		if contact.entity in plan._movers and String(contact.entity) < String(mover):
+			continue
+		var key := "%d:%s/%s" % [mover.length(), mover, RealmSpatialIndex.shape_key(contact.entity, contact.shape)]
+		var group: WorldExploration.SolidContacts = groups.get(key)
+		if group == null:
+			group = WorldExploration.SolidContacts.new()
+			groups[key] = group
+			movers[key] = mover
+		group.hits[contact.mover_shape] = contact
+		group.normals[contact.mover_shape] = geometry.blocker_direction(
+			contact.entity, contact.shape, geometry.circle_center(mover, contact.mover_shape))
+	var collisions: Array[Collision] = []
+	var transfers: Dictionary[StringName, Collision] = {}
+	if due.order_against(_motion_instant(plan._tick, plan._first)) == RealmCircleTime.Order.AFTER:
+		for key: String in groups:
+			var group := groups[key]
+			var mover := movers[key]
+			var first: RealmGeometry.Contact = group.hits.values()[0]
+			var receiver := _live(first.entity)
+			var receiver_body: WorldMomentum = receiver.momentum if receiver != null else creatures.get(first.entity)
+			var impact := _live(mover).momentum.contact_members(first.entity, first.shape, group.normals,
+				WorldObjectMotion.MINIMUM_APPROACH, receiver_body)
+			if impact == null:
+				continue
+			var collision := Collision.new()
+			collision.mover = mover
+			collision.contact = group.hits[impact.mover_shape]
+			collision.impact = impact
+			collisions.append(collision)
+			if neighbors[mover].size() != 1 or neighbors[first.entity].size() != 1 or receiver_body == null:
+				continue
+			var prior: Collision = transfers.get(mover)
+			if prior == null or WorldMomentum.prefers_impact(impact, first.shape, prior.impact, prior.contact.shape):
+				transfers[mover] = collision
+	var released: Dictionary[StringName, bool] = {}
+	for mover: StringName in transfers:
+		var selected := transfers[mover]
+		if creatures.has(selected.contact.entity):
+			selected.creature_transfer = true
+			continue
+		selected.transferred = _live(mover).momentum.transfer(selected.impact, mover,
+			selected.contact.mover_shape, WorldObjectMotion.RESTITUTION)
+		if selected.transferred:
+			released[mover] = true
+			released[selected.contact.entity] = true
+	for id: StringName in neighbors:
+		if id in plan._movers and not released.has(id):
+			step.halted[id] = _live(id).momentum.revision
+	if collisions.is_empty():
+		return Resolution.new()
+	if gathered != null:
+		return _prepare_contacts(geometry.realm_id, due, plan._tick, [], collisions, gathered.durability)
+	return settle_contacts(geometry.realm_id, due, plan._tick, [], collisions)
+
+
+## Send the resisted share through the combat owner's checked displacement.
+## The world calls this only for an eligible creature, after cause selection.
+static func transfer_to_creature(packet: CreatureImpact) -> RealmSweep.Point:
+	var collision := packet.collision
+	var impact := collision.impact
+	if not collision.creature_transfer or collision.transferred:
+		return null
+	collision.transferred = impact._mover.transfer(impact, collision.mover, collision.contact.mover_shape,
+		WorldObjectMotion.RESTITUTION)
+	if not collision.transferred:
+		return null
+	var velocity := impact._receiver.velocity()
+	return RealmSweep.Point.new(velocity.x * SECONDS_PER_TICK, velocity.y * SECONDS_PER_TICK)
+
+
+func finish_live_motion(tick: int, step: LiveMotion) -> void:
+	for id: StringName in step.movers:
+		var body := _live(id)
+		if body != null:
+			body.last_motion_tick = tick
+			body.momentum.attenuate(TICK_RETENTION)
+
+
 ## The step owner can inspect the proposed contacts before resolving earlier work.
 ## Resample from the current geometry and momentum after a causal change.
 ## Contact times refer to the whole tick even when the preview covers only a suffix.
@@ -515,7 +1180,9 @@ func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 				or (collision.impact.strength == previous.impact.strength
 					and String(target.entity) < String(previous.contact.entity))):
 			self_impacts[collision.mover] = collision
-	if _impact_damage(collision.impact.strength) > 0 and (_object_member(target) or (target.category & _creature_mask) != 0):
+	if ((_object_member(target) and _impact_damage(collision.impact.strength) > 0)
+			or ((target.category & _creature_mask) != 0
+				and (_impact_damage(collision.impact.strength) > 0 or collision.creature_transfer))):
 		# This group has already proved one common contact instant. Debit
 		# the body once at its strongest contact, using the slot for a tie.
 		var pair := "%d:%s/%s" % [collision.mover.length(), collision.mover, target.entity]
@@ -555,7 +1222,7 @@ func next_reaction() -> CombatInstant:
 func warnings() -> Array[Reaction]:
 	var result: Array[Reaction] = []
 	var ids := _pending.keys()
-	ids.sort()
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	for id: StringName in ids:
 		var event := _pending[id]
 		if event.began.order_against(event.due) == RealmCircleTime.Order.BEFORE:
@@ -573,6 +1240,15 @@ func settle_reactions(at: CombatInstant) -> Resolution:
 	var claims: Array[DamageClaim] = []
 	var settled: Array[StringName] = []
 	var result := Resolution.new()
+	if not _sample_due_reactions(at, claims, result, settled) or not _orderable(claims):
+		return null
+	_commit_reactions(at, settled)
+	_post(at, claims, result)
+	return result
+
+
+func _sample_due_reactions(at: CombatInstant, claims: Array[DamageClaim], result: Resolution,
+		settled: Array[StringName]) -> bool:
 	var ids := _pending.keys()
 	ids.sort()
 	for id: StringName in ids:
@@ -580,16 +1256,16 @@ func settle_reactions(at: CombatInstant) -> Resolution:
 		if event.due.order_against(at) != RealmCircleTime.Order.SAME:
 			continue
 		if not _sample_reaction(event, claims, result):
-			return null
+			return false
 		settled.append(id)
-	if not _orderable(claims):
-		return null
+	return true
+
+
+func _commit_reactions(at: CombatInstant, settled: Array[StringName]) -> void:
 	for id: StringName in settled:
 		_pending.erase(id)
 	_reaction_at = at
 	_latest = at
-	_post(at, claims, result)
-	return result
 
 
 func _sample_reaction(event: Reaction, claims: Array[DamageClaim], result: Resolution) -> bool:
@@ -710,7 +1386,10 @@ static func _damage(target: StringName, kind: CombatAction.Damage, amount: Quant
 
 
 static func _valid_cause(origin: CombatOrigin, neutral_cause: StringName, at: CombatInstant) -> bool:
-	return not neutral_cause.is_empty() if origin == null else neutral_cause.is_empty() and origin.valid_for(at)
+	if origin == null:
+		return not neutral_cause.is_empty()
+	return (neutral_cause.is_empty() and origin.provenance != CombatOrigin.Provenance.ENVIRONMENT
+		and origin.valid_for(at))
 
 
 static func _orderable(claims: Array[DamageClaim]) -> bool:

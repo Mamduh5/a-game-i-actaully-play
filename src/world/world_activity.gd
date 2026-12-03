@@ -6,6 +6,8 @@ extends RefCounted
 const ACTORS := 2
 const GROUND_DISTANCE_SCALE := 1024
 
+enum MotionResult { BOUNDARY, CONTACT, FAULT }
+
 class SpawnSite:
 	var id: StringName
 	var realm: StringName
@@ -34,6 +36,10 @@ class Frame:
 	var airborne: Dictionary[StringName, bool] = {}
 	var near_misses: Dictionary[StringName, bool] = {}
 	var ground_evasions: Array[WorldEnemy.GroundEvasion] = []
+	var object_results: Array[WorldObjectField.Resolution] = []
+	var _motion_cursor: float
+	var _object_motion: Dictionary[StringName, WorldObjectField.LiveMotion] = {}
+	var _tick_contacts: Dictionary[StringName, WorldObjectField.ContactClaims] = {}
 
 var _kernel: CombatKernel
 var _random: RunRandom
@@ -42,6 +48,7 @@ var _object_fields: Dictionary[StringName, WorldObjectField] = {}
 var _enemies: Dictionary[StringName, WorldEnemy] = {}
 var _players: Dictionary[StringName, float] = {}
 var _ground_travel: Dictionary[StringName, GroundTravel] = {}
+var _closed_airborne: Dictionary[StringName, bool] = {}
 var _guardians: Dictionary[StringName, bool] = {}
 var _sites: Dictionary[StringName, Schedule] = {}
 var _defeated_lives: Dictionary[StringName, int] = {}
@@ -205,10 +212,14 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 		for id: StringName in due:
 			var place: WorldEnemy.Subject = likeness.get(id)
 			if place == null or not _enemies[id].release(_kernel, _realms[place.realm].geometry(),
-					likeness, tick, WorldExploration.BLOCKER, _actor_mask, _frame.near_misses, _frame.ground_evasions):
+					likeness, tick, WorldExploration.BLOCKER, _actor_mask, _frame.near_misses, _frame.ground_evasions,
+					_object_fields.get(place.realm)):
 				_fault = &"world_delivery"
 				return null
 		_decisions_opened = true
+		if not _settle_tick_contacts(now):
+			_fault = &"world_object_contact"
+			return null
 	if not _drain(now, authority, true, settled):
 		return null
 	var expiry := _kernel.advance_survival(now)
@@ -223,6 +234,7 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 func _finish_frame(tick: int) -> Frame:
 	_tick = tick
 	var result := _frame
+	_closed_airborne = result.airborne.duplicate()
 	_terminal = result.terminal
 	_frame = null
 	_decisions_opened = false
@@ -230,13 +242,15 @@ func _finish_frame(tick: int) -> Frame:
 
 
 func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settled: Callable) -> bool:
+	var realms := _sorted(_object_fields.keys())
 	while true:
 		var due := _kernel.next_due()
 		if due == null and _kernel.pending_count() > 0:
 			_fault = &"world_combat_order"
 			return false
 		var impulse_realms: Array[StringName] = []
-		for realm: StringName in _object_fields:
+		var reaction_realms: Array[StringName] = []
+		for realm: StringName in realms:
 			var field := _object_fields[realm]
 			if not field.has_wave_impulses():
 				continue
@@ -250,23 +264,56 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 				impulse_realms.clear()
 			if order in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
 				impulse_realms.append(realm)
+		for realm: StringName in realms:
+			var field := _object_fields[realm]
+			if field.pending_count() == 0:
+				continue
+			var arrival := field.next_reaction()
+			var order := arrival.order_against(due) if arrival != null and due != null else RealmCircleTime.Order.BEFORE
+			if arrival == null or order == RealmCircleTime.Order.UNRESOLVED:
+				_fault = &"world_object_order"
+				return false
+			if order == RealmCircleTime.Order.BEFORE:
+				due = arrival
+				impulse_realms.clear()
+				reaction_realms.clear()
+			if order in [RealmCircleTime.Order.BEFORE, RealmCircleTime.Order.SAME]:
+				reaction_realms.append(realm)
+		if not inclusive and _frame._motion_cursor < 1.0:
+			match _move_to_next_boundary(now, due, realms):
+				MotionResult.FAULT:
+					_fault = &"world_object_motion"
+					return false
+				MotionResult.CONTACT:
+					continue
 		if due == null:
 			return true
 		var boundary := due.order_against(now)
 		if boundary == RealmCircleTime.Order.UNRESOLVED:
 			_fault = &"world_combat_order" if impulse_realms.is_empty() else &"world_object_order"
 			return false
-		if boundary == RealmCircleTime.Order.AFTER or (not inclusive and impulse_realms.is_empty()
-				and boundary == RealmCircleTime.Order.SAME):
+		if boundary == RealmCircleTime.Order.AFTER or (not inclusive and boundary == RealmCircleTime.Order.SAME
+				and impulse_realms.is_empty()):
 			return true
 		# Tied, already sampled impulses change momentum before combat at this instant.
 		if not impulse_realms.is_empty():
-			for realm: StringName in _sorted(impulse_realms):
+			for realm: StringName in impulse_realms:
 				if not _object_fields[realm].settle_wave_impulses(due):
 					_fault = &"world_object_impulse"
 					return false
 			continue
-		var closed := _kernel.resolve_next(now, 8, authority)
+		if not reaction_realms.is_empty():
+			for realm: StringName in reaction_realms:
+				var reaction := _object_fields[realm].settle_reactions(due)
+				if reaction == null:
+					_fault = &"world_object_reaction"
+					return false
+				if not _post_environment(realm, due, reaction):
+					_fault = &"world_creature_reaction"
+					return false
+				_frame.object_results.append(reaction)
+			continue
+		var closed := _kernel.resolve_next(due, 8, authority)
 		match closed.result:
 			CombatKernel.Result.CLOSED:
 				_frame.combat.append(closed)
@@ -290,6 +337,189 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 				_fault = closed.fault
 				return false
 	return false
+
+
+## The frame owns this interval across storage waits. Select the exact
+## event and publish the safe represented poses before admitting its work.
+func _move_to_next_boundary(now: CombatInstant, fixed: CombatInstant, realms: Array[StringName]) -> MotionResult:
+	var start_tick := now.tick - 1
+	var selected := now
+	if fixed != null:
+		match fixed.order_against(now):
+			RealmCircleTime.Order.BEFORE: selected = fixed
+			RealmCircleTime.Order.UNRESOLVED: return MotionResult.FAULT
+		if selected.tick < start_tick:
+			return MotionResult.BOUNDARY
+		if selected == fixed and selected.tick == start_tick and selected.proof_snapshot().earliest <= _frame._motion_cursor:
+			return MotionResult.BOUNDARY
+	var plans: Dictionary[StringName, WorldObjectField.MotionInterval] = {}
+	for realm: StringName in realms:
+		var field := _object_fields[realm]
+		if not field.has_movable_placements() and not field.has_projectile_steps():
+			continue
+		if not _frame._object_motion.has(realm):
+			_frame._object_motion[realm] = WorldObjectField.LiveMotion.new()
+		var plan := field.plan_motion_interval(start_tick, _frame._motion_cursor, 1.0,
+			_frame._object_motion[realm], _kinetic_contact, _kernel)
+		if plan == null:
+			return MotionResult.FAULT
+		plans[realm] = plan
+		for arrival: CombatInstant in [plan.due, plan.projectile_due]:
+			if arrival == null:
+				continue
+			match arrival.order_against(selected):
+				RealmCircleTime.Order.UNRESOLVED: return MotionResult.FAULT
+				RealmCircleTime.Order.BEFORE: selected = arrival
+	if plans.is_empty():
+		_frame._motion_cursor = 1.0
+		return MotionResult.BOUNDARY
+	var at := selected.proof_snapshot()
+	var through := 1.0 if selected.tick == now.tick else at.earliest
+	var contacted := false
+	for realm: StringName in plans:
+		var plan := plans[realm]
+		var physical := plan.due != null and plan.due.order_against(selected) == RealmCircleTime.Order.SAME
+		var projectile := plan.projectile_due != null and plan.projectile_due.order_against(selected) == RealmCircleTime.Order.SAME
+		if not physical and not projectile and through <= _frame._motion_cursor:
+			continue
+		contacted = contacted or physical or projectile
+		var bodies: Dictionary[StringName, WorldMomentum] = {}
+		var gathered: WorldObjectField.ContactClaims
+		if physical:
+			bodies = _contact_bodies(plan)
+		if projectile or (physical and selected.tick == now.tick):
+			gathered = WorldObjectField.ContactClaims.new()
+			gathered.at = selected
+		var field := _object_fields[realm]
+		var result := field.settle_motion_boundary(plan, through, selected,
+			physical, _frame._object_motion[realm], bodies, gathered)
+		if not _record_object_result(realm, selected, result):
+			return MotionResult.FAULT
+		if projectile and not field.settle_projectile_contacts(plan, selected, gathered):
+			return MotionResult.FAULT
+		if gathered != null:
+			if selected.tick == now.tick:
+				_frame._tick_contacts[realm] = gathered
+			elif not _record_object_result(realm, selected, field.settle_contact_boundary(selected, gathered)):
+				return MotionResult.FAULT
+	var upper := 1.0 if selected.tick == now.tick else at.latest
+	_frame._motion_cursor = maxf(_frame._motion_cursor, upper)
+	if _frame._motion_cursor == 1.0:
+		for realm: StringName in _frame._object_motion:
+			if not _object_fields[realm].finish_projectile_interval(start_tick):
+				return MotionResult.FAULT
+			_object_fields[realm].finish_live_motion(start_tick, _frame._object_motion[realm])
+	return MotionResult.CONTACT if contacted else MotionResult.BOUNDARY
+
+
+## Exact endpoint contacts, due reactions and paid opening strikes close once.
+## Newly triggered immediate descendants still drain before combat publishes.
+func _settle_tick_contacts(now: CombatInstant) -> bool:
+	for realm: StringName in _sorted(_object_fields.keys()):
+		var field := _object_fields[realm]
+		var endpoint: WorldObjectField.ContactClaims = _frame._tick_contacts.get(realm)
+		if field.has_projectile_steps():
+			if endpoint == null:
+				endpoint = WorldObjectField.ContactClaims.new()
+				endpoint.at = now
+			if not field.gather_opening_projectiles(now, _kernel, endpoint):
+				return false
+		if not _record_object_result(realm, now, field.settle_contact_boundary(now, endpoint)):
+			return false
+	return true
+
+
+func _record_object_result(realm: StringName, due: CombatInstant, result: WorldObjectField.Resolution) -> bool:
+	if result == null or not result.unsettled.is_empty() or not _post_environment(realm, due, result):
+		return false
+	if not result.damage.is_empty() or not result.creature_impacts.is_empty() or not result.creature_effects.is_empty():
+		_frame.object_results.append(result)
+	return true
+
+
+func _kinetic_contact(id: StringName) -> bool:
+	var actor := _kernel.actor_snapshot(id)
+	return (actor == null or not actor.is_alive()
+		or (actor.ground_reachable and not actor.prevents_hit and not _closed_airborne.has(id)))
+
+
+func _contact_bodies(plan: WorldObjectField.MotionInterval) -> Dictionary[StringName, WorldMomentum]:
+	var bodies: Dictionary[StringName, WorldMomentum] = {}
+	for member: WorldObjectField.MotionContact in plan.contacts:
+		var id := member.contact.entity
+		if not bodies.has(id):
+			var target := _kernel.actor_snapshot(id)
+			if target != null and target.is_alive():
+				bodies[id] = WorldMomentum.create(target.effective_mass, target.displacement_resistance)
+	return bodies
+
+
+func _post_environment(realm: StringName, due: CombatInstant, result: WorldObjectField.Resolution) -> bool:
+	var contacts: Array[CombatKernel.EnvironmentalContact] = []
+	for kinetic: WorldObjectField.CreatureImpact in result.creature_impacts:
+		var collision := kinetic.collision
+		var impact := collision.impact
+		var target := _environment_target(collision.contact.entity, realm, impact.primary, due)
+		if target == null:
+			continue
+		var effect := _environment_contact(collision.mover, collision.contact, impact.primary, impact.neutral_cause,
+			CombatAction.Damage.PHYSICAL, kinetic.damage)
+		effect.kinetic = true
+		effect.displacement = WorldObjectField.transfer_to_creature(kinetic)
+		effect.resisted_displacement = effect.displacement != null
+		if effect.amount.sign_value > 0 or effect.displacement != null:
+			contacts.append(effect)
+	for contact: WorldObjectField.EffectContact in result.creature_effects:
+		var reaction := contact.reaction
+		var target := _environment_target(contact.contact.entity, realm, reaction.origin, due)
+		if target == null:
+			continue
+		var effect := _environment_contact(reaction.object, contact.contact, reaction.origin, reaction.neutral_cause,
+			reaction.kind, reaction.amount)
+		if contact.impulse.x != 0.0 or contact.impulse.y != 0.0:
+			var seconds_per_mass := WorldObjectField.SECONDS_PER_TICK / target.effective_mass
+			effect.displacement = RealmSweep.Point.new(contact.impulse.x * seconds_per_mass, contact.impulse.y * seconds_per_mass)
+		if effect.amount.sign_value > 0 or effect.displacement != null:
+			contacts.append(effect)
+	return contacts.is_empty() or _kernel.admit_environment(_realms[realm].geometry(), due, contacts)
+
+
+static func _environment_contact(placement: StringName, contact: RealmGeometry.Contact, origin: CombatOrigin,
+		neutral: StringName, kind: CombatAction.Damage, amount: Quantity) -> CombatKernel.EnvironmentalContact:
+	var effect := CombatKernel.EnvironmentalContact.new()
+	effect.placement = placement
+	effect.contact = contact
+	effect.origin = origin
+	effect.neutral_cause = neutral
+	effect.kind = kind
+	effect.amount = amount
+	return effect
+
+
+func _environment_target(id: StringName, realm: StringName, origin: CombatOrigin, due: CombatInstant) -> CombatantState:
+	var foe: WorldEnemy = _enemies.get(id)
+	if foe == null and not _players.has(id) and not _guardians.has(id):
+		return null
+	if origin != null:
+		match origin.provenance:
+			CombatOrigin.Provenance.SEAT:
+				if foe == null or not _players.has(origin.owner):
+					return null
+			CombatOrigin.Provenance.SPAWN:
+				var source: WorldEnemy = _enemies.get(origin.owner)
+				if source == null or not source.hostile_to(foe.faction() if foe != null else WorldEnemy.PARTY):
+					return null
+			_:
+				return null
+	var actor := _kernel.actor_snapshot(id)
+	var airborne := _frame.airborne if _decisions_opened else _closed_airborne
+	if (actor == null or actor.realm != realm or not actor.is_alive() or actor.prevents_hit
+			or not actor.ground_reachable or airborne.has(id)):
+		return null
+	if (actor.revival_protected_until != null and due.order_against(actor.revival_protected_until)
+			not in [RealmCircleTime.Order.SAME, RealmCircleTime.Order.AFTER]):
+		return null
+	return actor
 
 
 func fault() -> StringName:
@@ -341,6 +571,15 @@ func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
 			var threat := _enemies[id].threat()
 			if threat != null:
 				result.append(threat)
+	var field: WorldObjectField = _object_fields.get(realm)
+	if field != null:
+		for warning: WorldObjectField.Reaction in field.warnings():
+			var threat := WorldEnemy.Threat.new()
+			threat.center = warning.center
+			threat.radius = warning.radius
+			threat.start_tick = warning.began.tick
+			threat.impact_tick = warning.due.tick + int(warning.due.proof_snapshot().latest > 0.0)
+			result.append(threat)
 	return result
 
 

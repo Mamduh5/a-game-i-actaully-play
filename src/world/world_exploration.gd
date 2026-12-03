@@ -27,10 +27,16 @@ class SolidContacts:
 	var hits: Dictionary[int, RealmGeometry.Contact] = {}
 	var normals: Dictionary[int, RealmSweep.Point] = {}
 
+class SolidPrefix:
+	var geometry: RealmGeometry
+	var footprint: RealmBounds
+
 class ContainerContents:
 	var placement: StringName
 	var item: StringName
 	var amount: Quantity
+	var revision: int
+	var center: RealmSweep.Point
 
 class ReleasedContainer:
 	var profile: StringName
@@ -334,6 +340,52 @@ func move_route_solid(id: StringName, requested: RealmSweep.Point, physical_bloc
 	return planned.result
 
 
+## Publish the already certified paths as one change to the route and index.
+## Other staged actors are left under their own motion owner.
+func publish_solid_prefix(geometry_revision: int, paths: RealmGeometry, movers: Array[StringName]) -> bool:
+	var prepared := prepare_solid_prefix(geometry_revision, paths, movers)
+	return prepared != null and commit_solid_prefix(geometry_revision, prepared)
+
+
+func prepare_solid_prefix(geometry_revision: int, paths: RealmGeometry,
+		movers: Array[StringName]) -> SolidPrefix:
+	if paths == null or paths.realm_id != _layout.realm or _geometry.revision != geometry_revision:
+		return null
+	var starts: Array[RealmSweep.Point] = []
+	var finishes: Array[RealmSweep.Point] = []
+	var radii := PackedFloat64Array()
+	var result := SolidPrefix.new()
+	result.geometry = _geometry.fork()
+	for id: StringName in movers:
+		if not _route_solids.has(id):
+			return null
+		var slots := _geometry.circle_slots(id)
+		if slots.is_empty():
+			return null
+		for slot: int in slots:
+			var start := _geometry.circle_center(id, slot)
+			var finish := paths.circle_motion_end(id, slot)
+			if finish == null:
+				return null
+			if start.x == finish.x and start.y == finish.y:
+				continue
+			if not result.geometry.commit_circle_pose(id, slot, finish):
+				return null
+			starts.append(start)
+			finishes.append(finish)
+			radii.append(_geometry.circle_radius(id, slot))
+	if starts.is_empty():
+		return result
+	result.footprint = WorldRouteGraph.motion_bounds(starts, finishes, radii)
+	return result if (_ensure_routes() and result.footprint != null
+		and _routes.preserves_motion(_geometry, starts, finishes, radii)) else null
+
+
+func commit_solid_prefix(geometry_revision: int, prefix: SolidPrefix) -> bool:
+	return (_geometry.revision == geometry_revision and (prefix.footprint == null
+		or _routes.settle(_geometry, prefix.geometry, prefix.footprint)))
+
+
 ## Sample the allowed prefix and first geometric contacts at the current
 ## revision. Only the later push can publish motion or transfer momentum.
 func preview_route_solid_push(id: StringName, momentum: WorldMomentum, seconds: float,
@@ -403,14 +455,9 @@ func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 	var velocity := momentum.velocity()
 	if centers.is_empty() or velocity == null:
 		return null
-	var near := RealmGeometry.SweepCandidates.new()
-	var radius := _route_solids[id] + separation_distance
-	for at: RealmSweep.Point in centers:
-		var probe := _geometry.certify_circle_snapshot(_layout.realm, at, radius, BLOCKER | physical_blockers, id)
-		if probe == null:
-			return null
-		near.contacts.append_array(probe.contacts)
-		near.unresolved.append_array(probe.unresolved)
+	var near := solid_contact_neighborhood(id, separation_distance, physical_blockers)
+	if near == null:
+		return null
 	var requested := _push_destination(centers[0], velocity, seconds)
 	var settled := move_route_solid(id, requested, physical_blockers)
 	if settled == null:
@@ -447,6 +494,18 @@ func push_route_solid(id: StringName, momentum: WorldMomentum, seconds: float,
 	if pair != null:
 		pair.transferred = momentum.transfer(pair.impact, id, pair.contact.mover_shape, restitution)
 	return settled
+
+
+func solid_contact_neighborhood(id: StringName, separation: float, creatures: int) -> RealmGeometry.SweepCandidates:
+	var near := RealmGeometry.SweepCandidates.new()
+	var radius := float(_route_solids[id]) + separation
+	for center: RealmSweep.Point in _solid_centers(_geometry, id):
+		var probe := _geometry.certify_circle_snapshot(_layout.realm, center, radius, BLOCKER | creatures, id)
+		if probe == null:
+			return null
+		near.contacts.append_array(probe.contacts)
+		near.unresolved.append_array(probe.unresolved)
+	return near
 
 
 static func _solid_centers(geometry: RealmGeometry, id: StringName) -> Array[RealmSweep.Point]:
@@ -514,6 +573,48 @@ func interact_shortcut(command: PlayerCommand, realm: StringName, actor: StringN
 ## an eligible collector within unobstructed reach of the broken container.
 func take_container_contents(id: StringName, actor: StringName, shape: int, reach: float,
 		creatures: int, revision: int) -> ContainerContents:
+	var result := _container_contents(id, actor, shape, reach, creatures, revision)
+	return result if result != null and consume_container_contents(result) else null
+
+
+func reachable_container_contents(actor: StringName, shape: int, reach: float, creatures: int,
+		revision: int) -> Array[ContainerContents]:
+	var result: Array[ContainerContents] = []
+	var ids := _released_containers.keys()
+	ids.sort()
+	for id: StringName in ids:
+		var contents := _container_contents(id, actor, shape, reach, creatures, revision)
+		if contents != null:
+			result.append(contents)
+	return result
+
+
+func released_stock_positions(item: StringName, revision: int) -> Array[RealmSweep.Point]:
+	var result: Array[RealmSweep.Point] = []
+	var ids := _released_containers.keys()
+	ids.sort()
+	for id: StringName in ids:
+		var stock := _released_containers[id]
+		if not stock.taken and stock.item == item and stock.revision == revision:
+			result.append(PlayerControlState.copy_point(stock.center))
+	return result
+
+
+## Project the already-settled pickup onto the same physical release.
+func consume_container_contents(contents: ContainerContents) -> bool:
+	if contents == null or contents.center == null or contents.amount == null:
+		return false
+	var stock: ReleasedContainer = _released_containers.get(contents.placement)
+	if (stock == null or stock.taken or stock.revision != contents.revision or stock.item != contents.item
+			or stock.center.x != contents.center.x or stock.center.y != contents.center.y
+			or contents.amount.compare(Quantity.from_count(stock.count)) != 0):
+		return false
+	stock.taken = true
+	return true
+
+
+func _container_contents(id: StringName, actor: StringName, shape: int, reach: float,
+		creatures: int, revision: int) -> ContainerContents:
 	var stock: ReleasedContainer = _released_containers.get(id)
 	if (stock == null or stock.taken or stock.revision != revision or not is_finite(reach) or reach <= 0.0
 			or actor.is_empty() or shape < 0 or (_geometry.circle_category(actor, shape) & creatures) == 0):
@@ -530,7 +631,8 @@ func take_container_contents(id: StringName, actor: StringName, shape: int, reac
 	result.placement = id
 	result.item = stock.item
 	result.amount = Quantity.from_count(stock.count)
-	stock.taken = true
+	result.revision = stock.revision
+	result.center = PlayerControlState.copy_point(stock.center)
 	return result
 
 

@@ -12,6 +12,8 @@ var _layout := WorldTopology.generate_optional(7, &"silent_garden")
 var _world := WorldExploration.create(_layout, [&"host"])
 var _entry := _layout.center(WorldTopology.ENTRY)
 var _field: WorldObjectField
+var _activity: WorldActivity
+var _kernel: CombatKernel
 var _target: RealmSweep.Point
 var _start: RealmSweep.Point
 var _capture: String
@@ -23,17 +25,17 @@ var _capture_ok := true
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["impact", "route"] or not DirAccess.dir_exists_absolute(args[1]):
+	if args.size() != 2 or args[0] not in ["impact", "route", "live-creature"] or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false)
 		return
 	_mode = args[0]
 	_capture = args[1] if DisplayServer.get_name() != "headless" else ""
 	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
 	_field = WorldObjectField.create(_world, catalog, CREATURE)
-	if _mode == "impact":
+	if _mode in ["impact", "live-creature"]:
 		_start = _point(-10, 39)
 		_target = _point(12, 80)
-		if not _world.geometry().add_circle(FOE, 0, _target, 3.0, CREATURE):
+		if _mode == "impact" and not _world.geometry().add_circle(FOE, 0, _target, 3.0, CREATURE):
 			_finish(false)
 			return
 	else:
@@ -44,6 +46,8 @@ func _ready() -> void:
 			return
 	if _field == null or not _field.place(PILLAR, &"fallen_pillar", _start):
 		_finish(false)
+	elif _mode == "live-creature" and not _configure_live():
+		_finish(false)
 
 
 func _physics_process(_delta: float) -> void:
@@ -52,13 +56,73 @@ func _physics_process(_delta: float) -> void:
 		1:
 			_capture_frame("before.png")
 		2:
-			var good := _impact() if _mode == "impact" else _route()
+			var good: bool
+			match _mode:
+				"impact": good = _impact()
+				"live-creature": good = _live_impact()
+				_: good = _route()
 			if not good or not _same_shape_after_reopen():
 				_finish(false)
 				return
 			_capture_frame("stopped.png")
 		4:
 			_finish(_capture_ok)
+
+
+func _configure_live() -> bool:
+	_kernel = CombatKernel.new()
+	_activity = WorldActivity.new(_kernel, 7)
+	if not _activity.register_realm(_world, _field):
+		return false
+	var host := CombatantState.new()
+	host.id = &"host"
+	host.owner = host.id
+	host.realm = _layout.realm
+	host.life = 1
+	host.max_hp = Quantity.from_count(100)
+	host.hp = QuantityLayerLedger.Pool.new(host.max_hp, QuantityErrorBounds.new())
+	if (not _kernel.add_actor(host)
+			or not _world.geometry().add_circle(host.id, 0, _point(-82, -32), 4.0, CREATURE)
+			or not _activity.track_player(host.id)):
+		return false
+	var rules := WorldEnemy.Rules.new()
+	rules.faction = &"witness"
+	rules.family = &"fixture"
+	rules.hp = Quantity.from_count(100)
+	rules.damage = Quantity.from_count(1)
+	rules.radius = 3.0
+	rules.effective_mass = 2.0
+	rules.sight = 8.0
+	rules.attack_range = 4.0
+	rules.attack_radius = 3.0
+	rules.windup_ticks = 1
+	rules.recovery_ticks = 1
+	return _activity.introduce_enemy(FOE, _layout.realm, rules, _target)
+
+
+func _live_impact() -> bool:
+	var start := CombatInstant.at_tick(0)
+	if not _field.apply_impulse(PILLAR, RealmSweep.Point.new(0, 30000), start, null, &"fixture_rockslide"):
+		return false
+	var frame := _activity.advance(1)
+	if frame == null or frame.combat.size() != 1 or frame.combat[0].hits.size() != 1:
+		return false
+	var hit := frame.combat[0].hits[0]
+	if (hit.target != FOE or hit.environmental_source != PILLAR or hit.source != &""
+			or hit.neutral_cause != &"fixture_rockslide" or hit.origin.provenance != CombatOrigin.Provenance.ENVIRONMENT
+			or hit.displacement == null or hit.displacement.finish.y <= hit.displacement.start.y
+			or _kernel.actor_vitals(FOE).hp.native_at_scale(0) != 52):
+		return false
+	_target = _world.geometry().circle_center(FOE, 0)
+	_facts["target"] = hit.target
+	_facts["neutral_cause"] = hit.neutral_cause
+	_facts["damage"] = 100 - _kernel.actor_vitals(FOE).hp.native_at_scale(0)
+	_facts["hp"] = _kernel.actor_vitals(FOE).hp.native_at_scale(0)
+	_facts["pushed"] = snappedf(hit.displacement.finish.y - hit.displacement.start.y, 0.000001)
+	_facts["host_hp"] = _kernel.actor_vitals(&"host").hp.native_at_scale(0)
+	_facts["due_tick"] = frame.combat[0].due.tick
+	_facts["placement"] = hit.environmental_source
+	return true
 
 
 func _impact() -> bool:
@@ -144,6 +208,10 @@ func _draw() -> void:
 	if _target == null:
 		return
 	var title := "Fallen Pillar / Tip impact" if _mode == "impact" else "Fallen Pillar / Rescue clearance"
+	if _mode == "live-creature":
+		title = "Fallen Pillar / Creature impact"
+		draw_string(ThemeDB.fallback_font, Vector2(305, 95), "Foe HP  %d / 100" % _facts.get("hp", 100),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK)
 	draw_string(ThemeDB.fallback_font, Vector2(305, 69), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, INK)
 	draw_rect(Rect2(_screen(_point(-128, -128)), Vector2.ONE * 256 * SCALE), Color("#30403e"))
 	for mark: int in range(-96, 128, 32):
@@ -156,7 +224,7 @@ func _draw() -> void:
 	for slot: int in geometry.circle_slots(PILLAR):
 		var at := geometry.circle_center(PILLAR, slot)
 		draw_circle(_screen(at), 3.0, Color("#f1c48f"), true, -1.0, true)
-	var creature := _mode == "impact"
+	var creature := _mode in ["impact", "live-creature"]
 	var radius := 3.0 if creature else WorldExploration.STARTER_RADIUS
 	draw_circle(_screen(_target), radius * SCALE, Color("#83d9aa"), creature, -1.0 if creature else 2.0, true)
 

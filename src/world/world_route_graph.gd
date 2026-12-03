@@ -15,12 +15,12 @@ class Link:
 class Motion:
 	var starts: Array[RealmSweep.Point]
 	var finishes: Array[RealmSweep.Point]
-	var combined_radius: float
+	var combined_radii: PackedFloat64Array
 	var certifier := RealmCircleTime.new()
 
 	func clears(first: RealmSweep.Point, last: RealmSweep.Point) -> bool:
 		for slot: int in starts.size():
-			var proof := certifier.measure_segment(starts[slot], finishes[slot], combined_radius, first, last)
+			var proof := certifier.measure_segment(starts[slot], finishes[slot], combined_radii[slot], first, last)
 			if proof == null or proof.outcome != RealmCircleTime.Result.MISS:
 				return false
 		return true
@@ -203,21 +203,14 @@ func release_approach(id: StringName) -> bool:
 ## grows monotonically with the prefix, so refinement can only shorten it.
 func limit_motion(geometry: RealmGeometry, starts: Array[RealmSweep.Point],
 		finishes: Array[RealmSweep.Point], radius: float) -> Array[RealmSweep.Point]:
-	if _revision != geometry.compatible_revision(_mask):
-		_refresh(geometry)
-	var full := footprint_bounds(starts, finishes, radius)
+	var radii := PackedFloat64Array()
+	radii.resize(starts.size())
+	radii.fill(radius)
+	var full := motion_bounds(starts, finishes, radii)
 	if full == null:
 		return []
-	var changed: Array[int] = []
-	for index: int in _links.size():
-		if _clear[index] and _links[index].bounds.overlaps(full):
-			changed.append(index)
-	var scratch := PackedByteArray()
-	scratch.resize(8)
-	var motion := Motion.new()
-	motion.starts = starts
-	motion.finishes = finishes
-	motion.combined_radius = RealmBounds.adjacent(radius + _radius, true, scratch)
+	var changed := _motion_links(geometry, full)
+	var motion := _motion(starts, finishes, radii)
 	if _motion_connected(geometry, motion, changed):
 		return finishes
 	motion.finishes = starts
@@ -241,16 +234,58 @@ func limit_motion(geometry: RealmGeometry, starts: Array[RealmSweep.Point],
 	return last
 
 
+## A critical route and every reserved approach must survive the whole
+## combination of swept footprints, including where separate paths converge.
+func preserves_motion(geometry: RealmGeometry, starts: Array[RealmSweep.Point],
+		finishes: Array[RealmSweep.Point], radii: PackedFloat64Array) -> bool:
+	var full := motion_bounds(starts, finishes, radii)
+	return (geometry != null and geometry.realm_id == _realm and full != null
+		and _motion_connected(geometry, _motion(starts, finishes, radii), _motion_links(geometry, full)))
+
+
+func _motion(starts: Array[RealmSweep.Point], finishes: Array[RealmSweep.Point],
+		radii: PackedFloat64Array) -> Motion:
+	var scratch := PackedByteArray()
+	scratch.resize(8)
+	var motion := Motion.new()
+	motion.starts = starts
+	motion.finishes = finishes
+	for radius: float in radii:
+		motion.combined_radii.append(RealmBounds.adjacent(radius + _radius, true, scratch))
+	return motion
+
+
+func _motion_links(geometry: RealmGeometry, full: RealmBounds) -> Array[int]:
+	if _revision != geometry.compatible_revision(_mask):
+		_refresh(geometry)
+	var changed: Array[int] = []
+	for index: int in _links.size():
+		if _clear[index] and _links[index].bounds.overlaps(full):
+			changed.append(index)
+	return changed
+
+
 static func footprint_bounds(starts: Array[RealmSweep.Point], finishes: Array[RealmSweep.Point],
 		radius: float) -> RealmBounds:
-	if starts.is_empty() or starts.size() != finishes.size():
+	var radii := PackedFloat64Array()
+	radii.resize(starts.size())
+	radii.fill(radius)
+	return motion_bounds(starts, finishes, radii)
+
+
+static func motion_bounds(starts: Array[RealmSweep.Point], finishes: Array[RealmSweep.Point],
+		radii: PackedFloat64Array) -> RealmBounds:
+	if starts.is_empty() or starts.size() != finishes.size() or starts.size() != radii.size():
 		return null
 	var west := INF
 	var north := INF
 	var east := -INF
 	var south := -INF
 	for slot: int in starts.size():
-		var bounds := RealmBounds.from_sweep(starts[slot].x, starts[slot].y, finishes[slot].x, finishes[slot].y, radius)
+		if starts[slot] == null or finishes[slot] == null:
+			return null
+		var bounds := RealmBounds.from_sweep(starts[slot].x, starts[slot].y,
+			finishes[slot].x, finishes[slot].y, radii[slot])
 		if bounds == null:
 			return null
 		west = minf(west, bounds.west)

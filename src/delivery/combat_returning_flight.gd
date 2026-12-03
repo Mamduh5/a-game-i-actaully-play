@@ -11,6 +11,10 @@ class Step:
 	var _ordinal: int
 	var phase: Phase
 	var next_phase: Phase
+	var start: RealmSweep.Point
+	var desired: RealmSweep.Point
+	var return_anchor: RealmSweep.Point
+	var catch_radius: float
 	var finish: RealmSweep.Point
 	var sweep: CombatDelivery.SweepPlan
 	var heading: RealmSweep.Point
@@ -51,6 +55,26 @@ static func create(kernel: CombatKernel, action: CombatAction, realm: StringName
 
 func plan(geometry: RealmGeometry, return_anchor: RealmSweep.Point, distance: float,
 		radius: float, targets: int, blockers: int, catch_radius: float = 0.0) -> Step:
+	var step := propose(return_anchor, distance, catch_radius)
+	if step == null:
+		return null
+	step._geometry = geometry
+	step.sweep = _delivery.plan_sweep(geometry, step.start, step.desired, radius, targets, blockers, true)
+	if step.sweep == null:
+		return null
+	step.finish = step.sweep.finish
+	if step.sweep.blocker != null:
+		step.next_phase = _intercepted_phase()
+	if _phase == Phase.RETURNING and catch_radius > 0.0 and not _clip_catch(step, step.desired, step.return_anchor, radius, catch_radius):
+		return null
+	if _ordinal + 1 == _max_steps:
+		step.next_phase = Phase.FINISHED
+	return step
+
+
+## One steering decision for the whole interval. Contact certification can
+## resample a suffix without turning the blade again.
+func propose(return_anchor: RealmSweep.Point, distance: float, catch_radius: float) -> Step:
 	if (_phase == Phase.FINISHED or not is_finite(distance) or distance <= 0.0
 			or not is_finite(catch_radius) or catch_radius < 0.0):
 		return null
@@ -71,20 +95,16 @@ func plan(geometry: RealmGeometry, return_anchor: RealmSweep.Point, distance: fl
 			desired = RealmSweep.Point.new(_position.x + heading.x * distance, _position.y + heading.y * distance)
 	var step := Step.new()
 	step._flight = self
-	step._geometry = geometry
 	step._ordinal = _ordinal
 	step.phase = _phase
-	step.next_phase = _phase
+	step.start = PlayerControlState.copy_point(_position)
+	step.desired = desired
+	if return_anchor != null:
+		step.return_anchor = PlayerControlState.copy_point(return_anchor)
+	step.catch_radius = catch_radius
 	step.heading = heading
-	step.sweep = _delivery.plan_sweep(geometry, _position, desired, radius, targets, blockers, true)
-	if step.sweep == null:
-		return null
-	step.finish = step.sweep.finish
 	var arrived := desired.x == goal.x and desired.y == goal.y
-	if arrived or step.sweep.blocker != null:
-		step.next_phase = Phase.RETURNING if _phase == Phase.OUTWARD else Phase.FINISHED
-	if _phase == Phase.RETURNING and catch_radius > 0.0 and not _clip_catch(step, desired, goal, radius, catch_radius):
-		return null
+	step.next_phase = _intercepted_phase() if arrived else _phase
 	if _ordinal + 1 == _max_steps:
 		step.next_phase = Phase.FINISHED
 	return step
@@ -125,13 +145,38 @@ func admit(step: Step, start_tick: int, contact: RealmGeometry.Contact, life: in
 func settle(step: Step) -> bool:
 	if not _awaits(step):
 		return false
-	if step.next_phase == Phase.FINISHED and not _delivery.finish():
+	return _complete(step, step.finish, step.next_phase)
+
+
+func plan_interval(step: Step, geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmSweep.Point,
+		radius: float, targets: int, blockers: int, blocker_priority: Callable) -> CombatDelivery.SweepPlan:
+	return (_delivery.plan_sweep(geometry, start, finish, radius, targets, blockers, true, blocker_priority)
+		if _owns_step(step) else null)
+
+
+func admit_interval(step: Step, tick: int, contact: RealmGeometry.Contact, life: int, hostile: bool) -> CombatDelivery.Result:
+	if not _owns_step(step):
+		return CombatDelivery.Result.INVALID
+	return _delivery.admit(tick, contact, life, hostile, int(step.phase), null, step.heading)
+
+
+func settle_interval(step: Step, finish: RealmSweep.Point, blocked: bool, caught: bool) -> bool:
+	if not _owns_step(step) or not _finite(finish):
 		return false
-	_position = RealmSweep.Point.new(step.finish.x, step.finish.y)
+	var next := _intercepted_phase() if blocked else step.next_phase
+	if caught or _ordinal + 1 == _max_steps:
+		next = Phase.FINISHED
+	return _complete(step, finish, next)
+
+
+func _complete(step: Step, finish: RealmSweep.Point, next: Phase) -> bool:
+	if next == Phase.FINISHED and not _delivery.finish():
+		return false
+	_position = PlayerControlState.copy_point(finish)
 	_heading = PlayerControlState.copy_point(step.heading)
-	if step.phase == Phase.OUTWARD and step.next_phase == Phase.RETURNING:
+	if step.phase == Phase.OUTWARD and next == Phase.RETURNING:
 		_heading = RealmSweep.Point.new(-_heading.x, -_heading.y)
-	_phase = step.next_phase
+	_phase = next
 	_ordinal += 1
 	return true
 
@@ -152,8 +197,16 @@ func heading() -> RealmSweep.Point:
 
 
 func _awaits(step: Step) -> bool:
-	return (step != null and step._flight == self and step._ordinal == _ordinal and step.phase == _phase
+	return (_owns_step(step)
 		and step._geometry != null and step.sweep != null and step._geometry.revision == step.sweep.revision)
+
+
+func _owns_step(step: Step) -> bool:
+	return step != null and step._flight == self and step._ordinal == _ordinal and step.phase == _phase
+
+
+func _intercepted_phase() -> Phase:
+	return Phase.RETURNING if _phase == Phase.OUTWARD else Phase.FINISHED
 
 
 static func _advance_toward(start: RealmSweep.Point, goal: RealmSweep.Point, distance: float) -> RealmSweep.Point:

@@ -37,6 +37,14 @@ func _draw() -> void:
 	for cue: StarterCombat.Cue in _cues:
 		var center := Vector2(cue.position.x, cue.position.y)
 		match cue.id:
+			WorldObjectField.OBJECT_CUE:
+				if not _reduce_fill:
+					draw_circle(center, cue.reach, Color("#715a49"), true, -1.0, true)
+				draw_arc(center, cue.reach, 0.0, TAU, 24, Color("#c6a987"), 1.5, true)
+				draw_line(center - Vector2(cue.reach * 0.55, 0), center + Vector2(cue.reach * 0.55, 0), Color("#c6a987"), 1.4, true)
+			WorldObjectField.CURRENCY_CUE:
+				draw_arc(center, cue.reach, 0.0, TAU, 16, SWORD, 2.0, true)
+				draw_line(center - Vector2(0, 2), center + Vector2(0, 2), SWORD, 1.5, true)
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)

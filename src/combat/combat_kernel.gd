@@ -116,6 +116,8 @@ class Hit:
 	var event: int
 	var parent: int
 	var reaction: StringName
+	var environmental_source: StringName
+	var neutral_cause: StringName
 	var status_consumed: bool
 	var fracture_before: int
 	var exposure_before: int
@@ -196,11 +198,25 @@ class Impact:
 	var activation: String
 	var parent: int
 	var reaction: StringName
+	var environmental_source: StringName
+	var neutral_cause: StringName
+	var resisted_displacement: bool
 	var inherited_statuses: Dictionary[StringName, int] = {}
 	var inherited_fracture: int
 	var inherited_exposure: int
 	var uses_inherited_statuses: bool
 	var ancestry: Ancestry
+
+class EnvironmentalContact:
+	var placement: StringName
+	var contact: RealmGeometry.Contact
+	var origin: CombatOrigin
+	var neutral_cause: StringName
+	var kind: CombatAction.Damage
+	var amount: Quantity
+	var displacement: RealmSweep.Point
+	var resisted_displacement: bool
+	var kinetic: bool
 
 class MineEntry:
 	var held: Commitment
@@ -497,6 +513,7 @@ var _fault: StringName
 var _fault_wave: int
 var _group: Group
 var _geometry: Dictionary[StringName, RealmGeometry] = {}
+var _environment_serial: int
 var _blocker_masks: Dictionary[StringName, int] = {}
 var _arena: RealmGeometry
 var _retired_actors: Dictionary[StringName, bool] = {}
@@ -1443,6 +1460,91 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		held.parts[part] = true
 		_impacts[impact.origin.occurrence_key()] = impact
 	return result
+
+
+## The world supplies already settled, eligible object contacts. Give each
+## contact its own scheduled root while retaining its original credit.
+func admit_environment(geometry: RealmGeometry, due: CombatInstant,
+		contacts: Array[EnvironmentalContact]) -> bool:
+	if (not _accepting() or geometry == null or _geometry.get(geometry.realm_id) != geometry
+			or due == null or (_closed != null and _closed.order_against(due) != RealmCircleTime.Order.BEFORE)
+			or contacts.size() > Quantity.INT_MAX - _environment_serial):
+		return false
+	var roots: Array[CombatOrigin] = []
+	var admitted: Dictionary[String, Impact] = {}
+	var serial := _environment_serial
+	for effect: EnvironmentalContact in contacts:
+		if not _valid_environment_contact(geometry, due, effect):
+			return false
+		var root := CombatOrigin.new()
+		serial += 1
+		root.provenance = CombatOrigin.Provenance.ENVIRONMENT
+		root.owner = StringName(JSON.stringify([geometry.realm_id, effect.placement]))
+		root.activation = serial
+		root.committed_at = due
+		var impact := _environment_impact(root, _actors[effect.contact.entity], effect)
+		roots.append(root)
+		admitted[root.occurrence_key()] = impact
+	if not _queue.admit_batch(roots, due):
+		return false
+	_impacts.merge(admitted)
+	_environment_serial = serial
+	return true
+
+
+func _valid_environment_contact(geometry: RealmGeometry, due: CombatInstant, effect: EnvironmentalContact) -> bool:
+	if (effect == null or effect.placement.is_empty() or effect.contact == null or effect.contact.proof == null
+			or effect.contact.proof.outcome != RealmCircleTime.Result.HIT
+			or effect.amount == null or effect.amount.sign_value < 0 or effect.kind not in CombatAction.Damage.values()
+			or (effect.origin == null) == effect.neutral_cause.is_empty()
+			or (effect.origin != null and (effect.origin.provenance == CombatOrigin.Provenance.ENVIRONMENT
+				or not effect.origin.valid_for(due)))
+			or (effect.resisted_displacement and not effect.kinetic)
+			or (effect.amount.sign_value == 0 and effect.displacement == null)
+			or (effect.displacement != null and (not is_finite(effect.displacement.x)
+				or not is_finite(effect.displacement.y)))):
+		return false
+	var target: CombatantState = _actors.get(effect.contact.entity)
+	if (target == null or target.realm != geometry.realm_id or not target.is_alive()
+			or effect.contact.category <= 0
+			or geometry.circle_category(target.id, effect.contact.shape) != effect.contact.category):
+		return false
+	if not effect.kinetic:
+		return true
+	var endpoint := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 1.0, 1.0)
+	var start := due.tick - int(effect.contact.proof.order_against(endpoint) == RealmCircleTime.Order.SAME)
+	var observed := CombatInstant.at_contact(start, effect.contact.proof)
+	return observed != null and observed.order_against(due) == RealmCircleTime.Order.SAME
+
+
+static func _environment_impact(root: CombatOrigin, target: CombatantState, effect: EnvironmentalContact) -> Impact:
+	var impact := Impact.new()
+	impact.origin = effect.origin.copy() if effect.origin != null else root.copy()
+	impact.root_occurrence = root.occurrence_key()
+	impact.environmental_source = effect.placement
+	impact.neutral_cause = effect.neutral_cause
+	impact.target = target.id
+	impact.target_life = target.life
+	impact.target_visit = target.realm_visit
+	impact.shape = effect.contact.shape
+	impact.hostile = true
+	impact.resisted_displacement = effect.resisted_displacement
+	var action := CombatAction.new()
+	action.origin = impact.origin.copy()
+	if effect.origin != null:
+		action.source = effect.origin.owner
+		action.source_life = effect.origin.owner_life
+	action.family = &"object_impact" if effect.kinetic else &"object_reaction"
+	action.ground_only = true
+	if effect.displacement != null:
+		action.displacement = PlayerControlState.copy_point(effect.displacement)
+	if effect.amount.sign_value > 0:
+		var component := CombatAction.Component.new()
+		component.kind = effect.kind
+		component.base = effect.amount
+		action.components.append(component)
+	impact.action = action
+	return impact
 
 
 func pending_count() -> int:
@@ -2589,7 +2691,7 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		var start := geometry.circle_center(target.id, hit.shape)
 		if start == null:
 			return false
-		var scale := 1.0 - target.displacement_resistance
+		var scale := 1.0 if posting.impact.resisted_displacement else 1.0 - target.displacement_resistance
 		var finish: RealmSweep.Point
 		if action.push_center != null:
 			var center := action.push_center
@@ -3532,6 +3634,8 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	hit.hostile = impact.hostile
 	hit.parent = impact.parent
 	hit.reaction = impact.reaction
+	hit.environmental_source = impact.environmental_source
+	hit.neutral_cause = impact.neutral_cause
 	hit.contact_position = impact.contact_position
 	hit.arc_start = impact.arc_start
 	hit.arc_end = impact.arc_end
@@ -3550,7 +3654,10 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 	if impact.hostile and before.revival_protected_until != null:
 		match now.order_against(before.revival_protected_until):
 			RealmCircleTime.Order.UNRESOLVED: return null
-			RealmCircleTime.Order.BEFORE: return hit
+			RealmCircleTime.Order.BEFORE:
+				if not impact.environmental_source.is_empty():
+					hit.accepted = false
+				return hit
 	var lived_before_posting := after.is_alive()
 	for component: CombatAction.Component in impact.action.components:
 		var uses_physical := component.kind == CombatAction.Damage.PHYSICAL

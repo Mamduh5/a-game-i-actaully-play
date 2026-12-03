@@ -19,7 +19,6 @@ var _launches: Array[int] = []
 var _hits: Array[Array] = []
 var _radii: Array[float] = []
 var _object_steps: Array[Array] = []
-var _pillar_overlay: Node2D
 
 
 func _ready() -> void:
@@ -38,10 +37,6 @@ func _ready() -> void:
 	_stage.scale = Vector2(2, 2)
 	add_child(_stage)
 	_stage.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
-	if _mode.begins_with("pillar"):
-		_pillar_overlay = Node2D.new()
-		_stage.add_child(_pillar_overlay)
-		_pillar_overlay.draw.connect(_draw_pillar)
 	var title := Label.new()
 	title.position = Vector2(320, 38)
 	title.add_theme_font_size_override("font_size", 30)
@@ -127,14 +122,11 @@ func _physics_process(_delta: float) -> void:
 		if outcome.get("family") == &"W05":
 			_hits.append([tick, outcome.stage, outcome.target, outcome.damage, outcome.pushed])
 	if _mode.begins_with("pillar"):
-		# Exercise the C24 movement consumer after the encounter publishes.
-		var movement := _encounter._objects.advance_movable(&"pillar", tick)
-		if movement == null:
-			_finish(false, "object motion")
+		var at := _encounter._geometry.circle_center(&"pillar", 0)
+		if at == null:
+			_finish(false, "object pose")
 			return
-		var at := movement.route.motion.finish
 		_object_steps.append([tick, at.x, at.y])
-		_pillar_overlay.queue_redraw()
 	var view := _scoped_view(tick)
 	if view == null:
 		_finish(false, "scope")
@@ -179,7 +171,7 @@ func _verify(view: StarterEncounter.View) -> bool:
 		and _sample(FRONT) == ([235.0, 100] if missed else [177.0 if forced else 137.0, 64])
 		and _sample(RIM) == ([185.0, 100] if screened else [225.0 if forced else 205.0, 92])
 		and _sample(ABOVE) == [111.0, 100] and view.player.at.y > 177.0
-		and _encounter.movement_acknowledgement(SEAT) == 1 and view.cues.is_empty()
+		and _encounter.movement_acknowledgement(SEAT) == 1 and _finished_cues(view)
 		and _radii == [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0])
 
 
@@ -188,7 +180,8 @@ func _verify_object() -> bool:
 		return not _mode.begins_with("pillar")
 	var body := _encounter._objects._placed[&"pillar"].momentum
 	if _mode == "pillar-cover":
-		return body._influences.is_empty() and _object_steps.back() == [33, 150.0, 185.0]
+		return body._influences.is_empty() and _object_steps.all(func(row: Array) -> bool:
+			return row[1] == 150.0 and row[2] == 185.0)
 	var dx := 43.0 if _mode == "pillar-tip-cover" else 21.0
 	var first_step := 25 if _mode == "pillar-tip-cover" else 24
 	if body._influences.size() != 1 or _object_steps[first_step - 2] != [first_step - 1, 150.0, 185.0]:
@@ -196,19 +189,26 @@ func _verify_object() -> bool:
 	var entry: WorldMomentum.Influence = body._influences.values()[0]
 	var speed := (40.0 if _mode == "pillar-force" else 20.0) * (1.0 - WorldObjectField.TICK_RETENTION)
 	var scale := speed * 0.48 / (9.5 * sqrt(dx * dx + 57.0 * 57.0))
+	var radius := float((first_step - 21) * 10)
+	var reached := RealmCircleTime.new().measure_expanding_front(RealmSweep.Point.new(107, 128),
+		radius, radius + 10.0, RealmSweep.Point.new(107.0 + dx, 185.0), 22.0)
+	if reached.outcome != RealmCircleTime.Result.HIT:
+		return false
 	var first := _object_steps[first_step - 1]
+	var next := _object_steps[first_step]
+	var remaining := 1.0 - reached.latest
 	return (entry.origin.owner == SEAT and entry.origin.activation == 1 and
-		absf(first[1] - (150.0 + scale * dx)) < 0.000001 and
-		absf(first[2] - (185.0 + scale * 57.0)) < 0.000001 and _object_steps.back()[1] > first[1])
+		absf(first[1] - (150.0 + scale * dx * remaining)) < 0.000001 and
+		absf(first[2] - (185.0 + scale * 57.0 * remaining)) < 0.000001 and
+		absf(next[1] - (first[1] + scale * dx * WorldObjectField.TICK_RETENTION)) < 0.000001 and
+		absf(next[2] - (first[2] + scale * 57.0 * WorldObjectField.TICK_RETENTION)) < 0.000001 and
+		_object_steps.back()[1] > next[1])
 
 
-func _draw_pillar() -> void:
-	if not _object_steps.is_empty():
-		var sample := _object_steps.back() as Array
-		var at := Vector2(sample[1], sample[2])
-		_pillar_overlay.draw_line(at + Vector2(-22, 0), at + Vector2(22, 0), Color("#877a69"), 44.0)
-		for x: float in [-22.0, 22.0]:
-			_pillar_overlay.draw_circle(at + Vector2(x, 0), 22.0, Color("#877a69"))
+func _finished_cues(view: StarterEncounter.View) -> bool:
+	if not _mode.begins_with("pillar"):
+		return view.cues.is_empty()
+	return view.cues.all(func(cue: StarterCombat.Cue) -> bool: return cue.id == WorldObjectField.OBJECT_CUE)
 
 
 func _sample(id: StringName) -> Array:

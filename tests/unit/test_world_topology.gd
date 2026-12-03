@@ -201,6 +201,29 @@ func test_staged_obstacle_preserves_last_exit_and_removal_restores_shorter_physi
 	assert_true(world.view(&"host")["explored"].is_empty())
 
 
+func test_joint_motion_checks_both_exit_routes_as_one_swept_footprint() -> void:
+	var layout := WorldTopology.generate_optional(34, &"silent_garden")
+	var geometry := layout.realize(WorldExploration.SEALED_BLOCKER)
+	var graph := WorldRouteGraph.create(layout, geometry, WorldExploration.BLOCKER, WorldExploration.STARTER_RADIUS)
+	assert_not_null(graph)
+	if graph == null:
+		return
+	var modules := layout.route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT)
+	var entry := layout.center(modules[0])
+	var next := layout.center(modules[1])
+	var first := RealmSweep.Point.new((entry.x + next.x) * 0.5, (entry.y + next.y) * 0.5)
+	var second := _alternate_seam(layout, modules[1])
+	var first_start := RealmSweep.Point.new(first.x + 0.125, first.y)
+	var second_start := RealmSweep.Point.new(second.x + 0.125, second.y)
+	var one_radius := PackedFloat64Array([33.0])
+	assert_true(graph.preserves_motion(geometry, [first_start], [first], one_radius))
+	assert_true(graph.preserves_motion(geometry, [second_start], [second], one_radius))
+	var paired_radii := PackedFloat64Array([33.0, 33.0])
+	assert_false(graph.preserves_motion(geometry, [first_start, second_start], [first, second], paired_radii))
+	assert_false(graph.preserves_motion(geometry, [second_start, first_start], [second, first], paired_radii))
+	assert_false(graph.route(geometry, WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
+
+
 func test_moved_obstruction_clamps_before_the_last_exit_with_no_physical_hit() -> void:
 	var layout := WorldTopology.generate_optional(-4, &"inverted_archive")
 	var world := WorldExploration.create(layout, [&"host"])

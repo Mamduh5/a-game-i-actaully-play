@@ -20,19 +20,39 @@ var _closed: CombatInstant
 ## Admission receives an already verified commitment. New actions from dead
 ## actors and future work created by dead owners are distinguished by the caller.
 func admit(origin: CombatOrigin, due: CombatInstant) -> Result:
+	var status := _admission(origin, due)
+	if status == Result.ACCEPTED:
+		_append(origin, due)
+	return status
+
+
+func admit_batch(origins: Array[CombatOrigin], due: CombatInstant) -> bool:
+	var staged: Dictionary[String, bool] = {}
+	for origin: CombatOrigin in origins:
+		if _admission(origin, due) != Result.ACCEPTED or staged.has(origin.occurrence_key()):
+			return false
+		staged[origin.occurrence_key()] = true
+	for origin: CombatOrigin in origins:
+		_append(origin, due)
+	return true
+
+
+func _admission(origin: CombatOrigin, due: CombatInstant) -> Result:
 	if origin == null or not origin.valid_for(due):
 		return Result.INVALID
 	if _closed != null and _closed.order_against(due) != RealmCircleTime.Order.BEFORE:
 		return Result.CLOSED_INSTANT
-	var key := origin.occurrence_key()
-	if _pending_keys.has(key):
+	if _pending_keys.has(origin.occurrence_key()):
 		return Result.REPEATED
+	return Result.ACCEPTED
+
+
+func _append(origin: CombatOrigin, due: CombatInstant) -> void:
 	var entry := Root.new()
 	entry.origin = origin.copy()
 	entry.due = due
 	_roots.append(entry)
-	_pending_keys[key] = true
-	return Result.ACCEPTED
+	_pending_keys[origin.occurrence_key()] = true
 
 
 ## Null means no available certified wave. No entry is removed while ordering.

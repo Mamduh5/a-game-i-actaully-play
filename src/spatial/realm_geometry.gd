@@ -35,6 +35,7 @@ class SweepCandidates:
 	var contacts: Array[Contact] = []
 	var unresolved: Array[Contact] = []
 	var blocker: Contact
+	var blocker_ties: Array[Contact] = []
 
 class Displacement:
 	var start: RealmSweep.Point
@@ -86,6 +87,25 @@ func adopt(draft: RealmGeometry) -> void:
 	_circle_slots = draft._circle_slots
 	_revision = draft._revision
 	_category_revisions = draft._category_revisions
+
+
+## A prefix must recheck the actual rounded endpoints of each staged path.
+func motion_prefix(fraction: float) -> RealmGeometry:
+	if not (0.0 < fraction and fraction <= 1.0):
+		return null
+	var draft := fork()
+	if fraction == 1.0:
+		return draft
+	for id: StringName in _circle_slots:
+		for slot: int in _circle_slots[id]:
+			var shape := _shapes[RealmSpatialIndex.shape_key(id, slot)]
+			if shape.motion_end == null:
+				continue
+			var finish := RealmSweep.Point.new(lerpf(shape.center.x, shape.motion_end.x, fraction),
+				lerpf(shape.center.y, shape.motion_end.y, fraction))
+			if not draft.stage_circle_motion(id, slot, finish):
+				return null
+	return draft
 
 
 func compatible_revision(mask: int) -> int:
@@ -169,6 +189,13 @@ func stage_circle_motion(entity: StringName, slot: int, finish: RealmSweep.Point
 func commit_circle_motion(entity: StringName, slot: int) -> bool:
 	var shape: Shape = _shapes.get(RealmSpatialIndex.shape_key(entity, slot))
 	return shape != null and shape.motion_end != null and commit_circle_pose(entity, slot, shape.motion_end)
+
+
+func circle_motion_end(entity: StringName, slot: int) -> RealmSweep.Point:
+	var shape: Shape = _shapes.get(RealmSpatialIndex.shape_key(entity, slot))
+	if shape == null or shape.motion_end == null:
+		return null
+	return RealmSweep.Point.new(shape.motion_end.x, shape.motion_end.y)
 
 
 func remove_mutable(entity: StringName, slot: int) -> bool:
@@ -262,6 +289,34 @@ func sweep_circle(realm: StringName, start: RealmSweep.Point, finish: RealmSweep
 func certify_circle_sweep(realm: StringName, start: RealmSweep.Point, finish: RealmSweep.Point, radius: float,
 		compatible: int, except_entity: StringName = &"") -> SweepCandidates:
 	return _sweep(realm, start, finish, radius, compatible, except_entity, RealmCircleTime.new(), false)
+
+
+## Sweep every member against the same staged geometry. The caller retains
+## both member slots when compound shapes reach a receiver together.
+func certify_staged_body(entity: StringName, compatible: int) -> SweepCandidates:
+	var slots := circle_slots(entity)
+	if slots.is_empty() or compatible <= 0:
+		return null
+	var result := SweepCandidates.new()
+	result.revision = revision
+	var certifier := RealmCircleTime.new()
+	for slot: int in slots:
+		var shape := _shapes[RealmSpatialIndex.shape_key(entity, slot)]
+		if shape.motion_end == null:
+			return null
+		var path := _sweep(realm_id, shape.center, shape.motion_end, shape.radius,
+			compatible, entity, certifier, false, true)
+		if path == null:
+			return null
+		for contact: Contact in path.contacts:
+			contact.mover_shape = slot
+		for contact: Contact in path.unresolved:
+			contact.mover_shape = slot
+		result.contacts.append_array(path.contacts)
+		result.unresolved.append_array(path.unresolved)
+	result.contacts.sort_custom(_compare_shape_ids)
+	result.unresolved.sort_custom(_compare_shape_ids)
+	return result
 
 
 ## A stationary area pulse samples settled positions at its due instant.
@@ -373,6 +428,9 @@ func certify_capsule_snapshot(realm: StringName, start: RealmSweep.Point, finish
 		path.blocker = _first_contact(obstructions)
 		if path.blocker == null:
 			return null
+		for contact: Contact in obstructions:
+			if contact.proof.order_against(path.blocker.proof) == RealmCircleTime.Order.SAME:
+				path.blocker_ties.append(contact)
 	var hits: Array[Contact] = []
 	var single := first_eligible.is_valid()
 	for contact: Contact in path.contacts:
@@ -624,8 +682,9 @@ func _sweep(realm: StringName, start: RealmSweep.Point, finish: RealmSweep.Point
 			continue
 		var time: float
 		var proof: RealmCircleTime.Contact
+		var target_end: RealmSweep.Point
 		if shape.edge == null:
-			var target_end := shape.center if frozen_blockers or shape.motion_end == null else shape.motion_end
+			target_end = shape.center if frozen_blockers or shape.motion_end == null else shape.motion_end
 			if target_end != shape.center and motion_fraction < 1.0:
 				target_end = RealmSweep.Point.new(lerpf(shape.center.x, target_end.x, motion_fraction),
 					lerpf(shape.center.y, target_end.y, motion_fraction))
@@ -640,8 +699,12 @@ func _sweep(realm: StringName, start: RealmSweep.Point, finish: RealmSweep.Point
 		if proof != null:
 			time = RealmSweep.MISS if proof.outcome == RealmCircleTime.Result.MISS else proof.earliest
 			if allow_departure and proof.outcome == RealmCircleTime.Result.HIT and proof.latest == 0.0:
-				var departs := certifier.departs_circle(start, finish, shape.center) if shape.edge == null else (
-					certifier.departs_segment(start, finish, shape.edge.first, shape.edge.last))
+				var departs: bool
+				if shape.edge == null:
+					departs = certifier.departs_circle(start, finish, shape.center,
+						target_end if target_end != shape.center else null)
+				else:
+					departs = certifier.departs_segment(start, finish, shape.edge.first, shape.edge.last)
 				if departs:
 					continue
 		if not is_finite(time):

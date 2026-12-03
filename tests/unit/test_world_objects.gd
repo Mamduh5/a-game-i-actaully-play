@@ -655,6 +655,129 @@ func test_two_pillar_members_receive_one_kinetic_debit_from_a_single_mover() -> 
 			assert_eq(debits[0].origin.owner, &"host")
 
 
+func test_joint_motion_uses_relative_paths_in_both_registration_orders() -> void:
+	for reversed: bool in [false, true]:
+		_world = WorldExploration.create(_layout, [&"host"])
+		_field = WorldObjectField.create(_world, RULES, CREATURE)
+		var pair := {&"left": _point(-42, 42), &"right": _point(-18, 42)}
+		var ids := pair.keys()
+		if reversed:
+			ids.reverse()
+		for id: StringName in ids:
+			assert_true(_field.place(id, &"loose_crate", pair[id]))
+			_field._placed[id].momentum = WorldMomentum.create(1.0, 0.0)
+		var at := CombatInstant.at_tick(2)
+		assert_true(_field.apply_impulse(&"left", RealmSweep.Point.new(600, 0), at, null, &"left_impulse"))
+		var frozen := _field.plan_motion_interval(2, 0.0, 1.0)
+		assert_not_null(frozen)
+		if frozen == null or frozen.contacts.size() != 1:
+			fail_test("The stationary receiver should offer one directed contact")
+			return
+		var reference := RealmCircleTime.new().measure(pair[&"left"], _point(-32, 42), 9.0,
+			pair[&"right"], pair[&"right"], 9.0)
+		assert_eq(frozen.due.order_against(CombatInstant.at_contact(2, reference)), RealmCircleTime.Order.SAME)
+		assert_true(_field.apply_impulse(&"right", RealmSweep.Point.new(-120, 0), at, null, &"right_impulse"))
+		var geometry := _world.geometry()
+		var revision := geometry.revision
+		var checkpoint := _world.checkpoint()
+		var closing := _field.plan_motion_interval(2, 0.0, 1.0)
+		assert_not_null(closing)
+		if closing == null or closing.contacts.size() != 2:
+			fail_test("The joint plan should retain both directions at the same instant")
+			return
+		var half := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
+		assert_eq(closing.due.order_against(CombatInstant.at_contact(2, half)), RealmCircleTime.Order.SAME)
+		assert_eq(closing.due.order_against(frozen.due), RealmCircleTime.Order.BEFORE)
+		assert_eq(closing.contacts[0].mover, &"left")
+		assert_eq(closing.contacts[0].contact.entity, &"right")
+		assert_eq(closing.contacts[1].mover, &"right")
+		assert_eq(closing.contacts[1].contact.entity, &"left")
+		assert_eq(closing.geometry_revision, revision)
+		assert_eq(geometry.revision, revision)
+		assert_eq(_world.checkpoint(), checkpoint)
+		assert_false(_field.commit_motion_prefix(closing, 0.5))
+		assert_eq(geometry.revision, revision)
+		assert_true(_field.commit_motion_prefix(closing, 0.25))
+		assert_eq(geometry.circle_center(&"left", 0).x, _point(-39.5).x)
+		assert_eq(geometry.circle_center(&"right", 0).x, _point(-18.5).x)
+		assert_false(_field.commit_motion_prefix(closing, 0.25))
+
+
+func test_joint_motion_replaces_an_old_contact_after_a_quarter_tick_impulse() -> void:
+	var starts := {&"left": _point(-42, 42), &"right": _point(-18, 42),
+		&"independent": _point(-42, 82), &"receiver": _point(-21, 82)}
+	for id: StringName in starts:
+		assert_true(_field.place(id, &"loose_crate", starts[id]))
+		_field._placed[id].momentum = WorldMomentum.create(1.0, 0.0)
+	var tick := CombatInstant.at_tick(2)
+	assert_true(_field.apply_impulse(&"left", RealmSweep.Point.new(600, 0), tick, null, &"left_impulse"))
+	assert_true(_field.apply_impulse(&"independent", RealmSweep.Point.new(240, 0), tick, null, &"other_impulse"))
+	var original := _field.plan_motion_interval(2, 0.0, 1.0)
+	assert_not_null(original)
+	if original == null or original.contacts.size() != 1:
+		fail_test("Expected the first lane to contact ahead of the independent lane")
+		return
+	assert_eq(original.contacts[0].mover, &"left")
+	var boundary := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.25, 0.25)
+	var pulse := CombatInstant.at_contact(2, boundary)
+	assert_true(_field.commit_motion_prefix(original, 0.25))
+	assert_true(_field.apply_impulse(&"right", RealmSweep.Point.new(240, 0), pulse, null, &"delay"))
+	var next := _field.plan_motion_interval(2, 0.25, 1.0)
+	assert_not_null(next)
+	if next == null or next.contacts.size() != 1:
+		fail_test("The earlier impulse should put the independent contact first")
+		return
+	var three_quarters := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.75, 0.75)
+	assert_eq(next.due.order_against(CombatInstant.at_contact(2, three_quarters)), RealmCircleTime.Order.SAME)
+	assert_eq(next.contacts[0].mover, &"independent")
+	assert_eq(next.due.order_against(original.due), RealmCircleTime.Order.AFTER)
+	_field._placed[&"independent"].momentum = WorldMomentum.create(1.0, 0.0)
+	var delayed := _field.plan_motion_interval(2, 0.25, 1.0)
+	assert_not_null(delayed)
+	if delayed == null or delayed.contacts.size() != 2:
+		fail_test("Expected both directions of the delayed first-lane contact")
+		return
+	var expected := RealmCircleTime.new().measure(_point(0), _point(4.5), 9.0, _point(21.5), _point(21.5), 9.0)
+	assert_eq(delayed.due.order_against(CombatInstant.at_contact(2, expected.in_tick_interval(0.25, 1.0))),
+		RealmCircleTime.Order.SAME)
+	assert_eq(delayed.due.order_against(next.due), RealmCircleTime.Order.AFTER)
+	assert_true(_field.apply_impulse(&"right", RealmSweep.Point.new(480, 0), pulse, null, &"separate"))
+	var separated := _field.plan_motion_interval(2, 0.25, 1.0)
+	assert_not_null(separated)
+	if separated != null:
+		assert_null(separated.due)
+		assert_true(separated.contacts.is_empty())
+
+
+func test_joint_prefix_checks_reserved_routes_and_rejects_a_stale_momentum_plan() -> void:
+	assert_true(_world.reserve_route_approach(&"corpse", _point(0, 58)))
+	assert_true(_field.place(&"pillar", &"fallen_pillar", _point(-64, 58)))
+	assert_true(_field.place(&"crate", &"loose_crate", _point(48, 42)))
+	for id: StringName in [&"pillar", &"crate"]:
+		_field._placed[id].momentum = WorldMomentum.create(1.0, 0.0)
+	var tick := CombatInstant.at_tick(2)
+	assert_true(_field.apply_impulse(&"pillar", RealmSweep.Point.new(1200, 0), tick, null, &"pillar_impulse"))
+	assert_true(_field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), tick, null, &"crate_impulse"))
+	var plan := _field.plan_motion_interval(2, 0.0, 1.0)
+	assert_not_null(plan)
+	if plan == null:
+		return
+	assert_null(plan.due)
+	var geometry := _world.geometry()
+	var revision := geometry.revision
+	assert_false(_field.commit_motion_prefix(plan, 1.0), "The reserved approach must stay clear")
+	assert_eq(geometry.revision, revision)
+	assert_true(_field.apply_impulse(&"crate", RealmSweep.Point.new(60, 0), tick, null, &"new_impulse"))
+	assert_false(_field.commit_motion_prefix(plan, 0.125), "Changing momentum invalidates the entire old plan")
+	assert_eq(geometry.revision, revision)
+	var refreshed := _field.plan_motion_interval(2, 0.0, 1.0)
+	assert_true(_field.commit_motion_prefix(refreshed, 0.125))
+	assert_eq(geometry.circle_center(&"pillar", 0).x, _point(-61.5).x)
+	assert_eq(geometry.circle_center(&"pillar", 2).x, _point(-39.5).x)
+	assert_eq(geometry.circle_center(&"crate", 0).x, _point(48.25).x)
+	assert_false(_world.physical_route(WorldTopology.ENTRY, WorldTopology.RETURN_EXIT).is_empty())
+
+
 func test_partial_movable_preview_resamples_after_an_earlier_impulse() -> void:
 	var geometry := _world.geometry()
 	var start := _point(-10, 49)

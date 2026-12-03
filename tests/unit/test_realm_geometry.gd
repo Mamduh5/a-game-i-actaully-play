@@ -32,6 +32,23 @@ func test_warhammer_front_orders_exact_arrivals_and_excludes_spent_interior() ->
 	assert_eq(front.contacts[0].time, 0.0)
 
 
+func test_staged_body_contact_checks_departure_in_the_receivers_frame() -> void:
+	var geometry := RealmGeometry.new(&"outer")
+	assert_true(geometry.add_circle(&"mover", 0, RealmSweep.Point.new(0, 0), 2.0, BODY))
+	assert_true(geometry.add_circle(&"receiver", 0, RealmSweep.Point.new(4, 0), 2.0, BODY))
+	assert_true(geometry.stage_circle_motion(&"mover", 0, RealmSweep.Point.new(2, 0)))
+	for finish: int in [5, 6, 7]:
+		assert_true(geometry.stage_circle_motion(&"receiver", 0, RealmSweep.Point.new(finish, 0)))
+		var result := geometry.certify_staged_body(&"mover", BODY)
+		assert_not_null(result)
+		if result == null:
+			return
+		assert_true(result.unresolved.is_empty())
+		assert_eq(result.contacts.size(), 0 if finish == 7 else 1)
+		if result.contacts.size() == 1:
+			assert_eq(result.contacts[0].proof.latest, 0.0)
+
+
 func test_next_sweep_observes_committed_pose_and_removed_blocker() -> void:
 	var geometry := RealmGeometry.new(&"outer")
 	var initial_center := RealmSweep.Point.new(6.0, 0.0)

@@ -154,11 +154,23 @@ func test_two_paid_hammers_settle_each_exposed_pillar_tip_once_in_contact_order(
 	foe.attack_range = 8.0
 	assert_true(encounter.place_enemy(&"bait", foe, RealmSweep.Point.new(104, 128)))
 	assert_true(encounter.place_object(&"pillar", &"fallen_pillar", RealmSweep.Point.new(132, 190)))
+	var body := encounter._objects._placed[&"pillar"].momentum
+	var first_receipt: Dictionary[StringName, int] = {}
+	var first_speed: Dictionary[StringName, float] = {}
+	var arrivals: Dictionary[StringName, CombatInstant] = {}
 	for tick: int in range(1, 34):
 		assert_true(encounter.close_tick())
 		assert_eq(encounter.fault(), &"")
-	var body := encounter._objects._placed[&"pillar"].momentum
+		for impulse: WorldObjectField.WaveImpulse in encounter._objects._wave_impulses:
+			arrivals[impulse.origin.owner] = impulse.at
+		for entry: WorldMomentum.Influence in body._influences.values():
+			if not first_receipt.has(entry.origin.owner):
+				first_receipt[entry.origin.owner] = tick
+				first_speed[entry.origin.owner] = sqrt(entry.x * entry.x + entry.y * entry.y)
 	assert_eq(body._influences.size(), 2)
+	assert_eq(arrivals.size(), 2)
+	if arrivals.size() == 2:
+		assert_eq(arrivals[SEAT].order_against(arrivals[&"guest"]), RealmCircleTime.Order.BEFORE)
 	var centers := {SEAT: 114.0, &"guest": 94.0}
 	var speed := 20.0 * (1.0 - WorldObjectField.TICK_RETENTION) / WorldObjectField.SECONDS_PER_TICK
 	for entry: WorldMomentum.Influence in body._influences.values():
@@ -166,13 +178,129 @@ func test_two_paid_hammers_settle_each_exposed_pillar_tip_once_in_contact_order(
 		var norm := sqrt(dx * dx + 62.0 * 62.0)
 		assert_eq(entry.origin.activation, 1)
 		assert_eq(entry.origin.committed_at.tick, 1)
-		assert_almost_eq(entry.x, speed * dx / norm / 9.5 * 0.48, 0.000001)
-		assert_almost_eq(entry.y, speed * 62.0 / norm / 9.5 * 0.48, 0.000001)
-	var moved := encounter._objects.advance_movable(&"pillar", 33)
-	assert_not_null(moved)
-	if moved != null:
-		assert_gt(moved.route.motion.finish.x, 132.0)
-		assert_gt(moved.route.motion.finish.y, 190.0)
+		var raw_speed := speed / 9.5 * 0.48
+		var receipt_speed := first_speed[entry.origin.owner]
+		assert_true(absf(receipt_speed - raw_speed) < 0.000001
+			or absf(receipt_speed - raw_speed * WorldObjectField.TICK_RETENTION) < 0.000001)
+		var retained := WorldObjectField.TICK_RETENTION ** (33 - first_receipt[entry.origin.owner])
+		assert_almost_eq(sqrt(entry.x * entry.x + entry.y * entry.y), receipt_speed * retained, 0.000001)
+		assert_almost_eq(entry.x / entry.y, dx / 62.0, 0.01)
+	var moved := encounter._geometry.circle_center(&"pillar", 0)
+	assert_gt(moved.x, 132.0)
+	assert_gt(moved.y, 190.0)
+
+
+func test_paid_warhammer_moves_the_pillar_on_encounter_ticks() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
+	var foe := _foe()
+	foe.sight = 8.0
+	foe.attack_range = 8.0
+	assert_true(encounter.place_enemy(&"bait", foe, RealmSweep.Point.new(117, 128)))
+	var origin := RealmSweep.Point.new(150, 185)
+	assert_true(encounter.place_object(&"pillar", &"fallen_pillar", origin))
+	for tick: int in range(1, 34):
+		assert_true(encounter.close_tick(), "Closed encounter tick %d" % tick)
+		assert_eq(encounter.fault(), &"")
+	var body := encounter._objects._placed[&"pillar"].momentum
+	assert_eq(body._influences.size(), 1, "The paid wave delivered one impulse")
+	var settled := encounter._geometry.circle_center(&"pillar", 0)
+	assert_gt(settled.x, origin.x, "Published encounter ticks moved the pillar east")
+	assert_gt(settled.y, origin.y, "Published encounter ticks moved the pillar south")
+
+
+func test_normal_warhammer_resolves_a_container_at_its_paid_impact() -> void:
+	for blocked: bool in [false, true]:
+		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
+		var at := RealmSweep.Point.new(94, 128)
+		assert_true(encounter.place_object(&"supply", &"supply_container", at))
+		assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)),
+			RunAuthority.Admission.QUEUED)
+		assert_true(encounter.close_tick())
+		assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+			return row.get("weapon") == &"W05"))
+		if blocked:
+			var cover := RealmOutline.Edge.new()
+			cover.first = RealmSweep.Point.new(80, 124)
+			cover.last = RealmSweep.Point.new(80, 132)
+			assert_true(encounter._geometry.add_segment(&"protected", 0, cover, WorldExploration.SEALED_BLOCKER, true))
+		var impact := 1 + encounter._seats[SEAT].weapon.delay_ticks
+		for tick: int in range(2, impact):
+			assert_true(encounter.close_tick())
+			assert_not_null(encounter._geometry.circle_center(&"supply", 0))
+		assert_true(encounter.close_tick())
+		assert_eq(encounter._geometry.circle_center(&"supply", 0) != null, blocked)
+		assert_eq(encounter._floor.checkpoint().get("released_containers", []).size(), 0 if blocked else 1)
+
+
+func test_warhammer_impact_stays_at_its_committed_ground_point() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(encounter.place_object(&"crate", &"loose_crate", at))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)),
+		RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+		return row.get("weapon") == &"W05"))
+	assert_true(encounter._objects.apply_impulse(&"crate", RealmSweep.Point.new(0, 540),
+		CombatInstant.at_tick(1), null, &"fixture_departure"))
+	var tuning := encounter._seats[SEAT].weapon
+	var impact := 1 + tuning.delay_ticks
+	for tick: int in range(2, impact + 1):
+		assert_true(encounter.close_tick())
+	var pose := encounter._geometry.circle_center(&"crate", 0)
+	assert_not_null(pose)
+	if pose != null:
+		assert_gt(pose.y - at.y, tuning.area_radius + encounter._geometry.circle_radius(&"crate", 0))
+		var durability: Quantity = encounter._floor._durability.get(&"crate")
+		assert_not_null(durability)
+		if durability != null:
+			assert_eq(durability.native_at_scale(0), 10)
+	var view := encounter.view_for(SEAT)
+	assert_true(view.cues.any(func(cue: StarterCombat.Cue) -> bool:
+		return cue.id == &"W05" and cue.impact == impact and cue.position.y == at.y))
+
+
+func test_owned_object_elimination_earns_once_and_neutral_control_earns_nothing() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var key := Crypto.new().generate_rsa(2048)
+	for owned: bool in [false, true]:
+		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true, [&"P01"])
+		var scratch := DirAccess.create_temp("agip-owned-object")
+		var store := ProfileStore.new()
+		assert_eq(store.open(String(SEAT), scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+		var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, String(SEAT), key, key), key, CURRENCY)
+		assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
+		assert_true(encounter.begin_ordinary_session(store))
+		var foe := _foe()
+		foe.hp = Quantity.from_count(10)
+		assert_true(encounter.place_enemy(&"fixture-foe", foe, RealmSweep.Point.new(146.5, 170),
+			7, PartyProgression.BASE_XP))
+		assert_true(encounter.place_object(&"crate", &"loose_crate", RealmSweep.Point.new(125, 170)))
+		encounter._objects._placed[&"crate"].momentum = WorldMomentum.create(1.0, 0.0)
+		var cause: CombatOrigin
+		var due := CombatInstant.at_tick(0)
+		if owned:
+			cause = CombatOrigin.new()
+			cause.owner = SEAT
+			cause.owner_life = 1
+			cause.activation = 1
+			cause.committed_at = due
+		assert_true(encounter._objects.apply_impulse(&"crate", RealmSweep.Point.new(600, 0), due,
+			cause, &"" if owned else &"fixture_rockslide"))
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.fault(), &"")
+		assert_true(encounter.enemies_defeated([&"fixture-foe"]))
+		assert_eq(encounter.reward_ordinals(SEAT).size(), int(owned))
+		assert_true(encounter.flush_ordinary_currency())
+		assert_true(encounter.close_tick())
+		assert_true(encounter.flush_ordinary_currency())
+		assert_eq(store.balance(CURRENCY).native_at_scale(0), 7 * int(owned))
+		assert_true(encounter.settle_orderly_quit())
+		assert_true(store.close())
+		assert_eq(store.open(String(SEAT), scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+		assert_eq(store.balance(CURRENCY).native_at_scale(0), 7 * int(owned))
+		assert_true(store.close())
 
 
 func test_storage_wait_holds_hammer_impulse_at_one_paid_occurrence() -> void:
@@ -207,8 +335,12 @@ func test_storage_wait_holds_hammer_impulse_at_one_paid_occurrence() -> void:
 	assert_eq(encounter.closed_result(), previous)
 	assert_eq(body._influences.size(), 1)
 	var speed := body.velocity()
+	var held_pose := encounter._geometry.circle_center(&"pillar", 0)
 	encounter.service_ordinary_currency()
 	assert_false(encounter.close_tick())
+	var retry_pose := encounter._geometry.circle_center(&"pillar", 0)
+	assert_eq(retry_pose.x, held_pose.x)
+	assert_eq(retry_pose.y, held_pose.y)
 	store.commits_before_refusal = -1
 	encounter.service_ordinary_currency()
 	assert_true(encounter.close_tick())
@@ -218,6 +350,11 @@ func test_storage_wait_holds_hammer_impulse_at_one_paid_occurrence() -> void:
 	assert_eq(body.velocity().y, speed.y)
 	assert_eq(encounter.next_tick(), 25)
 	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+	var settled_pose := encounter._geometry.circle_center(&"pillar", 0)
+	assert_true(encounter.close_tick())
+	var next_pose := encounter._geometry.circle_center(&"pillar", 0)
+	assert_almost_eq(next_pose.x, settled_pose.x + speed.x * WorldObjectField.SECONDS_PER_TICK, 0.000001)
+	assert_almost_eq(next_pose.y, settled_pose.y + speed.y * WorldObjectField.SECONDS_PER_TICK, 0.000001)
 	assert_true(encounter.settle_orderly_quit())
 	assert_true(store.close())
 
@@ -1051,6 +1188,442 @@ func test_gameplay_currency_survives_faction_only_kill_and_pays_once_across_comb
 	assert_true(replay.settle_orderly_quit())
 	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
 	assert_true(store.close())
+
+
+func test_live_container_interaction_issues_currency_once_before_publication() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	var scratch := DirAccess.create_temp("agip-finite-container")
+	var store := TerminalWriteStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var binding := _grant_binding(encounter, "issuer", key, key)
+	var ordinary := OrdinaryCurrency.begin(store, binding, key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
+	assert_true(encounter.begin_ordinary_session(store))
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(_release_supply(encounter, at))
+	var released: Array = encounter._floor.checkpoint().get("released_containers", [])
+	assert_eq(released.size(), 1)
+	if released.size() != 1:
+		return
+	assert_false(released[0].taken)
+	assert_eq(released[0].count, 3)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 0)
+	var pickup := PlayerCommand.new(PlayerCommand.INTERACT, at.x, at.y)
+	assert_true(encounter._floor.place_route_solid(&"cover", RealmSweep.Point.new(78, 128), 4))
+	assert_eq(_submit(encounter, 1, pickup), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_false(encounter._floor.checkpoint().released_containers[0].taken)
+	assert_eq(store.balance(CURRENCY).sign_value, 0)
+	assert_true(encounter._floor.remove_route_solid(&"cover"))
+	store.commits_before_refusal = 0
+	assert_eq(_submit(encounter, 2, pickup), RunAuthority.Admission.QUEUED)
+	assert_false(encounter.close_tick())
+	assert_true(encounter.has_unpublished_tick())
+	assert_eq(encounter.next_tick(), 2)
+	assert_eq(store.balance(CURRENCY).sign_value, 0)
+	assert_false(encounter._floor.checkpoint().released_containers[0].taken)
+	assert_eq(_submit(encounter, 3, pickup), RunAuthority.Admission.INACTIVE)
+	assert_false(encounter.settle_orderly_quit())
+	store.commits_before_refusal = -1
+	assert_true(encounter.close_tick())
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_eq(ordinary.pending_amount().sign_value, 0)
+	assert_true(encounter._floor.checkpoint().released_containers[0].taken)
+	assert_eq(_submit(encounter, 3, pickup), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	var replay := _assemble({SEAT: 62.0})
+	var retry := OrdinaryCurrency.begin(store, binding, key, CURRENCY)
+	assert_true(replay.bind_enemy_currency({SEAT: retry}))
+	assert_true(replay.begin_ordinary_session(store))
+	assert_true(_release_supply(replay, at))
+	assert_true(replay.close_tick())
+	assert_true(replay._floor.checkpoint().released_containers[0].taken)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(replay.settle_orderly_quit())
+	assert_true(store.close())
+
+
+func test_finite_container_shares_one_committed_release_with_same_realm_nearby_guests() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0, &"near": 126.0, &"outside": 215.0})
+	var scratch := DirAccess.create_temp("agip-finite-container-party")
+	var issuer := ProfileStore.new()
+	var recipient := ProfileStore.new()
+	assert_eq(issuer.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(recipient.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var crypto := Crypto.new()
+	var owner := crypto.generate_rsa(2048)
+	var near := crypto.generate_rsa(2048)
+	var outside := crypto.generate_rsa(2048)
+	var local := _grant_binding(encounter, "alice", owner, owner)
+	var nearby := _grant_binding(encounter, "bob", owner, near)
+	var excluded := _grant_binding(encounter, "carol", owner, outside)
+	for binding: ProfileGrant.Binding in [nearby, excluded]:
+		assert_eq(ProfileGrantSettlement.retain_original_binding(issuer, binding, owner).status,
+			ProfileStore.CommitResult.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(recipient, nearby, near).status,
+		ProfileStore.CommitResult.COMMITTED)
+	var first := OrdinaryCurrency.begin(issuer, local, owner, CURRENCY)
+	var second := OrdinaryCurrency.begin(issuer, nearby, owner, CURRENCY)
+	var third := OrdinaryCurrency.begin(issuer, excluded, owner, CURRENCY)
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {SEAT: first, &"near": second, &"outside": third}
+	assert_true(encounter.bind_enemy_currency(accounts))
+	assert_true(encounter.begin_ordinary_session(issuer))
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(_release_supply(encounter, at))
+	assert_true(encounter.close_tick())
+	assert_true(encounter._floor.checkpoint().released_containers[0].taken)
+	assert_eq(issuer.balance(CURRENCY).native_at_scale(0), 3)
+	var grants := issuer.pending_grants()
+	assert_eq(grants.size(), 1)
+	if grants.size() != 1:
+		return
+	assert_eq(grants[0].recipient, "bob")
+	assert_eq(recipient.balance(CURRENCY).sign_value, 0)
+	var applied := ProfileGrantSettlement.apply(recipient, nearby, near, grants[0].body)
+	assert_eq(applied.receipt.status, ProfileStore.CommitResult.COMMITTED)
+	assert_eq(ProfileGrantSettlement.apply(recipient, nearby, near, grants[0].body).receipt.status,
+		ProfileStore.CommitResult.DUPLICATE)
+	assert_eq(recipient.balance(CURRENCY).native_at_scale(0), 3)
+	assert_eq(ProfileGrantSettlement.acknowledge(issuer, nearby, applied.acknowledgement).status,
+		ProfileStore.CommitResult.COMMITTED)
+	assert_true(issuer.pending_grants().is_empty())
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(issuer.close())
+	assert_eq(issuer.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	# A different eligible guest encounters replayed stock after the original
+	# recipients were durably issued and acknowledged.
+	var replay := _assemble({SEAT: 62.0, &"near": 215.0, &"outside": 126.0})
+	accounts = {
+		SEAT: OrdinaryCurrency.begin(issuer, local, owner, CURRENCY),
+		&"near": OrdinaryCurrency.begin(issuer, nearby, owner, CURRENCY),
+		&"outside": OrdinaryCurrency.begin(issuer, excluded, owner, CURRENCY),
+	}
+	assert_true(replay.bind_enemy_currency(accounts))
+	assert_true(replay.begin_ordinary_session(issuer))
+	assert_true(_release_supply(replay, at))
+	assert_true(replay.close_tick())
+	assert_true(replay._floor.checkpoint().released_containers[0].taken)
+	assert_true(issuer.pending_grants().is_empty())
+	assert_eq(issuer.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(replay.settle_orderly_quit())
+	assert_true(recipient.close())
+	assert_true(issuer.close())
+
+
+func test_normal_sword_breaks_a_targeted_supply_container_and_collects_its_release() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0})
+	var scratch := DirAccess.create_temp("agip-normal-container-strike")
+	var store := ProfileStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var currency := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: currency}))
+	assert_true(encounter.begin_ordinary_session(store))
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(encounter.place_object(&"supply", &"supply_container", at))
+	assert_eq(encounter._objects.attack_candidates(CombatAction.Damage.PHYSICAL).size(), 1)
+	var target := PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)
+	assert_eq(_submit(encounter, 1, target), RunAuthority.Admission.QUEUED)
+	var sword_committed := false
+	for tick: int in 64:
+		assert_true(encounter.close_tick())
+		for outcome: Dictionary in encounter.closed_result()["outcomes"]:
+			sword_committed = sword_committed or outcome.get("weapon") == &"W01"
+		if store.balance(CURRENCY).sign_value > 0:
+			break
+	assert_true(sword_committed, "Normal targeting should use the paid Sword route.")
+	assert_null(encounter._geometry.circle_center(&"supply", 0), "The certified strike should break the supply.")
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
+func test_live_sword_ignores_covered_supply_and_requires_a_deliberate_hazard_target() -> void:
+	var covered := _assemble({SEAT: 62.0})
+	var supply := RealmSweep.Point.new(94, 128)
+	assert_true(covered.place_object(&"supply", &"supply_container", supply))
+	assert_true(covered._floor.place_route_solid(&"cover", RealmSweep.Point.new(78, 128), 4))
+	assert_eq(_submit(covered, 1, PlayerCommand.new(PlayerCommand.TARGET, supply.x, supply.y)), RunAuthority.Admission.QUEUED)
+	assert_true(covered.close_tick())
+	assert_true(covered.closed_result().outcomes.is_empty())
+	assert_not_null(covered._geometry.circle_center(&"supply", 0))
+	assert_true(covered._floor.remove_route_solid(&"cover"))
+	assert_true(covered.close_tick())
+	assert_true(covered.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W01"))
+
+	var hazard := _assemble({SEAT: 62.0})
+	assert_true(hazard.place_object(&"pillar", &"brittle_pillar", supply))
+	assert_true(hazard.close_tick())
+	assert_true(hazard.closed_result().outcomes.is_empty())
+	assert_eq(_submit(hazard, 1, PlayerCommand.new(PlayerCommand.TARGET, supply.x, supply.y)), RunAuthority.Admission.QUEUED)
+	assert_true(hazard.close_tick())
+	assert_true(hazard.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W01"))
+
+
+func test_normal_staff_pays_then_breaks_a_container_at_its_authored_sigil_time() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W03")
+	var scratch := DirAccess.create_temp("agip-staff-container")
+	var store := ProfileStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var tracker := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: tracker}))
+	assert_true(encounter.begin_ordinary_session(store))
+	var stock := &"supply"
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(encounter.place_object(stock, &"supply_container", at))
+	var target := PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)
+	assert_eq(_submit(encounter, 1, target), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W03"))
+	var impact_tick := 1 + encounter._seats[SEAT].weapon.delay_ticks
+	for tick: int in range(2, impact_tick):
+		assert_true(encounter.close_tick())
+		assert_not_null(encounter._geometry.circle_center(stock, 0))
+		assert_eq(store.balance(CURRENCY).sign_value, 0)
+	assert_true(encounter.close_tick())
+	assert_null(encounter._geometry.circle_center(stock, 0))
+	assert_true(encounter.close_tick())
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
+func test_staff_object_placement_respects_cover_material_and_a_moving_target() -> void:
+	var at := RealmSweep.Point.new(94, 128)
+	var target := PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)
+	for profile: StringName in [&"supply_container", &"stone_boulder"]:
+		var blocked := _assemble({SEAT: 62.0}, &"H01", &"W03")
+		assert_true(blocked.place_object(&"object", profile, at))
+		if profile == &"supply_container":
+			assert_true(blocked._floor.place_route_solid(&"cover", RealmSweep.Point.new(78, 128), 4))
+		assert_eq(_submit(blocked, 1, target), RunAuthority.Admission.QUEUED)
+		assert_true(blocked.close_tick())
+		assert_true(blocked.closed_result().outcomes.is_empty())
+		assert_not_null(blocked._geometry.circle_center(&"object", 0))
+
+	var moving := _assemble({SEAT: 62.0}, &"H01", &"W03")
+	assert_true(moving.place_object(&"crate", &"loose_crate", at))
+	assert_eq(_submit(moving, 1, target), RunAuthority.Admission.QUEUED)
+	assert_true(moving.close_tick())
+	assert_true(moving.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W03"))
+	assert_true(moving._objects.apply_impulse(&"crate", RealmSweep.Point.new(0, 540),
+		CombatInstant.at_tick(1), null, &"fixture_departure"))
+	var tuning := moving._seats[SEAT].weapon
+	for tick: int in range(2, 2 + tuning.delay_ticks):
+		assert_true(moving.close_tick())
+	var pose := moving._geometry.circle_center(&"crate", 0)
+	assert_not_null(pose)
+	if pose != null:
+		assert_gt(pose.y - at.y, tuning.area_radius + moving._geometry.circle_radius(&"crate", 0))
+	var view := moving.view_for(SEAT)
+	assert_true(view.cues.any(func(cue: StarterCombat.Cue) -> bool:
+		return cue.id == &"W03" and cue.impact == view.tick and cue.position.y == at.y))
+
+
+func test_normal_focus_breaks_cover_on_its_second_paid_pulse() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W09")
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(encounter.place_object(&"supply", &"supply_container", at))
+	assert_true(encounter.place_enemy(&"behind", _foe(), RealmSweep.Point.new(132, 128)))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)),
+		RunAuthority.Admission.QUEUED)
+	var payments := 0
+	for tick: int in range(1, 48):
+		assert_true(encounter.close_tick())
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			if outcome.get("weapon") == &"W09":
+				payments += 1
+		if tick not in [1, 15, 16, 30, 31, 46, 47]:
+			continue
+		assert_eq(encounter._geometry.circle_center(&"supply", 0) == null, tick >= 16)
+		var health := encounter._kernel.actor_vitals(&"behind").hp
+		assert_eq(health.native_at_scale(0), 100 if tick < 31 else (94 if tick < 46 else 88))
+	assert_eq(payments, 1)
+
+
+func test_focus_object_pulses_respect_protected_and_incompatible_cover() -> void:
+	for material: StringName in [&"supply_container", &"stone_boulder"]:
+		var encounter := _assemble({SEAT: 44.0}, &"H01", &"W09")
+		var at := RealmSweep.Point.new(94, 128)
+		assert_true(encounter.place_object(&"front", material, at))
+		var near := _foe()
+		near.radius = 4
+		assert_true(encounter.place_enemy(&"near", near, RealmSweep.Point.new(68, 128)))
+		assert_true(encounter.place_enemy(&"behind", _foe(), RealmSweep.Point.new(132, 128)))
+		if material == &"supply_container":
+			var cover := RealmOutline.Edge.new()
+			cover.first = RealmSweep.Point.new(84, 124)
+			cover.last = RealmSweep.Point.new(84, 132)
+			assert_true(encounter._geometry.add_segment(&"protected", 0, cover, WorldExploration.SEALED_BLOCKER, true))
+		assert_true(encounter.close_tick())
+		assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+			return row.get("weapon") == &"W09"))
+		for tick: int in range(2, 47):
+			assert_true(encounter.close_tick())
+		assert_not_null(encounter._geometry.circle_center(&"front", 0))
+		var durability: Quantity = encounter._floor._durability.get(&"front")
+		assert_not_null(durability)
+		if durability != null:
+			assert_eq(durability.native_at_scale(0), 12 if material == &"supply_container" else 80)
+		assert_eq(encounter._kernel.actor_vitals(&"near").hp.native_at_scale(0), 76)
+		assert_eq(encounter._kernel.actor_vitals(&"behind").hp.native_at_scale(0), 100)
+
+
+func test_normal_chakram_releases_stock_at_the_outbound_obstruction() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W07")
+	var at := RealmSweep.Point.new(94, 128)
+	assert_true(encounter.place_object(&"supply", &"supply_container", at))
+	assert_true(encounter.place_enemy(&"behind", _foe(), RealmSweep.Point.new(132, 128)))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)),
+		RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+		return row.get("weapon") == &"W07"))
+	assert_not_null(encounter._geometry.circle_center(&"supply", 0))
+	for tick: int in range(2, 5):
+		assert_true(encounter.close_tick())
+	assert_null(encounter._geometry.circle_center(&"supply", 0))
+	assert_eq(encounter._floor.checkpoint().get("released_containers", []).size(), 1)
+	assert_eq(encounter._kernel.actor_vitals(&"behind").hp.native_at_scale(0), 100)
+	for tick: int in range(5, 12):
+		assert_true(encounter.close_tick())
+	assert_eq(encounter._floor.checkpoint().get("released_containers", []).size(), 1)
+	assert_true(encounter._seats[SEAT].combat._chakrams.is_empty())
+
+
+func test_normal_bow_waits_for_its_certified_contact_before_releasing_container_stock() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W02")
+	var scratch := DirAccess.create_temp("agip-bow-container")
+	var store := ProfileStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var tracker := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: tracker}))
+	assert_true(encounter.begin_ordinary_session(store))
+	var at := RealmSweep.Point.new(94, 128)
+	var supply := &"supply"
+	assert_true(encounter.place_object(supply, &"supply_container", at))
+	var aim := PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)
+	assert_eq(_submit(encounter, 1, aim), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W02"))
+	# The arrow reaches the near edge at x=84 during the third flight
+	# interval. Its contact is later than the opening of tick three.
+	for tick: int in range(2, 4):
+		assert_true(encounter.close_tick())
+		assert_not_null(encounter._geometry.circle_center(supply, 0))
+		assert_eq(store.balance(CURRENCY).sign_value, 0)
+	assert_true(encounter.close_tick())
+	assert_null(encounter._geometry.circle_center(supply, 0))
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 3)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
+func test_normal_spear_daggers_and_whip_break_their_targeted_supply() -> void:
+	for weapon_id: StringName in [&"W04", &"W06", &"W08"]:
+		var encounter := _assemble({SEAT: 62.0}, &"H02", weapon_id)
+		assert_not_null(encounter)
+		if encounter == null:
+			continue
+		var weapon := encounter._seats[SEAT].weapon
+		var at := RealmSweep.Point.new(94, 128)
+		assert_true(encounter.place_object(&"supply", &"supply_container", at))
+		assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, at.x, at.y)),
+			RunAuthority.Admission.QUEUED)
+		var required := ceili(12.0 / float(weapon.damage))
+		var last_tick := 1 + (required - 1) * weapon.cooldown_ticks
+		var paid := 0
+		for tick: int in range(1, last_tick + 1):
+			assert_true(encounter.close_tick())
+			for row: Dictionary in encounter.closed_result()["outcomes"]:
+				if row.get("weapon") == weapon_id:
+					paid += 1
+			if tick < last_tick:
+				assert_not_null(encounter._geometry.circle_center(&"supply", 0))
+		assert_eq(paid, required, "%s must pay for each delivered strike." % weapon_id)
+		assert_null(encounter._geometry.circle_center(&"supply", 0), "%s must break the supply." % weapon_id)
+		assert_eq(encounter._floor.checkpoint().get("released_containers", []).size(), 1)
+
+
+func test_spear_pierces_a_nearer_creature_and_daggers_spend_the_strike_there() -> void:
+	for weapon_id: StringName in [&"W04", &"W06"]:
+		var encounter := _assemble({SEAT: 44.0}, &"H02", weapon_id)
+		var foe := _foe()
+		foe.radius = 4
+		var supply := RealmSweep.Point.new(94, 128)
+		assert_true(encounter.place_object(&"supply", &"supply_container", supply))
+		assert_true(encounter.place_enemy(&"front", foe, RealmSweep.Point.new(68, 128)))
+		assert_true(encounter.place_enemy(&"behind", foe, RealmSweep.Point.new(132, 128)))
+		var command := PlayerCommand.new(PlayerCommand.TARGET, supply.x, supply.y)
+		assert_eq(_submit(encounter, 1, command), RunAuthority.Admission.QUEUED)
+		assert_true(encounter.close_tick())
+		assert_lt(encounter._kernel.actor_vitals(&"front").hp.native_at_scale(0), 100)
+		assert_eq(encounter._kernel.actor_vitals(&"behind").hp.native_at_scale(0), 100)
+		if weapon_id == &"W04":
+			assert_null(encounter._geometry.circle_center(&"supply", 0))
+		else:
+			assert_not_null(encounter._geometry.circle_center(&"supply", 0))
+			var durability: Quantity = encounter._floor._durability.get(&"supply")
+			assert_not_null(durability)
+			if durability != null:
+				assert_eq(durability.native_at_scale(0), 12)
+
+
+func test_spear_protected_tie_stops_at_the_cover_with_no_object_debit() -> void:
+	var encounter := _assemble({SEAT: 44.0}, &"H02", &"W04")
+	var foe := _foe()
+	foe.radius = 4
+	assert_true(encounter.place_object(&"a_supply", &"supply_container", RealmSweep.Point.new(94, 128)))
+	assert_true(encounter.place_enemy(&"front", foe, RealmSweep.Point.new(68, 128)))
+	var cover := RealmOutline.Edge.new()
+	cover.first = RealmSweep.Point.new(84, 124)
+	cover.last = RealmSweep.Point.new(84, 132)
+	assert_true(encounter._geometry.add_segment(&"z_protected", 0, cover, WorldExploration.SEALED_BLOCKER, true))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter._kernel.actor_vitals(&"front").hp.native_at_scale(0), 80)
+	var durability: Quantity = encounter._floor._durability.get(&"a_supply")
+	assert_not_null(durability)
+	if durability != null:
+		assert_eq(durability.native_at_scale(0), 12)
+	assert_true(encounter._floor.checkpoint().get("released_containers", []).is_empty())
+
+
+static func _release_supply(encounter: StarterEncounter, at: RealmSweep.Point) -> bool:
+	if not encounter.place_object(&"supply", &"supply_container", at):
+		return false
+	var query := encounter._geometry.certify_circle_snapshot(REALM, at, 0.0, WorldExploration.BLOCKER)
+	if query == null or not query.unresolved.is_empty():
+		return false
+	for contact: RealmGeometry.Contact in query.contacts:
+		if contact.entity != &"supply":
+			continue
+		contact.proof = RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.0, 0.0)
+		var hit := WorldObjectField.ContactDamage.new()
+		hit.contact = contact
+		hit.kind = CombatAction.Damage.PHYSICAL
+		hit.amount = Quantity.from_count(30)
+		hit.neutral_cause = &"test_release"
+		var result := encounter._objects.settle_contacts(REALM, CombatInstant.at_tick(0), 0, [hit])
+		return result != null and result.damage.size() == 1 and result.damage[0].destroyed
+	return false
 
 
 static func _grant_binding(encounter: StarterEncounter, recipient: String, issuer: CryptoKey,

@@ -114,6 +114,55 @@ func shares_issuer_with(other: OrdinaryCurrency) -> bool:
 		and _store == other._store and _facts_scope[4] == other._facts_scope[4])
 
 
+## Use the run's paired currency recipients to prepare a discrete award. A
+## released placement uses one ledger transaction for every eligible profile.
+func draft_container_pickup(realm: StringName, stock: WorldExploration.ContainerContents,
+		recipients: Array[OrdinaryCurrency]) -> ProfileMutation:
+	if (not is_local_recipient() or not issued_by(_store) or realm.is_empty() or stock == null
+			or stock.item != &"ordinary_currency" or stock.placement.is_empty() or stock.revision < 1
+			or stock.amount == null or stock.amount.sign_value <= 0 or recipients.is_empty()):
+		return null
+	var mutation := ProfileMutation.new()
+	mutation.id = "container/" + JSON.stringify([_facts_scope[0], _facts_scope[4], realm, stock.placement]).sha256_text()
+	mutation.rules = _facts_scope[1]
+	mutation.catalog = _facts_scope[2]
+	mutation.claims.append(mutation.id)
+	mutation.claims.append("container-value/" + JSON.stringify([mutation.id, mutation.rules, mutation.catalog,
+		stock.revision, stock.item, QuantityCodec.encode(stock.amount).hex_encode()]).sha256_text())
+	var seen: Dictionary[String, bool] = {}
+	for tracker: OrdinaryCurrency in recipients:
+		if (not shares_issuer_with(tracker) or tracker._account != _account
+				or tracker._facts_scope.slice(0, 3) != _facts_scope.slice(0, 3) or seen.has(tracker.recipient())):
+			return null
+		seen[tracker.recipient()] = true
+		if tracker == self:
+			mutation.deltas[_account] = stock.amount
+		else:
+			var bytes := tracker._sign_currency(mutation.id, stock.amount)
+			var grant := ProfileGrant.open_authorization(bytes, tracker._binding)
+			if grant == null:
+				return null
+			mutation.grants.append(tracker._outbox_entry(grant, bytes))
+	return mutation if not mutation.record().is_empty() else null
+
+
+func settle_container_pickup(mutation: ProfileMutation) -> ProfileStore.CommitResult:
+	if (mutation == null or not issued_by(_store) or not mutation.id.begins_with("container/")
+			or mutation.claims.size() != 2 or mutation.claims[0] != mutation.id):
+		return Commit.INVALID
+	# Look up the exact operation first to clear this write's uncertain return,
+	# then recognize the released stock even if replay changes who is present.
+	var prior := _store.lookup(mutation.id)
+	if prior.status == Commit.COMMITTED:
+		var value := _store.lookup_claim(mutation.claims[1])
+		if value.status == Commit.COMMITTED:
+			return Commit.DUPLICATE if value.id == prior.id else Commit.CONFLICT
+		return Commit.CONFLICT if value.status == Commit.MISSING else value.status
+	if prior.status != Commit.MISSING:
+		return prior.status
+	return _store.commit_confirmed(mutation).status
+
+
 ## The authoritative driver calls before opening another earning group.
 ## Service continues while this fence is raised.
 func can_earn() -> bool:
@@ -320,15 +369,11 @@ func _draft(entries: Array[Earning], total: Quantity) -> Batch:
 		mutation.id = occurrence
 		mutation.deltas[_account] = total
 	else:
-		var bytes := ProfileGrant.sign_authorization(_binding, _signer, occurrence, ProfileGrant.Kind.CURRENCY, _account, total)
+		var bytes := _sign_currency(occurrence, total)
 		var grant := ProfileGrant.open_authorization(bytes, _binding)
 		if grant == null:
 			return null
-		var saved := ProfileMutation.Grant.new()
-		saved.key = grant.key
-		saved.recipient = _binding.recipient
-		saved.envelope = bytes
-		mutation.grants.append(saved)
+		mutation.grants.append(_outbox_entry(grant, bytes))
 		mutation.id = grant.issue_id()
 	batch.mutation = mutation
 	var recorded := mutation.record()
@@ -336,6 +381,18 @@ func _draft(entries: Array[Earning], total: Quantity) -> Batch:
 		return null
 	batch.digest = recorded.sha256_text()
 	return batch
+
+
+func _sign_currency(occurrence: String, amount: Quantity) -> PackedByteArray:
+	return ProfileGrant.sign_authorization(_binding, _signer, occurrence, ProfileGrant.Kind.CURRENCY, _account, amount)
+
+
+func _outbox_entry(grant: ProfileGrant, bytes: PackedByteArray) -> ProfileMutation.Grant:
+	var saved := ProfileMutation.Grant.new()
+	saved.key = grant.key
+	saved.recipient = _binding.recipient
+	saved.envelope = bytes
+	return saved
 
 
 func _same_earning(earned: Earning, prior: ProfileStore.Receipt) -> bool:

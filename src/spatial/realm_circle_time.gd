@@ -303,13 +303,19 @@ func measure_segment(start: RealmSweep.Point, finish: RealmSweep.Point, radius: 
 
 ## Squared distance to a convex obstacle along a linear path is convex. A
 ## strictly increasing distance at the start rules out a new entry later.
-func departs_circle(start: RealmSweep.Point, finish: RealmSweep.Point, center: RealmSweep.Point) -> bool:
+func departs_circle(start: RealmSweep.Point, finish: RealmSweep.Point, center: RealmSweep.Point,
+		target_finish: RealmSweep.Point = null) -> bool:
 	var x := _difference(start.x, center.x)
 	var y := _difference(start.y, center.y)
 	var dx := _difference(finish.x, start.x)
 	var dy := _difference(finish.y, start.y)
+	var relative_motion := start.x != finish.x or start.y != finish.y
+	if target_finish != null:
+		dx = _subtract(dx, _difference(target_finish.x, center.x))
+		dy = _subtract(dy, _difference(target_finish.y, center.y))
+		relative_motion = dx.lower > 0.0 or dx.upper < 0.0 or dy.lower > 0.0 or dy.upper < 0.0
 	var derivative := _add(_multiply(x, dx), _multiply(y, dy))
-	return derivative.lower > 0.0 or (derivative.is_point(0.0) and (start.x != finish.x or start.y != finish.y))
+	return derivative.lower > 0.0 or (derivative.is_point(0.0) and relative_motion)
 
 
 func departs_segment(start: RealmSweep.Point, finish: RealmSweep.Point,

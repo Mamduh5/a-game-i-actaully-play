@@ -78,6 +78,55 @@ func test_a_new_receipt_cannot_make_an_altered_opening_or_a_missing_input_replay
 	assert_true(store.close())
 
 
+func test_detached_discovery_replay_can_end_on_a_live_stock_pickup() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-replay-stock")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var live := _begin(store, catalog, &"W01")
+	var at := live._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0)
+	assert_not_null(at)
+	if at == null:
+		return
+	var commands: Array[StringName] = [PlayerCommand.TARGET, PlayerCommand.MOVE_TO]
+	for index: int in commands.size():
+		var command := PlayerCommand.new(commands[index], at.x, at.y)
+		var input := RunIntent.new(live._setup.run_id, 1, SoloStarterRun.REALM, SEAT,
+			live.authority.next_tick(), index + 1, command.action, command)
+		assert_eq(live.authority.submit(SEAT, input), RunAuthority.Admission.QUEUED)
+		assert_true(_step(live))
+	var collected := false
+	for attempt: int in 40:
+		assert_true(_step(live))
+		collected = live.authority.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+			return row.get("container") == SoloStarterRun.OPENING_SUPPLY and row.get("issued", false))
+		if collected:
+			break
+	assert_true(collected, "The live opening settled the container on the proof's final tick.")
+	if not collected:
+		return
+	var currency := StarterEncounter.COMMON_CURRENCY
+	assert_eq(store.balance(currency).native_at_scale(0), 3)
+	var proof := live.replay_frontier()
+	assert_not_null(proof)
+	if proof == null:
+		return
+	assert_eq(_commit(store, proof, catalog.revision), COMMIT.COMMITTED)
+	assert_true(live.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var original := store.checkpoint()
+	var replay := SoloStarterRun.replay_discoveries(store, catalog, StringName(proof.run))
+	assert_eq(replay.get("tick"), proof.tick)
+	assert_true(replay.get("discoveries", [false]).is_empty())
+	assert_eq(store.checkpoint(), original)
+	assert_eq(store.balance(currency).native_at_scale(0), 3)
+	assert_true(store.close())
+
+
 func test_missing_closed_tick_disables_the_prefix_without_stopping_play() -> void:
 	if not OS.has_feature("windows"):
 		return
@@ -94,9 +143,9 @@ func test_missing_closed_tick_disables_the_prefix_without_stopping_play() -> voi
 	assert_true(store.close())
 
 
-func _begin(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
+func _begin(store: ProfileStore, catalog: DefinitionCatalog, weapon: StringName = &"W02") -> SoloStarterRun:
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
-	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
+	var prep := RunPreparation.select(catalog, &"H02", weapon, [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
 	var live := autofree(SoloStarterRun.assemble(store, prep)) as SoloStarterRun
 	assert_not_null(live)
 	assert_true(live.authority.begin_ordinary_session(store, live.opening_frontier()))

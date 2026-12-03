@@ -8,10 +8,12 @@ const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
 # Bump when the opening image format or generated encounter recipe changes.
-const OPENING_VERSION := 1
+const OPENING_VERSION := 2
+const LEGACY_OPENING_VERSION := 1
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
+const OPENING_SUPPLY := &"starter/supply"
 const FIRST_ENEMY_XP := 100
 const SECOND_ENEMY_XP := 110
 const FOLLOWUP_DISTANCE := [278.0, 338.0]
@@ -117,7 +119,8 @@ static func rebuild_opening(profile: ProfileStore, catalog: DefinitionCatalog, r
 static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName,
 		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
-	if (not image is Array or image.size() != 8 or image[0] != OPENING_VERSION
+	if (not image is Array or image.size() != 8 or not image[0] is int
+			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_VERSION]
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
 			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
 		return null
@@ -125,9 +128,10 @@ static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCat
 	if preparation == null:
 		return null
 	var setup := _opening_setup(run_id, image[6], catalog.revision)
-	if _encode_opening(profile, setup, preparation) != bytes:
+	var version: int = image[0]
+	if _encode_opening(profile, setup, preparation, version) != bytes:
 		return null
-	return _assemble_opening(null if detached else profile, preparation, setup)
+	return _assemble_opening(null if detached else profile, preparation, setup, version)
 
 
 ## A current caller may combine the closed prefix with a durable mutation.
@@ -197,8 +201,8 @@ func opening_frontier() -> ProfileMutation.Frontier:
 	return frontier
 
 
-static func _encode_opening(profile: ProfileStore, setup: RunSetup, preparation: RunPreparation) -> PackedByteArray:
-	return var_to_bytes([OPENING_VERSION, Engine.get_version_info()["hash"], profile.identity(),
+static func _encode_opening(profile: ProfileStore, setup: RunSetup, preparation: RunPreparation, version: int) -> PackedByteArray:
+	return var_to_bytes([version, Engine.get_version_info()["hash"], profile.identity(),
 		setup.run_id, setup.rules_revision, setup.catalog_revision, setup.seed, preparation.checkpoint()])
 
 
@@ -215,7 +219,8 @@ static func _opening_setup(run_id: StringName, seed: int, catalog: StringName) -
 	return setup
 
 
-static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation, setup: RunSetup) -> SoloStarterRun:
+static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation, setup: RunSetup,
+		version: int = OPENING_VERSION) -> SoloStarterRun:
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [SEAT])
 	var progression := PartyProgression.begin(setup, {SEAT: preparation})
 	if floor == null or progression == null:
@@ -254,6 +259,10 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
 		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, common_reward, SECOND_ENEMY_XP):
 			return null
+	if version == OPENING_VERSION:
+		for offset: Vector2 in [Vector2(-58, 48), Vector2(-58, -48), Vector2(-24, 60)]:
+			if encounter.place_object(OPENING_SUPPLY, &"supply_container", RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)):
+				break
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
@@ -263,7 +272,7 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	run._profile = profile
 	run._catalog = preparation.catalog
 	if profile != null:
-		run._opening_image = _encode_opening(profile, setup, preparation)
+		run._opening_image = _encode_opening(profile, setup, preparation, version)
 		run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
 	run._followup_direction = followup_direction
@@ -456,10 +465,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	_replay_inputs.capture(authority, SEAT)
 	_refresh_rewards()
-	if _reward_panel.visible:
-		for outcome: Dictionary in authority.closed_result()["outcomes"]:
-			if outcome.get("reward") == _shown_reward:
-				_reward_panel.show_feedback("Choose an available option.")
+	for outcome: Dictionary in authority.closed_result()["outcomes"]:
+		if outcome.has("container") and outcome.get("issued", false):
+			_saved = _profile.balance(StarterEncounter.COMMON_CURRENCY)
+		if _reward_panel.visible and outcome.get("reward") == _shown_reward:
+			_reward_panel.show_feedback("Choose an available option.")
 	_present()
 
 

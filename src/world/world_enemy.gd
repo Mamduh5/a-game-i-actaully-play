@@ -95,6 +95,7 @@ class GroundEvasion:
 
 class Strike:
 	var delivery: CombatDelivery
+	var action: CombatAction
 	var origin: RealmSweep.Point
 	var center: RealmSweep.Point
 	var due: int
@@ -182,7 +183,7 @@ func threat() -> Threat:
 
 func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary[StringName, Subject],
 		tick: int, blockers: int, targets: int, near_misses: Dictionary[StringName, bool],
-		ground_evasions: Array[GroundEvasion]) -> bool:
+		ground_evasions: Array[GroundEvasion], objects: WorldObjectField = null) -> bool:
 	if not release_due(tick):
 		return true
 	var held := _attack
@@ -194,20 +195,31 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 				Interception.HIT:
 					_attack = null
 					return held.delivery.finish()
-		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, targets)
+		var strikes_objects := objects != null and objects.has_placements()
+		var sample_mask := targets | blockers if strikes_objects else targets
+		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, sample_mask)
 		if plan == null:
 			return false
 		var watched_id := held.evasion.seat if held.evasion != null else held.watched
 		var watched_contact := false
+		var object_hits: Array[RealmGeometry.Contact] = []
 		for contact: RealmGeometry.Contact in plan.contacts:
+			if strikes_objects and (contact.category & blockers) != 0:
+				if objects.accepts_strike(contact, held.action.components[0].kind):
+					var member := geometry.circle_center(contact.entity, contact.shape)
+					if _unobstructed(geometry, held.origin, member, blockers, contact.entity):
+						object_hits.append(contact)
+				continue
 			watched_contact = watched_contact or contact.entity == watched_id
 			var other: Subject = subjects.get(contact.entity)
-			if (other != null and other.realm == geometry.realm_id and other.hp.sign_value > 0 and _hostile(other.faction)
+			if (other != null and other.realm == geometry.realm_id and other.hp.sign_value > 0 and hostile_to(other.faction)
 					and (not _rules.ground_only or not other.airborne)
 					and _release_visible(geometry, held, other, blockers)):
 				if held.delivery.admit(tick, contact, other.life, true) not in [
 						CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 					return false
+		if not object_hits.is_empty() and not objects.stage_paid_strike(held.action, object_hits, tick):
+			return false
 		if not watched_contact and not watched_id.is_empty():
 			var watched: Subject = subjects.get(watched_id)
 			if not held.watched.is_empty() and _narrow_miss(kernel, geometry, held, watched, tick, blockers):
@@ -246,7 +258,7 @@ func _intercept(floor: RealmGeometry, subjects: Dictionary[StringName, Subject],
 		return Interception.FAULT
 	for crossing: RealmGeometry.Contact in path.contacts:
 		var guard: Subject = subjects.get(crossing.entity)
-		if guard == null or not guard.guardian or guard.hp.sign_value <= 0 or not _hostile(guard.faction):
+		if guard == null or not guard.guardian or guard.hp.sign_value <= 0 or not hostile_to(guard.faction):
 			continue
 		var center := floor.circle_center(guard.id, crossing.shape)
 		var settled := held.delivery.plan_snapshot(floor, center, 0.0, LivingGuardian.SHIELD)
@@ -326,7 +338,7 @@ func _detect(geometry: RealmGeometry, self_pose: Subject, known: Dictionary[Stri
 	var best: Subject
 	var best_distance := INF
 	for other: Subject in known.values():
-		if other.id == _id or other.realm != self_pose.realm or other.hp.sign_value <= 0 or not _hostile(other.faction):
+		if other.id == _id or other.realm != self_pose.realm or other.hp.sign_value <= 0 or not hostile_to(other.faction):
 			continue
 		var distance := _distance(self_pose.at, other.at)
 		var player_priority := _rules.hunter and other.faction == PARTY and not other.guardian
@@ -349,6 +361,7 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	action.family = _rules.family
 	action.origin = CombatOrigin.new()
 	action.origin.provenance = CombatOrigin.Provenance.SPAWN
+	action.origin.owner_life = action.source_life
 	action.origin.owner = _id
 	action.origin.activation = _activated + 1
 	action.origin.committed_at = CombatInstant.at_tick(tick)
@@ -361,6 +374,7 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 		return false
 	_attack = Strike.new()
 	_attack.delivery = delivery
+	_attack.action = action
 	_attack.origin = self_pose.at
 	_attack.center = target.at
 	_attack.due = tick + _rules.windup_ticks
@@ -387,7 +401,7 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	return true
 
 
-func _hostile(faction: StringName) -> bool:
+func hostile_to(faction: StringName) -> bool:
 	return (_rules.hunter and faction == PARTY) or faction in _rules.foes
 
 
@@ -397,6 +411,7 @@ static func _distance(first: RealmSweep.Point, second: RealmSweep.Point) -> floa
 	return sqrt(dx * dx + dy * dy)
 
 
-static func _unobstructed(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmSweep.Point, blockers: int) -> bool:
-	var sight := geometry.certify_frozen_path(geometry.realm_id, start, finish, 0.0, blockers)
+static func _unobstructed(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmSweep.Point,
+		blockers: int, except_entity: StringName = &"") -> bool:
+	var sight := geometry.certify_frozen_path(geometry.realm_id, start, finish, 0.0, blockers, except_entity)
 	return sight != null and sight.contacts.is_empty() and sight.unresolved.is_empty()

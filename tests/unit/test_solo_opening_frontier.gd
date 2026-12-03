@@ -299,6 +299,40 @@ func test_legacy_retry_resolves_its_receipt_when_no_opening_claim_exists() -> vo
 	assert_true(store.close())
 
 
+func test_legacy_opening_retains_its_original_object_layout_on_rebuild() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-legacy-opening-recipe")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var modern := _run(store, catalog)
+	if modern == null:
+		return
+	var draft := modern.opening_frontier()
+	var prep := RunPreparation.reopen(catalog, bytes_to_var(draft.image)[7])
+	var legacy := SoloStarterRun._assemble_opening(store, prep, modern._setup, SoloStarterRun.LEGACY_OPENING_VERSION)
+	assert_not_null(legacy)
+	if legacy == null:
+		return
+	autofree(legacy)
+	assert_not_null(modern._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0))
+	assert_null(legacy._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0))
+	var saved := legacy.opening_frontier()
+	assert_true(legacy.authority.begin_ordinary_session(store, saved))
+	assert_true(legacy.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var restored := SoloStarterRun.rebuild_opening(store, catalog, StringName(saved.run))
+	assert_not_null(restored)
+	if restored != null:
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, saved.image)
+		assert_null(restored._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0))
+	assert_true(store.close())
+
+
 func _run(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
 	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})

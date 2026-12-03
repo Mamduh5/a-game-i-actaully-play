@@ -88,7 +88,8 @@ static func activate_pulse(schedule: CombatDeliverySchedule, due: CombatDelivery
 ## Interception wins an equal-time contact and unresolved shape order fails
 ## before any contact or target cadence is posted.
 func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmSweep.Point,
-		radius: float, target_mask: int, blocker_mask: int = 0, clip_to_blocker: bool = false) -> SweepPlan:
+		radius: float, target_mask: int, blocker_mask: int = 0, clip_to_blocker: bool = false,
+		blocker_priority: Callable = Callable()) -> SweepPlan:
 	if (_commitment.is_empty() or geometry == null or geometry.realm_id != _realm
 			or target_mask <= 0 or blocker_mask < 0):
 		return null
@@ -103,7 +104,7 @@ func plan_sweep(geometry: RealmGeometry, start: RealmSweep.Point, finish: RealmS
 			if plan.blocker == null:
 				plan.blocker = candidate
 				continue
-			match _contact_order(candidate, plan.blocker):
+			match _blocker_order(candidate, plan.blocker, blocker_priority):
 				RealmCircleTime.Order.BEFORE: plan.blocker = candidate
 				RealmCircleTime.Order.UNRESOLVED: return null
 		if clip_to_blocker and plan.blocker != null:
@@ -211,6 +212,17 @@ static func _contact_order(left: RealmGeometry.Contact, right: RealmGeometry.Con
 	if left.shape != right.shape:
 		return RealmCircleTime.Order.BEFORE if left.shape < right.shape else RealmCircleTime.Order.AFTER
 	return RealmCircleTime.Order.SAME
+
+
+static func _blocker_order(left: RealmGeometry.Contact, right: RealmGeometry.Contact,
+		priority: Callable) -> RealmCircleTime.Order:
+	var order := left.proof.order_against(right.proof)
+	if order == RealmCircleTime.Order.SAME and priority.is_valid():
+		var first: int = priority.call(left)
+		var second: int = priority.call(right)
+		if first != second:
+			return RealmCircleTime.Order.BEFORE if first < second else RealmCircleTime.Order.AFTER
+	return _contact_order(left, right) if order == RealmCircleTime.Order.SAME else order
 
 
 static func nearest_known_hostile(kernel: CombatKernel, geometry: RealmGeometry, origin: RealmSweep.Point, reach: float,

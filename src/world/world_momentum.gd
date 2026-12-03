@@ -42,6 +42,9 @@ var _influences: Dictionary[String, Influence] = {}
 var _contacts: Dictionary[StringName, bool] = {}
 var _revision: int
 
+var revision: int:
+	get: return _revision
+
 
 static func create(mass: float, displacement_resistance: float) -> WorldMomentum:
 	if not is_finite(mass) or mass <= 0.0 or not is_finite(displacement_resistance) or displacement_resistance < 0.0 or displacement_resistance > 1.0:

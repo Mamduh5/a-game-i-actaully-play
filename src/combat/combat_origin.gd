@@ -2,10 +2,11 @@ class_name CombatOrigin
 extends RefCounted
 ## Stable provenance for a committed event and PR12 finite-claim precedence.
 
-enum Provenance { SEAT, SPAWN }
+enum Provenance { SEAT, SPAWN, ENVIRONMENT }
 
 var provenance: Provenance
 var owner: StringName
+var owner_life: int
 var source_slot: int
 var activation: int
 var delivery_part: int
@@ -14,7 +15,8 @@ var committed_at: CombatInstant
 
 
 func valid_for(due: CombatInstant) -> bool:
-	if (provenance not in [Provenance.SEAT, Provenance.SPAWN] or owner.is_empty()
+	if (provenance < Provenance.SEAT or provenance > Provenance.ENVIRONMENT or owner.is_empty() or owner_life < 0
+			or (provenance == Provenance.ENVIRONMENT and owner_life != 0)
 			or source_slot < 0 or activation < 1 or delivery_part < 0 or committed_at == null or due == null):
 		return false
 	var order := committed_at.order_against(due)
@@ -33,6 +35,7 @@ func copy() -> CombatOrigin:
 	var result := CombatOrigin.new()
 	result.provenance = provenance
 	result.owner = owner
+	result.owner_life = owner_life
 	result.source_slot = source_slot
 	result.activation = activation
 	result.delivery_part = delivery_part
