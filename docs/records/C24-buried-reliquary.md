@@ -80,3 +80,36 @@ Storage job closed bb2b67d7e6f84ec6928023572b92ca34 complete
 | `native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
 
 Storage job closed f2adae0a363143a7b6f31e240f7a4c86 complete
+
+<a id="independent-antigravity-br1-retest-disposition"></a>
+
+## Independent Antigravity re-review disposition (C24-BR1 resolved)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `c9860605bf97bfa96e49981fa107f82c13a7258d..2f076bd71d22b8667f3d2c10545b8f19b5f121aa` (correction range `0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd..2f076bd71d22b8667f3d2c10545b8f19b5f121aa`, tree `509b45c71a2fb1d3f12c12f7bd6e873170352419`, branch `work/r50-c24-buried-reliquary`). Finding **`C24-BR1` is RESOLVED and CLOSED**. Reviewed independently by Antigravity/Gemini on 2026-12-04. Package `C24` remains **IN PROGRESS** pending integration and any remaining C24 closure checks.
+
+- **Fix audit:** `WorldRouteGraph.settle(..., preview=true)` and `WorldExploration.place_route_solid(..., preview=true)` validate the prospective Buried Reliquary footprint and clue approachability without adopting draft geometry or advancing `geometry.revision`. `StarterEncounter.place_buried_reliquary()` now validates via `WorldObjectField.can_place_buried_cache()` and records `_reliquary_site` without inserting any pre-reveal collider. `_inspect_reliquary()` calls `WorldObjectField.place(..., reveal_cache=true)`, which checks live occupancy against `_creature_mask | LivingGuardian.BODY` (`WorldActivity.ACTORS | PLAYER_BODY | LivingGuardian.BODY`) and current `BLOCKER`/route connectivity before atomically publishing the visible `SEALED_BLOCKER` collider and magical-only target together, preserving `_reliquary_clue` and `_reliquary_site` for retry on failure.
+- **Writer evidence audit:** Verified all 7/7 writer SHA-256 hashes under `.qa-evidence/R50/br1-final/` verbatim on disk.
+- **Independent clean-archive verification (`2f076bd7`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):**
+  - **Original counterexample retest (`probe_r50_reliquary.gd`):** Returned `{"defects": [], "failed": 0, "passed": 20}` (`original-counterexample-retest.log` `cbfaa5a5...`, byte-for-byte identical to writer retest). Zero pre-reveal collider, zero walk/LOS/projectile blocking.
+  - **Expanded adversarial BR1 probe (`probe_r50_br1_retest.gd`, `82/82` checks, `0` failures):** Verified unchanged `geometry.revision` after `place_buried_reliquary()`, duplicate placement refusal, walk (`r=10`) and LOS/projectile (`r=0`) pass-through across `_reliquary_site` before reveal, reveal rejection with intact clue/site retry when occupied by an enemy (`WorldActivity.ACTORS`), `LivingGuardian.BODY`, route solid, the player standing on `_reliquary_site` (no self-trap), or mid-Vault (`H02`), atomic reveal publishing collider + `SEALED_BLOCKER` + MAGICAL-only target + clearing clue/site, duplicate reveal refusal, v1/v2/v3 layout preservation without clue/collider, and 10-seed v4 placement with intact gateway routes and zero pre-reveal colliders.
+  - **Full suite & native witnesses:** Passed **671/671 GUT (`0` failures, `0` errors)**, 327-file Windows Player export audit (`e67becb6...`) and isolated boot (`150bd020...`), and rebuilt fixture-only Windows Dev dispatcher running `.qa-evidence/R50/run_reliquary_native.py`: `native/reliquary.json` (`f1dccad0...`) and all three visually inspected rendered captures (`reliquary-clue.png` `a705754e...`, `reliquary-revealed.png` `6d8690e8...`, `reliquary-collected.png` `9cd96cdd...`) matched byte-for-byte and pixel-for-pixel across headless (`tick 514`) and rendered (`tick 515`) exact pickup-tick cold replays (`balance 12 -> 23`).
+- **Non-blocking limitations retained:** Single-process solo native clue witness on a controlled seed; cooperative multi-peer placement/discovery, direct `WorldObjectField.place()` callers outside `StarterEncounter` for `SEALED_CACHE` fixtures, and OWNER-T04 playtest tuning retain their downstream gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r50-br1-retest/` | SHA-256 |
+|---|---|
+| `original-counterexample-retest.log` | `cbfaa5a54035c13be01ab01ed218f3059db327e2c7ea99a7a2de30ffa03eeefe` |
+| `probe_r50_br1_retest.gd` | `dc389695070a8e6ed117d48f9fc0b84b81e0e7d4ef6d4796eb71a18ed8b335db` |
+| `adversarial-br1-retest.log` | `215a1cb23063521336c09c94da6525ce428b5ec8a50b5be362d63cab47c37824` |
+| `gut.xml` | `ad0722f7cc4d2649f592898af47e8e39d0a68a01ea3ef33b759b22788b2ba7c1` |
+| `player-manifest.txt` | `e67becb6cda76a49ab52818d84c02c9e11bd8b5ad9f3e61831e798a87ae2e45c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
+| `native/reliquary/rendered/reliquary-clue.png` | `a705754ecd150665adb4979015972d43d925f2d0220acab1c19c1c6af2045c3e` |
+| `native/reliquary/rendered/reliquary-revealed.png` | `6d8690e8bf16185606b2f721a3a53e6cd26e670a779896367b26971794315ae0` |
+| `native/reliquary/rendered/reliquary-collected.png` | `9cd96cdddbc61c8fcb88cd58f1b0071e5f6584212308f9b07c0dd6125759a02d` |
+
+Two superseded reviewer probe-iteration runs (`3acf3a0c...`, `d233a398...`) stopped cleanly and were superseded by the clean auto-deleted passing run `8d7c2a34b928492eb6d09246e3dd2fe0`.
+
+Storage job closed 3acf3a0c4e014f41b39e3066e0c80a71 complete
+
+Storage job closed d233a39862fe4831a561ac17cb0b8134 complete
