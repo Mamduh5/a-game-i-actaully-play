@@ -53,6 +53,14 @@ Storage job closed 8a011ef6f7e34fc7927c38d2d517860b complete
 | `native/private-entry.json` | `c8c3d2318dcdb612bad2cd2972654724e8394875e220c46c0727b1a1a23432e2` |
 | `native/peer-pairing.json` | `cb6a58e1c5ca8b510136c480a4584e640422de72e8c35e3763ca2ef620ad0c6d` |
 | `native/alice-paired.png` | `461b072adb8b1223afa03cedc0227c8955aeac550b8ce4abccf40407e87160d3` |
+
+<a id="paired-entry-landed"></a>
+
+## Paired entry integration on dev
+
+**INTEGRATED.** The independently approved `9bad50e813e0ee065d0e64612258fb6eccb285ca` landed at `9fd4b9cbde618a70d6d937152cd91d68de35216d`, tree `c2608506a231c0ad021afc07624444ccf939af43`, with prior development head `8a16b005b5c06368edda3349830416d2e19364be`. The pre-merge tree and the realized tree matched. Every file outside `docs/` is byte-identical to the independent candidate, including project settings, dependency inputs, Dev fixtures and tests. The review's 677/677 GUT, 65/65 adversarial checks, 335-file Windows Player audit and five matching native drivers apply to those inputs.
+
+Open a profile, set up or open its Windows identity and use **Pair a peer**. The normal profile now verifies and reopens the selected peer. The integrated connection owner authenticates the private invitation, keeps the application socket fenced until READY and retains the guest's proposal under Windows protection before acknowledging. Normal controls for starting and joining the shared run, cooperative gameplay, important grants and whole-run recovery still need their own acceptance. [Independent disposition](#independent-antigravity-disposition) · [M4 exit](../IMPLEMENTATION_PLAN.md#m4)
 | `native/native-invitation/receipt.json` | `3e36b3e1bd3ff3735171b06528cc0233bcf354d9c623aa5d7d9da86270b88f3f` |
 | `native/reclaim-custody.json` | `f68b6dcce51f3ff44cff054a0b55de8fef5114fc4ff0cb03e660322a5551b061` |
 | `native/native-ack/receipt.json` | `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf` |
