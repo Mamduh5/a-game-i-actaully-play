@@ -1,0 +1,184 @@
+class_name PrivateCooperativeEntry
+extends RefCounted
+## Owns one entry attempt for an exclusive local profile and an explicitly paired peer.
+
+const GUEST_SEAT := 1
+const INVITATION_MSEC := 120000
+const ADMISSION_MSEC := 7000
+const RETENTION_RETRY_MSEC := 250
+
+var run: PackedByteArray:
+	get: return _run.duplicate()
+var generation: int:
+	get: return _generation
+var guest_connection: int:
+	get: return _guest_connection if ready() else 0
+
+var _profile: ProfileStore
+var _profile_connection: int
+var _host: NativeSessionHost
+var _guest: NativeSessionGuest
+var _run: PackedByteArray
+var _generation: int
+var _invitation: NativeSessionInvitation
+var _invitation_expires: int
+var _guest_connection: int
+var _protection: ProfileWindowsProtection
+var _custody: ProfileGuestReclaim
+var _retaining := false
+var _retry_at: int
+var _closing := false
+
+
+static func host(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: String,
+		address: String, port: int, run_value: PackedByteArray, generation_value: int) -> PrivateCooperativeEntry:
+	var pair := ProfilePeerPairing.reopen(profile, local, fingerprint)
+	if pair == null:
+		return null
+	var issuer := local.certificate_fingerprint()
+	var admission := NativeAdmission.new(issuer, run_value, generation_value)
+	var now := Time.get_ticks_msec()
+	var expiry := now + INVITATION_MSEC
+	var secret := admission.offer(GUEST_SEAT, pair.public_key, now, expiry)
+	var offer := NativeSessionInvitation.create(address, port, generation_value, GUEST_SEAT, run_value,
+		issuer, NativeJoinChallenge.key_fingerprint(pair.public_key), secret)
+	secret.fill(0)
+	if offer == null:
+		return null
+	var socket := NativeSessionHost.new(admission, generation_value, ADMISSION_MSEC)
+	if socket.listen(offer.address, offer.port, local.signing_key(), local.certificate()) != OK:
+		offer.clear_credential()
+		return null
+	var entry := _bound(profile, offer)
+	entry._host = socket
+	entry._invitation = offer
+	entry._invitation_expires = expiry
+	return entry
+
+
+static func join(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: String,
+		invitation: String, tree: SceneTree) -> PrivateCooperativeEntry:
+	var pair := ProfilePeerPairing.reopen(profile, local, fingerprint)
+	if pair == null or tree == null or not ProfileWindowsProtection.available():
+		return null
+	var pin := pair.host_pin
+	var offer := NativeSessionInvitation.read_text(invitation, pin.issuer, local.signing_fingerprint().hex_decode())
+	if offer == null:
+		return null
+	if offer.seat != GUEST_SEAT:
+		offer.clear_credential()
+		return null
+	var entry := _bound(profile, offer)
+	entry._protection = ProfileWindowsProtection.new(tree)
+	entry._custody = ProfileGuestReclaim.bind(profile, local.signing_fingerprint(), pin.issuer, offer.run,
+		offer.seat, entry._protection.protect, entry._protection.unprotect)
+	if entry._custody == null:
+		offer.clear_credential()
+		return null
+	var socket := NativeSessionGuest.new()
+	var credential := offer.credential_bytes()
+	var opened := socket.dial(offer.address, offer.port, pin, offer.generation, offer.run, offer.seat,
+		NativeJoinChallenge.Purpose.INITIAL, credential, local.signing_key(), ADMISSION_MSEC)
+	credential.fill(0)
+	offer.clear_credential()
+	if opened != OK:
+		return null
+	entry._guest = socket
+	return entry
+
+
+func invitation_text() -> String:
+	if (_closing or not _owns_profile() or _invitation == null or Time.get_ticks_msec() >= _invitation_expires):
+		return ""
+	return _invitation.to_text()
+
+
+func poll_host() -> NativeSessionHost.Batch:
+	if _host == null:
+		return null
+	if not _owns_profile():
+		close()
+	var batch := _host.pump()
+	if not batch.admitted.is_empty() and not _closing:
+		_guest_connection = batch.admitted[0]
+		if _invitation != null:
+			_invitation.clear_credential()
+	return batch
+
+
+func poll_guest() -> NativeSessionGuest.Batch:
+	if _guest == null:
+		return null
+	if not _owns_profile():
+		close()
+	var batch := _guest.pump()
+	if not _closing and not _retaining and not batch.ended and Time.get_ticks_msec() >= _retry_at:
+		var proposed := _guest.proposed_credential()
+		if not proposed.is_empty():
+			proposed.fill(0)
+			_acknowledge_proposal()
+	return batch
+
+
+func ready() -> bool:
+	if _closing or not _owns_profile():
+		return false
+	return (_host.controls(_guest_connection) if _host != null else _guest != null and _guest.ready())
+
+
+func host_socket() -> NativeSessionHost:
+	return _host if ready() else null
+
+
+func guest_socket() -> NativeSessionGuest:
+	return _guest if ready() else null
+
+
+func is_open() -> bool:
+	return _host.is_open() if _host != null else _guest != null and _guest.is_open()
+
+
+func close() -> void:
+	if _closing:
+		return
+	_closing = true
+	if _invitation != null:
+		_invitation.clear_credential()
+	if _protection != null:
+		_protection.cancel()
+	if _host != null:
+		_host.request_close()
+	elif _guest != null:
+		if _guest.ready():
+			_guest.leave()
+		else:
+			_guest.cancel_admission()
+
+
+func _acknowledge_proposal() -> void:
+	_retaining = true
+	var result := await _guest.acknowledge_after_retention(_retain)
+	_retaining = false
+	if result != OK:
+		_retry_at = Time.get_ticks_msec() + RETENTION_RETRY_MSEC
+
+
+func _retain(native_generation: int, credential: PackedByteArray) -> bool:
+	if _closing or not _owns_profile():
+		return false
+	var stored := await _custody.retain(native_generation, credential)
+	credential.fill(0)
+	return stored and not _closing and _owns_profile()
+
+
+func _owns_profile() -> bool:
+	return _profile.open_connection_id() == _profile_connection
+
+
+static func _bound(profile: ProfileStore, offer: NativeSessionInvitation) -> PrivateCooperativeEntry:
+	var entry := PrivateCooperativeEntry.new()
+	entry._profile = profile
+	entry._profile_connection = profile.open_connection_id()
+	entry._run = offer.run
+	entry._generation = offer.generation
+	return entry

@@ -38,17 +38,32 @@ static func select_for_profile(store: ProfileStore, root: String, image: PackedB
 
 
 static func reopen_selected(store: ProfileStore, root: String, wrapping_key: PackedByteArray) -> ProfileLocalIdentity:
-	if store == null:
+	var fields := _selected_fields(store)
+	if fields.is_empty():
 		return null
+	return reopen(root, fields[3], wrapping_key, fields[2], fields[4], fields[5].hex_decode())
+
+
+static func matches_selection(store: ProfileStore, identity: ProfileLocalIdentity) -> bool:
+	if identity == null:
+		return false
+	var fields := _selected_fields(store)
+	return (not fields.is_empty() and fields[2] == identity.profile_id()
+		and fields[4] == identity.signing_fingerprint() and fields[5] == identity.certificate_fingerprint().hex_encode())
+
+
+static func _selected_fields(store: ProfileStore) -> PackedStringArray:
+	if store == null:
+		return PackedStringArray()
 	var receipt := store.lookup(SELECTION_OPERATION)
 	var claim := store.sole_committed_claim(receipt)
 	var fields := claim.split("/")
 	if fields.size() != 6:
-		return null
+		return PackedStringArray()
 	var mutation := _selection_mutation(store.identity(), fields[3], fields[4], fields[5])
 	if mutation == null or mutation.claims[0] != claim or mutation.record().sha256_text() != receipt.digest:
-		return null
-	return reopen(root, fields[3], wrapping_key, store.identity(), fields[4], fields[5].hex_decode())
+		return PackedStringArray()
+	return fields
 
 
 ## Resume a bootstrap using the exact image that was published before its key ticket.

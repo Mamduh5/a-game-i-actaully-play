@@ -35,6 +35,17 @@ class ClockedHost extends NativeSessionHost:
 		return clock[0]
 
 
+class AckLink extends EventLink:
+	var acknowledgements := 0
+
+	func send(_peer: ENetPacketPeer, kind: NativeSessionFrame.Kind, generation: int, sequence: int,
+			payload: PackedByteArray) -> Error:
+		if kind != ADMISSION or generation != 2 or sequence != 3 or payload != NativeAdmissionMessage.acknowledge():
+			return ERR_INVALID_DATA
+		acknowledgements += 1
+		return OK
+
+
 func before_all() -> void:
 	_key = Crypto.new().generate_rsa(2048)
 	_public_key = CryptoKey.new()
@@ -265,6 +276,56 @@ func test_guest_admission_refuses_ready_when_poll_crosses_its_deadline() -> void
 		assert_eq(batch.admitted, not expires)
 		assert_eq(guest.ready(), not expires)
 		assert_eq(batch.failure and batch.ended and link.closing, expires)
+
+
+func test_guest_ack_waits_for_exact_retention_and_refuses_a_parallel_ack() -> void:
+	var link := AckLink.new()
+	var guest := _accepted_guest(link)
+	var refuse := func(_generation: int, _proposal: PackedByteArray) -> bool: return false
+	assert_eq(await guest.acknowledge_after_retention(refuse), ERR_CANT_CREATE)
+	assert_eq(link.acknowledgements, 0)
+	assert_false(guest.ready())
+	var retain := func(generation: int, proposal: PackedByteArray) -> bool:
+		assert_eq(generation, 2)
+		assert_true(proposal == _run)
+		assert_eq(guest.acknowledge(), ERR_BUSY)
+		assert_eq(await guest.acknowledge_after_retention(refuse), ERR_BUSY)
+		await get_tree().process_frame
+		return true
+	assert_eq(await guest.acknowledge_after_retention(retain), OK)
+	assert_eq(link.acknowledgements, 1)
+	assert_false(guest.ready())
+	assert_eq(guest._admission.state, NativeGuestAdmission.State.WAIT_READY)
+	assert_eq(await guest.acknowledge_after_retention(retain), ERR_UNAUTHORIZED)
+
+
+func test_guest_rechecks_expiry_and_closed_link_after_retention() -> void:
+	for expired: bool in [true, false]:
+		var link := AckLink.new()
+		var guest := _accepted_guest(link)
+		var retain := func(_generation: int, _proposal: PackedByteArray) -> bool:
+			await get_tree().process_frame
+			if expired:
+				guest._deadline = Time.get_ticks_msec()
+			else:
+				assert_true(guest.cancel_admission())
+			return true
+		var expected := ERR_TIMEOUT if expired else ERR_UNAUTHORIZED
+		assert_eq(await guest.acknowledge_after_retention(retain), expected)
+		assert_eq(link.acknowledgements, 0)
+		assert_true(link.closing)
+		assert_false(guest.ready())
+
+
+func _accepted_guest(link: AckLink) -> NativeSessionGuest:
+	var guest := NativeSessionGuest.new()
+	guest._link = link
+	guest._admission = NativeGuestAdmission.new()
+	guest._admission._state = NativeGuestAdmission.State.ACCEPTED
+	guest._admission._reclaim = _run.duplicate()
+	guest._generation = 2
+	guest._deadline = Time.get_ticks_msec() + 5000
+	return guest
 
 
 func _admit(driver: NativePeerAdmission, authority: NativeAdmission, connection: int, seat: int) -> bool:

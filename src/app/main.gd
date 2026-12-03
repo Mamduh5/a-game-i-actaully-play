@@ -23,6 +23,12 @@ const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrad
 @onready var _rune_slots: Array[OptionButton] = [%FirstRune, %SecondRune]
 @onready var _start_button: Button = %StartSolo
 @onready var _prepare_identity_button: Button = %PrepareIdentity
+@onready var _peer_setup_button: Button = %OpenPeerSetup
+@onready var _peer_setup: PanelContainer = $PeerSetup
+@onready var _own_pairing_fingerprint: LineEdit = %OwnPairingFingerprint
+@onready var _peer_card: LineEdit = %PeerCard
+@onready var _peer_fingerprint: LineEdit = %PeerFingerprint
+@onready var _pairing_status: Label = %PairingStatus
 @onready var _status: Label = %ProfileStatus
 @onready var _candidate_button: Button = %ChooseCandidates
 @onready var _candidate_editor: RunProgressionPanel = $CandidateEditor
@@ -66,6 +72,13 @@ func _ready() -> void:
 		_profile_name.text_submitted.connect(func(_value: String) -> void: _open_local_profile())
 		_start_button.pressed.connect(_start_solo)
 		_prepare_identity_button.pressed.connect(_prepare_local_identity)
+		_peer_setup_button.pressed.connect(_show_peer_setup)
+		%CopyPairingCard.pressed.connect(_copy_pairing_text.bind(false))
+		%CopyPairingFingerprint.pressed.connect(_copy_pairing_text.bind(true))
+		%ConfirmPairing.pressed.connect(_confirm_pairing)
+		%ClosePeerSetup.pressed.connect(_hide_peer_setup)
+		_peer_card.max_length = ProfilePeerPairing.MAX_CARD_CHARS
+		_peer_fingerprint.max_length = 64
 		_candidate_pool.resize(RunPreparation.CANDIDATE_SLOTS)
 		_candidate_pool.fill(&"")
 		_candidate_button.pressed.connect(_show_candidate_pool)
@@ -161,8 +174,54 @@ func _prepare_local_identity() -> void:
 		_status.text = "The local identity could not be opened. You can still start a solo run."
 		return
 	_prepare_identity_button.text = "Local identity ready"
+	_peer_setup_button.show()
 	_refresh_preparation_status()
 	_start_button.grab_focus()
+
+
+func _show_peer_setup() -> void:
+	if (_local_identity == null or _identity_pending or _quit_requested or _starting != null
+			or _solo != null or not _layout.visible):
+		return
+	_own_pairing_fingerprint.text = ProfilePeerPairing.public_card(_local_identity).sha256_text()
+	_pairing_status.text = ""
+	_layout.hide()
+	_peer_setup.show()
+	_peer_card.grab_focus()
+
+
+func _hide_peer_setup() -> void:
+	_peer_setup.hide()
+	_layout.show()
+	_peer_setup_button.grab_focus()
+
+
+func _copy_pairing_text(fingerprint_only: bool) -> void:
+	if not _peer_setup.visible or _quit_requested:
+		return
+	if fingerprint_only:
+		DisplayServer.clipboard_set(_own_pairing_fingerprint.text)
+		_pairing_status.text = "Fingerprint copied."
+	else:
+		DisplayServer.clipboard_set(ProfilePeerPairing.public_card(_local_identity))
+		_pairing_status.text = "Identity card copied."
+
+
+func _confirm_pairing() -> void:
+	if not _peer_setup.visible or _quit_requested:
+		return
+	var fingerprint := _peer_fingerprint.text.strip_edges().to_lower()
+	var card := _peer_card.text.strip_edges()
+	var peer: ProfilePeerPairing
+	if card.is_empty():
+		peer = ProfilePeerPairing.reopen(_profile, _local_identity, fingerprint)
+	else:
+		peer = ProfilePeerPairing.enroll(_profile, _local_identity, card, fingerprint)
+	if peer == null:
+		_pairing_status.text = "The peer identity could not be verified or saved. Check the card and fingerprint."
+		return
+	_peer_card.clear()
+	_pairing_status.text = "Paired with %s." % peer.peer_profile
 
 
 func _refresh_equipment_choices() -> void:
@@ -200,7 +259,7 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 func _start_solo() -> void:
 	if (_quit_requested or _shop == null or _solo != null or _identity_pending
-			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible):
+			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible or _peer_setup.visible):
 		return
 	if _starting == null:
 		var hero: StringName = _hero_choice.get_selected_metadata()
@@ -253,6 +312,7 @@ func _lock_preparation(locked: bool) -> void:
 	_upgrades_button.disabled = locked
 	_equipment_button.disabled = locked
 	_prepare_identity_button.disabled = locked or _local_identity != null
+	_peer_setup_button.disabled = locked
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
 
@@ -276,9 +336,15 @@ func _hide_candidate_pool() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _candidate_editor.visible and event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
+	if not event.is_action_pressed(&"ui_cancel"):
+		return
+	if _candidate_editor.visible:
 		_hide_candidate_pool()
+	elif _peer_setup.visible:
+		_hide_peer_setup()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _show_codex() -> void:
