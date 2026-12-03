@@ -35,6 +35,12 @@ The live step owner must present coherent realm poses at the selected contact in
 
 **IN PROGRESS.** Codex owns the live motion boundary for the W05 consumer on `work/r28-c24-live-motion`, beginning from `dev` `b95dbe9e50f0bae088b11b9061e56d89e546a035`. The scope starts at `WorldActivity` and `WorldObjectField` and includes their Warhammer witnesses. First reproduce paid momentum that leaves the Fallen Pillar stationary on ordinary encounter ticks. Then settle actual host-driven motion with coherent poses, contact ordering and exact retry. The earlier fixture's explicit post-step call remains a control. Antigravity/Gemini or the owner-assigned non-writing reviewer checks the substantial shared boundary.
 
+The baseline control `3272f4a583244d7fdea2994937cbed9f62cbc27b` adds one test to the otherwise unchanged encounter. All 33 ordinary encounter ticks closed and the Warhammer's wave deposited one impulse, but the canonical pillar pose stayed at (150, 185). Both movement assertions failed as intended. The other 616 tests passed and there were no script-load errors. The test does not call `advance_movable` outside the tick owner.
+
+The disposable suite left no files in managed scratch. Preserve `.qa-evidence/R28/base-control/gut.xml` SHA-256 `626da4c31b25da8310799e3d0b292c450ba9afba8463fae6c5030a2f241a3446` and `gut.log` SHA-256 `b8ff4c80502f61bba045f5c48012b736ad3f32a2e06f990b94a0a2c356efb417`.
+
+Storage job closed 4f00ea7792864a069f9c5cd9a97442f5 complete
+
 <a id="substitute-codex-disposition"></a>
 
 ## Independent disposition (Codex, 2026-12-03)
