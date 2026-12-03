@@ -46,6 +46,10 @@ func signing_fingerprint() -> String:
 	return ProfileGrant.fingerprint(_key)
 
 
+func signing_public_pem() -> String:
+	return _key.save_to_string(true) if _key != null else ""
+
+
 func paired_name() -> String:
 	var fingerprint := signing_fingerprint()
 	return "" if fingerprint.is_empty() else _paired_name(fingerprint)
