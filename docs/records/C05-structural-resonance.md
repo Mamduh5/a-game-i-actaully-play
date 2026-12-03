@@ -1,6 +1,6 @@
 # C05 Structural Resonance
 
-**REVIEW REQUIRED.** Codex releases the Architect's live Structural Resonance on `work/r52-c05-structural-resonance`. Base `67c9ebaeccf8b6a62a833dcb5df8918033fe8663`, candidate `0e22f4f279296fe1d0646765fcac9d089fa32f5e`, tree `3bb5f3c1f2dcb8be65de5a820eafe4592f5c559f`. Antigravity/Gemini independently reviews contact eligibility, causality and persistence.
+**INTEGRATED.** Antigravity/Gemini independently approved `67c9ebaeccf8b6a62a833dcb5df8918033fe8663..0e22f4f279296fe1d0646765fcac9d089fa32f5e`, tree `3bb5f3c1f2dcb8be65de5a820eafe4592f5c559f`. The Architect's Structural Resonance landed through `9df5dd4fa2ebac14fb32d94a6ff07652126b8f3d`. [Integration](#r58-resonance-landed)
 
 Each live formation member owns its charge and original caster life. A hostile attack that contacts the member, an eligible intercepted hostile attack, a real object impact or the Architect's own enemy displacement into that member can add one charge per contact. Durability settles at its captured boundary. At three charges a surviving member spends them and schedules one magical burst on the following tick. The pulse is capped at one pending per member, samples exposed hostile footprints within 48 units and deals 30 base magical damage without force. The optional recipient cue uses the same realm visibility checks as formation placement. Recast, expiry and destruction remove the affected members.
 
@@ -66,3 +66,19 @@ Storage job closed f70a9fdcf49e45c38f374fb57a6fa234 complete
 Storage job closed 03c985ff7f55485fb34a9dd7e7b39ce0 complete
 
 Storage job closed b096ddd1654249e984ba2680452912cd complete
+
+<a id="r58-resonance-landed"></a>
+
+## H09 integration on dev
+
+Integrated exact composition `9df5dd4fa2ebac14fb32d94a6ff07652126b8f3d` from `6ec70a4e2f9b17e15f122b5b5e420ab1c2a093e9`, tree `f652022adf5f7f0b11552a562ccd079f33e5d272`. The shared object field retains the approved Singularity sampler and Structural Resonance contact processing. Both test additions survive the resolution at the common insertion point. All other Structural Resonance input files match its exact reviewed tree.
+
+The composition passed 683/683 GUT across 76 scripts, the 335-file Windows Player audit and isolated boot. The six Architect and five Gravity Weaver/Warhammer native arms passed. Their digest summaries match both independently reviewed standalone checkpoints. [C05 package closure](C05.md#c05-composed-closure)
+
+| Evidence under `.qa-evidence/R58/verified/` | SHA-256 |
+|---|---|
+| `gut.xml` | `b0b521260081f7a697b7ec624a0869ac8d812a7c1d8b9ae9204938830bcb5eae` |
+| `player-manifest.txt` | `5f003394ed7bd3e88b6d25ab536ff4ad6cbe8877ff540f92ceda76dbae512e92` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `summary.json` | `df9526741172ec835b51972febaeacb7ddb807aff6d8090639eff5ed9c2c15f4` |
+| `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
