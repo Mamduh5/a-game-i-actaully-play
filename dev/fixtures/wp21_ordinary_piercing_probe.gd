@@ -89,6 +89,9 @@ func _exercise() -> void:
 	var offer_ids: Array = offer.options.keys()
 	offer_ids.sort()
 	var direction := [_run._followup_direction.x, _run._followup_direction.y]
+	if "replay-proof" in OS.get_cmdline_user_args() and not _write_replay_proof(_run, shell._profile, _facts.size()):
+		_fail("commit discovery replay image")
+		return
 	_click(_run._end.get_global_rect().get_center())
 	_run = null
 	await get_tree().process_frame
@@ -180,7 +183,26 @@ func _read_back() -> void:
 	var balance: int = profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var discovery := profile.balance("discovery/W04").sign_value > 0
+	var proof_ok := true
+	if "replay-proof" in OS.get_cmdline_user_args():
+		proof_ok = _verify_cold_proof(profile)
 	var closed := profile.close()
-	print("WP21_ORDINARY_PIERCING_READ ", JSON.stringify({"passed": clear and closed and not discovery,
+	var passed: bool = clear and closed and not discovery and proof_ok
+	print("WP21_ORDINARY_PIERCING_READ ", JSON.stringify({"passed": passed,
 		"balance": balance, "clear": clear, "discovery": discovery}))
-	get_tree().quit(0 if clear and closed and not discovery else 1)
+	get_tree().quit(0 if passed else 1)
+
+
+func _verify_cold_proof(profile: ProfileStore) -> bool:
+	var proof := _read_replay_proof(profile)
+	if proof.is_empty():
+		return false
+	var piercing: Array[Dictionary] = []
+	for fact: Dictionary in proof["discoveries"]:
+		if fact.get("discovery") == PiercingMastery.DISCOVERY:
+			piercing.append(fact)
+	var expected := 0 if "unlearned" in OS.get_cmdline_user_args() else 1
+	proof["piercing"] = piercing
+	proof.erase("discoveries")
+	print("WP21_DISCOVERY_REPLAY ", JSON.stringify(proof))
+	return piercing.size() == expected

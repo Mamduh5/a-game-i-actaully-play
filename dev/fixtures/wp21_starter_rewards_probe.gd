@@ -1,6 +1,7 @@
 extends "res://dev/fixtures/wp23_solo_entry_probe.gd"
 ## Drive the native shell through the ordinary, unseeded starter encounter.
 
+const REPLAY_ROSTER := preload("res://src/catalog/starter_roster.tres")
 const PLAYER := SoloStarterRun.SEAT
 const LANCE := SpectralLance.FAMILY
 const FAMILIAR := SketchFamiliar.FAMILY
@@ -171,3 +172,46 @@ static func _button(panel: RunProgressionPanel, label: String) -> Button:
 func _fail(stage: String) -> void:
 	print("WP21_STARTER_REWARDS ", JSON.stringify({"passed": false, "stage": stage}))
 	get_tree().quit(1)
+
+
+func _write_replay_proof(run: SoloStarterRun, profile: ProfileStore, piercing: int = 0) -> bool:
+	var frontier := run.replay_frontier()
+	if frontier == null or _capture_dir.is_empty():
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = "fixture/replay/" + frontier.run
+	mutation.rules = String(SoloStarterRun.RULES)
+	mutation.catalog = String(run._catalog.revision)
+	mutation.frontier = frontier
+	var receipt := profile.commit_confirmed(mutation)
+	if receipt.status != ProfileStore.CommitResult.COMMITTED:
+		return false
+	var file := FileAccess.open(_capture_dir.path_join("replay-run.txt"), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_line(frontier.run)
+	file.close()
+	print("WP21_DISCOVERY_PREFIX ", JSON.stringify({"run": frontier.run, "through": frontier.tick,
+		"epoch": frontier.epoch, "digest": ProfileMutation.sha256(frontier.image), "bytes": frontier.image.size(),
+		"piercing": piercing, "generation": receipt.generation}))
+	return true
+
+
+func _read_replay_proof(profile: ProfileStore) -> Dictionary:
+	var directory := ""
+	for option: String in OS.get_cmdline_user_args():
+		if option.begins_with("--capture="):
+			directory = option.trim_prefix("--capture=")
+	if directory.is_empty():
+		return {}
+	var run := FileAccess.get_file_as_string(directory.path_join("replay-run.txt")).strip_edges()
+	var before := profile.checkpoint()
+	var proof := SoloStarterRun.replay_discoveries(profile, REPLAY_ROSTER.compile(), StringName(run))
+	if proof.is_empty() or profile.checkpoint() != before:
+		return {}
+	var saved := profile.verified_frontier(run)
+	proof["run"] = run
+	proof["through"] = proof["tick"]
+	proof["digest"] = ProfileMutation.sha256(saved["image"])
+	proof["generation"] = before.generation
+	return proof

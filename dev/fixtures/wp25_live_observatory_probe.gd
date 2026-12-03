@@ -72,6 +72,9 @@ func _exercise() -> void:
 			_fail("ineligible layout")
 			return
 		await _capture("no-gateway.png")
+	if "replay-proof" in OS.get_cmdline_user_args() and not _write_replay_proof(_run, shell._profile):
+		_fail("commit Observatory replay image")
+		return
 	_click(_run._end.get_global_rect().get_center())
 	_run = null
 	await get_tree().process_frame
@@ -80,6 +83,25 @@ func _exercise() -> void:
 	print("WP25_LIVE_OBSERVATORY ", JSON.stringify({"passed": passed, "early": early, "seed": seed,
 		"reached": route.back(), "turns": turns, "entry_tick": entered_tick, "balance": balance,
 		"route": route}))
+	get_tree().quit(0 if passed else 1)
+
+
+func _read_back() -> void:
+	if "replay-proof" not in OS.get_cmdline_user_args():
+		super._read_back()
+		return
+	var profile := ProfileStore.new()
+	if profile.open(PROFILE_ID) != ProfileStore.OpenResult.OPENED:
+		_fail("cold Observatory profile")
+		return
+	var balance: int = profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
+	var clear := ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.CLEAR
+	var proof := _read_replay_proof(profile)
+	var closed := profile.close()
+	var passed: bool = clear and closed and proof.get("epoch") == 2
+	if passed:
+		print("WP21_DISCOVERY_REPLAY ", JSON.stringify(proof))
+	print("WP25_REPLAY_READ ", JSON.stringify({"passed": passed, "balance": balance, "clear": clear}))
 	get_tree().quit(0 if passed else 1)
 
 
