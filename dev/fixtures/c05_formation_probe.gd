@@ -91,9 +91,9 @@ func _place_resonance_attackers() -> bool:
 	foe.windup_ticks = 8
 	foe.recovery_ticks = 78
 	foe.shield_interceptable = true
-	return (_encounter.place_enemy(&"near", foe, RealmSweep.Point.new(232, 145))
-		and _encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(240, 149))
-		and _encounter.place_enemy(&"far", foe, RealmSweep.Point.new(249, 151)))
+	return (_encounter.place_enemy(&"near", foe, RealmSweep.Point.new(241, 141))
+		and _encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(241, 148))
+		and _encounter.place_enemy(&"far", foe, RealmSweep.Point.new(241, 155)))
 
 
 func _physics_process(_delta: float) -> void:

@@ -218,9 +218,9 @@ func test_formation_intercepts_hostile_strikes_and_pulses_from_one_member() -> v
 	foe.windup_ticks = 8
 	foe.damage = Quantity.from_count(4)
 	foe.shield_interceptable = true
-	assert_true(encounter.place_enemy(&"near", foe, RealmSweep.Point.new(232, 145)))
-	assert_true(encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(240, 149)))
-	assert_true(encounter.place_enemy(&"far", foe, RealmSweep.Point.new(249, 151)))
+	assert_true(encounter.place_enemy(&"near", foe, RealmSweep.Point.new(241, 141)))
+	assert_true(encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(241, 148)))
+	assert_true(encounter.place_enemy(&"far", foe, RealmSweep.Point.new(241, 155)))
 	assert_true(encounter.close_tick())
 	assert_eq(encounter.view_for(SEAT).threats.size(), 3)
 	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)), RunAuthority.Admission.QUEUED)
@@ -229,10 +229,13 @@ func test_formation_intercepts_hostile_strikes_and_pulses_from_one_member() -> v
 	for tick: int in range(2, 12):
 		assert_true(encounter.close_tick(), "Closed formation tick %d" % tick)
 		assert_eq(encounter.fault(), &"")
+		if tick == 2:
+			assert_eq(encounter._floor.formation_span(SEAT), [2, 182], "The attackers leave room for the route-safe formation")
+			if encounter._floor.formation_span(SEAT).is_empty():
+				return
 		for outcome: Dictionary in encounter.closed_result().outcomes:
 			if outcome.get("family") == &"object_reaction":
 				effects.append(outcome)
-	assert_eq(encounter._floor.formation_span(SEAT), [2, 182])
 	var stock := encounter._floor.checkpoint()
 	var intercepting := members[1]
 	for solid: Dictionary in stock.get("solids", []):
