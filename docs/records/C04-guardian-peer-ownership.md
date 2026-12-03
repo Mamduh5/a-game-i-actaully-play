@@ -22,3 +22,21 @@ Run `.qa-evidence/R24/export_dispatch.py` on the exact imported source and `.qa-
 | `dispatch-source.json` | `c6a0e445848b53c74dca85854d6e403564fe159aed5276e630e8a0d0bc0ae4ef` |
 | `front-bow/host/guardian.png` | `ce7958e67d1300f32d9c1540e2f03b116e73001598f03a18bfc918730cf443cd` |
 | `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (C04 Guardian and Familiar peer ownership)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `605a87861fee28055cff1dce7139fae204daab2b..4f1a22829198c39252b8aafa38b61978c6c26976` (tree `2cc5b4d2a335804e33c5235b226e636b1f738341`, branch `work/r57-c04-guardian-peer-ownership`). Reviewed independently by Antigravity/Gemini on 2026-12-04. Package `C04` remains **IN PROGRESS** until this witness lands on `dev` and C04 package closure is reconciled.
+
+- **Scope & writer evidence audit:** Confirmed the diff changes only the three Dev fixture files (`dev/fixtures/c04_guardian_peer_probe.gd`, `.gd.uid`, `.tscn`), leaving all production, test and Windows Player export inputs identical to the already-verified base `605a8786`. Verified all 4/4 writer SHA-256 hashes under `.qa-evidence/R57/verified/` verbatim on disk.
+- **Independent clean-archive verification (`4f1a2282`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):**
+  - Exported the Windows Dev dispatcher over the clean archive and independently executed `.qa-evidence/R57/run_guardian_peers.py` across all three two-process authenticated native peer arms (`front-bow`, `front-sword`, `area-bow`, rendered, real DTLS admission and `wp32_policy.py` pilot inputs, auto-deleted storage job `55e3869a981444c7baa0638bc77f1c23`).
+  - `summary.json` (`492bebd4...`) and visually inspected rendered captures `front-bow/host/guardian.png` (`ce7958e6...`) and `front-sword/guest/guardian.png` (`73997ef0...`) matched writer hashes byte-for-byte and pixel-for-pixel: all three arms closed at tick 76 with `27` matching host-to-guest scoped projections each, `2` independent Familiar hits per seat, directional shield interception (`owner_hp=100, guardian_hp=54`) in both Summoner-host and Summoner-guest assignments, and area-attack bypass (`owner_hp=84, guardian_hp=70`).
+- **Non-blocking limitations retained:** Controlled two-peer encounter witness; C06 retains live W04/W09 shield-compatibility witnesses, C46 retains career acquisition, and final C04 package closure follows integration onto `dev`.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r57-guardian-peers/` | SHA-256 |
+|---|---|
+| `summary.json` | `492bebd4abb9ef68f6d175d195a9cd3fa35bfc791d6b1337102c1212149edc0b` |
+| `front-bow/host/guardian.png` | `ce7958e67d1300f32d9c1540e2f03b116e73001598f03a18bfc918730cf443cd` |
+| `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
