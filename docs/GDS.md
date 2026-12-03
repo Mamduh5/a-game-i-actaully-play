@@ -652,6 +652,8 @@ Force can add compatible displacement; it does not erase stage identity. Ground 
 
 **C06 provisional object impulse under OWNER-T04 and §16.3.** The first exposed member reached on a movable placement supplies the outward direction once per paid wave. Convert the committed push distance to impulse using the C24 fixed step and retention so an unobstructed unit-mass body with zero resistance travels the authored distance as it slows. Each placement applies its own mass, resistance and collision limits. Tune the wave distance and object profiles after owner playtesting. [Object contact record](records/C06-hammer-objects.md)
 
+**C24 Warhammer impact contact under §§2.2 and 16.1.** Ordinary targeting can select a known physical-compatible object. At the end of the windup, the committed impact area samples current exposed footprints. A reached targeted object can catch the central blow at its own surface, and other cover still intercepts. Each reached placement receives one central strike from the paid activation. [C24 record](records/C24.md#c24-hammer-impact-review)
+
 ### W06. Twin Daggers - unlockable
 <a id="catalog-w06"></a>
 
