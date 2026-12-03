@@ -357,7 +357,7 @@ This table records the lifecycle of each started package. Every package card abs
 
 **Normal application progress.** The verified starter encounter supports ordinary solo preparation, combat and starter rewards. R19/R20 added the normal gateway and a playable solo Observatory approach, including conduit interaction, transfer, held-settlement retry and cold readback. Authenticated fixtures establish specific shared rules. The normal cooperative entry and award loop remain M4 work. [WP32 evidence](records/WP32.md) · [WP21 evidence](records/WP21.md) · [Playable Observatory](records/WP25-live-observatory.md#independent-r20-antigravity-disposition)
 
-**Active finish-first priorities.** R40 integrates the approved WP21 replay and retry, WP23 custody and WP25 closure witnesses on `ec79448`. Advance production identity custody and normal cooperative entry, then live signed discovery and purchases so WP24 and WP33 can close M4. The independently approved C24 R28–R37 stack is undergoing focused verification with the R40 stock replay correction. Faction damage awaits review and regional placement is parked during composition. WP26, WP27, WP28, C23 and C27 are dependency-eligible. [R40 integration](records/DEV-INTEGRATION-R40.md#r40-m4-landed) · [Current queue](#plan-review-queue)
+**Active finish-first priorities.** R40 integrates the approved WP21 replay and retry, WP23 custody and WP25 closure witnesses on `ec79448`. Advance production identity custody and normal cooperative entry, then live signed discovery and purchases so WP24 and WP33 can close M4. Rehearse the independently approved C24 faction damage with the R40 composition, which awaits focused review of the stock replay correction. Regional placement is parked during composition. WP26, WP27, WP28, C23 and C27 are dependency-eligible. [R40 integration](records/DEV-INTEGRATION-R40.md#r40-m4-landed) · [Current queue](#plan-review-queue)
 
 <a id="plan-review-queue"></a>
 
@@ -377,7 +377,7 @@ Antigravity/Gemini independently reviewed 17 scopes on 2026-12-03. C24 faction d
 | C24 ordinary faction attacks and secondary object damage | APPROVED FOR INTEGRATION | `a0339c478259cf07325734b7e7b7a0a1a9ff5015`. Passed 654/654 GUT, 116/116 adversarial cover/compound/dead-owner/held-retry checks, 321-file Player audit/boot and native faction/Chakram/opening suites. [Disposition](records/C24.md#independent-antigravity-r38-disposition) |
 | R40 C24 composition and pickup-tick replay | REVIEW REQUIRED | `ec79448647f41b4f5994d9a1ff07a2655592fb0a..ac2dd11eb5613f1c6982831da3c343f76a80eec9`. Challenge replay on a live stock settlement tick, the original layout version and custody of the real receipt. [Handoff](records/DEV-INTEGRATION-R40.md#r40-c24-stock-replay-review) |
 
-**Pending writer integration.** The corrected C24 composition awaits focused independent review. The WP21, WP23 and WP25 scopes landed at `ec79448`. [R40](records/DEV-INTEGRATION-R40.md)
+**Pending writer integration.** The corrected C24 composition awaits focused independent review. Approved faction damage is in composition rehearsal. The WP21, WP23 and WP25 scopes landed at `ec79448`. [R40](records/DEV-INTEGRATION-R40.md)
 
 <a id="plan-review-history"></a>
 <a id="r12-review-queue"></a>

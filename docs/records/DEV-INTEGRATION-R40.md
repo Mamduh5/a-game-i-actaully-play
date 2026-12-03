@@ -101,3 +101,9 @@ Storage worktree closed 1588246344dd2415dbb13e621d84657aaf79aaa3 D:\Mamduh\Perso
 Storage worktree closed 2acb00cd01df1dc01575d8a9080036fa4c13e415 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R40\m4-cold-worktree
 
 Storage worktree closed 2acb00cd01df1dc01575d8a9080036fa4c13e415 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R40\m4-integration-worktree
+
+All eight worktrees retired through normal Git removal after the recorded checks. The measured free-space gain on D: was 419,610,624 bytes. The unlanded C24 candidates and regional placement worktree remain held.
+
+## Approved faction damage composition preparation
+
+Codex owns the integration rehearsal on `work/r42-c24-faction-composition` at `.qa-evidence/R42/faction-composition-worktree`. Start from the exact R40 review candidate `ac2dd11eb5613f1c6982831da3c343f76a80eec9` and bring in only the independently approved R38 source range `a546482e084bc666cd9e1b566aecdac6345f1d0c..a0339c478259cf07325734b7e7b7a0a1a9ff5015`. Run combined stock replay, faction impact and settlement witnesses. Landing requires the R40 focused disposition and verification of any changes needed to compose the two scopes. [R38 disposition](C24.md#independent-antigravity-r38-disposition)
