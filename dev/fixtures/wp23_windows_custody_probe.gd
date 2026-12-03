@@ -3,30 +3,7 @@ extends Node
 
 const PROFILE := "wp23-windows-custody"
 const PROTECTED_FILE := "wrapping-key.dpapi"
-const MAX_PROTECTED_BYTES := 1024
-const PROVIDER := """
-$ErrorActionPreference = 'Stop'
-try {
-    Add-Type -AssemblyName System.Security
-    $parts = [Console]::ReadLine().Split(' ')
-    if ($parts.Length -ne 3 -or $parts[2].Length -gt 1400) { exit 5 }
-    $entropy = [Convert]::FromBase64String($parts[1])
-    $inputBytes = [Convert]::FromBase64String($parts[2])
-    if ($entropy.Length -ne 32) { exit 5 }
-    $scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser
-    if ($parts[0] -eq 'protect' -and $inputBytes.Length -eq 32) {
-        $result = [System.Security.Cryptography.ProtectedData]::Protect($inputBytes, $entropy, $scope)
-    } elseif ($parts[0] -eq 'unprotect' -and $inputBytes.Length -le 1024) {
-        $result = [System.Security.Cryptography.ProtectedData]::Unprotect($inputBytes, $entropy, $scope)
-    } else {
-        exit 5
-    }
-    [Console]::Out.WriteLine([Convert]::ToBase64String($result))
-    exit 0
-} catch {
-    exit 5
-}
-"""
+@onready var _windows_provider := ProfileWindowsProtection.new(get_tree())
 
 
 func _ready() -> void:
@@ -82,7 +59,7 @@ func _create(profile: ProfileStore, folder: String) -> Dictionary:
 
 func _reopen(profile: ProfileStore, folder: String) -> Dictionary:
 	var cipher := FileAccess.get_file_as_bytes(folder.path_join(PROTECTED_FILE))
-	if cipher.is_empty() or cipher.size() > MAX_PROTECTED_BYTES:
+	if cipher.is_empty() or cipher.size() > ProfileWindowsProtection.MAX_PROTECTED_BYTES:
 		return {}
 	var revealed := await _provider("unprotect", PROFILE, cipher)
 	var key: PackedByteArray = revealed.get("bytes", PackedByteArray())
@@ -117,36 +94,4 @@ func _provider(mode: String, label: String, bytes: PackedByteArray) -> Dictionar
 
 
 func _provider_with_context(mode: String, context: PackedByteArray, bytes: PackedByteArray) -> Dictionary:
-	if not OS.has_feature("windows") or context.size() != 32 or bytes.is_empty() or bytes.size() > MAX_PROTECTED_BYTES:
-		return {}
-	var root := OS.get_environment("SystemRoot")
-	var exe := root.path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
-	if not root.is_absolute_path() or not FileAccess.file_exists(exe):
-		return {}
-	var packed := Marshalls.raw_to_base64(PROVIDER.to_utf16_buffer())
-	var child := OS.execute_with_pipe(exe, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", packed], false)
-	if child.is_empty():
-		return {}
-	var pipe: FileAccess = child["stdio"]
-	var pid: int = child["pid"]
-	var request := "%s %s %s\n" % [mode, Marshalls.raw_to_base64(context), Marshalls.raw_to_base64(bytes)]
-	if not pipe.store_buffer(request.to_ascii_buffer()):
-		OS.kill(pid)
-		return {}
-	var answer := PackedByteArray()
-	var deadline := Time.get_ticks_msec() + 5000
-	while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline and answer.size() <= 1400:
-		answer.append_array(pipe.get_buffer(1401))
-		await get_tree().process_frame
-	if OS.is_process_running(pid):
-		OS.kill(pid)
-		return {}
-	answer.append_array(pipe.get_buffer(1401))
-	var code := OS.get_process_exit_code(pid)
-	if code == 5 and answer.is_empty():
-		return {"code": code}
-	if code != 0 or answer.is_empty() or answer.size() > 1400:
-		return {}
-	var encoded := answer.get_string_from_ascii().strip_edges()
-	var value := Marshalls.base64_to_raw(encoded)
-	return {"code": code, "bytes": value} if Marshalls.raw_to_base64(value) == encoded else {}
+	return await _windows_provider._request(mode, context, bytes)

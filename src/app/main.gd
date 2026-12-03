@@ -6,6 +6,7 @@ const EXIT_AFTER_BOOT_ARG := "--agip-exit-after-boot"
 const ORDINARY_EXPOSURE_TEXT := "Some ordinary earnings from the previous run may be missing.\nThe amount could not be determined."
 const DUPLICATE_RUNES_TEXT := "Choose different runes or leave a slot empty."
 const SOLO_CONTROLS := "W A S D or right-click to move  ·  Left-click to use your ability"
+const LOCAL_CERTIFICATE_SECONDS := 365 * 24 * 60 * 60
 const ROSTER: CatalogBundle = preload("res://src/catalog/starter_roster.tres")
 const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrade_offers.tres")
 
@@ -21,6 +22,7 @@ const UPGRADES: StarterUpgradeOffers = preload("res://src/catalog/starter_upgrad
 @onready var _rune_row: HBoxContainer = %RuneChoice
 @onready var _rune_slots: Array[OptionButton] = [%FirstRune, %SecondRune]
 @onready var _start_button: Button = %StartSolo
+@onready var _prepare_identity_button: Button = %PrepareIdentity
 @onready var _status: Label = %ProfileStatus
 @onready var _candidate_button: Button = %ChooseCandidates
 @onready var _candidate_editor: RunProgressionPanel = $CandidateEditor
@@ -39,6 +41,9 @@ var _candidate_pool: Array[StringName] = []
 var _solo: SoloStarterRun
 var _starting: SoloStarterRun
 var _owns_profile: bool
+var _identity_protection: ProfileWindowsProtection
+var _local_identity: ProfileLocalIdentity
+var _identity_pending := false
 var _return_pending: bool
 var _quit_requested := false
 var _retry_at: int
@@ -60,6 +65,7 @@ func _ready() -> void:
 		_open_profile_button.pressed.connect(_open_local_profile)
 		_profile_name.text_submitted.connect(func(_value: String) -> void: _open_local_profile())
 		_start_button.pressed.connect(_start_solo)
+		_prepare_identity_button.pressed.connect(_prepare_local_identity)
 		_candidate_pool.resize(RunPreparation.CANDIDATE_SLOTS)
 		_candidate_pool.fill(&"")
 		_candidate_button.pressed.connect(_show_candidate_pool)
@@ -112,6 +118,49 @@ func _open_local_profile() -> void:
 	_codex_button.show()
 	_upgrades_button.show()
 	_equipment_button.show()
+	_refresh_identity_action()
+	_prepare_identity_button.show()
+	_refresh_preparation_status()
+	_start_button.grab_focus()
+
+
+func _refresh_identity_action() -> void:
+	var selection := _profile.lookup(ProfileIdentityFile.SELECTION_OPERATION)
+	_prepare_identity_button.text = ("Set up local identity" if selection.status == ProfileStore.CommitResult.MISSING
+		else "Open local identity")
+
+
+func _prepare_local_identity() -> void:
+	if (not _owns_profile or _identity_pending or _local_identity != null or _quit_requested
+			or _starting != null or _solo != null or not _layout.visible):
+		return
+	if not ProfileWindowsProtection.available():
+		_status.text = "Windows local protection is unavailable. You can still start a solo run."
+		return
+	_identity_protection = ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(_profile, _identity_protection.protect, _identity_protection.unprotect)
+	if custody == null:
+		_status.text = "The local identity could not be opened."
+		return
+	_identity_pending = true
+	_lock_preparation(true)
+	_start_button.disabled = true
+	_status.text = "Preparing local identity…"
+	var selection := _profile.lookup(ProfileIdentityFile.SELECTION_OPERATION)
+	var now := int(Time.get_unix_time_from_system())
+	var identity := await custody.open_identity(maxi(0, now - 60), now + LOCAL_CERTIFICATE_SECONDS,
+		selection.status == ProfileStore.CommitResult.MISSING)
+	_identity_pending = false
+	if _quit_requested:
+		return
+	_local_identity = identity
+	_lock_preparation(false)
+	_start_button.disabled = false
+	if _local_identity == null:
+		_refresh_identity_action()
+		_status.text = "The local identity could not be opened. You can still start a solo run."
+		return
+	_prepare_identity_button.text = "Local identity ready"
 	_refresh_preparation_status()
 	_start_button.grab_focus()
 
@@ -150,7 +199,7 @@ func _refresh_rune_limits(_selected: int = 0) -> void:
 
 
 func _start_solo() -> void:
-	if (_quit_requested or _shop == null or _solo != null
+	if (_quit_requested or _shop == null or _solo != null or _identity_pending
 			or _codex.visible or _candidate_editor.visible or _upgrade_panel.visible):
 		return
 	if _starting == null:
@@ -203,6 +252,7 @@ func _lock_preparation(locked: bool) -> void:
 	_codex_button.disabled = locked
 	_upgrades_button.disabled = locked
 	_equipment_button.disabled = locked
+	_prepare_identity_button.disabled = locked or _local_identity != null
 	for slot: OptionButton in _rune_slots:
 		slot.disabled = locked
 
@@ -299,6 +349,8 @@ func _notification(what: int) -> void:
 
 func request_orderly_quit() -> void:
 	_quit_requested = true
+	if _identity_pending:
+		_identity_protection.cancel()
 	if _solo != null:
 		_solo.freeze_for_exit()
 	var pending: RunAuthority = _authority if _starting == null else _starting.authority
@@ -325,6 +377,8 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _identity_pending:
+		_identity_protection.cancel()
 	if _starting != null:
 		_starting.free()
 	if _owns_profile:
