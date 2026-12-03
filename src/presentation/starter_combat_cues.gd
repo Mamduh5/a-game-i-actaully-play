@@ -45,6 +45,13 @@ func _draw() -> void:
 			WorldObjectField.CURRENCY_CUE:
 				draw_arc(center, cue.reach, 0.0, TAU, 16, SWORD, 2.0, true)
 				draw_line(center - Vector2(0, 2), center + Vector2(0, 2), SWORD, 1.5, true)
+			WorldObjectField.CACHE_CLUE_CUE:
+				var bronze := Color("#f0cb87")
+				var edge := cue.reach * 0.8
+				draw_polyline(PackedVector2Array([center + Vector2(0, -edge), center + Vector2(edge, 0),
+					center + Vector2(0, edge), center + Vector2(-edge, 0), center + Vector2(0, -edge)]),
+					bronze, 2.0, true)
+				draw_circle(center, 2.3, bronze)
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)

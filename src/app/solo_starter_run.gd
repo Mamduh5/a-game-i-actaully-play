@@ -11,7 +11,8 @@ const RULES := &"V42.6/R1"
 const LEGACY_OPENING_VERSION := 1
 const OPENING_SUPPLY_VERSION := 2
 const REGIONAL_OBJECTS_VERSION := 3
-const OPENING_VERSION := REGIONAL_OBJECTS_VERSION
+const RELIQUARY_VERSION := 4
+const OPENING_VERSION := RELIQUARY_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -131,7 +132,7 @@ static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCat
 		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
 	if (not image is Array or image.size() != 8 or not image[0] is int
-			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_SUPPLY_VERSION, REGIONAL_OBJECTS_VERSION]
+			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_SUPPLY_VERSION, REGIONAL_OBJECTS_VERSION, RELIQUARY_VERSION]
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
 			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
 		return null
@@ -274,8 +275,10 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 		for offset: Vector2 in [Vector2(-58, 48), Vector2(-58, -48), Vector2(-24, 60)]:
 			if encounter.place_object(OPENING_SUPPLY, &"supply_container", RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)):
 				break
-	if version == REGIONAL_OBJECTS_VERSION:
+	if version >= REGIONAL_OBJECTS_VERSION:
 		_place_regional_objects(encounter, floor)
+	if version == RELIQUARY_VERSION:
+		_place_buried_reliquary(encounter, floor)
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
@@ -304,6 +307,16 @@ static func _place_regional_objects(encounter: StarterEncounter, floor: WorldExp
 				var point := RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)
 				if encounter.place_object(placement, variant, point):
 					break
+
+
+static func _place_buried_reliquary(encounter: StarterEncounter, floor: WorldExploration) -> void:
+	var center := floor.module_center(WorldTopology.ANCHORS[2])
+	for offset: Vector2 in [Vector2(17, 78), Vector2(-21, -79), Vector2(-77, 12), Vector2(80, -25)]:
+		var at := RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)
+		var approach := offset.normalized() * 31.0
+		var clue := RealmSweep.Point.new(at.x - approach.x, at.y - approach.y)
+		if encounter.place_buried_reliquary(at, clue):
+			return
 
 
 static func _preparation_floor() -> RealmGeometry:
@@ -540,6 +553,12 @@ func _present() -> void:
 		_end.text = "Return to preparation"
 	if view.gateway != null:
 		_status.text += "\nCollapse · Approach the final gateway and interact."
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == WorldObjectField.CACHE_CLUE_CUE:
+			var delta := Vector2(view.player.at.x - cue.position.x, view.player.at.y - cue.position.y)
+			if delta.length_squared() <= StarterEncounter.CLUE_REACH ** 2:
+				_status.text += "\nReliquary clue · Point at the clue and interact."
+			break
 	for mark: RunObservatoryGateway.Mark in view.observatory:
 		if not mark.inscription.is_empty():
 			_status.text += "\n" + mark.inscription

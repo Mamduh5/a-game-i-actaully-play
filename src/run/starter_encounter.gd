@@ -9,6 +9,11 @@ const COMMON_CURRENCY := ProfileShop.COMMON
 const CONTAINER_REACH := 36.0
 const GATEWAY_REACH := 36.0
 const GATEWAY_PICK := 10.0
+const RELIQUARY := &"regional/buried_reliquary"
+const RELIQUARY_CLUE := &"regional/buried_reliquary/clue"
+const RELIQUARY_PROFILE := &"lands_buried_reliquary"
+const CLUE_REACH := 36.0
+const CLUE_PICK := 10.0
 
 class Build:
 	var preparation: RunPreparation
@@ -113,6 +118,8 @@ class View:
 var _floor: WorldExploration
 var _tuning: StarterCombatRules
 var _objects: WorldObjectField
+var _reliquary_clue: RealmSweep.Point
+var _reliquary_site: RealmSweep.Point
 var _geometry: RealmGeometry
 var _kernel := CombatKernel.new()
 var _activity: WorldActivity
@@ -302,6 +309,20 @@ func bind_enemy_currency(accounts: Dictionary[StringName, OrdinaryCurrency]) -> 
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))
+
+
+func place_buried_reliquary(at: RealmSweep.Point, clue: RealmSweep.Point) -> bool:
+	if (_reliquary_clue != null or _objects == null or next_tick() != 1 or has_unpublished_tick()
+			or at == null or clue == null or _floor.module_at(at) != WorldTopology.ANCHORS[2]
+			or _floor.module_at(clue) != WorldTopology.ANCHORS[2]
+			or not _floor.reserve_route_approach(RELIQUARY_CLUE, clue, true)):
+		return false
+	if not _objects.can_place_buried_cache(RELIQUARY, RELIQUARY_PROFILE, at):
+		_floor.release_route_approach(RELIQUARY_CLUE)
+		return false
+	_reliquary_clue = PlayerControlState.copy_point(clue)
+	_reliquary_site = PlayerControlState.copy_point(at)
+	return true
 
 
 func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
@@ -701,9 +722,14 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			PlayerCommand.TARGET:
 				seat.selected = seat.targeting.select(at, pointer, seat.combat.weapon_target_reach(), targets[id])
 			PlayerCommand.INTERACT:
-				if (not _party.apply_input(id, command) and _normal_gateway != null
-						and intent.realm_id == WorldTopology.OVERWORLD
-						and (intent.tick >= RunParty.COLLAPSE_TICK or _observatory_gateway != null)):
+				if _party.apply_input(id, command):
+					continue
+				if intent.realm_id != WorldTopology.OVERWORLD:
+					continue
+				if _inspect_reliquary(id, at, pointer):
+					outcomes.append({"seat": id, "revealed_object": RELIQUARY})
+					continue
+				if _normal_gateway != null and (intent.tick >= RunParty.COLLAPSE_TICK or _observatory_gateway != null):
 					_gateway_inputs.append(intent)
 	for id: StringName in _seats:
 		var seat := _seats[id]
@@ -722,6 +748,19 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			return false
 		if seat.guardian != null and not seat.guardian.advance(tick, targets[id]):
 			return false
+	return true
+
+
+func _inspect_reliquary(seat: StringName, from: RealmSweep.Point, cursor: RealmSweep.Point) -> bool:
+	var clue := _reliquary_clue
+	if (_objects == null or clue == null or from == null or _seats[seat].vault != null
+			or (from.x - clue.x) ** 2 + (from.y - clue.y) ** 2 > CLUE_REACH ** 2
+			or (cursor.x - clue.x) ** 2 + (cursor.y - clue.y) ** 2 > CLUE_PICK ** 2
+			or not _visible(from, clue) or not _objects.place(RELIQUARY, RELIQUARY_PROFILE, _reliquary_site, true)):
+		return false
+	_reliquary_clue = null
+	_reliquary_site = null
+	_floor.release_route_approach(RELIQUARY_CLUE)
 	return true
 
 
@@ -1041,6 +1080,8 @@ func view_for(id: StringName) -> View:
 		if link.size() == 2 and _visible(pose, link[0]) and _visible(pose, link[1]):
 			view.tethers.append(link)
 	if _objects != null:
+		if _visible(pose, _reliquary_clue):
+			view.cues.append(_object_cue(WorldObjectField.CACHE_CLUE_CUE, _reliquary_clue, CLUE_PICK, view.tick))
 		for object: PlayerTargeting.Candidate in _objects.attack_candidates(WorldObjectProfile.ALL_DAMAGE):
 			if _visible(pose, object.position, object.id):
 				view.cues.append(_object_cue(WorldObjectField.OBJECT_CUE, object.position, object.pick_radius, view.tick))

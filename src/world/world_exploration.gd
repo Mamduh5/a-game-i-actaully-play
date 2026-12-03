@@ -192,7 +192,7 @@ func can_escape_warning(warning: WorldPressureHazard.Warning, actor: StringName,
 ## A gameplay placement owns its footprint; ordinary actor shapes do not
 ## participate unless included in the realm's navigation blocker mask.
 func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, durability: Quantity = null,
-		vaultable: bool = false, members: Array[RealmSweep.Point] = []) -> bool:
+		vaultable: bool = false, members: Array[RealmSweep.Point] = [], preview: bool = false) -> bool:
 	if (id.is_empty() or _route_solids.has(id) or _released_containers.has(id) or not _geometry.circle_slots(id).is_empty()
 			or not is_finite(radius) or radius <= 0.0
 			or (durability != null and durability.sign_value <= 0) or not _ensure_routes()):
@@ -210,8 +210,10 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 		if (placement == null or not placement.contacts.is_empty() or not placement.unresolved.is_empty()
 				or not draft.add_circle(id, slot, at, radius, category)):
 			return false
-	if not _routes.settle(_geometry, draft, WorldRouteGraph.footprint_bounds(centers, centers, radius)):
+	if not _routes.settle(_geometry, draft, WorldRouteGraph.footprint_bounds(centers, centers, radius), [], Callable(), preview):
 		return false
+	if preview:
+		return true
 	_route_solids[id] = radius
 	if durability != null:
 		_durability[id] = durability

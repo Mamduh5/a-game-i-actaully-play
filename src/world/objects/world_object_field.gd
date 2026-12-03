@@ -9,6 +9,7 @@ const ENERGY_PER_DAMAGE := 480.0
 const MAX_IMPACT_DAMAGE := 48
 const OBJECT_CUE := &"world_object"
 const CURRENCY_CUE := &"released_currency"
+const CACHE_CLUE_CUE := &"cache_clue"
 
 class Placement:
 	var profile: WorldObjectProfile
@@ -233,34 +234,41 @@ static func create(world: WorldExploration, catalog: WorldObjectCatalog,
 
 
 ## The placement ID is stable within this run and realm, including after destruction.
-func place(id: StringName, profile_id: StringName, center: RealmSweep.Point) -> bool:
+func place(id: StringName, profile_id: StringName, center: RealmSweep.Point, reveal_cache: bool = false) -> bool:
 	if id.is_empty() or _placed.has(id) or center == null:
 		return false
 	var profile := _catalog.lookup(profile_id)
-	if profile == null or not profile.is_valid():
+	if profile == null or not profile.is_valid() or (reveal_cache and profile.kind != WorldObjectProfile.Kind.SEALED_CACHE):
 		return false
 	var members: Array[RealmSweep.Point] = []
 	if profile.end_offset > 0.0:
 		members = [RealmSweep.Point.new(center.x - profile.end_offset, center.y),
 			RealmSweep.Point.new(center.x + profile.end_offset, center.y)]
 	var geometry := _world.geometry()
-	if _creature_mask != 0:
+	var occupied_mask := _creature_mask | LivingGuardian.BODY if reveal_cache else _creature_mask
+	if occupied_mask != 0:
 		var centers: Array[RealmSweep.Point] = [center]
 		centers.append_array(members)
 		for at: RealmSweep.Point in centers:
-			var proof := geometry.certify_circle_snapshot(geometry.realm_id, at, profile.radius, _creature_mask)
+			var proof := geometry.certify_circle_snapshot(geometry.realm_id, at, profile.radius, occupied_mask)
 			if proof == null or not proof.contacts.is_empty() or not proof.unresolved.is_empty():
 				return false
 	if not _world.place_route_solid(id, center, profile.radius, Quantity.from_count(profile.durability), false, members):
 		return false
 	var placement := Placement.new()
 	placement.profile = profile.duplicate() as WorldObjectProfile
-	placement.known = profile.kind != WorldObjectProfile.Kind.SEALED_CACHE
+	placement.known = reveal_cache or profile.kind != WorldObjectProfile.Kind.SEALED_CACHE
 	if profile.movable():
 		placement.momentum = WorldMomentum.create(profile.mass, profile.resistance)
 		_has_movable = true
 	_placed[id] = placement
 	return true
+
+
+func can_place_buried_cache(id: StringName, profile_id: StringName, center: RealmSweep.Point) -> bool:
+	var profile := _catalog.lookup(profile_id)
+	return (not _placed.has(id) and profile != null and profile.kind == WorldObjectProfile.Kind.SEALED_CACHE
+		and _world.place_route_solid(id, center, profile.radius, null, false, [], true))
 
 
 func uses_geometry(geometry: RealmGeometry) -> bool:

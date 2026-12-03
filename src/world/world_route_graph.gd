@@ -307,7 +307,7 @@ func _motion_connected(geometry: RealmGeometry, motion: Motion, changed: Array[i
 ## The draft changes one obstacle footprint. Unaffected links retain their
 ## proofs. Geometry and routes publish together only if the draft passes.
 func settle(geometry: RealmGeometry, draft: RealmGeometry, footprint: RealmBounds,
-		occupied: Array[RealmSweep.Point] = [], commit: Callable = Callable()) -> bool:
+		occupied: Array[RealmSweep.Point] = [], commit: Callable = Callable(), preview: bool = false) -> bool:
 	if (geometry == null or draft == null or footprint == null or geometry.realm_id != _realm
 			or draft.realm_id != _realm or draft.revision <= geometry.revision):
 		return false
@@ -325,6 +325,8 @@ func settle(geometry: RealmGeometry, draft: RealmGeometry, footprint: RealmBound
 		for point: RealmSweep.Point in occupied:
 			if not _approachable(draft, reached, point):
 				return false
+	if preview:
+		return true
 	if commit.is_valid() and not commit.call():
 		return false
 	geometry.adopt(draft)

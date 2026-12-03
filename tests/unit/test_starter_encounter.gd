@@ -1556,6 +1556,85 @@ func test_live_sword_ignores_covered_supply_and_requires_a_deliberate_hazard_tar
 	assert_true(hazard.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W01"))
 
 
+func test_buried_reliquary_requires_its_visible_clue_and_pays_only_after_a_paid_break() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var anchor: StringName = WorldTopology.ANCHORS[2]
+	var encounter := _assemble({SEAT: 94.0}, &"H01", &"W03", false, [], 128.0, anchor)
+	var center := encounter._floor.module_center(anchor)
+	var cache := RealmSweep.Point.new(center.x + 31, center.y)
+	var clue := RealmSweep.Point.new(center.x, center.y)
+	var scratch := DirAccess.create_temp("agip-normal-reliquary")
+	var store := ProfileStore.new()
+	assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var currency := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: currency}))
+	assert_true(encounter.begin_ordinary_session(store))
+	var revision := encounter._geometry.revision
+	assert_true(encounter.place_buried_reliquary(cache, clue))
+	assert_eq(encounter._geometry.revision, revision)
+	assert_null(encounter._geometry.circle_center(StarterEncounter.RELIQUARY, 0))
+	var before := RealmSweep.Point.new(cache.x - 22.0, cache.y)
+	var after := RealmSweep.Point.new(cache.x + 22.0, cache.y)
+	for radius: float in [0.0, 10.0]:
+		var crossing := encounter._geometry.certify_frozen_path(REALM, before, after, radius, WorldExploration.BLOCKER)
+		assert_not_null(crossing)
+		assert_true(crossing.contacts.is_empty() and crossing.unresolved.is_empty(),
+			"Nothing blocks walking or sight across an unrevealed cache")
+	assert_true(encounter._objects.attack_candidates(CombatAction.Damage.MAGICAL).is_empty())
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.TARGET, cache.x, cache.y)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.is_empty())
+	assert_eq(_submit(encounter, 2, PlayerCommand.new(PlayerCommand.INTERACT, cache.x, cache.y)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter._objects.attack_candidates(CombatAction.Damage.MAGICAL).is_empty())
+	var wall := RealmSweep.Point.new(clue.x - 17, clue.y)
+	assert_true(encounter._floor.place_route_solid(&"fixture_reliquary_cover", wall, 2))
+	var inspect := PlayerCommand.new(PlayerCommand.INTERACT, clue.x, clue.y)
+	assert_eq(_submit(encounter, 3, inspect), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter._objects.attack_candidates(CombatAction.Damage.MAGICAL).is_empty())
+	assert_true(encounter._floor.remove_route_solid(&"fixture_reliquary_cover"))
+	assert_true(encounter._geometry.add_circle(&"occupying_body", 0, cache, 4.0, WorldActivity.ACTORS))
+	assert_eq(_submit(encounter, 4, inspect), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_null(encounter._geometry.circle_center(StarterEncounter.RELIQUARY, 0))
+	assert_not_null(encounter._reliquary_clue, "A currently occupied footprint leaves the clue eligible for a retry")
+	assert_true(encounter._geometry.remove_mutable(&"occupying_body", 0))
+	assert_eq(_submit(encounter, 5, inspect), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+		return row.get("revealed_object") == StarterEncounter.RELIQUARY))
+	var paid_cast: bool = encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+		return row.get("weapon") == &"W03")
+	assert_eq(encounter._objects.attack_candidates(CombatAction.Damage.MAGICAL).size(), 1)
+	assert_false(encounter._objects.can_target(StarterEncounter.RELIQUARY, CombatAction.Damage.PHYSICAL))
+	assert_eq(_submit(encounter, 6, inspect), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_false(encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.has("revealed_object")))
+	paid_cast = paid_cast or encounter.closed_result().outcomes.any(func(row: Dictionary) -> bool:
+		return row.get("weapon") == &"W03")
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 0)
+	assert_eq(_submit(encounter, 7, PlayerCommand.new(PlayerCommand.TARGET, cache.x, cache.y)), RunAuthority.Admission.QUEUED)
+	for tick: int in 60:
+		assert_true(encounter.close_tick())
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			paid_cast = paid_cast or outcome.get("weapon") == &"W03"
+		if encounter._geometry.circle_center(StarterEncounter.RELIQUARY, 0) == null:
+			break
+	assert_true(paid_cast)
+	assert_null(encounter._geometry.circle_center(StarterEncounter.RELIQUARY, 0))
+	assert_eq(_submit(encounter, 8, PlayerCommand.new(PlayerCommand.MOVE_TO, cache.x, cache.y)), RunAuthority.Admission.QUEUED)
+	for step: int in range(60):
+		assert_true(encounter.close_tick())
+		if store.balance(CURRENCY).sign_value > 0:
+			break
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 11)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+
+
 func test_normal_staff_pays_then_breaks_a_container_at_its_authored_sigil_time() -> void:
 	if not OS.has_feature("windows"):
 		return
@@ -1876,7 +1955,8 @@ static func _encounter(start_x: float, hero: StringName = &"H01", weapon: String
 
 static func _assemble(positions: Dictionary[StringName, float], hero: StringName = &"H01",
 		weapon: StringName = &"W01", earn_experience: bool = false,
-		candidate_powers: Array[StringName] = [], start_y: float = 128.0) -> StarterEncounter:
+		candidate_powers: Array[StringName] = [], start_y: float = 128.0,
+		anchor: StringName = &"") -> StarterEncounter:
 	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
 	var catalog := bundle.compile()
 	var slots: Array[StringName] = []
@@ -1910,6 +1990,11 @@ static func _assemble(positions: Dictionary[StringName, float], hero: StringName
 		builds[id].powers = (progression.reward_queue(id) if progression != null
 			else RunRewardQueue.begin(builds[id].preparation, RunRandom.new(setup.seed), id))
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), positions.keys())
+	if not anchor.is_empty():
+		var center := floor.module_center(anchor)
+		for build: StarterEncounter.Build in builds.values():
+			build.start.x += center.x - 128.0
+			build.start.y += center.y - 128.0
 	return StarterEncounter.assemble(setup, SEAT, floor, builds, progression)
 
 

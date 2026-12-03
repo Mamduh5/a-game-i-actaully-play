@@ -399,6 +399,44 @@ func test_supply_only_opening_reopens_without_regional_placements() -> void:
 	assert_true(store.close())
 
 
+func test_regional_recipe_retains_its_layout_without_the_later_cache() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-regional-recipe-before-cache")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
+	var setup := SoloStarterRun._opening_setup(&"regional-layout-before-cache", 1, catalog.revision)
+	var current := SoloStarterRun._assemble_opening(store, prep, setup)
+	var old := SoloStarterRun._assemble_opening(store, prep, setup, SoloStarterRun.REGIONAL_OBJECTS_VERSION)
+	assert_not_null(current)
+	assert_not_null(old)
+	if current == null or old == null:
+		return
+	autofree(current)
+	autofree(old)
+	assert_not_null(current.authority._reliquary_clue)
+	assert_null(current._floor.geometry().circle_center(StarterEncounter.RELIQUARY, 0))
+	assert_null(old.authority._reliquary_clue)
+	assert_null(old._floor.geometry().circle_center(StarterEncounter.RELIQUARY, 0))
+	var saved := old.opening_frontier()
+	assert_true(old.authority.begin_ordinary_session(store, saved))
+	assert_true(old.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var restored := SoloStarterRun.rebuild_opening(store, catalog, setup.run_id)
+	assert_not_null(restored)
+	if restored != null:
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, saved.image)
+		assert_not_null(restored._floor.geometry().circle_center(&"regional/lands_ash_urn", 0))
+		assert_null(restored._floor.geometry().circle_center(StarterEncounter.RELIQUARY, 0))
+	assert_true(store.close())
+
+
 func _run(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
 	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
