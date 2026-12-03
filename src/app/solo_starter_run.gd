@@ -60,6 +60,7 @@ class CollapseMap extends Node2D:
 var authority: StarterEncounter
 var _setup: RunSetup
 var _opening_image: PackedByteArray
+var _replay_inputs := SoloReplayInputs.new()
 var _floor: WorldExploration
 var _arena: RealmGeometry
 var _profile: ProfileStore
@@ -102,7 +103,7 @@ static func assemble(profile: ProfileStore, preparation: RunPreparation) -> Solo
 static func rebuild_opening(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName) -> SoloStarterRun:
 	if profile == null or catalog == null or not ProfileMutation.valid_id(String(run_id)):
 		return null
-	var saved := profile.frontier(String(run_id))
+	var saved := profile.verified_frontier(String(run_id))
 	if saved.get("tick") != 0 or saved.get("epoch") != 1 or not saved.get("operation") is String:
 		return null
 	var operation: String = saved["operation"]
@@ -110,6 +111,11 @@ static func rebuild_opening(profile: ProfileStore, catalog: DefinitionCatalog, r
 	if (not ProfileOrdinarySession.is_opening_operation(operation, profile.identity(), String(run_id), String(RULES), String(catalog.revision))
 			or not bytes is PackedByteArray or bytes.is_empty() or bytes.size() > ProfileMutation.MAX_BYTES):
 		return null
+	return _rebuild_saved_opening(profile, catalog, run_id, bytes, false)
+
+
+static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName,
+		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
 	if (not image is Array or image.size() != 8 or image[0] != OPENING_VERSION
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
@@ -121,7 +127,62 @@ static func rebuild_opening(profile: ProfileStore, catalog: DefinitionCatalog, r
 	var setup := _opening_setup(run_id, image[6], catalog.revision)
 	if _encode_opening(profile, setup, preparation) != bytes:
 		return null
-	return _assemble_opening(profile, preparation, setup)
+	return _assemble_opening(null if detached else profile, preparation, setup)
+
+
+## A current caller may combine the closed prefix with a durable mutation.
+func replay_frontier() -> ProfileMutation.Frontier:
+	if authority == null or _opening_image.is_empty():
+		return null
+	var bytes := _replay_inputs.image(_opening_image, authority)
+	if bytes.is_empty():
+		return null
+	var result := ProfileMutation.Frontier.new()
+	result.run = String(_setup.run_id)
+	result.epoch = authority.checkpoint().get("world_epoch", _setup.epoch)
+	result.tick = authority.next_tick() - 1
+	result.image = bytes
+	return result
+
+
+## Check the immutable opening even when the main frontier has advanced.
+static func replay_discoveries(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName) -> Dictionary:
+	if profile == null or catalog == null or not ProfileMutation.valid_id(String(run_id)):
+		return {}
+	var saved := profile.verified_frontier(String(run_id))
+	if saved.is_empty():
+		return {}
+	var proof := SoloReplayInputs.restore_image(saved.image, saved.tick)
+	if proof.is_empty() or not _matches_committed_opening(profile, catalog, run_id, proof[1]):
+		return {}
+	var detached := _rebuild_saved_opening(profile, catalog, run_id, proof[1], true)
+	if detached == null:
+		return {}
+	var result := SoloReplayInputs.replay(detached.authority, run_id, SEAT, saved.epoch, saved.tick, proof)
+	detached.free()
+	return result
+
+
+static func _matches_committed_opening(profile: ProfileStore, catalog: DefinitionCatalog,
+		run_id: StringName, image: PackedByteArray) -> bool:
+	var run := String(run_id)
+	var claim := "ordinary-opening/" + run.sha256_text()
+	var matched := profile.lookup_claim(claim)
+	if (matched.status != ProfileStore.CommitResult.COMMITTED
+			or not ProfileOrdinarySession.is_opening_operation(matched.id, profile.identity(),
+				run, String(RULES), String(catalog.revision))):
+		return false
+	var opening := ProfileMutation.new()
+	opening.id = matched.id
+	opening.rules = String(RULES)
+	opening.catalog = String(catalog.revision)
+	opening.claims = [claim]
+	opening.frontier = ProfileMutation.Frontier.new()
+	opening.frontier.run = run
+	opening.frontier.epoch = 1
+	opening.frontier.image = image
+	var payload := opening.record()
+	return not payload.is_empty() and matched.digest == payload.sha256_text()
 
 
 func opening_frontier() -> ProfileMutation.Frontier:
@@ -171,34 +232,39 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	build.start = RealmSweep.Point.new(center.x - 78.0, center.y)
 	build.maximum_hp = Quantity.from_count(100)
 	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
-	var earnings := OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
 	var arena := _preparation_floor()
 	var arrivals: Dictionary[StringName, RealmSweep.Point] = {SEAT: RealmSweep.Point.new(128, 128)}
-	if (encounter == null or earnings == null or arena == null or not encounter.bind_enemy_currency({SEAT: earnings})
-			or not encounter.configure_normal_gateway(arena, arrivals)
-			or not encounter.configure_solo_observatory(arrivals)
-			or not encounter.require_ordinary_opening()):
+	if (encounter == null or arena == null or not encounter.configure_normal_gateway(arena, arrivals)
+			or not encounter.configure_solo_observatory(arrivals)):
 		return null
+	var earnings: OrdinaryCurrency
+	var common_reward := 0
+	if profile != null:
+		earnings = OrdinaryCurrency.begin_local(profile, setup, StarterEncounter.COMMON_CURRENCY)
+		if earnings == null or not encounter.bind_enemy_currency({SEAT: earnings}) or not encounter.require_ordinary_opening():
+			return null
+		common_reward = 3
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
-				RealmSweep.Point.new(center.x - 12.0, center.y), 3, FIRST_ENEMY_XP)
+				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
 			or not encounter.place_enemy(OPENING_ENEMIES[1], _enemy(40, 12),
-				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), 3, SECOND_ENEMY_XP)):
+				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), common_reward, SECOND_ENEMY_XP)):
 		return null
 	for index: int in FOLLOWUP_ENEMIES.size():
 		var distance: float = FOLLOWUP_DISTANCE[index]
 		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
-		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, 3, SECOND_ENEMY_XP):
+		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, common_reward, SECOND_ENEMY_XP):
 			return null
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
 	run._world_epoch = setup.epoch
-	run._opening_image = _encode_opening(profile, setup, preparation)
 	run._floor = floor
 	run._arena = arena
 	run._profile = profile
 	run._catalog = preparation.catalog
-	run._progression = ProfileProgression.open(profile, preparation.catalog)
+	if profile != null:
+		run._opening_image = _encode_opening(profile, setup, preparation)
+		run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
 	run._followup_direction = followup_direction
 	return run
@@ -388,6 +454,7 @@ func _physics_process(_delta: float) -> void:
 		_retry_at = now + 125
 		_status.text = "Saving earned currency. Play will resume after storage recovers."
 		return
+	_replay_inputs.capture(authority, SEAT)
 	_refresh_rewards()
 	if _reward_panel.visible:
 		for outcome: Dictionary in authority.closed_result()["outcomes"]:

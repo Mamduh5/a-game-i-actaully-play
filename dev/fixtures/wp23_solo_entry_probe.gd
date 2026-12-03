@@ -74,6 +74,9 @@ func _exercise() -> void:
 		_fail("live encounter and earnings")
 		return
 	await _capture("cleared.png")
+	if "advanced-owner" in OS.get_cmdline_user_args() and not _exercise_advanced_owner(run):
+		_fail("frontier advancement and original owner")
+		return
 	_click(run._end.get_global_rect().get_center())
 	await get_tree().process_frame
 	var saved: int = shell._profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
@@ -96,6 +99,42 @@ func _exercise() -> void:
 	print("WP23_SOLO_ENTRY ", JSON.stringify({"passed": _captures_ok, "moved": true, "cleared": true,
 		"earnings": saved, "separate_run": true, "generation": shell._profile.checkpoint().generation}))
 	get_tree().quit(0 if _captures_ok else 1)
+
+
+func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
+	if not DirAccess.dir_exists_absolute(_capture_dir):
+		return false
+	var store := run._profile
+	var setup := run._setup
+	var first := store.frontier(String(setup.run_id))
+	if first.get("tick") != 0 or store.latest_ordinary_session().id != first.get("operation"):
+		return false
+	var advanced := ProfileMutation.new()
+	advanced.id = "fixture-advanced-owner-frontier"
+	advanced.rules = String(setup.rules_revision)
+	advanced.catalog = String(setup.catalog_revision)
+	advanced.frontier = ProfileMutation.Frontier.new()
+	advanced.frontier.run = String(setup.run_id)
+	advanced.frontier.epoch = setup.epoch
+	advanced.frontier.tick = run.authority.next_tick() - 1
+	advanced.frontier.image = PackedByteArray([1, 2, 3])
+	if advanced.frontier.tick < 1 or store.commit(advanced).status != ProfileStore.CommitResult.COMMITTED:
+		return false
+	var checkpoint := store.checkpoint()
+	var other := RunAuthority.new()
+	if (not other.start(setup, SoloStarterRun.SEAT) or other.begin_ordinary_session(store)
+			or not other.settle_orderly_quit() or store.checkpoint() != checkpoint
+			or store.latest_ordinary_session().id != first["operation"]):
+		return false
+	var witness := {"run": advanced.frontier.run, "rules": advanced.rules, "catalog": advanced.catalog,
+		"passed": true, "tick": str(advanced.frontier.tick)}
+	var file := FileAccess.open(_capture_dir.path_join("advanced-owner.json"), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_line(JSON.stringify(witness))
+	file.close()
+	print("WP21_ADVANCED_OWNER ", JSON.stringify(witness))
+	return true
 
 
 func _click(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
@@ -123,10 +162,34 @@ func _read_back() -> void:
 	var balance: int = profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var generation: int = profile.checkpoint().generation
 	var clear := ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.CLEAR
+	var expected_generation := 5
+	var owner_preserved := true
+	if "advanced-owner" in OS.get_cmdline_user_args():
+		expected_generation = 6
+		owner_preserved = _read_advanced_owner(profile)
 	var saved := profile.close()
-	var passed := balance == 6 and generation == 5 and clear and saved
+	var passed := balance == 6 and generation == expected_generation and clear and saved and owner_preserved
 	print("WP23_SOLO_READ ", JSON.stringify({"passed": passed, "balance": balance, "generation": generation, "clear": clear}))
 	get_tree().quit(0 if passed else 1)
+
+
+func _read_advanced_owner(profile: ProfileStore) -> bool:
+	var directory := ""
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--capture="):
+			directory = argument.trim_prefix("--capture=")
+	if not DirAccess.dir_exists_absolute(directory):
+		return false
+	var proof: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("advanced-owner.json")))
+	if not proof is Dictionary:
+		return false
+	var checkpoint := profile.checkpoint()
+	var snapshot := profile.frontier(proof["run"])
+	var passed: bool = (str(snapshot.get("tick", -1)) == proof["tick"]
+		and ProfileOrdinarySession.prepare(profile, proof["run"], proof["rules"], proof["catalog"]) == null
+		and profile.checkpoint() == checkpoint)
+	print("WP21_ADVANCED_OWNER_READ ", JSON.stringify({"passed": passed, "tick": proof["tick"]}))
+	return passed
 
 
 func _fail(stage: String) -> void:

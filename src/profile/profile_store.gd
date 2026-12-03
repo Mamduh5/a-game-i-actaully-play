@@ -35,6 +35,7 @@ const LEDGER_SCHEMA := [
 
 var _db: Object
 var _identity: String
+var _open_directory: String
 var _diagnostic: String
 var _pending_operation: String
 var _needs_reopen := false
@@ -65,6 +66,7 @@ func open(profile_id: String, root: String = "") -> OpenResult:
 		return result
 	_db = connection
 	_identity = profile_id
+	_open_directory = directory
 	_pending_operation = ""
 	_needs_reopen = false
 	return OpenResult.OPENED
@@ -78,6 +80,7 @@ func close() -> bool:
 		return false
 	_db = null
 	_identity = ""
+	_open_directory = ""
 	_pending_operation = ""
 	_needs_reopen = false
 	return true
@@ -90,6 +93,11 @@ func identity() -> String:
 ## Local connection owners can fence a route when this store closes or reopens.
 func open_connection_id() -> int:
 	return _db.get_instance_id() if _db != null else 0
+
+
+## Bind local identity files to the directory already held by this SQLite writer.
+func open_directory() -> String:
+	return _open_directory
 
 
 func diagnostic() -> String:
@@ -126,6 +134,18 @@ func latest_ordinary_session() -> Receipt:
 
 func frontier(run_id: String) -> Dictionary:
 	return _frontier(_db, run_id) if _available() and ProfileMutation.valid_id(run_id) else {}
+
+
+## A replay reader requires the projected image and its immutable receipt to agree.
+func verified_frontier(run_id: String) -> Dictionary:
+	var saved := frontier(run_id)
+	var image: Variant = saved.get("image")
+	if not image is PackedByteArray or image.is_empty() or image.size() > ProfileMutation.MAX_BYTES:
+		return {}
+	var receipt := lookup(saved["operation"])
+	var fields := _committed_request(receipt)
+	var expected := [run_id, str(saved["epoch"]), str(saved["tick"]), ProfileMutation.sha256(image)]
+	return saved if not fields.is_empty() and fields[8] == expected else {}
 
 
 func grant(key: String) -> Dictionary:
@@ -242,19 +262,23 @@ func lookup_claim(claim: String) -> Receipt:
 
 ## Read the single claim from the exact confirmed operation's immutable request.
 func sole_committed_claim(receipt: Receipt) -> String:
-	if (receipt == null or receipt.status != CommitResult.COMMITTED or not _available()
-			or not ProfileMutation.valid_id(receipt.id) or not ProfileMutation.valid_digest(receipt.digest)):
-		return ""
-	var row: Variant = _select_one(_db, "SELECT request FROM receipts WHERE operation=? AND digest=?",
-		[receipt.id, receipt.digest])
-	if row == null or not row.get("request") is String or row.request.sha256_text() != receipt.digest:
-		return ""
-	var fields: Variant = JSON.parse_string(row.request)
-	if (not fields is Array or fields.size() != 9 or fields[0] != 1 or fields[1] != receipt.id
-			or not fields[5] is Dictionary or fields[5].size() != 1):
+	var fields := _committed_request(receipt)
+	if fields.is_empty() or not fields[5] is Dictionary or fields[5].size() != 1:
 		return ""
 	var claim: Variant = fields[5].keys()[0]
 	return claim if claim is String and ProfileMutation.valid_id(claim) else ""
+
+
+func _committed_request(receipt: Receipt) -> Array:
+	if (receipt == null or receipt.status != CommitResult.COMMITTED or not _available()
+			or not ProfileMutation.valid_id(receipt.id) or not ProfileMutation.valid_digest(receipt.digest)):
+		return []
+	var row: Variant = _select_one(_db, "SELECT request FROM receipts WHERE operation=? AND digest=?",
+		[receipt.id, receipt.digest])
+	if row == null or not row.get("request") is String or row.request.sha256_text() != receipt.digest:
+		return []
+	var fields: Variant = JSON.parse_string(row.request)
+	return fields if fields is Array and fields.size() == 9 and fields[0] == 1 and fields[1] == receipt.id else []
 
 
 func commit(mutation: ProfileMutation) -> Receipt:

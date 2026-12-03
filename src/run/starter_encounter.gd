@@ -391,6 +391,21 @@ func replay_local_reward(bound_seat: StringName, value: Variant) -> bool:
 	return request_local_reward(bound_seat, request["ordinal"], request["option"])
 
 
+## Compare the closed inputs, progression and observed finish of a solo proof.
+func solo_replay_witness() -> String:
+	var saved := checkpoint()
+	if (saved.is_empty() or _identity["role"] != RunSetup.Role.SOLO
+			or _progression == null or not _fault.is_empty()):
+		return ""
+	var progress := _progression.frontier(_closed_tick)
+	var view := view_for(_party.host_seat())
+	if progress == null or view == null or view.player == null:
+		return ""
+	var pose := view.player.at
+	return ProfileMutation.sha256(var_to_bytes([saved, progress.image, _observation,
+		pose.x, pose.y, QuantityCodec.encode(view.player.hp), QuantityCodec.encode(view.barrier)]))
+
+
 func party_statuses() -> Dictionary[StringName, StringName]:
 	return {} if has_unpublished_tick() else _party.status_ids()
 
