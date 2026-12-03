@@ -187,7 +187,7 @@ func _step_resonance(tick: int) -> void:
 				break
 	if tick == 24:
 		var pulse_member := LivingFormation.ids(SEAT, 2)[1]
-		var hp := _encounter._kernel.actor_vitals(SEAT).hp.native_at_scale(0)
+		var hp: int = _encounter._kernel.actor_vitals(SEAT).hp.native_at_scale(0)
 		var durability := _floor._durability.get(pulse_member) as Quantity
 		_finish(_pulse_tick == 10 and _pulse_targets.size() == 3 and hp == 100
 			and durability != null and durability.native_at_scale(0) == 28 and (_capture.is_empty() or _saved),
