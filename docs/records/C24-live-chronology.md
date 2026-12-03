@@ -41,6 +41,40 @@ The disposable suite left no files in managed scratch. Preserve `.qa-evidence/R2
 
 Storage job closed 4f00ea7792864a069f9c5cd9a97442f5 complete
 
+<a id="c24-joint-motion-prefix"></a>
+
+### Joint motion and route-safe pose publication
+
+**IN PROGRESS.** The isolated writer head `62a4906321eb2d26577769170364e38f2da10dd3` (tree `a853c04f3bd994ed768914e1bc0a5bcc33709ad4`) adds the joint interval and common-prefix publication to the baseline regression `3272f4a583244d7fdea2994937cbed9f62cbc27b`. Every moving member is staged before any sweep. The earliest certified contact group retains directed member IDs in stable order. Initial overlap uses resolved relative motion before excluding a departing pair. A common prefix rechecks actual rounded endpoints, geometry and momentum versions, and the combined swept footprint against required routes and reserved approaches. Only then do all affected solids commit their poses to the canonical index.
+
+The focused cases match the offline 1/2, 3/5, 3/4 and 5/6 ordering and preserve staged pose state when planning. A changed receiver can delay a predicted contact past the independent lane or remove it. Two individually safe footprints can close both exits jointly and are refused. A stale plan, exact contact endpoint and blocked rescue approach refuse publication. A shorter legal prefix preserves the compound tip offset. The first trial exposed StringName sort order in the tied report. Lexical entity ordering now agrees in both registration orders.
+
+Pinned cold import passed. On the exact head, the suite passed 621 of 622 tests with one failure, the retained ordinary Warhammer movement regression. All five new checks passed and there were no script-load errors. A fresh Windows Dev export reproduced both Fallen Pillar and all five Warhammer fixture receipts in headless and rendered runs. The inspected captures show the pillar stopped at its tip receiver and the Warhammer front reaching the exposed tip. The 321-resource Windows Player pack audit and isolated boot passed. The native fixture path still exercises the existing explicit motion call.
+
+The host drain still needs to choose and publish the shared pose boundary before each due event, settle contact groups, resample after response or storage resume and advance through the rest of the tick. Until that connection, the ordinary encounter failure remains. Creature HP and control, finite pickups and C24 package closure remain open.
+
+| File under `.qa-evidence/R28/` | SHA-256 |
+|---|---|
+| `joint-motion-first/gut.xml` | `96be3168b4269e567856be9599b3fb02340156cac6b5d54d1e765bb756a88ac8` |
+| `joint-motion-prefix/gut.xml` | `aeb7642cb127078606b9bff52d400798a10fde0323ac276b8b1791d8d237bf5c` |
+| `joint-motion-candidate/gut.xml` | `438255dc2eebf39bc6dba1d9ef5ccf66e6b65ad76f159a70a8a69a6f37f9b4a3` |
+| `joint-motion-candidate/dispatch-source.json` | `bb0161d9c7b1658e4a1d3be7d4aa588165130a150612e60ed1674f44a0571cdd` |
+| `joint-motion-candidate/native/pillar/summary.json` | `42bdc6d28549875429d63025761b49ad42c3742300598145c40da439961ad52c` |
+| `joint-motion-candidate/native/hammer/summary.json` | `7a9963d7671eac553e0f58f59d59aa1205fa25fec8e377a49c4ee419615645a1` |
+| `joint-motion-candidate/native/pillar/impact/rendered-fixed/stopped.png` | `ee692fbc97cb2a5803d0d594c1bf758e68cdb565f6131977c0753e6fe5aab536` |
+| `joint-motion-candidate/native/hammer/pillar-tip-cover/rendered-fixed/hammer-30.png` | `1c2c32fa5b1e8fbffad79a4c41a91fb93235317eb1227958722d7ef65feee26a` |
+| `joint-motion-candidate/oracle.json` | `e8ca870cd37aa92856bf4053452ec49f0428995a19b6d70378395a086bdbab35` |
+| `joint-motion-candidate/player-manifest.txt` | `6338356ddd3ceba4329c51b5c051abd2b8e9ca407b883f0f21f4681d2180d759` |
+| `joint-motion-candidate/player-boot-isolated.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+All three GUT sessions finished and have separate retained JUnit and runtime logs. Their disposable scratch directories held no files.
+
+Storage job closed 923df7a7dba44575aad292313b001c28 complete
+
+Storage job closed b17be3b252ff4263a89d122626c7fb24 complete
+
+Storage job closed 81edfcebbb154c9196672e3b64cd2373 complete
+
 <a id="substitute-codex-disposition"></a>
 
 ## Independent disposition (Codex, 2026-12-03)
