@@ -113,6 +113,16 @@ Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
 ### C24 landed on dev
 
 After the independent R40 and R38 dispositions, Codex integrated all 34 C24 source, test and Dev fixture changes from the verified rehearsal into `dev` at `0ab4849112fdc09ac5b68fe4faa84a27ff1aeffa`, tree `03c507c7e1825788d9cb00b69d77b036f593fd74`. The full production, test, fixture, engine project, export, addon and tool inputs are byte-identical to the tested R42 candidate. Its 665-test, Windows Player and native results above apply to this landed source. Normal solo openings now support deliberate object contact from the nine reviewed weapons, finite stock and cold settlement, incidental faction object damage and replay through the original collection tick. Regional placement, authored acquisition, remaining consumers and C24 closure retain their gates. [R40 disposition](#independent-antigravity-r40-disposition) · [R38 disposition](C24.md#independent-antigravity-r38-disposition)
+
+### Landed C24 worktree retirement
+
+The three approved review and rehearsal worktrees below have clean tracked and untracked source. Their original branch refs still identify these exact commits. Only regenerable Godot cache files were found in the ignored directories. Writer and reviewer receipts, logs and captures remain outside the worktrees at their cited paths. The two regional placement worktrees remain claimed.
+
+Storage worktree closed ac2dd11eb5613f1c6982831da3c343f76a80eec9 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R40\solo-stock-replay-worktree
+
+Storage worktree closed 892b0b5976ad89b2d0533ed947b4d25bdd001de0 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R42\faction-composition-worktree
+
+Storage worktree closed a0339c478259cf07325734b7e7b7a0a1a9ff5015 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R38\faction-object-worktree
 | `learned-headless/summary.json` | `b3223df9ccd7e3ec27cd57c5f9b853a19d45e299126f98b47f3616ba9011205d` |
 | `observatory-headless/summary.json` | `f21d46b9b1f871801ee0e4ae30ac712d67196d91c9006cc7e65651d9b8c25980` |
 
