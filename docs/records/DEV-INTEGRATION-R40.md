@@ -30,3 +30,28 @@ WP21, WP23 and the Dev-only WP25 evidence were composed separately at `2acb00cd0
 Storage job closed 59c20a59c53f4c549abe7cc537784359 complete
 
 Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
+
+<a id="r40-m4-landed"></a>
+
+## WP21, WP23 and WP25 scopes integrated on dev
+
+**INTEGRATED.** Local `dev` merged the verified `2acb00cd01df1dc01575d8a9080036fa4c13e415` at `ec79448647f41b4f5994d9a1ff07a2655592fb0a` (tree `bb9c337cfc2ef04c66cc9643a41c57a052399504`). The measured source, tests, fixtures, tools, engine project, export settings and add-ons match the clean verification candidate. Each scope uses the independent disposition and composed revision in the table above.
+
+- The three native WP21-SO2 arms refused the competing same-run start and cold-reopened the original six-currency balance. The five native discovery replay arms included an earned Piercing Mastery fact, the opposing unlearned route, and both Observatory transfers. Each arm cold-replayed its own frontier and source witness.
+- The ten isolated Windows custody restart/fault arms kept the exact signer across both successful recovery paths. Missing or damaged custody remained held. The four split-peer WP25 gateway arms matched their accepted transfer receipts, retired the armed mine and preserved the two original frozen choices. Their host teardown diagnostics stayed within the scoped WP06 drain disposition.
+- The exact candidate passed a 325-file Windows Player exclusion audit and isolated boot. WP21 live signed issue, WP23 production provider adoption and normal cooperative entry, and M4 whole-run closure retain their existing gates. The C24 composition remains separate for the finite pickup finding.
+
+| File under `.qa-evidence/R40/m4-landing/` | SHA-256 |
+|---|---|
+| `gut.xml` | `8f67fdd1ed0b9ab7da3c3d08e9c05ece9dd634adb6d3ff08a92199b06d68bdf1` |
+| `dispatch-source.json` | `287433f5ef8ae2910a3409cdf46686ad95fda66b5e77201ea80d02b68eebac10` |
+| `player-manifest.txt` | `89764898b0fbd91886dcb49f9765767648075703ba4195e3f36390488017d836` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/advanced-owner/native-summary.json` | `c803b695d54994d9b907fd683f75fe0d17116d00c0087c9c940d7cff22c37502` |
+| `learned-headless/summary.json` | `4575cfb5599ccc1ac5a45dac9573dc3c7b8aa7ff16fb847f9c4843f47a98a95e` |
+| `learned-rendered/summary.json` | `421058c1a9220fca4e0186bc3203c5a1f25ab2b23fbb2230ad82d69d711e1e57` |
+| `unlearned-headless/summary.json` | `f1c50bd1910d6ecb3761c854ec55639c50e3510b6bccd0de8c58eb6d3e0055f5` |
+| `observatory-headless/summary.json` | `907889c3f17ab3ab330369df59e6a1bfcbe5257e6563dcd4058b556a348d643f` |
+| `observatory-rendered/summary.json` | `5d0947a70522cb7ffc21d3f6b55932970991ed8015f4686f4fa37afd2c67bf3e` |
+| `custody-summary.json` | `87246bb5e2ca682a00286e24d8f602474ad57a284c7af1f9924223cc9c2ba145` |
+| `summary.json` | `1256da8cb5f4b3c5be435c4ac910c28489fb2ca4d6d844d0734aaeb9772a3cf4` |
