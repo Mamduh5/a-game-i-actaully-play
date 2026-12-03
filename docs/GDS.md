@@ -1455,6 +1455,10 @@ Use the GDD's initial travel target for geography planning. Final world dimensio
 
 Each faction has a recognizable core environment and transitional territory with mixed terrain, contested landmarks and overlapping faction activity. All core regions are reachable without mandatory regional boss victory, minimum level or specific build. No general fast travel. Ordinary regional enemies have authored limited pursuit; Hunters can pursue across compatible regional boundaries. Exact portal pursuit is not inferred as unlimited cross-dimension tracking.
 
+**ART-03 geography.** A seed reproduces its geography, route layout, landmark surroundings, entrances and discovery placements under its recorded generation revision. A viable start can lie in any of the three regions while the initial player coordinates remain fixed across seeds. Each seed contains all three signature anchors. Across the world it also contains open wilderness, dense wilderness, mountains or elevated terrain, rivers or other water bodies, underground spaces, inhabited locations, abandoned locations and unnatural geography. Named landmark types retain their availability in §11.2.
+
+Keep regional routes connected by a mix of roads and natural passages. Intact, damaged and overgrown roads can carry ordinary travel without an inherent movement-speed bonus. A destroyed link needs its own visible break and a viable alternate route where connectivity depends on it. Author slopes, cliffs, plateaus, stairs, ramps, caverns and selected upper/lower overlaps with visible points of access. Use oceans, mountains, ravines, collapsed land and unfinished or erased ground for visible boundaries. Falling, swimming, currents and related damage require their own rule decisions. [ART-03 geography and generation design](records/ART-03.md#generation-design)
+
 | Region | Dominant faction | Terrain and exploration |
 |---|---|---|
 | Primeval Wilds | Wildborn | Ancient forests, grassland, ravines, enormous roots, dens and overgrown ruins. |
@@ -1505,6 +1509,8 @@ Corpses remain in their real realm, requiring physical rescue. Revealed entrance
 ### 11.5 World Collapse and the final gateway
 
 At **25:00**, activate Collapse, reveal the exact final gateway and major regional connections to the party, and provide direction without an automatically solved route. Local unexplored geometry and optional secrets remain fogged. The gateway must be physically reachable through ordinary compatible movement, not necessarily nearby.
+
+**ART-03 placement direction.** Place one normal gateway relative to a reference player at activation. In multiplayer, select that player at random. Aim for about **18,000 u of traversable route distance**, or about **679 m** at the ART-02 ruler and **three minutes** at baseline movement. The reference player's location and the realized routes determine the placement. Habitat or landmark identity alone supplies no permanent gateway site. Under PR04, an eligible Silent Observatory layout can independently support an optional earlier entry. [ART-03 placement and runtime gap](records/ART-03.md#gateway-placement) · [Early gateway eligibility](#pr04)
 
 Any one living party member entering the gateway transports the whole party, including players/corpses in other realms. Dead teammates remain dead. No unanimous readiness vote was approved for this established transition. Existing revival death counts/waits carry over. Unfinished events resolve through their previously disclosed gateway/abandonment rules.
 

@@ -353,6 +353,8 @@ Each region guarantees one recognizable anchor while selecting other landmarks v
 
 The Worldtree offers roots and concealed natural spaces; the Foundry gives machinery meaningful exploration functions; the Citadel provides substantial architectural exploration. Other sites connect combat, knowledge, mechanisms, hidden content or optional challenges. A landmark is not merely scenery or a guaranteed identical chest.
 
+Each seed includes open and dense wilderness, elevated terrain, water, underground spaces, inhabited places, abandoned places and unnatural geography across the whole world. Connected routes can use roadless terrain, slopes, stairs, ramps, bridges and lower passages. Use natural and supernatural boundaries the player can read from the environment. Author most buildings with usable entrances and interiors. Damaged sections can offer a second approach while protected structure keeps essential routes viable. [World rules](GDS.md#gds-world) · [ART-03 concept and seed design](records/ART-03.md)
+
 ### 7.3 Layered discovery without automatic secret markers
 
 Observation can reveal a crack, unusual vegetation or sounds behind a structure. Experimentation can test a mechanism or break a weakened wall. Knowledge can connect an inscription, NPC clue and a place encountered in another region. Emergent combat can accidentally expose a passage when an enemy breaks compatible terrain.
@@ -696,6 +698,8 @@ Expressive animation must remain fluid and responsive. Character movement does n
 Use stylized realism with realistic relative physical scale. Fantasy anatomy, creatures, architecture and supernatural phenomena can take the forms and sizes their designs call for. Use a **1.8 m** adult human as the reference and **26.5 logical units per metre** for visual calibration.
 
 Use an implied **45° oblique top-down** perspective. At **1920 × 1080**, target approximately **75 px** of visible adult character height by default, with limited player-adjustable zoom targeting approximately **60–90 px**. Preserve the authored scale of gigantic entities and structures when they extend beyond the viewport. Keep the player visible, attack geometry readable and ground anchors consistent. Use occlusion handling appropriate to the scene. [Art scale reference](ART_SCALE.md) · [ART-02 owner acceptance](records/ART-02.md#art-02-owner-acceptance)
+
+For ART-03 local environments, use the owner's *Graphite-Watercolor Fantasy Countryside Reference Sheet* as the minimum craftsmanship standard. Keep the paper visible, subject rendering detailed and watercolor restrained. Open combat ground can use lighter and sparser marks. Use stronger color and unfinished contours where they clarify supernatural geography. Cartographic illustrations can simplify the representation of whole regions. The owner compares equivalent subjects and gameplay-scale views and approves the benchmark before environment asset production expands. Use the Undying for scale and ground registration. [ART-03 artistic review](records/ART-03.md#artistic-review)
 
 ### 14.2 The player must remain visible
 
