@@ -1821,6 +1821,8 @@ Regional variants may change effects, not just skins: Wilds roots/boulders/seed 
 
 **C24 provisional regional positions under OWNER-T04.** The version-three solo recipe tries three visible regional variants at each of Ancient Worldtree, Ancient Foundry and Fallen Citadel. Use the first authored pocket that admits the full object footprint and preserves essential routes. Retain each earlier opening's original recipe during rebuild and replay. The independently reviewed positions landed on `dev` and remain subject to owner playtest tuning. [Placement and verification](records/DEV-INTEGRATION-R46.md)
 
+**C24 provisional buried clue under OWNER-T04.** Version four can place a visible Buried Reliquary clue in a route-safe Forgotten Lands pocket. Point within 10 units of the clue and interact within 36 units with clear sight. The revealed cache uses its authored magic damage and finite pickup rules. Keep the stored opening recipe when rebuilding an earlier run. Adjust the authored positions and reaches after owner playtesting. Independent review is pending. [Candidate and verification](records/C24-buried-reliquary.md)
+
 ### 16.2 Six movable object types
 
 | Object | Physical profile and use |
