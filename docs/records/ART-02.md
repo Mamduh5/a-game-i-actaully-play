@@ -1,6 +1,20 @@
 # ART-02 — World scale and camera calibration
 
-Codex owns the isolated preview and this record on `art/v.01`, the existing art branch from the brief. Base `afe83136e0e310c3954db0edd128ed30d78562d7`. Preview candidate `4c56d9f1c7946eb7ca5c119d9a06f3d8fca365e2`. ART-02 is ready for owner review of the provisional art scale. [Shared art scale](../ART_SCALE.md) · [ART-01 art review](ART-01.md)
+**Status — OWNER-ACCEPTED visual calibration.** Codex authored the isolated preview on `art/v.01`. Base `afe83136e0e310c3954db0edd128ed30d78562d7`. Verified preview `4c56d9f1c7946eb7ca5c119d9a06f3d8fca365e2`. Original evidence record `9a8adf6abc560caa89b4f66ccdacfaa54d2a3816`. [ART-01 art review](ART-01.md)
+
+<a id="art-02-owner-acceptance"></a>
+
+## Owner acceptance · 2026-12-03
+
+The owner accepts ART-02's visual calibration as the working art standard.
+
+- Use realistic relative physical scale. Fantasy anatomy, creatures, architecture and supernatural phenomena can take the forms and sizes their designs call for.
+- Use a **1.8 m** adult human reference, **26.5 logical units per metre** and an implied **45° oblique top-down** perspective.
+- At **1920 × 1080**, target approximately **75 px** of visible adult character height by default and approximately **60–90 px** across limited player-adjustable zoom.
+- Preserve the authored scale of gigantic entities and structures when they extend beyond the viewport. Maintain player visibility, readable attack geometry, consistent ground anchors and appropriate occlusion handling.
+- Use **60,000 logical units** or **ten minutes** at the measured **100 u/s** baseline as the initial world travel target. Navigable route distances and full-world capacity remain unverified.
+
+Production camera integration and the technical limitations below remain open. [Authoritative art direction](../GDD.md#gdd-art-scale) · [Shared art scale](../ART_SCALE.md)
 
 ## Measured baseline
 
@@ -15,7 +29,7 @@ The current solo encounter follows the player with a uniformly scaled `Node2D` a
 | Front idle visible bounds | Nonzero alpha `x=[91,182)`, `y=[31,303)`, 91 × 272 texels. At alpha ≥ 128/255, `x=[92,181)` and `y=[32,302)`, 89 × 270 texels or **11.125 × 33.75 projected u**. |
 | Pose-to-pose height | The 15 imported body cells span **268–296 texels** at alpha ≥ 128/255. The plant-to-plant stride is 490 ms across four frames per facing. |
 | Ground registration | The shared foot pixel is `(136,294)`. The front idle silhouette runs from 32.75 u above that anchor to 1 u below it. `bind_view` uses an uncentered sprite with offset `−foot_pixel` and scale `1 / pixels_per_unit`. |
-| Body, contact and attachments | For the proposed ruler the front idle art is about 0.42 m wide in screen X. The 28 u gameplay disk spans about 1.06 m on the ground. The front idle near weapon socket is `(−3.375, −15.125)` projected u from the foot. The ART-01 preview updates the socket with each posed frame and reflection. |
+| Body, contact and attachments | At 26.5 u/m the front idle art is about 0.42 m wide in screen X. The 28 u gameplay disk spans about 1.06 m on the ground. The front idle near weapon socket is `(−3.375, −15.125)` projected u from the foot. The ART-01 preview updates the socket with each posed frame and reflection. |
 
 [Atlas resource](../../dev/fixtures/art_01/runtime/perfect_vessel.tres) · [Pose registration](../../dev/fixtures/art_01/source/pose-register.json) · [Runtime sockets and animation](../../dev/fixtures/art_01/preview_actor.gd)
 
@@ -40,7 +54,7 @@ Each station fits a 36 × 28 m practice plot and uses the actual ART-01 actor. T
 
 ## Camera and clearance results
 
-Use **26.5 u/m** as a provisional art ruler. Dividing the recorded 33.75 projected u by `1.8 × cos(45°)` gives 26.52 u/m before rounding. The preview compresses ground depth by `sin(45°)` and uses `cos(45°)` for upright art height. The Undying already carries its perspective in the painted frames. Placement projects its ground point and leaves the sprite's aspect ratio intact. A uniform stage transform changes the viewing scale. Ground-foot sorting determines the foreground, and a conservative overlap test can fade wall and tree artwork. The fixture draws to an actual 1920 × 1080 Compatibility SubViewport, with 1280 × 720 design coordinates, and fits that texture to the editor or game window. [Projection code](../../dev/fixtures/art_02/scale_reference.gd) · [Godot SubViewport](https://docs.godotengine.org/en/4.7/classes/class_subviewport.html) · [Godot ground-foot sorting](https://docs.godotengine.org/en/4.7/classes/class_canvasitem.html#class-canvasitem-property-y-sort-enabled)
+The accepted art ruler is **26.5 u/m**. Dividing the recorded 33.75 projected u by `1.8 × cos(45°)` gives 26.52 u/m before rounding. The preview compresses ground depth by `sin(45°)` and uses `cos(45°)` for upright art height. The Undying already carries its perspective in the painted frames. Placement projects its ground point and leaves the sprite's aspect ratio intact. A uniform stage transform changes the viewing scale. Ground-foot sorting determines the foreground, and a conservative overlap test can fade wall and tree artwork. The fixture draws to an actual 1920 × 1080 Compatibility SubViewport, with 1280 × 720 design coordinates, and fits that texture to the editor or game window. [Projection code](../../dev/fixtures/art_02/scale_reference.gd) · [Godot SubViewport](https://docs.godotengine.org/en/4.7/classes/class_subviewport.html) · [Godot ground-foot sorting](https://docs.godotengine.org/en/4.7/classes/class_canvasitem.html#class-canvasitem-property-y-sort-enabled)
 
 | View | Stage scale on 1280 × 720 | Native px/projected u | Front idle sizing datum | Contrasting body rows |
 | --- | ---: | ---: | ---: | ---: |
@@ -50,7 +64,7 @@ Use **26.5 u/m** as a provisional art ruler. Dividing the recorded 33.75 project
 | Current solo scale | 1.9000× | 2.8500 | 96.19 px | 98 px |
 | Inspection | 2.9630× | 4.4444 | 150 px | — |
 
-The pixel comparison hides the actor for a paired frame and counts rows with a luminance difference above 0.13 in its sizing region. Filtered edges account for the small variation from the half-alpha projection. The 60 px view retains the coat and hair silhouette. At 75 px the face direction and split coat read more clearly beside the crate and the doorway. At 90 px the footwear and shoulders are clearer and the field narrows. Across 268–296 texel poses the nominal close height varies from 89.3 to 98.7 px. Keep 75 px as the provisional default and evaluate pose and enemy-crowd extremes before the gameplay zoom limits are approved.
+The pixel comparison hides the actor for a paired frame and counts rows with a luminance difference above 0.13 in its sizing region. Filtered edges account for the small variation from the half-alpha projection. The 60 px view retains the coat and hair silhouette. At 75 px the face direction and split coat read more clearly beside the crate and the doorway. At 90 px the footwear and shoulders are clearer and the field narrows. Across 268–296 texel poses the nominal close height varies from 89.3 to 98.7 px. The owner accepted the approximate visual targets. Production zoom still needs verification across pose and enemy-crowd extremes.
 
 The three yard views frame the same projected scene. Across 60, 75 and 90 px, the full-frame X coverage is 1,080, 864 and 720 u respectively. Before fixed preview chrome, the projected ground-depth coverage is about 859, 687 and 573 u. The 90 u Siphon circle and 24 u strike sample read as distinct ground ellipses. Their horizontal diameters at the default view are 400 and 107 px. The planted actor and the pitched roof and doorway are visually consistent at the same ruler. Ground depth makes the house's silhouette extent taller than its upright ridge contribution. The yard keeps the warning samples above scenery for inspection. Actual threat rendering, cover and eligibility still need parallel play evidence when a production camera is wired. [Siphon tuning](../../src/catalog/starter_combat_rules.gd#L44) · [Starter strike dimensions](../../src/app/solo_starter_run.gd#L221)
 
@@ -58,7 +72,7 @@ Each traversal trial applies ordinary fixture key input for 72 ticks from 42.4 u
 
 ## World-size feasibility
 
-At 100 u/s, the proposed ruler translates the baseline to about 3.77 m/s. This table assumes continuous travel at full baseline speed. Stops, combat and detours consume run time independently.
+At 100 u/s, the accepted art ruler translates the baseline to about 3.77 m/s. This table assumes continuous travel at full baseline speed. Stops, combat and detours consume run time independently.
 
 | Moving time | Path length | Approximate physical length |
 | --- | ---: | ---: |
@@ -69,7 +83,7 @@ At 100 u/s, the proposed ruler translates the baseline to about 3.77 m/s. This t
 | 10 minutes | 60,000 u | 2.26 km |
 | 20 minutes | 120,000 u | 4.53 km |
 
-Start planning with a **60,000 u direct start-to-boundary distance**. A radial envelope would be **120,000 u across** (about 4.53 km). A centered square of that span yields 10 minutes to the middle of a side and about 14:09 to a corner. The central reference point is a measurement origin. Currently the solo composition starts 78 u west of the first regional anchor's center. [Solo start placement](../../src/app/solo_starter_run.gd#L160) · [Interconnected geography and route choices](../GDS.md#gds-world)
+The owner accepted **60,000 u** as the initial start-to-boundary travel target. Using that length as a straight-line radius gives a planning envelope **120,000 u across** (about 4.53 km). A centered square of that span yields 10 minutes to the middle of a side and about 14:09 to a corner. The central reference point is a measurement origin. Currently the solo composition starts 78 u west of the first regional anchor's center. [Solo start placement](../../src/app/solo_starter_run.gd#L160) · [Interconnected geography and route choices](../GDS.md#gds-world)
 
 Measure walkable route length between the spawn and each intended boundary approach separately from straight-line separation. If the shortest traversable route is the 10-minute criterion, keep the 60,000 u route budget and set the straight-line radius from the measured route-to-line ratio. For example, an unvalidated 1.25× ratio gives 48,000 u of geometric separation. An exploration route can add another 60,000 u of traveled length through branches, loops and returns. That would make the longer route about 20 minutes before fights or pauses. Check those durations against landmark pacing and the 25:00 Collapse clock on varied seeds. [Run pacing and Collapse](../GDS.md#gds-scaling)
 
@@ -80,7 +94,7 @@ Measure walkable route length between the spawn and each intended boundary appro
 | Offscreen simulation | Host time and inhabited regions advance independently of presentation. WP18 passed functional full-step parity. Event advancement remains disabled. The accepted lazy-entry case is a provably dormant optional realm with reserved identity and entry/exit, while ongoing occurrences and effects still require stepping. Published dense p95 costs of 26.03–31.95 ms exceeded a 16.67 ms tick budget on the recorded load. WP37 owns host capacity verification with split parties and dense regions. [Offscreen requirements](../TDS.md#tds-nav) · [WP18 disposition](WP18.md#wp18-functional-closure-disposition) · [WP37](../IMPLEMENTATION_PLAN.md#wp37) |
 | Persistence and peers | The run checkpoint retains the generation revision and realized manifest, shared 32 u discovery cells, shortcut and other consequential state across view changes. Restore checks the generated topology against the checkpoint. Native views keep realm/observer eligibility and the authority's epoch and tick. Current `RecipientView.pack` can include the explored list verbatim, and reliable assembled view/baseline transfers are capped at 128 KiB. A dense 469 × 469 grid has roughly 14 million possible exploration cells. Test the actual exploration history, retained states, entrance/revisit paths and filtered payload sizes on multiple native seats before setting production module budgets. [World checkpoint](../../src/world/world_exploration.gd#L537) · [Topology restore](../../src/world/world_topology.gd#L141) · [Scoped exploration payload](../../src/replication/recipient_view.gd#L100) · [Transfer cap](../../src/replication/replication_chunks.gd#L8) |
 
-The distance fits the coordinate envelope. The dense module count, route graph, discovery payload and simultaneous inhabitants make production feasibility conditional on representative route and split-host measurements. GDS D2 leaves geography, world dimensions and traversal placements open. Owner review here covers the ruler, art projection and zoom feel. The number and shape of regions, mandatory connections, final route targets, tall-scenery cutaways and device-specific readability remain open. [Open geography details](../GDS.md#gds-open) · [Native and Web evidence](../QAS.md#qas-media)
+The distance fits the coordinate envelope. The dense module count, route graph, discovery payload and simultaneous inhabitants make production feasibility conditional on representative route and split-host measurements. Navigable route distances and full-world capacity remain unverified. GDS D2 leaves final geography, world dimensions and traversal placements open. The number and shape of regions, mandatory connections, final route targets, tall-scenery cutaways and device-specific readability remain open. [Open geography details](../GDS.md#gds-open) · [Native and Web evidence](../QAS.md#qas-media)
 
 ## Focused verification and retained evidence
 

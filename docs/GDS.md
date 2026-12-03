@@ -106,7 +106,7 @@ A source-specific limit applies only to the relevant mechanic. Statements such a
 
 **Basis:** M15 sections 1-4, 11, 19; V21-V26; V33; V37; V40; V42.
 
-The game is a top-down/oblique, sprite-based, 2.5D-feeling fantasy PvE roguelite supporting solo and friend-based cooperative runs. It is a distinct product from the existing Jangan Lari reference game, not a mandate to replace that game's runtime or reproduce the earlier Diep-like tank/PvP concept. Native Windows PC is the prototype target. Browser compatibility is desirable where practical and mobile support remains a longer-term desire. Commercial release platforms remain open. The art direction does not mandate a true 3D engine.
+The game is an oblique top-down, sprite-based, 2.5D-feeling fantasy PvE roguelite supporting solo and friend-based cooperative runs. It is a distinct product from the existing Jangan Lari reference game, not a mandate to replace that game's runtime or reproduce the earlier Diep-like tank/PvP concept. Native Windows PC is the prototype target. Browser compatibility is desirable where practical and mobile support remains a longer-term desire. Commercial release platforms remain open. The art direction does not mandate a true 3D engine. [Working scale and camera](GDD.md#gdd-art-scale)
 
 A normal run consists of preparation, physical exploration, automatic combat with manual hero actions, individual build development, optional encounters and regional bosses, and a voluntary final encounter. At world time **25:00**, World Collapse begins and the normal final gateway becomes available. The player can travel to the gateway and seek victory, or continue surviving the escalating world. There is no automatic defeat timer, shrinking playable boundary or maximum catastrophic tier.
 
@@ -1451,6 +1451,8 @@ No permanent-currency purchase is required for knowledge progression, no externa
 
 One generated run offers more content than an ordinary player is expected to visit. Use interconnected regions, loops, alternate physical routes, backtracking and meaningful shortcuts, not a compulsory central hub or three disconnected locked levels. Hybrid procedural generation combines authored landmarks/puzzle/encounter modules with variable geography, placement, routes and populations; it does not require arbitrary geometry generation.
 
+Use the GDD's initial travel target for geography planning. Final world dimensions and navigable route distances are open under D2. [World and exploration direction](GDD.md#gdd-world)
+
 Each faction has a recognizable core environment and transitional territory with mixed terrain, contested landmarks and overlapping faction activity. All core regions are reachable without mandatory regional boss victory, minimum level or specific build. No general fast travel. Ordinary regional enemies have authored limited pursuit; Hunters can pursue across compatible regional boundaries. Exact portal pursuit is not inferred as unlimited cross-dimension tracking.
 
 | Region | Dominant faction | Terrain and exploration |
@@ -2374,7 +2376,9 @@ The following table is mechanically derived from the approved formulas. It separ
 
 ### 24.1 Art and animation
 
-Top-down/oblique 2.5D-feeling sprites use a coherent handmade graphite/pencil-on-white-paper identity. Keep the world predominantly monochrome, with restrained colored-pencil/watercolor accents for magic and elemental identity. Animation is expressive and fluid without sacrificing immediate movement responsiveness. Do not replace physical melee with sword-shaped ranged projectiles to simplify assets.
+Oblique top-down sprites use a coherent handmade graphite/pencil-on-white-paper identity. Keep the world predominantly monochrome, with restrained colored-pencil/watercolor accents for magic and elemental identity. Animation is expressive and fluid without sacrificing immediate movement responsiveness. Do not replace physical melee with sword-shaped ranged projectiles to simplify assets.
+
+Use the owner-accepted art scale for asset proportions, framing and consistent ground anchors. Maintain readable attack geometry and preserve player visibility where colossal scenery or entities extend past the view. [Working scale and camera](GDD.md#gdd-art-scale) · [Art scale reference](ART_SCALE.md)
 
 Attack impact uses adjustable restrained camera shake and automatic moderation of repeated effects. Large attacks/chain reactions may feel spectacular while cosmetic particles are reduced or grouped. Personal and teammate effects have separate customization. Maintain attack identities and enemy tells; do not secretly reduce damage, source counts or valid reactions when reducing visual clutter.
 
@@ -2705,7 +2709,7 @@ These entries are deliberately separated from confirmed behavior. They do not re
 | Group | Deferred content |
 |---|---|
 | D1 - Numerical balancing | Nonselected coefficients, limits, cooldowns, XP transition, prices, enemy base stats and feedback-driven tuning. |
-| D2 - Procedural geography | World dimensions, generation distributions, detailed interiors, entrance paths, traversal and encounter placements. |
+| D2 - Procedural geography | Final world dimensions, navigable routes, generation distributions, detailed interiors, entrance paths, traversal and encounter placements. |
 | D3 - Cooperative edges | Reward proximity/absence/death/disconnection details, session joins/leaves and exact cooperative eligibility. |
 | D4 - Rare combat interactions | Lifecycle/ancestry/geometry conflicts and explicit per-effect exceptions. |
 | D5 - Individual authored content | Concrete quests, puzzle variants, inventories, treasure tables, transformation forms and missing source-specific behaviors. |

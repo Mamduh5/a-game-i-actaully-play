@@ -45,7 +45,7 @@ This is a separate product direction from the old Jangan Lari reference project 
 
 ### 1.2 Platform and presentation direction
 
-The prototype targets native Windows PC, with browser compatibility where practical. Mobile support remains a longer-term desire. Commercial launch platforms remain open. The camera is top-down or oblique top-down with a 2.5D impression. Sprites and layered artwork can express that appearance; the design does not require a true 3D engine.
+The prototype targets native Windows PC, with browser compatibility where practical. Mobile support remains a longer-term desire. Commercial launch platforms remain open. Sprites and layered artwork create a 2.5D impression with an implied 45° oblique top-down view. [Working scale and camera](#gdd-art-scale)
 
 A commercially finalized title has not been approved. **The Unfinished World** is the narrative foundation; **The Unfinished Canvas** is the final arena. Neither should silently become the game's official name merely because it appears prominently in mock text.
 
@@ -332,6 +332,8 @@ Information should help experimentation without granting the build for free. The
 <a id="gdd-world"></a>
 
 See [GDS world rules](GDS.md#gds-world) for exact traversal, discovery and transition behavior.
+
+The initial start-to-boundary travel target is **60,000 logical units**, or **ten minutes** at the measured baseline movement speed of **100 u/s**. Use this distance for world planning. Navigable route distances and full-world capacity remain unverified. [ART-02 travel measurements](records/ART-02.md#world-size-feasibility)
 
 ### 7.1 Three cores with organic transitions
 
@@ -687,6 +689,14 @@ The style accommodates natural creatures, geometric constructs, undead silhouett
 
 Expressive animation must remain fluid and responsive. Character movement does not lock when automatic weapons fire. Distinct silhouettes, preparation poses, attack paths and recovery states matter more than decorative frame count. A recognizable Prowler crouch, raised Thornback quills and a Colossus preparing a ground strike provide actionable information without ordinary enemy HP bars.
 
+<a id="gdd-art-scale"></a>
+
+#### Working scale and camera
+
+Use stylized realism with realistic relative physical scale. Fantasy anatomy, creatures, architecture and supernatural phenomena can take the forms and sizes their designs call for. Use a **1.8 m** adult human as the reference and **26.5 logical units per metre** for visual calibration.
+
+Use an implied **45° oblique top-down** perspective. At **1920 × 1080**, target approximately **75 px** of visible adult character height by default, with limited player-adjustable zoom targeting approximately **60–90 px**. Preserve the authored scale of gigantic entities and structures when they extend beyond the viewport. Keep the player visible, attack geometry readable and ground anchors consistent. Use occlusion handling appropriate to the scene. [Art scale reference](ART_SCALE.md) · [ART-02 owner acceptance](records/ART-02.md#art-02-owner-acceptance)
+
 ### 14.2 The player must remain visible
 
 Adaptive transparency, silhouettes and building cutaways preserve the player's position around scenery. They do not reveal hidden enemies or secret content. Natural enemy overlap remains; enemies are not spread apart by invented hard body-blocking just to improve readability. When obscured, the player receives only the approved minimal position marker rather than a new permanent combat overlay.
@@ -893,7 +903,7 @@ Apply the latest explicit owner decision within its scope, then use the document
 | Group | Deferred work |
 |---|---|
 | Numerical balancing | Unassigned coefficients, costs, limits, reward quantities and tuning after play. |
-| Procedural content parameters | World dimensions, concrete layouts, distribution and generation guarantees. |
+| Procedural content parameters | Final world dimensions, navigable routes, concrete layouts, distribution and generation guarantees. |
 | Cooperative reward edge cases | Exact proximity, lapsed participation, disconnected/dead eligibility and unusual event boundaries. |
 | Rare combat/session interactions | Remaining ownership, timing, persistence, placement and multiplayer lifecycle ambiguities. |
 | Detailed world-content authoring | Individual quests, puzzle instances, NPC offers, bargains and reward tables. |
