@@ -2084,6 +2084,8 @@ Each benefits the interacting eligible player and spends stock only when a valid
 
 Containers/caches are finite and non-respawning. Fountains/shrines/altars do not automatically refill. Backtracking, reopening a panel or another player arrival does not reset them. Explicit restoration mechanisms can replenish designated resources when authored.
 
+**C24 provisional released currency under OWNER-T04 and O31/O40.** One finite release pays the authored common currency to each living, connected party member in the same realm with grounded, unobstructed reach within 36 units of the stock. The host checks reach after ordinary movement and uses a single durable claim for the placement and its original recipients. Publish collection after that claim, the local balance and eligible guest grants commit. Adjust the reach and authored stock after owner playtesting. [C24 record](records/C24.md#c24-finite-pickup-review)
+
 New qualifying kills and valid world activity may generate bounded resources without duplicating old entitlements. Combat drops continue during Collapse even though new optional events do not start. No elapsed-time free recovery or permanent safe farm location is created. Extended survival is possible through a strong build and genuine accomplishments, not guaranteed by resource regeneration.
 
 ## 20. Permanent progression, currencies and discovery
