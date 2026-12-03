@@ -21,3 +21,9 @@ Challenge malformed or altered text before any socket is opened, cross-peer repl
 | `native-invitation/receipt.json` | `3e36b3e1bd3ff3735171b06528cc0233bcf354d9c623aa5d7d9da86270b88f3f` |
 | `native-invitation/alice-host.log` | `c9e42764ac57c7b99c0ed2c82d5a28504ba5a0421089d6f35b9c73c5ef9e2c78` |
 | `native-invitation/bob-guest.log` | `896a93ffc44437b88cce58319b927372532cfba24403496bb3cee570531e57fe` |
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `46b7f3e2a3a8d496a74796e79cee124a0298aeed..270e474925959a28025f6765c4474cf44f926e6e` (tree `b747eb52e0f5903260a857fda24ab90a70a16e85`; all 7 files identical byte-for-byte in composed `9bad50e8`). Verified 7/7 writer SHA-256 hashes, independent adversarial malformed/cross-peer/expiry/single-use checks, 677/677 GUT and native `R45/run_invitation_native.py` (`receipt.json` `3e36b3e1...`, exact match). [Combined stack disposition and reviewer hashes](WP23-native-entry-composition.md#independent-antigravity-disposition)

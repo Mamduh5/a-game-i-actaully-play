@@ -25,3 +25,40 @@ Independently test wrong pairing or certificate, lease loss during credential st
 | `native-corrected/native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
 
 Storage job closed 8a011ef6f7e34fc7927c38d2d517860b complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (WP23 paired native entry stack: R44, R45, R47, R48, R49)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** across the composed head `3d7e3405568defeb228d31702d7071c5a5b278f0..9bad50e813e0ee065d0e64612258fb6eccb285ca` (tree `cf5c366e3a1ea3281f3cc6a73a9c7069a2c0d366`, branch `work/r49-wp23-native-entry`) and all four constituent scopes whose files match `9bad50e8` byte-for-byte with zero overlap diffs (`R44` `7027d1ce` 11/11, `R45` `270e4749` 7/7, `R47` `8da5c5df` 7/7, `R48` `d9f6f1cb` 5/5). Reviewed independently by Antigravity/Gemini on 2026-12-04.
+
+- **Security, custody & lifecycle audit:** Audited all production modules (`src/profile/profile_peer_pairing.gd`, `src/profile/profile_identity_file.gd`, `src/profile/profile_local_identity.gd`, `src/profile/profile_guest_reclaim.gd`, `src/transport/native_session_invitation.gd`, `src/transport/native_session_guest.gd`, `src/app/private_cooperative_entry.gd`, `src/app/main.gd`). Confirmed canonical SHA-256 card/fingerprint verification and idempotent pin enrollment (`ProfilePeerPin` + `NativeHostPin`), strict canonical JSON/integer/hex and private-IP validation prior to socket creation, DPAPI-protected reclaim credential storage bound to `(profile, local_signer, host, run, seat, generation, sequence)` with readback verification and monotonic generation/sequence enforcement, hard command fencing (`host_socket()`/`guest_socket()` `null` until `ready()`), re-verification of profile ownership and live proposal identity before ACK, and credential zeroing on handoff/admission/close.
+- **Independent clean-archive verification:** Verified all 35/35 writer SHA-256 hashes across `.qa-evidence/R44`, `R45`, `R47`, `R48` and `R49` and inspected rendered pairing UI (`alice-paired.png`). On a clean `git archive` checkout of `9bad50e8` in managed scratch (evidence under `.qa-evidence/antigravity-review-2026-12-03/wp23-entry-stack/`):
+  - **Independent adversarial probe (`probe_wp23_entry_stack.gd`):** **65/65 checks passed** (`0` failures; only expected deliberate PEM/cert parse diagnostics and scoped WP06 drain mutex diagnostics):
+    - *R44:* pre-published pins without SQLite commit refused on `reopen` and idempotently recovered on `enroll`; malformed/self/non-canonical/extra-field/private-key/bogus-cert cards with matching SHA-256 rejected; rotated peer key under old profile name preserves original binding; tampered host `.pin` file refused until restored.
+    - *R45:* cross-peer host/guest replay, non-canonical integers, uppercase hex, public/wildcard IP and oversized input rejected before socket; `clear_credential()` zeroes bytes and empties text.
+    - *R47:* conflicting simultaneous retainers on the same store/context resolve with exactly one winner; older generation refused after rotation; unreadable/corrupt payload blocks overwrite; mid-await profile close fails closed with zero commit.
+    - *R48 & R49:* wrong host pairing and wrong guest identity refused before socket; expired offer returns `""`; hard command fence before `READY`; live loopback DPAPI retention + readback + single-use invitation cleared & replay refused + orderly `LEAVE` observed by host; async retention completing past live `_deadline` returns `ERR_TIMEOUT` with no ACK/`READY`; mid-retention profile lease loss aborts admission cleanly.
+  - **Regression & Player boundary:** Cold import passed; full **677/677 GUT** (`0` failures, `0` errors) passed; 335-file Windows Player export, exclusion audit (`player-manifest.txt` `5f003394...`, exact match to writer) and isolated boot (`player-boot.log` `150bd020...`, exact match) passed.
+  - **All five native Windows Dev drivers + R31 passed on one clean-archive dispatcher:** `R49/run_private_entry.py` (includes `R44/run_pairing_native.py` and both host/guest DPAPI-retained entry arms; `private-entry.json` `c8c3d231...`, exact match; inspected reviewer `alice-paired.png`), `R45/run_invitation_native.py` (`receipt.json` `3e36b3e1...`, exact match), `R47/run_reclaim_native.py` (four separate native processes across gen-1/gen-2 + crossed-run refusal), `R48/run_ack_native.py` (`receipt.json` `be550609...` and `retained-ack.json` `791da55f...`, exact matches), and `R31/run_opening_regression.py` (`ordinary-opening.json` `d032c09d...`, exact match).
+- **Non-blocking limitations and retained gates:** Host/Join UI controls, cooperative run assembly and gameplay replication through the normal application, live signed discovery/grant closure (WP21/WP23), whole-run recovery/reclaim dial (WP24/WP33) and scoped WP06 host drain mutex cleanup retain their separate gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/wp23-entry-stack/` | SHA-256 |
+|---|---|
+| `probe_wp23_entry_stack.gd` | `6f74dd2656b705fe7e2cbf818d04aac83a94d7a85cda93383a1dfda45d4e4f34` |
+| `adversarial.log` | `05dfe0cf9dddad86b91801897f61b2d578d09b2a599c6ab47557379a8b4f7c15` |
+| `gut.xml` | `975b943091ffcf7351994d8819fa1cf9ce8f562808065ead75c5e3fd13b0d67b` |
+| `player-manifest.txt` | `5f003394ed7bd3e88b6d25ab536ff4ad6cbe8877ff540f92ceda76dbae512e92` |
+| `native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/private-entry.json` | `c8c3d2318dcdb612bad2cd2972654724e8394875e220c46c0727b1a1a23432e2` |
+| `native/peer-pairing.json` | `cb6a58e1c5ca8b510136c480a4584e640422de72e8c35e3763ca2ef620ad0c6d` |
+| `native/alice-paired.png` | `461b072adb8b1223afa03cedc0227c8955aeac550b8ce4abccf40407e87160d3` |
+| `native/native-invitation/receipt.json` | `3e36b3e1bd3ff3735171b06528cc0233bcf354d9c623aa5d7d9da86270b88f3f` |
+| `native/reclaim-custody.json` | `f68b6dcce51f3ff44cff054a0b55de8fef5114fc4ff0cb03e660322a5551b061` |
+| `native/native-ack/receipt.json` | `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf` |
+| `native/retained-ack.json` | `791da55f2ee22e54eac834f8f7fd1d22112ebaabba6ab83e0fa6a12d407b2adb` |
+| `native/native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
+
+An earlier reviewer probe-harness typo (`hb.departed` vs `hb.departures`) was superseded by clean run `cae5e8a5bfdd4883beb4cc85fd6840f3` and holds no unique diagnostic evidence.
+
+Storage job closed 2ecad814557b4307b8c9ab7c7beb281d complete

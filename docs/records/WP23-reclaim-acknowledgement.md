@@ -20,3 +20,9 @@ Independently challenge an asynchronous retention callback that drops the profil
 | `dispatch-source.json` | `10c412393c62727bd8b5e1c9090eca8797405c9b24c6095ff161eb5720647d7e` |
 | `native-ack/receipt.json` | `be55060919d04cad950fb241cb5bd9adb431dd6f5d1f73a30e59dc23861afecf` |
 | `retained-ack.json` | `791da55f2ee22e54eac834f8f7fd1d22112ebaabba6ab83e0fa6a12d407b2adb` |
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `c9860605bf97bfa96e49981fa107f82c13a7258d..d9f6f1cbc8627ae90be01f610173c613b49635e4` (tree `ffb5ff629d923c4e2ffd7975149c6ae531b4152f`; all 5 files identical byte-for-byte in composed `9bad50e8`). Verified 6/6 writer SHA-256 hashes, independent adversarial deadline-expiry (`ERR_TIMEOUT`) and lease-loss fencing checks, 677/677 GUT and native `R48/run_ack_native.py` (`receipt.json` `be550609...` and `retained-ack.json` `791da55f...`, exact matches). [Combined stack disposition and reviewer hashes](WP23-native-entry-composition.md#independent-antigravity-disposition)

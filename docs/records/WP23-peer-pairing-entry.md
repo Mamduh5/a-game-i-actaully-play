@@ -29,3 +29,9 @@ Independently challenge a profile write refusal after both pin files publish, a 
 | `normal-profile/platform-profile.json` | `03f3d07439ce4e750be41702cbbd2333f949760ebd0b578f69f5c1472ba3e67b` |
 | `summary.json` | `099d3550405c6c751a25eee29d4b34e4439f13d519bf223852704b9fa4275e59` |
 | `native/stock-replay.json` | `60a53e17294fde2f6e8413562b2815e96ac7ac2f8c1146592b7bc518e40137a1` |
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `46b7f3e2a3a8d496a74796e79cee124a0298aeed..7027d1ce39eb9d846c01d8db9c6a0ff4dc69289e` (tree `a41ef447f2308eab2d2756502172f799dfbc5055`; all 11 files identical byte-for-byte in composed `9bad50e8`). Verified 9/9 writer SHA-256 hashes, rendered pairing UI, independent adversarial pin/card/tamper/rotation checks, 677/677 GUT, 335-file Player audit/boot and native `R44/run_pairing_native.py` inside the composed WP23 entry verification. [Combined stack disposition and reviewer hashes](WP23-native-entry-composition.md#independent-antigravity-disposition)

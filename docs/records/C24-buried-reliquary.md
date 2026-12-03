@@ -38,3 +38,24 @@ Storage job closed 6a3166d2dc5649cc91cc605a07200bf1 complete
 Storage job closed 783a26d7ea9c422483df80aa2e46657d complete
 
 Storage job closed bb2b67d7e6f84ec6928023572b92ca34 complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (C24 concealed Buried Reliquary)
+
+**CHANGES REQUESTED (`C24-BR1`)** on `c9860605bf97bfa96e49981fa107f82c13a7258d..0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd` (tree `ac14ebb32a6927f186284ce4129af29bf8bc3a0d`, branch `work/r50-c24-buried-reliquary`). Reviewed independently by Antigravity/Gemini on 2026-12-04.
+
+### Blocking finding: `C24-BR1` — Concealed Buried Reliquary places a live invisible `SEALED_BLOCKER` collider before reveal
+
+- **Contract & spec violation:** This handoff explicitly requires *"The concealed object has no collider or target before reveal. Reveal reserves the authored position and yields to existing rescue and Vault handling"* (and challenges comparing the pre-reveal collision set against the reveal tick), and [GDS §22](../GDS.md) requires physical obstacles to visibly match applicable collision.
+- **Root cause in `0a8d7bee`:** `StarterEncounter.place_buried_reliquary(at, clue)` calls `place_object(RELIQUARY, &"lands_buried_reliquary", at)` at tick 0 -> `WorldObjectField.place()` calls `_world.place_route_solid(RELIQUARY, at, radius, ..., false, [])`, which immediately inserts a live `WorldExploration.SEALED_BLOCKER` circle into `RealmGeometry` while setting `placement.known = false`. `StarterEncounter.view_for()` omits unknown objects from `view.cues` and `attack_candidates`, and `WorldObjectField.discover()` flips only `placement.known = true` without inserting geometry or handling actors occupying `at`. Even `test_regional_recipe_retains_its_layout_without_the_later_cache` asserts `circle_center(RELIQUARY, 0) != null` immediately after assembly before reveal.
+- **Independent clean-archive counterexample (`probe_r50_reliquary.gd` on `0a8d7bee`):** On seed `3` before any reveal interaction:
+  - `geometry.circle_center(&"regional/buried_reliquary", 0)` is already present at `(401.0, 462.0)` with `radius = 10.0` and `category = 1` (`SEALED_BLOCKER` / `BLOCKER`), while `attack_candidates` and object visual cues exclude it (`hidden_from_targets: true`).
+  - Both a radius-10 walk sweep (`from (377, 462)` to `(425, 462)`) and a radius-0 sight/projectile ray across `(401, 462)` collide with `&"regional/buried_reliquary"` before reveal (`blocks_walk_before_reveal: true`, `blocks_los_and_projectiles_before_reveal: true`), creating an invisible solid wall that blocks movement, line-of-sight and projectiles prior to discovery.
+- **Required fix and retest:** Keep the concealed Buried Reliquary out of `RealmGeometry` (`circle_center == null`, zero `BLOCKER` collision for movement, LOS and projectiles) until discovery succeeds; reserve/validate the route-safe pocket without placing an active collider before reveal (or insert the `SEALED_BLOCKER` collider strictly inside reveal with defined handling if an actor/Vault occupies `at`); update unit tests and add a pre-reveal walk/LOS pass-through regression plus a reveal-while-occupied/Vault control, then re-verify clean-archive GUT, Player audit and native clue/Staff/replay runs.
+- **Non-defect portions confirmed:** Verified 13/13 writer SHA-256 hashes, rendered screenshots (`reliquary-clue.png`, `reliquary-revealed.png`, `reliquary-collected.png`), v1/v2/v3 layout preservation without the clue, and 10-seed v4 clue placement with intact gateway routes (`20/20` non-defect probe checks passed).
+
+| Reviewer counterexample evidence under `.qa-evidence/antigravity-review-2026-12-03/r50-reliquary-counterexample/` | SHA-256 |
+|---|---|
+| `probe_r50_reliquary.gd` | `2a3348f0e55276000438410559558dd1151364f0160a0157ce633047a4a84e77` |
+| `counterexample.log` | `52e7e1df66301e9912cb550fb41ae2cc4b537480e8b0ec84ccc4f26e6af0ec1c` |
