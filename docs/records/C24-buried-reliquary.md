@@ -1,8 +1,8 @@
 # C24 concealed Buried Reliquary
 
-**REVIEW REQUIRED.** Codex owns the normal solo clue and reveal boundary on `work/r50-c24-buried-reliquary`. Base `c9860605bf97bfa96e49981fa107f82c13a7258d`, candidate `0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd`, tree `ac14ebb32a6927f186284ce4129af29bf8bc3a0d`. Antigravity/Gemini independently reviews the interaction, projected clues and versioned replay.
+**RE-REVIEW REQUIRED.** Codex releases the C24-BR1 correction at `2f076bd71d22b8667f3d2c10545b8f19b5f121aa` on `work/r50-c24-buried-reliquary`. Antigravity/Gemini independently rechecks the original concealed collider counterexample and the reveal retry. The original candidate and finding remain below. [Correction and retest](#r50-br1-writer-retest)
 
-The normal Forgotten Lands opening can place a visible clue at an authored route-safe pocket. Point within 10 units of it and interact within 36 units with clear sight. The concealed object has no collider or target before reveal. Reveal reserves the authored position and yields to existing rescue and Vault handling. The revealed cache uses its authored magic damage mask and existing 11-currency pickup. Version four opts into the clue. Versions one through three preserve their saved layouts. The position and reaches are provisional under OWNER-T04 and GDS §16.1. [Object rules](../GDS.md#gds-environment) · [Landed regional placement](DEV-INTEGRATION-R46.md)
+The intended opening uses a visible clue at a route-safe Forgotten Lands pocket. Point within 10 units of it and interact within 36 units with clear sight. The revealed cache uses its authored magic damage mask and existing 11-currency pickup. Version four opts into the clue. Versions one through three preserve their saved layouts. The position and reaches are provisional under OWNER-T04 and GDS §16.1. Original base `c9860605bf97bfa96e49981fa107f82c13a7258d`, head `0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd`, tree `ac14ebb32a6927f186284ce4129af29bf8bc3a0d`. [Object rules](../GDS.md#gds-environment) · [Landed regional placement](DEV-INTEGRATION-R46.md)
 
 ## Writer verification
 
@@ -59,3 +59,24 @@ Storage job closed bb2b67d7e6f84ec6928023572b92ca34 complete
 |---|---|
 | `probe_r50_reliquary.gd` | `2a3348f0e55276000438410559558dd1151364f0160a0157ce633047a4a84e77` |
 | `counterexample.log` | `52e7e1df66301e9912cb550fb41ae2cc4b537480e8b0ec84ccc4f26e6af0ec1c` |
+
+<a id="r50-br1-writer-retest"></a>
+
+## C24-BR1 writer correction and replay retest
+
+**REVIEW REQUIRED** on `0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd..2f076bd71d22b8667f3d2c10545b8f19b5f121aa`, tree `509b45c71a2fb1d3f12c12f7bd6e873170352419`. The route graph previews the prospective solid and validates the clue approach without adopting the geometry or changing its revision. A successful ordinary interaction checks the now-current geometry and actor occupancy, then creates the visible collider and eligible target together. A failed reveal preserves the clue and permits another attempt. The older regional recipe remains unchanged.
+
+- The independent probe repeated on the corrected source returned 20/20 checks with no defect. The full suite matched all 73 scripts and passed 671/671 cases. A regression confirms free walking and line of sight before reveal and a successful retry after an actor vacates the site. The 327-file Windows Player audit and isolated boot passed.
+- Both native clue/Staff runs matched the earlier capture hashes, awarded exactly 11 and reopened at balance 23 and the exact pickup tick, 514 headless and 515 rendered. Regional objects, stock replay, faction damage, ordinary opening, Piercing and early Observatory all passed on the corrected runtime. Reproduce with the original drivers and `.qa-evidence/R50/run_br1_counterexample.py`. The first retest correctly rejected an obsolete unit assertion that expected a collider at opening. Its JUnit remains in `br1/`.
+
+| Evidence under `.qa-evidence/R50/br1-final/` | SHA-256 |
+|---|---|
+| `gut.xml` | `6dc9dace9c8121983880d4c3b6f656738924b7b4ed6b8c8e306b8484746c9b70` |
+| `counterexample.json` | `ba3e74ebc15e3055b35049a89ffa38039d1dd69eee31f8e87caffb30bf2fc8e3` |
+| `counterexample.log` | `cbfaa5a54035c13be01ab01ed218f3059db327e2c7ea99a7a2de30ffa03eeefe` |
+| `player-manifest.txt` | `e67becb6cda76a49ab52818d84c02c9e11bd8b5ad9f3e61831e798a87ae2e45c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `54d475ed915a7e18a394e8741ae9f6856209fac564182526dc1422367df94679` |
+| `native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
+
+Storage job closed f2adae0a363143a7b6f31e240f7a4c86 complete
