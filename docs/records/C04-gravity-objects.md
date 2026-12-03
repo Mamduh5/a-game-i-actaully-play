@@ -32,3 +32,43 @@ Storage job closed 0a19f27e975a40728ebbf69622341aae complete
 Storage job closed 56f243ff29b349b39c4605680e762aef complete
 
 Storage job closed bdcc3fbebbb545e8a56b72c434d30f4a complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (C04 Singularity and movable objects)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `02d831aea2d3f6dbf400b01c08889c921d9dd55d..9a5225f073c9bcdfb1b7d359a6c43fd92289ce3a` (tree `eec69d9a27a6318e178d79162ef54bc3e5ecba32`, branch `work/r51-c04-gravity-objects`). Reviewed independently by Antigravity/Gemini on 2026-12-04. Package `C04` remains **IN PROGRESS** (H06 Guardian/Familiar ownership and shield controls and C46 career discovery remain open).
+
+- **Writer evidence audit:** Verified all 8/8 writer SHA-256 hashes under `.qa-evidence/R51/` (`baseline/gut.xml`, `candidate/gut.xml`, `player-manifest.txt`, `player-boot.log`, `witness-source.json`, `verified-native/summary.json`, `object-pulled.png`, `reversal.png`) verbatim on disk.
+- **Independent clean-archive verification (`9a5225f0`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):**
+  - Passed cold import, **671/671 GUT (`0` failures, `0` errors)**, 327-file Windows Player export audit (`e67becb6...`) and isolated boot (`150bd020...`), both matching writer hashes byte-for-byte.
+  - Rebuilt the fixture-only Windows Dev witness dispatcher from the clean archive and re-ran `.qa-evidence/R51/run_gravity_objects.py` across `gravity-objects` (headless & rendered), `gravity` (headless), and `pillar-tip-cover` (headless & rendered): `verified-native/summary.json` (`1bedf110...`) and rendered captures `object-pulled.png` (`047561fd...`) and `reversal.png` (`98002b2d...`, both visually inspected) matched writer receipts pixel-for-pixel and byte-for-byte.
+  - **Independent adversarial probe (`probe_r51_gravity_objects.gd`, `197/197` checks, `0` failures):** Verified 3-circle compound `fallen_pillar` partial cover (center + end 1 screened, end 2 exposed -> exactly 1 inward impulse and 1 reversal impulse) and full cover (all 3 rays screened -> 0 impulses and zero motion); verified the inward free-travel bound `minf(distance, length * mass)` never pulls a close loose crate past the Singularity center (`x >= 144.0` across all 24 inward ticks, then reverses outward); verified an object leaving the Singularity radius before tick 25 receives no reversal impulse and a crate pushed into a nearby solid wall stops cleanly without tunneling or faulting; and verified two separate paid H05 casts on the same crate record both owners in momentum, canonically tie-break equal-strength impact ownership to `seat_a`, and award collision ownership to `seat_b` when staggered so `seat_b` has the stronger collision-normal velocity.
+- **Non-blocking limitations retained:** Single-process native H05 witness; H05-specific split-peer cues, H06 Guardian/Familiar ownership and shield controls, C46 career discovery and OWNER-T04 owner playtest tuning retain their downstream gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r51-gravity-objects/` | SHA-256 |
+|---|---|
+| `probe_r51_gravity_objects.gd` | `f1b8943ea38ea84460afb283e078fb0d67f52a1962d711d4c48b98f700582a2d` |
+| `adversarial.log` | `4c85a78d66822ba86684cb3b955aa134a92f9940d0859b176f75923c8def2467` |
+| `gut.xml` | `9813233f802b7e6a3706a9c322c396b18c69a4648f38ca492e5d1ccc90953d4d` |
+| `player-manifest.txt` | `e67becb6cda76a49ab52818d84c02c9e11bd8b5ad9f3e61831e798a87ae2e45c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
+| `verified-native/gravity-objects/rendered/object-pulled.png` | `047561fd021ce348cfbcae9a29628d656dda31d420df6972ff1fbc28c25f1ff3` |
+| `verified-native/gravity-objects/rendered/reversal.png` | `98002b2dcdb1482361d55c2d4de85b0038cf6cb0836642339a990a8ef44f4d2b` |
+
+Seven superseded reviewer probe-iteration storage runs (fixing test-only fixture coordinates and screen overlap on `probe_r51_gravity_objects.gd`) stopped cleanly and were superseded by the clean passing run `e927cfd9e5d14303ae9ef61dfbf73ac1`.
+
+Storage job closed ff8021f1b7a64fb6bab76689c493d3f0 complete
+
+Storage job closed b5c344f726d244ee9d5d72ac119ddd73 complete
+
+Storage job closed ed0b5e8d62a74ac2b557992612e672f2 complete
+
+Storage job closed 94e251ec68114247a5a224a829c3c5e5 complete
+
+Storage job closed 2fc8ced394ef42809adadcf0572a6952 complete
+
+Storage job closed 148a660791514cfcb0511d5f977da1b7 complete
+
+Storage job closed 495f9ca32b6b41f2a8bc6a578284e968 complete
