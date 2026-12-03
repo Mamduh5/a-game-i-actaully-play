@@ -385,6 +385,7 @@ Antigravity/Gemini independently reviewed the listed December 3–4 scopes, incl
 | C24 normal regional object placement | INTEGRATED | Reviewed head `8a7bd059182e35ff54cdb1698f25971afbf081d6` landed through `c986060`. Independent 521/521 adversarial checks and composed 669/669 GUT, 327-file Player audit and native play passed. [Integration](records/DEV-INTEGRATION-R46.md) |
 | C24 concealed Buried Reliquary | REVIEW REQUIRED | `c9860605bf97bfa96e49981fa107f82c13a7258d..0a8d7bee4bab54e0e4b2480e84f83c556c72e6dd`. 671/671 GUT, 327-file Player audit and two real clue, Staff pickup and exact cold replay runs. [Handoff](records/C24-buried-reliquary.md) |
 | C04 Singularity and movable objects | REVIEW REQUIRED | `02d831aea2d3f6dbf400b01c08889c921d9dd55d..9a5225f073c9bcdfb1b7d359a6c43fd92289ce3a`. 671/671 GUT, 327-file Player audit and matching rendered/headless pull and reversal. One inward collision carried the paid owner. [Handoff](records/C04-gravity-objects.md) |
+| C05 Structural Resonance | REVIEW REQUIRED | `67c9ebaeccf8b6a62a833dcb5df8918033fe8663..0e22f4f279296fe1d0646765fcac9d089fa32f5e`. 673/673 GUT, 327-file Player audit and matching native pulse and serialized recipient view. [Handoff](records/C05-structural-resonance.md) |
 
 **Landed December 3 scopes.** The C24 composition and faction damage landed at `0ab4849`. The WP21, WP23 and WP25 scopes landed at `ec79448`. The WP23 production profile action landed at `46b7f3e`. [R40](records/DEV-INTEGRATION-R40.md) · [WP23 provider](records/WP23-platform-provider.md#r43-provider-landed)
 
