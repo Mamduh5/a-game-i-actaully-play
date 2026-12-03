@@ -42,6 +42,27 @@ Storage job closed afd347737e064a36bd16f8db57fe123e complete
 
 The managed cleanup receipt `cleanup-c1d6317c09e34814b0a10663f150b5cc.json` confirms deletion of those three exact scratch directories and 66,303 logical bytes. D: had 37,875,851,264 bytes free at the following probe. The review worktree and cited writer evidence remain available.
 
+<a id="r43-provider-landed"></a>
+
+## R43 provider integration on dev
+
+The ten approved R41 files match the reviewed head byte for byte. Codex rehearsed them with landed C24 at `76882024176a855c6b556f8da3ef193b0515b705`, tree `5ee4e21aba844eb56d54174cef4abbc9cbfab57e`, then landed the identical build inputs at `46b7f3e2a3a8d496a74796e79cee124a0298aeed`, tree `aab5cde55f5196790f18b95a8fd6c7e9b50541ec`. Normal Windows profile preparation now creates and cold-reopens an identity through the explicit local action. A profile can still start solo when protection is unavailable. [Independent disposition](#independent-antigravity-disposition)
+
+The composed build passed **667/667 GUT** with 33,381 assertions, the 327-file Windows Player audit and isolated boot, native headless and rendered identity setup with cold reopen, the unavailable-provider solo entry, all ten restart and custody controls, ordinary solo earnings and exact C24 stock replay.
+
+| Evidence under `.qa-evidence/R43/verification/` | SHA-256 |
+|---|---|
+| `gut.xml` | `7969313711d8ab15182f0982aa42e3082ffae212343ba0e8a2981120eb9bab49` |
+| `dispatch-source.json` | `12d594ef5a9696b99e81d4d5874ef6ce9f2ce518055d7e7e3f399228e1e8dd11` |
+| `player-manifest.txt` | `e67becb6cda76a49ab52818d84c02c9e11bd8b5ad9f3e61831e798a87ae2e45c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `normal-profile/platform-profile.json` | `2ff9461fda859e3c4f3dd27a2eefba57f202459adfbd9ce677225d7a80f91a1a` |
+| `summary.json` | `4c1a3ddc4d5009df408b33080f96de660e794a51191532b4e021053fde7209b9` |
+| `native/stock-replay.json` | `c115463deff9a87fa76020f732aa92ce20778140d01be86a5b4ef864f38a107c` |
+| `native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
+
+The next normal application scope is [trusted peer setup](WP23-peer-pairing-entry.md). Host and guest entry, signed discovery issuance, important and terminal award settlement, identity renewal and WP24/WP33 recovery retain their gates.
+
 <a id="independent-antigravity-disposition"></a>
 
 ## Independent Antigravity disposition (WP23 production Windows profile identity)
