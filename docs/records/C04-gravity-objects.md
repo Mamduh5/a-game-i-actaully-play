@@ -85,3 +85,11 @@ Integrated exact composition `cd39073507aab682ff39a8626d11096cd30d990a` from `5d
 | `player-manifest.txt` | `5f003394ed7bd3e88b6d25ab536ff4ad6cbe8877ff540f92ceda76dbae512e92` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
+
+### H05 worktree retirement
+
+The reviewer accepted H05 and the composition landed. Both original branches retain their exact tips. Required writer and reviewer results are stored outside the linked checkouts. Inspection found clean source, no open jobs for those checkouts and only regenerable `.godot` caches. H06 continues in its own checkout.
+
+Storage worktree closed 9a5225f073c9bcdfb1b7d359a6c43fd92289ce3a D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R51\gravity-objects-worktree
+
+Storage worktree closed cd39073507aab682ff39a8626d11096cd30d990a D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R56\gravity-integration-worktree
