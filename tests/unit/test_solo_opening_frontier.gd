@@ -173,6 +173,132 @@ func test_solo_opening_cold_rebuilds_the_stored_preparation_without_reopening_ac
 	assert_true(cold.close())
 
 
+func test_legacy_entry_cannot_adopt_an_original_opening_after_frontier_advances() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-solo-opening-advance")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var original := _run(store, catalog)
+	if original == null:
+		store.close()
+		return
+	var opening := original.opening_frontier()
+	assert_true(original.authority.begin_ordinary_session(store, opening))
+	var owner := store.frontier(opening.run)["operation"] as String
+	assert_true(original.authority.close_tick())
+	var later := ProfileMutation.new()
+	later.id = "test-advanced-frontier"
+	later.rules = String(original._setup.rules_revision)
+	later.catalog = String(original._setup.catalog_revision)
+	later.frontier = ProfileMutation.Frontier.new()
+	later.frontier.run = opening.run
+	later.frontier.epoch = opening.epoch
+	later.frontier.tick = 1
+	# A controlled advancement of the SQLite projection. Recovery image
+	# sufficiency belongs to the separate replay owner.
+	later.frontier.image = PackedByteArray([1, 2, 3])
+	assert_eq(store.commit(later).status, COMMIT.COMMITTED)
+	assert_eq(store.frontier(opening.run)["operation"], later.id)
+	var prior := store.checkpoint()
+	var legacy := RunAuthority.new()
+	assert_true(legacy.start(original._setup, SoloStarterRun.SEAT))
+	assert_false(legacy.begin_ordinary_session(store))
+	assert_true(legacy.settle_orderly_quit())
+	assert_eq(store.checkpoint(), prior)
+	assert_eq(store.latest_ordinary_session().id, owner)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	assert_true(original.authority.settle_orderly_quit())
+	assert_true(store.close())
+	var cold := ProfileStore.new()
+	assert_eq(cold.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var settled := cold.checkpoint()
+	assert_eq(ProfileOrdinarySession.reopen_status(cold), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	legacy = RunAuthority.new()
+	assert_true(legacy.start(original._setup, SoloStarterRun.SEAT))
+	assert_false(legacy.begin_ordinary_session(cold))
+	assert_true(legacy.settle_orderly_quit())
+	assert_eq(cold.checkpoint(), settled)
+	assert_eq(cold.frontier(opening.run)["image"], later.frontier.image)
+	assert_true(cold.close())
+
+
+func test_independent_pending_legacy_attempt_remains_fenced_after_original_opening() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("independent-wp21-legacy-retry")
+	var root := scratch.get_current_dir()
+	var store := OpeningStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var original := _run(store, ROSTER.compile())
+	assert_not_null(original)
+	if original == null:
+		store.close()
+		return
+	var opening := original.opening_frontier()
+	var legacy := RunAuthority.new()
+	assert_true(legacy.start(original._setup, SoloStarterRun.SEAT))
+	assert_false(legacy.begin_ordinary_session(store), "the first legacy COMMIT was refused")
+	assert_eq(store.checkpoint().generation, 0)
+	store.commit_opening = true
+	assert_true(original.authority.begin_ordinary_session(store, opening))
+	assert_true(original.authority.close_tick())
+	var later := ProfileMutation.new()
+	later.id = "review/later-frontier"
+	later.rules = String(original._setup.rules_revision)
+	later.catalog = String(original._setup.catalog_revision)
+	later.frontier = ProfileMutation.Frontier.new()
+	later.frontier.run = opening.run
+	later.frontier.epoch = opening.epoch
+	later.frontier.tick = 1
+	later.frontier.image = PackedByteArray([4, 9, 1])
+	assert_eq(store.commit_confirmed(later).status, COMMIT.COMMITTED)
+	var owner := store.lookup_claim("ordinary-opening/" + opening.run.sha256_text())
+	assert_eq(owner.status, COMMIT.COMMITTED)
+	assert_eq(store.frontier(opening.run).operation, later.id)
+	var before := store.checkpoint()
+	var fresh := RunAuthority.new()
+	assert_true(fresh.start(original._setup, SoloStarterRun.SEAT))
+	assert_false(fresh.begin_ordinary_session(store), "fresh legacy attempts see the original claim")
+	assert_false(legacy.begin_ordinary_session(store), "retry of an uncommitted legacy attempt must see the same claim")
+	assert_eq(store.checkpoint(), before, "the older failed legacy attempt must not create another opening")
+	assert_eq(store.lookup_claim("ordinary-opening/" + opening.run.sha256_text()).id, owner.id)
+	assert_true(original.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.checkpoint().generation, 3)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(store.close())
+
+
+func test_legacy_retry_resolves_its_receipt_when_no_opening_claim_exists() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-legacy-opening-lost-ack")
+	var store := OpeningStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var original := _run(store, ROSTER.compile())
+	if original == null:
+		store.close()
+		return
+	var legacy := RunAuthority.new()
+	assert_true(legacy.start(original._setup, SoloStarterRun.SEAT))
+	store.commit_opening = true
+	store.hide_receipt = true
+	assert_false(legacy.begin_ordinary_session(store))
+	assert_true(store.checkpoint().is_empty())
+	assert_false(legacy.begin_ordinary_session(store))
+	store.hide_receipt = false
+	assert_true(legacy.begin_ordinary_session(store))
+	assert_eq(store.checkpoint().generation, 1)
+	assert_true(legacy.settle_orderly_quit())
+	assert_eq(store.checkpoint().generation, 2)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(store.close())
+
+
 func _run(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
 	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
