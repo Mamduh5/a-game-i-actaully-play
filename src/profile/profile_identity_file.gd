@@ -51,6 +51,15 @@ static func reopen_selected(store: ProfileStore, root: String, wrapping_key: Pac
 	return reopen(root, fields[3], wrapping_key, store.identity(), fields[4], fields[5].hex_decode())
 
 
+## Resume a bootstrap using the exact image that was published before its key ticket.
+static func select_published(store: ProfileStore, root: String, selection: String,
+		wrapping_key: PackedByteArray, signer: String, certificate: PackedByteArray) -> ProfileStore.Receipt:
+	var image := PackedByteArray()
+	if root.is_absolute_path() and ProfileMutation.valid_digest(selection):
+		image = _read(_path(root, selection), selection)
+	return select_for_profile(store, root, image, wrapping_key, signer, certificate)
+
+
 static func _selection_mutation(profile: String, selection: String, signer: String, certificate: String) -> ProfileMutation:
 	if (not ProfileStore.valid_identity(profile) or not ProfileMutation.valid_digest(selection)
 			or not ProfileMutation.valid_digest(signer) or not ProfileMutation.valid_digest(certificate)):

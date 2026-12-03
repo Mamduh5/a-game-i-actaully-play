@@ -9,6 +9,7 @@ const Commit := ProfileStore.CommitResult
 
 var _profile: ProfileStore
 var _identity: String
+var _opening_claim: String
 var _start: ProfileMutation
 var _finish: ProfileMutation
 var _open := false
@@ -36,6 +37,11 @@ static func prepare(profile: ProfileStore, run: String, rules: String, catalog: 
 	if (opening != null and (opening.run != run or opening.epoch <= 0 or opening.tick != 0
 			or opening.image.is_empty() or opening.image.size() > ProfileMutation.MAX_BYTES)):
 		return null
+	# Later authority commits can replace the frontier projection. The original
+	# opening claim still owns the run and fences both entry signatures.
+	var opening_claim := "ordinary-opening/" + run.sha256_text()
+	if profile.lookup_claim(opening_claim).status != Commit.MISSING:
+		return null
 	var previous := profile.frontier(run)
 	var operation: String = previous.get("operation", "")
 	if (not previous.is_empty() and (opening != null
@@ -56,6 +62,7 @@ static func prepare(profile: ProfileStore, run: String, rules: String, catalog: 
 	var session := ProfileOrdinarySession.new()
 	session._profile = profile
 	session._identity = profile.identity()
+	session._opening_claim = opening_claim
 	session._start = _marker(id + "/open", rules, catalog)
 	if opening != null:
 		var retained := ProfileMutation.Frontier.new()
@@ -64,7 +71,7 @@ static func prepare(profile: ProfileStore, run: String, rules: String, catalog: 
 		retained.image = opening.image.duplicate()
 		session._start.frontier = retained
 		# The receipt belongs to this attempt. The claim arbitrates all attempts for the run.
-		session._start.claims.append("ordinary-opening/" + run.sha256_text())
+		session._start.claims.append(opening_claim)
 	session._finish = _marker(id + "/settled", rules, catalog)
 	return session
 
@@ -101,7 +108,19 @@ func is_open() -> bool:
 func open() -> bool:
 	if not uses(_profile):
 		return false
-	_open = _open or _commit(_start)
+	if _open:
+		return true
+	if _start.frontier == null:
+		# Legacy starts carry no claim in their mutation. The exclusive store
+		# can hide claim reads while this exact operation is unresolved.
+		var claim := _profile.lookup_claim(_opening_claim)
+		if claim.status == Commit.UNAVAILABLE:
+			var receipt := _profile.lookup(_start.id)
+			if receipt.status in [Commit.MISSING, Commit.COMMITTED]:
+				claim = _profile.lookup_claim(_opening_claim)
+		if claim.status != Commit.MISSING:
+			return false
+	_open = _commit(_start)
 	return _open
 
 

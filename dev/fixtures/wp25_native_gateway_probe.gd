@@ -51,6 +51,10 @@ var _entry_tick: int = 8 if _early else Collapse
 var _observatory: RunObservatoryGateway
 var _gateway: RunFinalGateway
 var _catalog: DefinitionCatalog
+var _progression: PartyProgression
+var _frozen_choices: Array
+var _overworld_award_frontier: ProfileMutation.Frontier
+var _award_binding: ProfileGrant.Binding
 var _store := RefusedStore.new()
 var _waiting := false
 var _body_wait: int
@@ -71,18 +75,20 @@ func _start_run() -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	var prepared := RunPreparation.select(_catalog, &"H02", &"W01", [&"", &""], slots, {})
-	var progression := PartyProgression.begin(_setup, {HOST: prepared, GUEST: prepared})
+	_progression = PartyProgression.begin(_setup, {HOST: prepared, GUEST: prepared})
+	if _progression == null:
+		return false
 	var arrivals: Dictionary[StringName, RealmSweep.Point] = {
 		HOST: RealmSweep.Point.new(124, 128), GUEST: RealmSweep.Point.new(148, 128)}
 	var handle := source.module_center(WorldTopology.ANCHORS[0])
 	var gate := source.module_center(WorldTopology.GATEWAY)
 	if _early:
-		_observatory = RunObservatoryGateway.register(_authority, _party, source, arena, arrivals, progression)
+		_observatory = RunObservatoryGateway.register(_authority, _party, source, arena, arrivals, _progression)
 		gate = source.early_observatory_center()
 		if _observatory == null or not _align_conduits(source, gate) or not _stage_host_at(source, handle):
 			return false
 	else:
-		_gateway = RunFinalGateway.register(_authority, _party, source, arena, arrivals, 36.0, 10.0, progression)
+		_gateway = RunFinalGateway.register(_authority, _party, source, arena, arrivals, 36.0, 10.0, _progression)
 		if _gateway == null:
 			return false
 	var entry := _host_click(handle)
@@ -95,7 +101,7 @@ func _start_run() -> bool:
 	var guest_at := RealmSweep.Point.new(gate.x - 12.0, gate.y)
 	if not source.geometry().commit_circle_pose(GUEST, 0, guest_at):
 		return false
-	return _create_body() and _bind_earnings()
+	return _create_body() and _freeze_choices() and _bind_earnings()
 
 
 func _stage_host_at(world: WorldExploration, point: RealmSweep.Point) -> bool:
@@ -210,9 +216,58 @@ func _bind_earnings() -> bool:
 	binding.run = String(RUN)
 	binding.rules = "V42.6/R1"
 	binding.catalog = String(_catalog.revision)
+	_award_binding = binding
 	var earnings := OrdinaryCurrency.begin(_store, binding, key, Currency)
 	return (_authority.attach_ordinary_currency(earnings)
 		and earnings.accrue("before-gateway", Quantity.from_count(17)) == OrdinaryCurrency.Eligibility.QUEUED)
+
+
+func _freeze_choices() -> bool:
+	var closed := _authority.next_tick() - 1
+	var xp := Quantity.from_count(PartyProgression.BASE_XP)
+	if _progression.grant_xp(&"fixture-before-gateway", xp, closed) != PartyProgression.Award.APPLIED:
+		return false
+	_frozen_choices = _choice_snapshot(_progression)
+	_overworld_award_frontier = _progression.frontier(closed)
+	return _frozen_choices.size() == 2 and _overworld_award_frontier != null
+
+
+static func _choice_snapshot(progression: PartyProgression) -> Array:
+	var snapshot: Array = []
+	for seat: StringName in [HOST, GUEST]:
+		var offer := progression.offer(seat, 1)
+		if offer == null or offer.options.is_empty():
+			return []
+		snapshot.append([offer.ordinal, offer.earned_at, offer.kind, offer.evolution, offer.fusion, offer.options])
+	return snapshot
+
+
+func _verify_carried_choices_and_awards() -> bool:
+	if _choice_snapshot(_progression) != _frozen_choices:
+		return false
+	var award := ProfileGrantSettlement.Entitlement.new()
+	award.binding = _award_binding
+	award.kind = ProfileGrant.Kind.CURRENCY
+	award.award = Currency
+	award.amount = Quantity.from_count(2)
+	award.occurrence = "fixture-retired-award"
+	var settled := _store.checkpoint()
+	var old := ProfileGrantSettlement.issue(_store, _award_binding.issuer, [award], _overworld_award_frontier, _authority)
+	if (old.status != ProfileStore.CommitResult.INVALID or _store.checkpoint() != settled
+			or _store.balance(Currency).native_at_scale(0) != 17):
+		return false
+	var arena := _progression.frontier(_entry_tick)
+	award.occurrence = "fixture-arena-award"
+	var current := ProfileGrantSettlement.issue(_store, _award_binding.issuer, [award], arena, _authority)
+	if current.status != ProfileStore.CommitResult.COMMITTED or current.generation != 2:
+		return false
+	var recovered := PartyProgression.reopen(_setup, _catalog, _store.frontier(String(RUN)))
+	if recovered == null or _choice_snapshot(recovered) != _frozen_choices or _store.balance(Currency).native_at_scale(0) != 19:
+		return false
+	print("WP25_GATEWAY_REWARDS ", JSON.stringify({"entry_tick": _entry_tick, "retired_payout": 0,
+		"arena_payout": 2, "generation": current.generation, "preserved_choices": _frozen_choices.size(),
+		"old_epoch": _overworld_award_frontier.epoch, "arena_epoch": arena.epoch}))
+	return true
 
 
 func _run_host() -> void:
@@ -234,6 +289,9 @@ func _run_host() -> void:
 		_facts["body_wait_preserved"] = not corpse.alive and corpse.realm == Arena and corpse.wait_until.tick == _body_wait
 		_facts["settled"] = _store.balance(Currency).native_at_scale(0)
 		_facts["generation"] = _store.checkpoint()["generation"]
+		if not _verify_carried_choices_and_awards():
+			_finish(false)
+			return
 		var trial_outcomes := _authority.gateway_trial_outcomes()
 		var saved := _authority.checkpoint()
 		var reopened := RunAuthority.new()
@@ -264,7 +322,8 @@ func _close_and_publish() -> bool:
 		_facts["gated_before_rebaseline"] = (_authority.next_tick() == _entry_tick + 1
 			and not _authority.can_open_earning_group() and _store.balance(Currency).sign_value == 0
 			and _preparation() == null
-			and _party.view(HOST, CombatInstant.at_tick(_entry_tick)).realm == GARDEN)
+			and _party.view(HOST, CombatInstant.at_tick(_entry_tick)).realm == GARDEN
+			and _choice_snapshot(_progression) == _frozen_choices)
 		_trial_held = (_trial.observe(CombatInstant.at_tick(_entry_tick)) == RunRealmTrial.Observation.RETAINED
 			and _authority.gateway_trial_outcomes().is_empty())
 		_waiting = true
