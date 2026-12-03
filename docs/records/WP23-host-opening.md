@@ -1,0 +1,5 @@
+# WP23 durable cooperative opening
+
+**IN PROGRESS.** Codex owns the host's tick-zero opening fence on `work/r61-wp23-host-opening` from `0a4bdd6da01dab6cb5cd5db750183eccee0305a7`. Antigravity/Gemini will review the authority boundary. Scope covers `RunAuthority`, the starter encounter's closed opening inputs and focused profile-backed tests. The ordinary room landed at `494d9d0`. The original signed grant binding remains under its own independent review. [Room integration](WP23-private-room.md#r60-private-room-landed) · [Original binding](WP23-private-run-binding.md)
+
+Before the live host can publish or earn, retain the deterministic two-seat opening and each original recipient binding against the existing one-activity opening claim. A refused write holds the opening. Retry the identical staged attempt and fence any competing or cold attempt. Pass the immutable inputs through the existing profile transaction and reuse the approved solo opening safeguards. WP24 owns original-host resumption after that claim exists. [Durable authority](../TDS.md#tds-host) · [M4](../IMPLEMENTATION_PLAN.md#m4)
