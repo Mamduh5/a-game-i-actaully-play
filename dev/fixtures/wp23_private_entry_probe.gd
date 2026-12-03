@@ -6,7 +6,7 @@ const LINK := NativeSessionFrame.Kind.RELIABLE
 const RUN_LABEL := "wp23-private-application-entry"
 
 var _entry: PrivateCooperativeEntry
-var _app
+var _app: Variant
 var _role: String
 var _deadline: int
 var _probe := PackedByteArray([9, 6])
