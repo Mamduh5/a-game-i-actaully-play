@@ -26,3 +26,5 @@ Storage worktree closed 305651efc2dabd9cd91833d095ef90196ecba580 D:\Mamduh\Perso
 Storage worktree closed 8a7bd059182e35ff54cdb1698f25971afbf081d6 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R39\regional-composition-worktree
 
 Storage worktree closed 7e04c389a0c47f0b514ae572d71977a4b089011d D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R46\region-composition-worktree
+
+All three worktrees retired through normal Git removal. The measured gain on D: was 66,936,832 bytes. Candidate branches and cited evidence remain available.
