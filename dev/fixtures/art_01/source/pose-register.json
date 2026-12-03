@@ -1,0 +1,31 @@
+{
+  "units": {
+    "frame": [272, 336],
+    "foot": [136, 294],
+    "pixels_per_unit": 8
+  },
+  "walk_durations_ms": [105, 140, 105, 140],
+  "views": {
+    "front": [
+      {"plate": "master", "ground": [487, 1477], "ratio": 0.179, "grip": [337, 800], "offhand": [712, 795], "ports": [["sternum", 536, 331, 0], ["left_arm", 318, 663, 0], ["right_arm", 689, 649, 0]]},
+      {"plate": "front_walk", "cell": 0, "ground": [470, 469], "ratio": 0.573, "grip": [362, 250], "offhand": [600, 226], "ports": [["sternum", 510, 137, -3], ["left_arm", 379, 209, 20]]},
+      {"plate": "front_walk", "cell": 1, "ground": [1027, 487], "ratio": 0.556, "grip": [1015, 276], "offhand": [1134, 238], "ports": [["sternum", 1067, 139, 4], ["left_arm", 1002, 244, -13]]},
+      {"plate": "opposites", "cell": 0, "ground": [507, 849], "ratio": 0.312, "grip": [597, 446], "ports": [["sternum", 539, 207, -8], ["left_arm", 530, 373, -58]]},
+      {"plate": "front_walk", "cell": 3, "ground": [1043, 981], "ratio": 0.577, "grip": [968, 779], "offhand": [1155, 735], "ports": [["sternum", 1077, 656, 3], ["left_arm", 978, 749, 10]]}
+    ],
+    "profile": [
+      {"plate": "profile_walk", "cell": 0, "ground": [403, 470], "ratio": 0.575, "grip": [386, 293], "offhand": [439, 251], "ports": [["left_arm", 376, 252, -10]]},
+      {"plate": "profile_walk", "cell": 1, "ground": [1129, 461], "ratio": 0.584, "grip": [1017, 269], "offhand": [1237, 231], "ports": [["left_arm", 1036, 233, 27]]},
+      {"plate": "profile_walk", "cell": 2, "ground": [381, 987], "ratio": 0.570, "grip": [442, 774], "offhand": [312, 744], "ports": [["left_arm", 414, 745, -44]]},
+      {"plate": "profile_walk", "cell": 3, "ground": [1136, 977], "ratio": 0.578, "grip": [1259, 720], "offhand": [1019, 754], "ports": [["left_arm", 1213, 706, -77]]},
+      {"plate": "passings", "cell": 0, "ground": [492, 824], "ratio": 0.326, "grip": [346, 486], "offhand": [684, 418], "ports": [["left_arm", 373, 412, 20]]}
+    ],
+    "rear": [
+      {"plate": "rear_walk", "cell": 0, "ground": [431, 481], "ratio": 0.559, "grip": [488, 293], "offhand": [365, 270], "ports": [["right_arm", 481, 265, 7]]},
+      {"plate": "rear_walk", "cell": 1, "ground": [1107, 444], "ratio": 0.606, "grip": [1218, 192], "offhand": [993, 258], "ports": [["left_arm", 1005, 225, 22]]},
+      {"plate": "rear_walk", "cell": 2, "ground": [437, 986], "ratio": 0.574, "grip": [511, 764], "offhand": [371, 747], "ports": [["right_arm", 503, 737, -2]]},
+      {"plate": "opposites", "cell": 1, "ground": [1360, 785], "ratio": 0.340, "grip": [1345, 542], "ports": [["right_arm", 1378, 442, 24]]},
+      {"plate": "passings", "cell": 1, "ground": [1296, 832], "ratio": 0.321, "grip": [1345, 538], "offhand": [1157, 469], "ports": [["right_arm", 1361, 452, 4]]}
+    ]
+  }
+}

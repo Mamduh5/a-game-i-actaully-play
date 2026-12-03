@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="VisualAsset" format=3]
+
+[ext_resource type="Script" path="res://src/presentation/visual_asset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://dev/fixtures/art_01/runtime/body.png" id="2"]
+
+[sub_resource type="AtlasTexture" id="front_0"]
+atlas = ExtResource("2")
+region = Rect2(0, 0, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="front_1"]
+atlas = ExtResource("2")
+region = Rect2(272, 0, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="front_2"]
+atlas = ExtResource("2")
+region = Rect2(544, 0, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="front_3"]
+atlas = ExtResource("2")
+region = Rect2(816, 0, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="front_4"]
+atlas = ExtResource("2")
+region = Rect2(1088, 0, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="profile_0"]
+atlas = ExtResource("2")
+region = Rect2(0, 336, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="profile_1"]
+atlas = ExtResource("2")
+region = Rect2(272, 336, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="profile_2"]
+atlas = ExtResource("2")
+region = Rect2(544, 336, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="profile_3"]
+atlas = ExtResource("2")
+region = Rect2(816, 336, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="profile_4"]
+atlas = ExtResource("2")
+region = Rect2(1088, 336, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rear_0"]
+atlas = ExtResource("2")
+region = Rect2(0, 672, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rear_1"]
+atlas = ExtResource("2")
+region = Rect2(272, 672, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rear_2"]
+atlas = ExtResource("2")
+region = Rect2(544, 672, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rear_3"]
+atlas = ExtResource("2")
+region = Rect2(816, 672, 272, 336)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rear_4"]
+atlas = ExtResource("2")
+region = Rect2(1088, 672, 272, 336)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="Frames"]
+animations = [{"frames": [{"duration": 1000.0, "texture": SubResource("front_0")}], "loop": true, "name": &"idle_front", "speed": 1000.0},
+{"frames": [{"duration": 105.0, "texture": SubResource("front_1")}, {"duration": 140.0, "texture": SubResource("front_2")}, {"duration": 105.0, "texture": SubResource("front_3")}, {"duration": 140.0, "texture": SubResource("front_4")}], "loop": true, "name": &"walk_front", "speed": 1000.0},
+{"frames": [{"duration": 1000.0, "texture": SubResource("profile_0")}], "loop": true, "name": &"idle_profile", "speed": 1000.0},
+{"frames": [{"duration": 105.0, "texture": SubResource("profile_1")}, {"duration": 140.0, "texture": SubResource("profile_2")}, {"duration": 105.0, "texture": SubResource("profile_3")}, {"duration": 140.0, "texture": SubResource("profile_4")}], "loop": true, "name": &"walk_profile", "speed": 1000.0},
+{"frames": [{"duration": 1000.0, "texture": SubResource("rear_0")}], "loop": true, "name": &"idle_rear", "speed": 1000.0},
+{"frames": [{"duration": 105.0, "texture": SubResource("rear_1")}, {"duration": 140.0, "texture": SubResource("rear_2")}, {"duration": 105.0, "texture": SubResource("rear_3")}, {"duration": 140.0, "texture": SubResource("rear_4")}], "loop": true, "name": &"walk_rear", "speed": 1000.0}]
+
+[resource]
+script = ExtResource("1")
+visual_id = &"H01.perfect_vessel"
+frames = SubResource("Frames")
+frame_size = Vector2i(272, 336)
+foot_pixel = Vector2(136, 294)
+pixels_per_unit = 8.0
+facing = 1
+sockets = {&"weapon_near": Vector2(-3.375, -15.125), &"weapon_far": Vector2(5.0, -15.25)}
+layer = 1
