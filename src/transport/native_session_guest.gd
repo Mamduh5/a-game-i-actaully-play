@@ -18,6 +18,7 @@ var _timeout: int
 var _deadline: int
 var _leaving := false
 var _ended := false
+var _retention_pending := false
 
 
 func dial(address: String, port: int, pin: NativeHostPin, generation: int, run: PackedByteArray,
@@ -62,12 +63,48 @@ func proposed_credential() -> PackedByteArray:
 
 ## The connection owner calls this after retaining the proposed reclaim credential.
 func acknowledge() -> Error:
+	var status := _acknowledgement_status()
+	if status != OK:
+		return status
+	return _send_admission(3, _admission.acknowledge())
+
+
+## The application supplies the retention owner for this profile, host, run and seat.
+func acknowledge_after_retention(retain: Callable) -> Error:
+	if not retain.is_valid():
+		return ERR_INVALID_PARAMETER
+	var status := _acknowledgement_status()
+	if status != OK:
+		return status
+	var proposed := proposed_credential()
+	if proposed.size() != NativeJoinChallenge.DIGEST_SIZE:
+		return ERR_UNAUTHORIZED
+	_retention_pending = true
+	var retained: Variant = await retain.call(_generation, proposed.duplicate())
+	_retention_pending = false
+	status = _acknowledgement_status()
+	var current := proposed_credential()
+	var same := current == proposed
+	current.fill(0)
+	proposed.fill(0)
+	if status != OK:
+		return status
+	if not same:
+		return ERR_UNAUTHORIZED
+	if not retained is bool or not retained:
+		return ERR_CANT_CREATE
+	return acknowledge()
+
+
+func _acknowledgement_status() -> Error:
+	if _retention_pending:
+		return ERR_BUSY
 	if _ended or _admission == null or _admission.state != NativeGuestAdmission.State.ACCEPTED:
 		return ERR_UNAUTHORIZED
 	if Time.get_ticks_msec() >= _deadline:
 		_abort()
 		return ERR_TIMEOUT
-	return _send_admission(3, _admission.acknowledge())
+	return OK
 
 
 func send(kind: NativeSessionFrame.Kind, sequence: int, payload: PackedByteArray) -> Error:
