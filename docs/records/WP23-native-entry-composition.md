@@ -84,3 +84,5 @@ Storage worktree closed 8da5c5df281c1a47639efc488d9f800d4529e0de D:\Mamduh\Perso
 Storage worktree closed d9f6f1cbc8627ae90be01f610173c613b49635e4 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R48\ack-worktree
 
 Storage worktree closed 9bad50e813e0ee065d0e64612258fb6eccb285ca D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R49\native-entry-worktree
+
+The final checked `git worktree remove` retired all five and preserved their branches. D: free space rose by 6,676,480 bytes across the retirement while the separate R54 verification was active. Source and evidence remain available at the revisions and paths above.
