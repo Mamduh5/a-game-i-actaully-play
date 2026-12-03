@@ -8,12 +8,23 @@ const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
 # Bump when the opening image format or generated encounter recipe changes.
-const OPENING_VERSION := 2
 const LEGACY_OPENING_VERSION := 1
+const OPENING_SUPPLY_VERSION := 2
+const REGIONAL_OBJECTS_VERSION := 3
+const OPENING_VERSION := REGIONAL_OBJECTS_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
 const OPENING_SUPPLY := &"starter/supply"
+const REGIONAL_OBJECTS := {
+	&"ancient_worldtree": [&"wilds_tangled_roots", &"wilds_moss_boulder", &"wilds_spore_pod"],
+	&"ancient_foundry": [&"expanse_runic_crystal", &"expanse_archive_storage", &"expanse_overloaded_conduit"],
+	&"fallen_citadel": [&"lands_ash_urn", &"lands_iron_sarcophagus", &"lands_bone_barricade"],
+}
+const REGIONAL_POCKETS: Array[Vector2] = [
+	Vector2(-74, -74), Vector2(74, -74), Vector2(74, 78), Vector2(-80, 82),
+	Vector2(-91, -44), Vector2(88, -41), Vector2(92, 48), Vector2(-89, 43),
+]
 const FIRST_ENEMY_XP := 100
 const SECOND_ENEMY_XP := 110
 const FOLLOWUP_DISTANCE := [278.0, 338.0]
@@ -120,7 +131,7 @@ static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCat
 		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
 	if (not image is Array or image.size() != 8 or not image[0] is int
-			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_VERSION]
+			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_SUPPLY_VERSION, REGIONAL_OBJECTS_VERSION]
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
 			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
 		return null
@@ -259,10 +270,12 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
 		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, common_reward, SECOND_ENEMY_XP):
 			return null
-	if version == OPENING_VERSION:
+	if version >= OPENING_SUPPLY_VERSION:
 		for offset: Vector2 in [Vector2(-58, 48), Vector2(-58, -48), Vector2(-24, 60)]:
 			if encounter.place_object(OPENING_SUPPLY, &"supply_container", RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)):
 				break
+	if version == REGIONAL_OBJECTS_VERSION:
+		_place_regional_objects(encounter, floor)
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
@@ -277,6 +290,20 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	run._earnings = earnings
 	run._followup_direction = followup_direction
 	return run
+
+
+static func _place_regional_objects(encounter: StarterEncounter, floor: WorldExploration) -> void:
+	for anchor: StringName in WorldTopology.ANCHORS:
+		var center := floor.module_center(anchor)
+		var variants: Array = REGIONAL_OBJECTS[anchor]
+		for index: int in variants.size():
+			var variant: StringName = variants[index]
+			var placement := StringName("regional/%s" % variant)
+			for attempt: int in REGIONAL_POCKETS.size():
+				var offset := REGIONAL_POCKETS[(index + attempt) % REGIONAL_POCKETS.size()]
+				var point := RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)
+				if encounter.place_object(placement, variant, point):
+					break
 
 
 static func _preparation_floor() -> RealmGeometry:

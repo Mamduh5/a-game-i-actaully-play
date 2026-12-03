@@ -333,6 +333,72 @@ func test_legacy_opening_retains_its_original_object_layout_on_rebuild() -> void
 	assert_true(store.close())
 
 
+func test_regional_openings_place_visible_variants_in_their_own_anchor_and_leave_routes() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-regional-openings")
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
+	for seed: int in [0, 1, -1, 19, 304, 32765]:
+		var setup := SoloStarterRun._opening_setup(&"regional-layout", seed, catalog.revision)
+		var run := SoloStarterRun._assemble_opening(store, prep, setup)
+		assert_not_null(run, "The current opening must assemble at seed %d." % seed)
+		if run == null:
+			continue
+		autofree(run)
+		var expected := {
+			&"ancient_worldtree": [&"wilds_tangled_roots", &"wilds_moss_boulder", &"wilds_spore_pod"],
+			&"ancient_foundry": [&"expanse_runic_crystal", &"expanse_archive_storage", &"expanse_overloaded_conduit"],
+			&"fallen_citadel": [&"lands_ash_urn", &"lands_iron_sarcophagus", &"lands_bone_barricade"],
+		}
+		for anchor: StringName in expected:
+			for variant: StringName in expected[anchor]:
+				var id := StringName("regional/%s" % variant)
+				var at := run._floor.geometry().circle_center(id, 0)
+				assert_not_null(at, "%s at seed %d" % [id, seed])
+				if at != null:
+					assert_eq(run._floor.module_at(at), anchor)
+			var route := run._floor.physical_route(anchor, WorldTopology.GATEWAY)
+			assert_false(route.is_empty(), "Retain a walkable gateway route from %s." % anchor)
+	assert_true(store.close())
+
+
+func test_supply_only_opening_reopens_without_regional_placements() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-supply-only-recipe")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
+	var setup := SoloStarterRun._opening_setup(&"supply-only-layout", 1, catalog.revision)
+	var old := SoloStarterRun._assemble_opening(store, prep, setup, SoloStarterRun.OPENING_SUPPLY_VERSION)
+	assert_not_null(old)
+	if old == null:
+		return
+	autofree(old)
+	var saved := old.opening_frontier()
+	var original := old.authority.checkpoint()
+	assert_true(old.authority.begin_ordinary_session(store, saved))
+	assert_true(old.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var restored := SoloStarterRun.rebuild_opening(store, catalog, setup.run_id)
+	assert_not_null(restored)
+	if restored != null:
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, saved.image)
+		assert_eq(restored.authority.checkpoint(), original)
+		assert_not_null(restored._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0))
+		assert_null(restored._floor.geometry().circle_center(&"regional/wilds_moss_boulder", 0))
+	assert_true(store.close())
+
+
 func _run(store: ProfileStore, catalog: DefinitionCatalog) -> SoloStarterRun:
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
 	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {}, {&"maximum_hp": 500})
