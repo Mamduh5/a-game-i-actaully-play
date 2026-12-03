@@ -1819,6 +1819,8 @@ Regional variants may change effects, not just skins: Wilds roots/boulders/seed 
 
 **C24 provisional opening supply under OWNER-T04 and O40.** New solo openings try one Supply Container beside the first encounter, in the first route-safe authored position. It uses the same cover and finite currency rules as other Supply Containers. The stored recipe version determines the placement layout when the opening is rebuilt. Adjust the positions and stock after owner playtesting. [C24 record](records/C24.md#c24-sword-supply-review)
 
+**C24 provisional regional positions under OWNER-T04.** The version-three solo recipe tries three visible regional variants at each of Ancient Worldtree, Ancient Foundry and Fallen Citadel. Use the first authored pocket that admits the full object footprint and preserves essential routes. Retain each earlier opening's original recipe during rebuild and replay. The regional positions are ready for independent review and remain subject to owner playtest tuning. [Placement and verification](records/C24.md#c24-regional-objects)
+
 ### 16.2 Six movable object types
 
 | Object | Physical profile and use |
