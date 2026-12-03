@@ -37,6 +37,7 @@ class Frame:
 	var near_misses: Dictionary[StringName, bool] = {}
 	var ground_evasions: Array[WorldEnemy.GroundEvasion] = []
 	var object_results: Array[WorldObjectField.Resolution] = []
+	var formation_pulses: Array[WorldExploration.FormationPulse] = []
 	var _motion_cursor: float
 	var _object_motion: Dictionary[StringName, WorldObjectField.LiveMotion] = {}
 	var _tick_contacts: Dictionary[StringName, WorldObjectField.ContactClaims] = {}
@@ -217,7 +218,7 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 				_fault = &"world_delivery"
 				return null
 		_decisions_opened = true
-		if not _settle_tick_contacts(now):
+		if not _settle_tick_contacts(now) or not _release_formation_pulses(now):
 			_fault = &"world_object_contact"
 			return null
 	if not _drain(now, authority, true, settled):
@@ -317,6 +318,7 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 		match closed.result:
 			CombatKernel.Result.CLOSED:
 				_frame.combat.append(closed)
+				_charge_owned_formation_contacts(closed)
 				for hit: CombatKernel.Hit in closed.eliminations:
 					if _enemies.has(hit.target):
 						_defeated_lives[hit.target] = hit.target_life
@@ -337,6 +339,23 @@ func _drain(now: CombatInstant, authority: RunAuthority, inclusive: bool, settle
 				_fault = closed.fault
 				return false
 	return false
+
+
+func _charge_owned_formation_contacts(closed: CombatKernel.WaveResult) -> void:
+	for hit: CombatKernel.Hit in closed.hits:
+		if (hit.displacement == null or not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+				or not _enemies.has(hit.target)):
+			continue
+		var target := _kernel.actor_snapshot(hit.target)
+		var floor_state: WorldExploration = _realms.get(target.realm) if target != null else null
+		if floor_state == null or not floor_state.has_formation_members():
+			continue
+		var reached: Dictionary[StringName, bool] = {}
+		for contact: RealmGeometry.Contact in hit.displacement.stopped_by:
+			if (not reached.has(contact.entity) and floor_state.formation_owner(contact.entity) == hit.origin.owner
+					and contact.normal_approach * contact.proof.earliest >= LivingFormation.RESONANCE_MIN_APPROACH):
+				floor_state.charge_formation(contact.entity, closed.due)
+				reached[contact.entity] = true
 
 
 ## The frame owns this interval across storage waits. Select the exact
@@ -434,6 +453,38 @@ func _record_object_result(realm: StringName, due: CombatInstant, result: WorldO
 		return false
 	if not result.damage.is_empty() or not result.creature_impacts.is_empty() or not result.creature_effects.is_empty():
 		_frame.object_results.append(result)
+	return true
+
+
+func _release_formation_pulses(now: CombatInstant) -> bool:
+	for realm: StringName in _sorted(_realms.keys()):
+		var floor_state := _realms[realm]
+		var pulses := floor_state.take_formation_pulses(now.tick)
+		if pulses.is_empty():
+			continue
+		var geometry := floor_state.geometry()
+		var contacts: Array[CombatKernel.EnvironmentalContact] = []
+		for pulse: WorldExploration.FormationPulse in pulses:
+			var proof := geometry.certify_circle_snapshot(realm, pulse.center,
+				LivingFormation.RESONANCE_RADIUS, _actor_mask)
+			if proof == null or not proof.unresolved.is_empty():
+				return false
+			var reached: Dictionary[StringName, bool] = {}
+			for contact: RealmGeometry.Contact in proof.contacts:
+				if reached.has(contact.entity) or _environment_target(contact.entity, realm, pulse.origin, now) == null:
+					continue
+				var member := geometry.circle_center(contact.entity, contact.shape)
+				var sight := geometry.certify_frozen_path(realm, pulse.center, member, 0.0,
+					WorldExploration.BLOCKER, pulse.member)
+				if sight == null or not sight.unresolved.is_empty():
+					return false
+				if sight.contacts.is_empty():
+					contacts.append(_environment_contact(pulse.member, contact, pulse.origin, &"",
+						CombatAction.Damage.MAGICAL, Quantity.from_count(LivingFormation.RESONANCE_DAMAGE)))
+					reached[contact.entity] = true
+		if not contacts.is_empty() and not _kernel.admit_environment(geometry, now, contacts):
+			return false
+		_frame.formation_pulses.append_array(pulses)
 	return true
 
 

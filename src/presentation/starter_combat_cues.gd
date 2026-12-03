@@ -92,6 +92,7 @@ func _draw() -> void:
 			LivingFormation.ID:
 				draw_circle(center, cue.reach, Color("#687d85"))
 				draw_arc(center, cue.reach, 0.0, TAU, 20, Color("#d5cf99"), 1.5, true)
+			LivingFormation.RESONANCE: _circle(center, cue.reach, Color("#dfcf98"), true)
 			StarterCombatRules.TIME_FRACTURE: _circle(center, cue.reach, Color("#8bd9ed"), true)
 			StarterCombatRules.TEMPORAL_ECHO: _circle(center, cue.reach, Color("#f2d5ff"), false)
 			StarterCombatRules.CLOSE_CALL: draw_arc(center, cue.reach, 0.0, TAU, 48, SIPHON, 2.0, true)

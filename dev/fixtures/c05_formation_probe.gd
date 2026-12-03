@@ -4,7 +4,7 @@ extends Node2D
 const SEAT := &"player"
 const REALM := WorldTopology.OVERWORLD
 const RUN := &"c05-formation"
-const ARMS := ["formation", "occupied", "occluded", "far", "rescue", "recast"]
+const ARMS := ["formation", "occupied", "occluded", "far", "rescue", "recast", "resonance"]
 
 var _arm: String
 var _capture: String
@@ -17,6 +17,8 @@ var _label := Label.new()
 var _inputs: Array = []
 var _samples: Array = []
 var _sequence: int
+var _pulse_tick: int
+var _pulse_targets: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -63,6 +65,8 @@ func _assemble() -> bool:
 	_encounter = StarterEncounter.assemble(setup, SEAT, _floor, {SEAT: build})
 	if _encounter == null:
 		return false
+	if _arm == "resonance":
+		return _place_resonance_attackers()
 	if _arm == "rescue":
 		return _floor.reserve_route_approach(&"pending_rescue", RealmSweep.Point.new(190, 101))
 	if _arm == "occluded":
@@ -73,8 +77,30 @@ func _assemble() -> bool:
 	return true
 
 
+func _place_resonance_attackers() -> bool:
+	var foe := WorldEnemy.Rules.new()
+	foe.faction = &"ridge"
+	foe.foes = [WorldEnemy.PARTY]
+	foe.family = &"fixture/resonance_strike"
+	foe.hp = Quantity.from_count(100)
+	foe.damage = Quantity.from_count(4)
+	foe.radius = 3.0
+	foe.sight = 220.0
+	foe.attack_range = 210.0
+	foe.attack_radius = 20.0
+	foe.windup_ticks = 8
+	foe.recovery_ticks = 78
+	foe.shield_interceptable = true
+	return (_encounter.place_enemy(&"near", foe, RealmSweep.Point.new(241, 141))
+		and _encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(241, 148))
+		and _encounter.place_enemy(&"far", foe, RealmSweep.Point.new(241, 155)))
+
+
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
+	if _arm == "resonance":
+		_step_resonance(tick)
+		return
 	if tick == 1 or (_arm == "recast" and tick in [2, 121, 122]):
 		var x := 190
 		var y := 133
@@ -127,6 +153,47 @@ func _physics_process(_delta: float) -> void:
 		_finish(_inputs == expected_inputs and (_capture.is_empty() or _saved), "complete")
 
 
+func _step_resonance(tick: int) -> void:
+	var command: PlayerCommand
+	if tick == 2:
+		command = PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)
+	elif tick == 3:
+		command = PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 181)
+	if command != null:
+		_sequence += 1
+		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, _sequence, command.action, command)
+		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
+			_finish(false, "resonance input")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "resonance closure")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if (outcome.get("family") == &"object_reaction" and outcome.get("owner") == SEAT
+				and outcome.get("damage") and not outcome.get("pushed")):
+			_pulse_targets.append(outcome.target)
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "resonance view")
+		return
+	_display.display(view)
+	_label.text = "Structural Resonance"
+	if _pulse_tick == 0:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == LivingFormation.RESONANCE:
+				_pulse_tick = cue.impact
+				if not _capture.is_empty():
+					RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+				break
+	if tick == 24:
+		var pulse_member := LivingFormation.ids(SEAT, 2)[1]
+		var hp: int = _encounter._kernel.actor_vitals(SEAT).hp.native_at_scale(0)
+		var durability := _floor._durability.get(pulse_member) as Quantity
+		_finish(_pulse_tick == 10 and _pulse_targets.size() == 3 and hp == 100
+			and durability != null and durability.native_at_scale(0) == 28 and (_capture.is_empty() or _saved),
+			"resonance complete")
+
+
 func _read_view(tick: int) -> StarterEncounter.View:
 	var state := _encounter.movement_state(SEAT, 1, tick)
 	if tick == 1 and not _replica.install_scope(REALM, state):
@@ -146,6 +213,11 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
+	if _arm == "resonance":
+		print("C05_RESONANCE ", JSON.stringify({"passed": passed, "stage": stage, "pulse_tick": _pulse_tick,
+			"targets": _pulse_targets, "commands": _sequence}))
+		get_tree().quit(0 if passed else 1)
+		return
 	print("C05_FORMATION ", JSON.stringify({"passed": passed, "stage": stage, "arm": _arm,
 		"inputs": _inputs, "samples": _samples}))
 	get_tree().quit(0 if passed else 1)

@@ -54,6 +54,18 @@ class SolidDamage:
 	var origin: CombatOrigin
 	var neutral_cause: StringName
 
+class FormationMember:
+	var owner: StringName
+	var owner_life: int
+	var placed: int
+	var charge: int
+	var pulse_tick: int
+
+class FormationPulse:
+	var member: StringName
+	var center: RealmSweep.Point
+	var origin: CombatOrigin
+
 var _layout: WorldTopology
 var _geometry: RealmGeometry
 var _seats: Array[StringName]
@@ -63,6 +75,7 @@ var _shortcut_open := false
 var _routes: WorldRouteGraph
 var _enemy_routes: Dictionary[float, WorldRouteGraph] = {}
 var _formation_spans: Dictionary[StringName, Array] = {}
+var _formation_members: Dictionary[StringName, FormationMember] = {}
 var _route_solids: Dictionary[StringName, float] = {}
 var _released_containers: Dictionary[StringName, ReleasedContainer] = {}
 var _durability: Dictionary[StringName, Quantity] = {}
@@ -208,8 +221,9 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 ## Replace three independently damageable structures on a single route revision.
 ## The old formation stays live until the new geometry and activation both qualify.
 func settle_formation(owner: StringName, tick: int, centers: Array[RealmSweep.Point],
-		occupied: Array[RealmSweep.Point], commit: Callable = Callable()) -> bool:
-	if owner not in _seats or tick <= 0 or (not centers.is_empty() and tick > RunAuthority.MAX_TICK - LivingFormation.LIFETIME):
+		occupied: Array[RealmSweep.Point], commit: Callable = Callable(), owner_life: int = 1) -> bool:
+	if (owner not in _seats or owner_life <= 0 or tick <= 0
+			or (not centers.is_empty() and tick > RunAuthority.MAX_TICK - LivingFormation.LIFETIME)):
 		return false
 	var previous: Array[StringName] = []
 	if _formation_spans.has(owner):
@@ -257,14 +271,63 @@ func settle_formation(owner: StringName, tick: int, centers: Array[RealmSweep.Po
 	for id: StringName in previous:
 		_route_solids.erase(id)
 		_durability.erase(id)
+		_formation_members.erase(id)
 	for id: StringName in next:
 		_route_solids[id] = radius
 		_durability[id] = durability
+		var member := FormationMember.new()
+		member.owner = owner
+		member.owner_life = owner_life
+		member.placed = tick
+		_formation_members[id] = member
 	return true
 
 
 func formation_span(owner: StringName) -> Array:
 	return _formation_spans[owner].duplicate() if _formation_spans.has(owner) else []
+
+
+func formation_owner(id: StringName) -> StringName:
+	var member: FormationMember = _formation_members.get(id)
+	return member.owner if member != null else &""
+
+
+func has_formation_members() -> bool:
+	return not _formation_members.is_empty()
+
+
+## The delivery owner supplies an already certified, settled impact.
+func charge_formation(id: StringName, at: CombatInstant) -> void:
+	var member: FormationMember = _formation_members.get(id)
+	if member == null or at == null or at.tick < member.placed or member.pulse_tick != 0:
+		return
+	member.charge += 1
+	if member.charge == LivingFormation.RESONANCE_THRESHOLD:
+		member.charge = 0
+		member.pulse_tick = at.tick + 1
+
+
+func take_formation_pulses(tick: int) -> Array[FormationPulse]:
+	var result: Array[FormationPulse] = []
+	var ids := _formation_members.keys()
+	ids.sort()
+	for id: StringName in ids:
+		var member := _formation_members[id]
+		if member.pulse_tick != tick:
+			continue
+		var pulse := FormationPulse.new()
+		pulse.member = id
+		pulse.center = _geometry.circle_center(id, 0)
+		pulse.origin = CombatOrigin.new()
+		pulse.origin.owner = member.owner
+		pulse.origin.owner_life = member.owner_life
+		pulse.origin.source_slot = LivingFormation.RESONANCE_SLOT
+		pulse.origin.activation = tick
+		pulse.origin.delivery_part = LivingFormation.ids(member.owner, member.placed).find(id)
+		pulse.origin.committed_at = CombatInstant.at_tick(tick)
+		member.pulse_tick = 0
+		result.append(pulse)
+	return result
 
 
 func expire_formations(tick: int) -> bool:
@@ -289,6 +352,7 @@ func remove_route_solid(id: StringName) -> bool:
 		return false
 	_route_solids.erase(id)
 	_durability.erase(id)
+	_formation_members.erase(id)
 	return true
 
 
@@ -651,18 +715,17 @@ func checkpoint() -> Dictionary:
 		var ids := _route_solids.keys()
 		ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 		var solids: Array[Dictionary] = []
-		var formation_owners: Dictionary[StringName, StringName] = {}
-		for owner: StringName in _formation_spans:
-			for member: StringName in LivingFormation.ids(owner, _formation_spans[owner][0]):
-				formation_owners[member] = owner
 		for id: StringName in ids:
 			var centers := _solid_centers(_geometry, id)
 			if centers.is_empty():
 				return {}
 			var center := centers[0]
 			var solid := {"id": id, "x": center.x, "y": center.y, "radius": _route_solids[id]}
-			if formation_owners.has(id):
-				solid["formation_owner"] = formation_owners[id]
+			var formation: FormationMember = _formation_members.get(id)
+			if formation != null:
+				solid["formation_owner"] = formation.owner
+				if formation.owner_life != 1 or formation.charge != 0 or formation.pulse_tick != 0:
+					solid["resonance"] = [formation.owner_life, formation.charge, formation.pulse_tick]
 			if centers.size() > 1:
 				var members: Array[Array] = []
 				for slot: int in range(1, centers.size()):
@@ -696,7 +759,7 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 	var solids: Variant = saved.get("solids", [])
 	if not solids is Array:
 		return null
-	var formation_owners: Dictionary[StringName, StringName] = {}
+	var formations: Dictionary[StringName, FormationMember] = {}
 	for solid: Variant in solids:
 		if (not solid is Dictionary or not solid.get("id") is StringName or not solid.get("x") is float
 				or not solid.get("y") is float or not solid.get("radius") is float
@@ -705,7 +768,19 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 		if solid.has("formation_owner"):
 			if not solid.formation_owner is StringName or solid.formation_owner not in seats:
 				return null
-			formation_owners[solid.id] = solid.formation_owner
+			var state: Variant = solid.get("resonance", [1, 0, 0])
+			if (not state is Array or state.size() != 3 or not state[0] is int or state[0] < 1
+					or not state[1] is int or state[1] < 0 or state[1] >= LivingFormation.RESONANCE_THRESHOLD
+					or not state[2] is int or state[2] < 0 or (state[2] > 0 and state[1] != 0)):
+				return null
+			var member := FormationMember.new()
+			member.owner = solid.formation_owner
+			member.owner_life = state[0]
+			member.charge = state[1]
+			member.pulse_tick = state[2]
+			formations[solid.id] = member
+		elif solid.has("resonance"):
+			return null
 		var center := RealmSweep.Point.new(solid["x"], solid["y"])
 		var members: Array[RealmSweep.Point] = []
 		for pair: Variant in solid.get("members", []):
@@ -761,15 +836,21 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 			return null
 		for id: StringName in LivingFormation.ids(owner, row[0]):
 			var remaining: Quantity = reopened._durability.get(id)
+			var member: FormationMember = formations.get(id)
 			if (reopened._route_solids.has(id) and (reopened._route_solids[id] != LivingFormation.RADIUS
 					or remaining == null or remaining.compare(formation_maximum) > 0
 					or reopened.geometry().circle_slots(id).size() != 1
 					or reopened.geometry().circle_category(id, 0) != SEALED_BLOCKER
-					or formation_owners.get(id) != owner)):
+					or member == null or member.owner != owner)):
 				return null
-			formation_owners.erase(id)
+			if member != null:
+				member.placed = row[0]
+				if member.pulse_tick != 0 and (member.pulse_tick <= row[0] or member.pulse_tick > row[1]):
+					return null
+				reopened._formation_members[id] = member
+				formations.erase(id)
 		reopened._formation_spans[owner] = row.duplicate()
-	if not formation_owners.is_empty():
+	if not formations.is_empty():
 		return null
 	return reopened
 

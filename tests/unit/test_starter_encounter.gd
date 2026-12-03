@@ -289,6 +289,109 @@ func test_singularity_carries_paid_ownership_into_an_object_collision() -> void:
 	assert_eq(encounter._kernel.actor_vitals(&"resistant").hp.native_at_scale(0), 77)
 
 
+func test_formation_intercepts_hostile_strikes_and_pulses_from_one_member() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H09", &"W01", false, [], 153.0)
+	var foe := _foe()
+	foe.radius = 3.0
+	foe.sight = 220.0
+	foe.attack_range = 210.0
+	foe.attack_radius = 20.0
+	foe.windup_ticks = 8
+	foe.damage = Quantity.from_count(4)
+	foe.shield_interceptable = true
+	assert_true(encounter.place_enemy(&"near", foe, RealmSweep.Point.new(241, 141)))
+	assert_true(encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(241, 148)))
+	assert_true(encounter.place_enemy(&"far", foe, RealmSweep.Point.new(241, 155)))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.view_for(SEAT).threats.size(), 3)
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)), RunAuthority.Admission.QUEUED)
+	var members := LivingFormation.ids(SEAT, 2)
+	var effects: Array[Dictionary] = []
+	for tick: int in range(2, 12):
+		assert_true(encounter.close_tick(), "Closed formation tick %d" % tick)
+		assert_eq(encounter.fault(), &"")
+		if tick == 2:
+			assert_eq(encounter._floor.formation_span(SEAT), [2, 182], "The attackers leave room for the route-safe formation")
+			if encounter._floor.formation_span(SEAT).is_empty():
+				return
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			if outcome.get("family") == &"object_reaction":
+				effects.append(outcome)
+	var stock := encounter._floor.checkpoint()
+	var intercepting := members[1]
+	for solid: Dictionary in stock.get("solids", []):
+		if solid.has("formation_owner"):
+			var remaining := QuantityCodec.decode(solid["durability"])
+			assert_eq(remaining.native_at_scale(0), 28 if solid.id == intercepting else 40)
+	assert_eq(effects.size(), 3, "One surviving member emitted its own area pulse")
+	for hit: Dictionary in effects:
+		assert_eq(hit.owner, SEAT)
+		assert_eq(hit.at, 10)
+		assert_true(hit.damage)
+		assert_false(hit.pushed)
+	assert_eq(encounter._kernel.actor_vitals(SEAT).hp.native_at_scale(0), 100)
+
+
+func test_formation_charges_only_the_architects_displacement_and_ignores_resting_contact() -> void:
+	for owner: StringName in [SEAT, &"guest"]:
+		var encounter := _assemble({SEAT: 62.0, &"guest": 98.0}, &"H09", &"W01", false, [], 153.0)
+		var foe := _foe()
+		foe.radius = 4.0
+		foe.sight = 8.0
+		foe.attack_range = 8.0
+		assert_true(encounter.place_enemy(&"displaced", foe, RealmSweep.Point.new(167, 101)))
+		assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)), RunAuthority.Admission.QUEUED)
+		assert_true(encounter.close_tick())
+		var member := LivingFormation.ids(SEAT, 1)[0]
+		assert_eq(encounter._floor.formation_owner(member), SEAT)
+		if encounter._floor.formation_owner(member) != SEAT:
+			continue
+		for tick: int in [2, 3]:
+			var action := CombatAction.new()
+			action.source = owner
+			action.source_life = 1
+			action.family = &"fixture/owned_push"
+			action.displacement = RealmSweep.Point.new(24, 0)
+			action.origin = CombatOrigin.new()
+			action.origin.owner = owner
+			action.origin.owner_life = 1
+			action.origin.activation = tick
+			action.origin.committed_at = CombatInstant.at_tick(tick)
+			var component := CombatAction.Component.new()
+			component.base = Quantity.from_count(1)
+			action.components = [component]
+			var at := encounter._geometry.circle_center(&"displaced", 0)
+			var contacts := encounter._geometry.certify_circle_snapshot(REALM, at, 0.0, WorldActivity.ACTORS)
+			assert_eq(contacts.contacts.size(), 1)
+			var delivery := CombatDelivery.activate(encounter._kernel, action, REALM)
+			assert_not_null(delivery)
+			assert_eq(delivery.admit(tick, contacts.contacts[0], 1, true), CombatDelivery.Result.ADMITTED)
+			assert_true(delivery.finish())
+			assert_true(encounter.close_tick())
+			assert_eq(encounter.fault(), &"")
+			assert_almost_eq(encounter._geometry.circle_center(&"displaced", 0).x, 178.0, 0.000001)
+			assert_eq(encounter._floor._formation_members[member].charge, int(owner == SEAT))
+
+
+func test_formation_charges_once_from_a_moving_crate_that_then_rests() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H09", &"W01", false, [], 153.0)
+	assert_true(encounter.place_object(&"crate", &"loose_crate", RealmSweep.Point.new(209, 101)))
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	var member := LivingFormation.ids(SEAT, 1)[0]
+	assert_eq(encounter._floor.formation_owner(member), SEAT)
+	if encounter._floor.formation_owner(member) != SEAT:
+		return
+	assert_true(encounter._objects.apply_impulse(&"crate", RealmSweep.Point.new(-40, 0),
+		CombatInstant.at_tick(1), null, &"fixture/wind"))
+	for tick: int in range(2, 32):
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.fault(), &"")
+		assert_lte(encounter._floor._formation_members[member].charge, 1)
+	assert_almost_eq(encounter._geometry.circle_center(&"crate", 0).x, 207.0, 0.000001)
+	assert_eq(encounter._floor._formation_members[member].charge, 1)
+
+
 func test_normal_warhammer_resolves_a_container_at_its_paid_impact() -> void:
 	for blocked: bool in [false, true]:
 		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")
@@ -1773,7 +1876,7 @@ static func _encounter(start_x: float, hero: StringName = &"H01", weapon: String
 
 static func _assemble(positions: Dictionary[StringName, float], hero: StringName = &"H01",
 		weapon: StringName = &"W01", earn_experience: bool = false,
-		candidate_powers: Array[StringName] = []) -> StarterEncounter:
+		candidate_powers: Array[StringName] = [], start_y: float = 128.0) -> StarterEncounter:
 	var bundle: CatalogBundle = load("res://src/catalog/starter_roster.tres")
 	var catalog := bundle.compile()
 	var slots: Array[StringName] = []
@@ -1799,7 +1902,7 @@ static func _assemble(positions: Dictionary[StringName, float], hero: StringName
 		var build := StarterEncounter.Build.new()
 		build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, unlocked)
 		preparations[id] = build.preparation
-		build.start = RealmSweep.Point.new(positions[id], 128.0)
+		build.start = RealmSweep.Point.new(positions[id], start_y)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[id] = build
 	var progression := PartyProgression.begin(setup, preparations) if earn_experience else null
