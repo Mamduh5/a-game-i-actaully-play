@@ -1,5 +1,24 @@
 # C04 Guardian and Familiar peer ownership
 
-**IN PROGRESS.** Codex owns the remaining H06 shield and separate Guardian/Familiar ownership witnesses on `work/r57-c04-guardian-peer-ownership` from `605a87861fee28055cff1dce7139fae204daab2b`. Antigravity/Gemini independently reviews actual closed causal receipts and scoped views.
+**REVIEW REQUIRED.** Codex releases `605a87861fee28055cff1dce7139fae204daab2b..4f1a22829198c39252b8aafa38b61978c6c26976` on `work/r57-c04-guardian-peer-ownership`, tree `2cc5b4d2a335804e33c5235b226e636b1f738341`. Antigravity/Gemini independently reviews the H06 ownership and directional interception witness. Only the three Dev fixture source files changed. The build includes the already integrated Guardian implementation and leaves Player export inputs identical to its base.
 
 Use real authenticated peers and ordinary manual input to exercise a Guardian, a separately paid Familiar and a compatible hostile approach. Compare the protected line with an unguarded or area control, distinguish each owned source in the authoritative result, and prove that the opposite peer sees only its allowed view. Retain existing H06 placement, expiry and arena tests. C46 owns career access. [Guardian mechanics](C04-manifest-guardian.md) · [C04](../IMPLEMENTATION_PLAN.md#c04)
+
+## Native verification
+
+The pinned Godot 4.7 Windows Dev dispatcher built with MCP runtime off. Two rendered clients used independent profiles over authenticated native transport. The fixture gives each seat a legal rank-one Familiar through the ordinary reward queue. The Summoner activates at the actual cursor through the normal viewport router, locally or over the guest input bridge. All three arms closed at tick 76 with one Guardian commitment, two Familiar hits per seat and 27 matching recipient views per arm. The host and guest records compare Guardian cues, Familiar positions and scope-visible battle state. The rendered guest capture shows the accepted activation, the occupied lane and the visible companions. This is a controlled encounter witness.
+
+| Arm | Closed tick-31 release | Final Summoner HP | Final Guardian HP |
+|---|---|---:|---:|
+| Summoner hosts, compatible line | Guardian takes the 16 damage | 100 | 54 |
+| Summoner joins, compatible line | The joining seat's Guardian takes the 16 damage | 100 | 54 |
+| Summoner hosts, area control | Host takes the 16 damage | 84 | 70 |
+
+Run `.qa-evidence/R24/export_dispatch.py` on the exact imported source and `.qa-evidence/R57/run_guardian_peers.py` under a managed `native-peers` job. Challenge the guest admission sequence and compare the protected line with area release. Early fixture attempts exposed strict GDScript inference and an initially different reward offer. The retained assembly and direct combat diagnostics under `.qa-evidence/R57/setup-reproduction/` distinguish fixture setup from production behavior. C06 retains W04/W09 shield compatibility. Package closure follows verification of the integrated witness.
+
+| Evidence under `.qa-evidence/R57/verified/` | SHA-256 |
+|---|---|
+| `summary.json` | `492bebd4abb9ef68f6d175d195a9cd3fa35bfc791d6b1337102c1212149edc0b` |
+| `dispatch-source.json` | `c6a0e445848b53c74dca85854d6e403564fe159aed5276e630e8a0d0bc0ae4ef` |
+| `front-bow/host/guardian.png` | `ce7958e67d1300f32d9c1540e2f03b116e73001598f03a18bfc918730cf443cd` |
+| `front-sword/guest/guardian.png` | `73997ef07134493fa3eb910dc93a8acac1dd06f72178336806192a10452cf2a5` |
