@@ -39,3 +39,5 @@ Storage job closed 82ebdf85e6184b09ace08af6fdf8e2ee complete
 Storage job closed 1cb1c985e0e9401b9c87eeb9c3d3d7cb complete
 Storage job closed afd347737e064a36bd16f8db57fe123e complete
 ```
+
+The managed cleanup receipt `cleanup-c1d6317c09e34814b0a10663f150b5cc.json` confirms deletion of those three exact scratch directories and 66,303 logical bytes. D: had 37,875,851,264 bytes free at the following probe. The review worktree and cited writer evidence remain available.

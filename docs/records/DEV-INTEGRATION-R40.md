@@ -106,4 +106,17 @@ All eight worktrees retired through normal Git removal after the recorded checks
 
 ## Approved faction damage composition preparation
 
-Codex owns the integration rehearsal on `work/r42-c24-faction-composition` at `.qa-evidence/R42/faction-composition-worktree`. Start from the exact R40 review candidate `ac2dd11eb5613f1c6982831da3c343f76a80eec9` and bring in only the independently approved R38 source range `a546482e084bc666cd9e1b566aecdac6345f1d0c..a0339c478259cf07325734b7e7b7a0a1a9ff5015`. Run combined stock replay, faction impact and settlement witnesses. Landing requires the R40 focused disposition and verification of any changes needed to compose the two scopes. [R38 disposition](C24.md#independent-antigravity-r38-disposition)
+Codex verified the integration rehearsal on `work/r42-c24-faction-composition` at `.qa-evidence/R42/faction-composition-worktree`. The rehearsal adds the approved R38 scope to the exact R40 review candidate `ac2dd11eb5613f1c6982831da3c343f76a80eec9`. The composed candidate is `892b0b5976ad89b2d0533ed947b4d25bdd001de0`, tree `8fef97b3158a567e159b137a219c984d73883d00`. All three R38 production files and its tests match the independently reviewed `a0339c478259cf07325734b7e7b7a0a1a9ff5015` byte for byte. The sole overlap was the Dev fixture, which retains both the pickup-replay and faction-strike arms. Landing requires the R40 focused disposition. [R38 disposition](C24.md#independent-antigravity-r38-disposition)
+
+The exact R42 worktree passed cold import, **665/665 GUT tests** with 33,372 assertions and matching discovered inventory, and the 325-file Windows Player audit and isolated boot. The solo receipt retains six ordinary currency. Faction and Chakram receipts match the reviewed baselines byte for byte. Both discovery replays retained three currency and ended at the receipt's collection tick. Stock replay receipts differed from R40 only in the random run IDs. The native arms ran serially from one verified Windows Dev export.
+
+| Evidence under `.qa-evidence/R42/verification/` | SHA-256 |
+|---|---|
+| `gut.xml` | `958f70c028786c6240a1539ba8bb8ddc51fb2ac0a3a8239e9c896f5f76cc9ca0` |
+| `player-manifest.txt` | `89764898b0fbd91886dcb49f9765767648075703ba4195e3f36390488017d836` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `5d1a0bebe8e51251d4c209bc8e1247eec9402d481372eb3ae049e1353b1d92c5` |
+| `native/stock-replay.json` | `4d5dfd42a81e67d87aff6b3d5e1a63b7ee7895987c1c3acaf25973848a29f892` |
+| `native/faction-supply.json` | `0cfdfd7caa8bddf71726f8ee0191eddd1d5f9563d791cedea0213eee11a860ac` |
+| `native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
+| `native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
