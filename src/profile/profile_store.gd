@@ -35,6 +35,7 @@ const LEDGER_SCHEMA := [
 
 var _db: Object
 var _identity: String
+var _open_directory: String
 var _diagnostic: String
 var _pending_operation: String
 var _needs_reopen := false
@@ -65,6 +66,7 @@ func open(profile_id: String, root: String = "") -> OpenResult:
 		return result
 	_db = connection
 	_identity = profile_id
+	_open_directory = directory
 	_pending_operation = ""
 	_needs_reopen = false
 	return OpenResult.OPENED
@@ -78,6 +80,7 @@ func close() -> bool:
 		return false
 	_db = null
 	_identity = ""
+	_open_directory = ""
 	_pending_operation = ""
 	_needs_reopen = false
 	return true
@@ -90,6 +93,11 @@ func identity() -> String:
 ## Local connection owners can fence a route when this store closes or reopens.
 func open_connection_id() -> int:
 	return _db.get_instance_id() if _db != null else 0
+
+
+## Bind local identity files to the directory already held by this SQLite writer.
+func open_directory() -> String:
+	return _open_directory
 
 
 func diagnostic() -> String:
