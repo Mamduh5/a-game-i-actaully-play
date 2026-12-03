@@ -56,3 +56,20 @@ Storage job closed 69af3be6b5ff40368c570aee7bdc15c4 complete
 Storage job closed 2fd7fe79db674d9cb67b35664d608a4f complete
 
 Storage job closed d611b50e1dd04f6fb0b7d551e02d8b8b complete
+
+<a id="r60-private-room-landed"></a>
+
+## R60 verified integration
+
+**INTEGRATED.** Reviewed `5c59545d75b5dff0c7a60fe4798c1f3c4d24b921` landed at `494d9d07510abdd91b4bd332d413ff0a2bf97b6a`. All eight reviewed files match the exact tested composition `4829b998..090db017a7c589904355c8bc0514e62880921f80` (tree `1fdba208f9a42821f6a2cc1e813c8e0405feac88`). All files outside `docs/` match the landed head.
+
+Cold import and the exact 685-test GUT inventory passed across 76 scripts with 34,122 assertions. The 339-file Windows Player audit and isolated boot passed. Two real Windows profiles cold-reopened their verified peer pairing. Both rendered Host and Join assignments reached Connected and returned to preparation. The room receipt matches the independently reviewed receipt byte for byte. In the new captures, the invitation field is cleared after connection, the connected profile is visible, and the return action is available. Shared combat and award delivery are separate WP23 consumers of this lobby.
+
+| Evidence under `.qa-evidence/R60/verified/` | SHA-256 |
+|---|---|
+| `gut.xml` | `db72ba0a4085b03815b5ccfcf565863c2bf12ee04f574f15b9cc59362ae25b74` |
+| `player-manifest.txt` | `213658a6b13f470b0804790bea45a013ce6aa0c810a8864a0e08e1e32e4aea65` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
+| `alice-host-connected.png` | `1d28aace7926e87768b16453adcc4b0682babf1fd7d319334dd2e9c1367b6147` |
+| `alice-guest-connected.png` | `46917b73853d090fd508179ed183a4847cdcc1254efa3dd99e1744d56cd98a6f` |
