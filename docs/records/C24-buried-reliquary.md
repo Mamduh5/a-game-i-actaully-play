@@ -131,3 +131,9 @@ Cold import and 685/685 GUT passed across 76 scripts with 34,122 assertions. The
 | `counterexample.log` | `cbfaa5a54035c13be01ab01ed218f3059db327e2c7ea99a7a2de30ffa03eeeefe` |
 | `summary.json` | `df9526741172ec835b51972febaeacb7ddb807aff6d8090639eff5ed9c2c15f4` |
 | `verified-native/summary.json` | `1bedf1102ab28e299c88d5869e4b774a9cd03ac965ee9e59966ff7c70ab82b95` |
+
+Independent C24 package closure verified the landed composition. The reviewed and composed branches retain their exact commits and their cited evidence remains outside the two clean linked checkouts. Inspection found only regenerable caches and no held jobs at either path. [C24 package closure](C24.md#c24-closure-disposition)
+
+Storage worktree closed 2f076bd71d22b8667f3d2c10545b8f19b5f121aa D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R50\reliquary-worktree
+
+Storage worktree closed f9fe87813b1e6e085cc98a695c29bd8daa4b3d6f D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R59\reliquary-composition-worktree

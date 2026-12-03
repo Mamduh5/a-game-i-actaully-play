@@ -28,6 +28,12 @@ Cold import, the 685-test GUT inventory and 341-file Windows Player audit and is
 | `verified/private-run-binding.json` | `650f6e4678b7e92fbc79a8fe00cbdfad588297aa0f9ceaf645d3b8541fd25da1` |
 | `room-regression/private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
 
+The independently reviewed binding and its verified composition retain their exact branch tips. Their evidence is outside the linked checkouts. Inspection found clean source, regenerable Godot caches and no held jobs in either checkout. The host opening and room consumer use their own checkouts and records.
+
+Storage worktree closed 4c395affb414ed0816986ceba807b8b6d817b866 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R55\run-binding-worktree
+
+Storage worktree closed 4f1c85f9426a24d37deb3db35f353b5333b72827 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R62\run-binding-composition-worktree
+
 | Evidence under `.qa-evidence/R55/verified/` | SHA-256 |
 |---|---|
 | `gut.xml` | `220ecd96c38cc69fa7506d80a6efee48ac87102054ece844d0477e27cce0d411` |
