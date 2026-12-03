@@ -1854,6 +1854,8 @@ Direct/indirect environmental reactions inherit the action that actually caused 
 
 With several contributors, assign primary impact ownership to the strongest remaining contribution in the actual impact direction after attenuation/resistance; retain eligible participation credit separately. One damage event has one primary owner by default. Secondary reaction packets retain explicit source identity and accepted triggers; an environmental blast is not automatically a weapon activation or fully rune-inherited attack.
 
+**C24 provisional creature contacts under OWNER-T04 and O23.** An eligible player-owned effect reaches hostile creatures. An eligible faction-owned effect uses the acting creature's authored hostility. Neutral effects can reach any compatible active combatant and grant no player credit. The current C24 physical profiles require grounded contact and honor revival and incompatible physical phases. Protected NPCs retain their protection. Use both bodies' effective mass and the shared momentum rule for a moving object, and settle one fixed interval of the resulting resisted target movement through the ordinary collider route. For a delayed impulse, divide its authored force by effective mass, then apply the fixed interval and the target's displacement resistance. Damage and movement enter the combat group at the certified contact time. Tune authored object force and the per-effect target matrix after owner playtesting. [C24 record](records/C24.md#c24-creature-posting-review)
+
 ### 16.5 Seven universally compatible hazard types
 
 | Hazard | Mechanics |
