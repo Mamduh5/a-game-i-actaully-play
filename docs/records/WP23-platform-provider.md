@@ -41,3 +41,33 @@ Storage job closed afd347737e064a36bd16f8db57fe123e complete
 ```
 
 The managed cleanup receipt `cleanup-c1d6317c09e34814b0a10663f150b5cc.json` confirms deletion of those three exact scratch directories and 66,303 logical bytes. D: had 37,875,851,264 bytes free at the following probe. The review worktree and cited writer evidence remain available.
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (WP23 production Windows profile identity)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `48986a18aab00b95647091457d0ebc4a180535ee..a854ec83eb5ee128ee7bb042b274acc6d420cac9` (tree `8e512672e857bc05bca0e5097e334c0c518dc70c`, branch `work/r41-wp23-platform-custody`). Reviewed independently by Antigravity/Gemini on 2026-12-03.
+
+- **Security, lifecycle & boundary audit:** Verified `src/profile/profile_windows_protection.gd` resolves `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` via an absolute path, runs a fixed `-EncodedCommand` script with `DataProtectionScope::CurrentUser`, passes the 32-byte custody context and key material only over private standard I/O (never in arguments or temp files), clears sensitive byte arrays on both PowerShell (`finally`) and GDScript sides, bounds request/reply sizes (`1024`/`1400` bytes) and child runtime (`5000 ms`), validates canonical base64 round-trip and exact 32-byte `unprotect` output size, and fails closed on refusal, timeout, oversized reply, or `cancel()`. Verified `src/app/main.gd` binds the explicit **Set up local identity** / **Open local identity** action to `ProfileIdentityCustody` on the opened exclusive profile, locks preparation controls and blocks solo start while pending, cancels in-flight children on `request_orderly_quit()` and `_exit_tree()`, preserves `_local_identity` and disabled `"Local identity ready"` state across solo runs, and keeps solo preparation available when Windows protection is unavailable.
+- **Independent clean-archive verification:** Verified all 10/10 writer SHA-256 hashes under `.qa-evidence/R41/` and inspected the rendered preparation UI (`reopen.png`). On a clean `git archive` checkout of `a854ec83` in managed scratch (evidence under `.qa-evidence/antigravity-review-2026-12-03/r41-wp23-platform/`):
+  - **Independent adversarial probe (`probe_r41_wp23_platform.gd`):** **42/42 checks passed** (`0` failures; only the two deliberate expected error lines from non-canonical base64 decoding and the competing exclusive SQLite open): verified fixed executable path and hardened script invariants; pre-spawn input validation rejections; real Windows DPAPI round-trip and wrong-context `REFUSED` (`code == 5`); rejection of a real valid DPAPI ciphertext whose plaintext is 16 bytes instead of 32; fail-closed rejection of non-canonical base64 and noisy exit-5 replies; live mid-flight `cancel()` killing the running PowerShell PID and restoring adapter usability; mid-flight cancel and clean retry inside `src/app/main.tscn`; mid-flight preparation lock, blocked programmatic `StartSolo`, and `BUSY` refusal of a competing `ProfileStore.open()` while `_identity_pending == true`; retention of `_local_identity` across solo entry/return; and fail-closed `null` with zero commit/ticket on mid-flight connection close under `ProfileIdentityCustody`.
+  - **Regression & Player boundary:** Cold import passed; **628/628 GUT** (`0` failures, `0` errors) passed; 327-file Windows Player export, exclusion audit (`player-manifest.txt` `e67becb6...`, exact match to writer; confirms `main.tscn` and `profile_windows_protection.gd` included while Dev/GUT/tests/tools/docs/MCP are excluded) and isolated Player boot (`player-boot.log` `150bd020...`, exact match) passed.
+  - **Native Windows Dev witnesses:** Passed `R41/run_profile_native.py` (headless & rendered fresh create at generation `1`, cold process reopen matching exact 64-hex `signer`, `certificate`, `after_ticket` with signature verify and competing-open `BUSY`, plus unavailable-provider solo fallback; visually inspected reviewer `reopen.png` `51e618f5...`, exact match), `R26/run_application_custody.py` (all 10 process-restart and missing/damaged custody fault arms), and `R25/windows_custody.py` (low-level DPAPI create/cold/wrong-context/altered-ciphertext/corrupt/missing/restored controls through the production adapter).
+- **Non-blocking observations and retained gates:**
+  - *Minor non-blocking observations:* (1) `Marshalls.base64_to_raw()` logs a Godot `b64_decode` error if a rogue child writes invalid base64 (still fails closed with `{}`); (2) `_show_codex`/`_show_upgrades`/`_show_candidate_pool` rely on disabled UI buttons during `_identity_pending` rather than checking `_identity_pending` explicitly as `_start_solo` does. Neither violates security or normal UI operation.
+  - *Retained WP23/M4 gates:* Normal cooperative entry using the qualified provider, certificate renewal/portability, live signed discovery issuance (WP21), important/terminal grant & fault closure (WP23), and full M4 recovery (WP24/WP33) retain their separate acceptance gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r41-wp23-platform/` | SHA-256 |
+|---|---|
+| `probe_r41_wp23_platform.gd` | `075d0eccf865e1ba0768a9dc75116e841e3db56c4cd25a000484ff62bfb342aa` |
+| `adversarial.log` | `33de50e31ee21483d324e2cd09859a5ac6e3508f2f5b31378950f47f9dc81951` |
+| `gut.xml` | `89604d31dd285dca5c91b3599e0bf40552daa22536a00537abb95341a9733fc5` |
+| `player-manifest.txt` | `e67becb6cda76a49ab52818d84c02c9e11bd8b5ad9f3e61831e798a87ae2e45c` |
+| `native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/normal-profile/platform-profile.json` | `56ec9786d247eaba7b102284901540c9ea8b63c7d32425d9731d12a090f65d7f` |
+| `native/normal-profile/rendered/reopen.png` | `51e618f5758835102f4c43ff00dbbca929dadcafc279378ec25d9bef5becec53` |
+| `native/summary.json` | `03eddc5ccf340eaeb1fb12d72c254b70068e18c82e70a3f598cdea640275c8d9` |
+
+An earlier reviewer probe-harness run failed only on the wrapper allowlist for the probe's deliberate non-base64 test (`42/42` assertions passed), was superseded by clean run `0e2c5e7470e24bb487bca544ea1a34ba`, and holds no unique diagnostic evidence.
+
+Storage job closed 877aac4cff5141108f238f9bb08c01d1 complete
