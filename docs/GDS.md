@@ -692,6 +692,8 @@ Naturally penetrates compatible creatures, while solid obstacles/compatible shie
 
 **C06 provisional beam timing and geometry under OWNER-T04 and O27.** Sample a settled 24-unit-wide forward capsule with its leading edge 300 units from the owner. A compatible obstruction wins a tie along the ray. Pay once on activation, then sample at activation and 15, 30 and 45 ticks later within the 60-tick lifetime. Each pulse uses the owner's current pose and the paid heading. Contact cadence and lifetime belong to each paid activation when faster recovery allows overlap. A committed ray continues from the owner's body in its realm while a teammate keeps the run active. Leaving the realm or losing that original life footprint ends the local ray. Adjust the authored beam timing after owner playtesting. [C06 record](records/C06.md#arcane-focus-review-handoff)
 
+**C24 Arcane Focus object contact under §§2.2 and 16.1.** Ordinary targeting can select a known magical-compatible object. Each paid pulse reaches compatible creatures ahead of its first obstruction and can debit that obstruction if it is a compatible object. Co-first protected or incompatible cover prevents that debit. A destroyed obstruction clears the way for a later pulse. Each debit retains the original payment and ownership. [C24 record](records/C24.md#c24-beam-objects-review)
+
 ### 7.2 Weapon access, enhancement and transformation
 
 All six discoveries precede permanent-currency ownership unless an explicit direct-unlock exception is authored. They must be achievable without their own unlock and without mandatory challenge modifiers. Discoveries survive defeat; newly unlocked weapons become selectable next run.
