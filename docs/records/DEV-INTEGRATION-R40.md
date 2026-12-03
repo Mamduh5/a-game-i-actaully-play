@@ -81,3 +81,23 @@ Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
 | `c24-stock-replay/player-manifest.txt` | `89764898b0fbd91886dcb49f9765767648075703ba4195e3f36390488017d836` |
 | `c24-stock-replay/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `run_stock_replay.py` | `218e0e18e5b4f4a476474a41c0ff6aef4be39b32f1c8382b6d3105497d5facd5` |
+
+## Integrated worktree retirement
+
+The writer and independent-review closure for these exact source scopes is recorded above and in the linked package dispositions. The original branches and commits remain reachable. The R24, R25, R26, R27 and R40 evidence directories retain the source, native and review reports outside the listed trees. Inspection found only regenerative Godot cache files in the ignored directories. The retained evidence references stay at their original paths.
+
+Storage worktree closed 2cb9d779882a2228708b15058e0b6203211e29e8 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R24\so2-worktree
+
+Storage worktree closed d3ada240e9944bcc7dbdca3fe28cd76139ebb9e0 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R24\wp25-worktree
+
+Storage worktree closed 921f8892e939cbec46bc9d5e5a6ab9a836a25f16 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R25\identity-worktree
+
+Storage worktree closed fbd9619d82a391801ad08955065546e00539d861 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R25\solo-replay-worktree
+
+Storage worktree closed f189714e7634f782ef30cfb1468367485f8a78fc D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R26\custody-worktree
+
+Storage worktree closed 1588246344dd2415dbb13e621d84657aaf79aaa3 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R27\hazard-worktree
+
+Storage worktree closed 2acb00cd01df1dc01575d8a9080036fa4c13e415 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R40\m4-cold-worktree
+
+Storage worktree closed 2acb00cd01df1dc01575d8a9080036fa4c13e415 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R40\m4-integration-worktree
