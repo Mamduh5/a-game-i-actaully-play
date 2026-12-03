@@ -4,6 +4,7 @@ extends RefCounted
 
 const HERO := &"H09"
 const ID := &"H09.living_formation"
+const RESONANCE := &"H09.structural_resonance"
 const RADIUS := 8.0
 const DURABILITY := 40
 const REACH := 160.0
@@ -18,6 +19,7 @@ const OFFSETS := [Vector2(0, -32), Vector2(28, 16), Vector2(-28, 16)]
 
 var _owner: StringName
 var _floor: WorldExploration
+var _pulse_cues: Dictionary[StringName, StarterCombat.Cue] = {}
 
 
 func _init(owner: StringName, floor: WorldExploration) -> void:
@@ -51,24 +53,44 @@ static func ids(owner: StringName, placed: int) -> Array[StringName]:
 	return result
 
 
-func visible_cues(from: RealmSweep.Point, reach: float) -> Array[StarterCombat.Cue]:
+func observe_pulse(member: StringName, center: RealmSweep.Point, tick: int) -> void:
+	for id: StringName in _pulse_cues.keys():
+		if _pulse_cues[id].ends < tick:
+			_pulse_cues.erase(id)
+	var cue := StarterCombat.Cue.new()
+	cue.id = RESONANCE
+	cue.position = PlayerControlState.copy_point(center)
+	cue.reach = RESONANCE_RADIUS
+	cue.impact = tick
+	cue.ends = mini(tick + 9, RunAuthority.MAX_TICK)
+	_pulse_cues[member] = cue
+
+
+func visible_cues(from: RealmSweep.Point, reach: float, tick: int) -> Array[StarterCombat.Cue]:
 	var result: Array[StarterCombat.Cue] = []
-	var geometry := _floor.geometry()
 	var span := _floor.formation_span(_owner)
-	if span.is_empty():
-		return result
-	for id: StringName in ids(_owner, span[0]):
-		var at := geometry.circle_center(id, 0)
-		if at == null or (from.x - at.x) ** 2 + (from.y - at.y) ** 2 > reach ** 2:
-			continue
-		var sight := geometry.certify_frozen_path(geometry.realm_id, from, at, 0.0, WorldExploration.BLOCKER, id)
-		if sight == null or not sight.unresolved.is_empty() or not sight.contacts.is_empty():
-			continue
-		var cue := StarterCombat.Cue.new()
-		cue.id = ID
-		cue.position = PlayerControlState.copy_point(at)
-		cue.reach = RADIUS
-		cue.impact = span[0]
-		cue.ends = span[1]
-		result.append(cue)
+	if not span.is_empty():
+		for id: StringName in ids(_owner, span[0]):
+			var at := _floor.geometry().circle_center(id, 0)
+			if not _visible(id, from, at, reach):
+				continue
+			var cue := StarterCombat.Cue.new()
+			cue.id = ID
+			cue.position = PlayerControlState.copy_point(at)
+			cue.reach = RADIUS
+			cue.impact = span[0]
+			cue.ends = span[1]
+			result.append(cue)
+	for id: StringName in _pulse_cues:
+		var cue := _pulse_cues[id]
+		if tick <= cue.ends and _visible(id, from, cue.position, reach):
+			result.append(cue)
 	return result
+
+
+func _visible(id: StringName, from: RealmSweep.Point, at: RealmSweep.Point, reach: float) -> bool:
+	if at == null or (from.x - at.x) ** 2 + (from.y - at.y) ** 2 > reach ** 2:
+		return false
+	var geometry := _floor.geometry()
+	var sight := geometry.certify_frozen_path(geometry.realm_id, from, at, 0.0, WorldExploration.BLOCKER, id)
+	return sight != null and sight.unresolved.is_empty() and sight.contacts.is_empty()

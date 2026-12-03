@@ -37,6 +37,7 @@ class Frame:
 	var near_misses: Dictionary[StringName, bool] = {}
 	var ground_evasions: Array[WorldEnemy.GroundEvasion] = []
 	var object_results: Array[WorldObjectField.Resolution] = []
+	var formation_pulses: Array[WorldExploration.FormationPulse] = []
 	var _motion_cursor: float
 	var _object_motion: Dictionary[StringName, WorldObjectField.LiveMotion] = {}
 	var _tick_contacts: Dictionary[StringName, WorldObjectField.ContactClaims] = {}
@@ -483,6 +484,7 @@ func _release_formation_pulses(now: CombatInstant) -> bool:
 					reached[contact.entity] = true
 		if not contacts.is_empty() and not _kernel.admit_environment(geometry, now, contacts):
 			return false
+		_frame.formation_pulses.append_array(pulses)
 	return true
 
 

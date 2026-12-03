@@ -548,6 +548,10 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 		return true
 	var frame := _resolved_frame
 	_resolved_frame = null
+	for pulse: WorldExploration.FormationPulse in frame.formation_pulses:
+		var architect: Seat = _seats.get(pulse.origin.owner)
+		if architect != null and architect.formation != null:
+			architect.formation.observe_pulse(pulse.member, pulse.center, tick)
 	for closed: CombatKernel.WaveResult in frame.combat:
 		if not _award_enemy_experience(closed, tick):
 			_fault = &"experience_frontier"
@@ -1001,7 +1005,7 @@ func view_for(id: StringName) -> View:
 			view.threats.append(threat)
 	for other: Seat in _seats.values():
 		if other.formation != null and _geometry == _floor.geometry():
-			view.cues.append_array(other.formation.visible_cues(pose, SIGHT))
+			view.cues.append_array(other.formation.visible_cues(pose, SIGHT, view.tick))
 		if other.guardian != null:
 			for guardian_cue: StarterCombat.Cue in other.guardian.cues():
 				if _visible(pose, guardian_cue.position):
