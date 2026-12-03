@@ -34,3 +34,35 @@ Storage job closed 861552399e0e476396c2302d3db455b8 complete
 Storage job closed f65bd45def6347f8ac9c3d428e7da660 complete
 
 Storage job closed 2e71560c11f84fa8a0bf8a5117cc76f8 complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent Antigravity disposition (C05 Structural Resonance)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `67c9ebaeccf8b6a62a833dcb5df8918033fe8663..0e22f4f279296fe1d0646765fcac9d089fa32f5e` (tree `3bb5f3c1f2dcb8be65de5a820eafe4592f5c559f`, branch `work/r52-c05-structural-resonance`). Reviewed independently by Antigravity/Gemini on 2026-12-04. Package `C05` remains **IN PROGRESS** until this scope lands on `dev` and passes integrated composition closure verification.
+
+- **Writer evidence audit:** Verified all 8/8 writer SHA-256 hashes under `.qa-evidence/R52/` (`route-safe/gut.xml`, `native-corrected/player-manifest.txt`, `player-boot.log`, `player-identity.json`, `fixture-identity.json`, `summary.json`, `formation.png`, `native/fixture-export.log`) verbatim on disk.
+- **Independent clean-archive verification (`0e22f4f2`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):**
+  - Passed cold import, **673/673 GUT (`0` failures, `0` errors)**, and full `.qa-evidence/R52/run_resonance_native.py`: 327-file Windows Player export audit (`474ba40b...`) and isolated boot (`150bd020...`), plus Windows Dev `c05_formation_probe` across `resonance` (headless & rendered), `formation` (headless & rendered), `rescue` (headless), and `recast` (headless). Both `native/summary.json` (`df952674...`) and rendered `native/resonance/rendered/formation.png` (`bd9d2f11...`, visually inspected) matched writer hashes byte-for-byte and pixel-for-pixel.
+  - **Independent adversarial probe (`probe_r52_resonance.gd`, `83/83` checks, `0` failures):** Verified lethal hostile hit at the 3rd-charge threshold destroys the formation member and emits `0` pulses; verified non-hostile faction area strikes (`wildlife` vs `predator`) add `0` charge while `PARTY`-hostile area strikes (`shield_interceptable = false`) add `1` charge; verified pending-pulse cap = `1` ignores extra charges on the same tick; verified sub-threshold normal approach (`< 1.0` unit) and pure tangential grazing add `0` charge; verified 2nd-Architect isolation (`arch_a` pushing an enemy into `arch_b`'s formation adds `0` charge, while `arch_b`'s own push adds `1` charge); verified boundary expiry on `span[1]` suppresses stale pulses after `expire_formations(end_tick)` while preserving `owner_life` across checkpoint/restore; verified legacy checkpoints without `"resonance"` restore cleanly (`owner_life=1, charge=0, pulse_tick=0`); and verified malformed checkpoints (`pulse_tick > span[1]`, resonance on non-formation solid, simultaneous `charge > 0` and `pulse_tick > 0`) are rejected (`null`).
+- **Non-blocking limitations retained:** Single-process native H09 witness with serialized recipient view; separate native peer play, C45 final-arena evolution, C46 career discovery and OWNER-T04 playtest tuning retain their downstream gates. Final `C05` package closure remains due after integration onto `dev`.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r52-structural-resonance/` | SHA-256 |
+|---|---|
+| `probe_r52_resonance.gd` | `12433072a56f13f5d131dfa3a3840deb32f74038d5158361e6b31986471f8217` |
+| `adversarial.log` | `3ad2eba9581d302bbb962cfcaf6461289a713951cdab2692984bc61c2213f253` |
+| `gut.xml` | `ef6c04461c70496cdede5484a18b52a0067ba8896ddd9d3496593ae238b39587` |
+| `native/player-manifest.txt` | `474ba40bd4abdfb55f405a9bf9688a3e522e8253709f0463d5c34ef7d15735ec` |
+| `native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/summary.json` | `df9526741172ec835b51972febaeacb7ddb807aff6d8090639eff5ed9c2c15f4` |
+| `native/resonance/rendered/formation.png` | `bd9d2f1192b52178e483b653fb56ff62ca75b6f8cb4d400995a0a537862c17da` |
+
+Three superseded reviewer probe-iteration runs (`2ec51692...`, `f70a9fdc...`, `03c985ff...`) stopped cleanly, and the final passing run (`b096ddd1...`) held disposable scratch only due to internal hardlinks created by `native_writer.export_pack()` inside `AGIP-Scratch\b096ddd1654249e984ba2680452912cd`.
+
+Storage job closed 2ec516923b13449fbb13b1b1b4f73fd0 complete
+
+Storage job closed f70a9fdcf49e45c38f374fb57a6fa234 complete
+
+Storage job closed 03c985ff7f55485fb34a9dd7e7b39ce0 complete
+
+Storage job closed b096ddd1654249e984ba2680452912cd complete
