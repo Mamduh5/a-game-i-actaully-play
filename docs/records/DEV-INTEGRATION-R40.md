@@ -82,6 +82,42 @@ Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
 | `c24-stock-replay/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `run_stock_replay.py` | `218e0e18e5b4f4a476474a41c0ff6aef4be39b32f1c8382b6d3105497d5facd5` |
 
+<a id="independent-antigravity-r40-disposition"></a>
+
+### Independent Antigravity disposition (R40 C24 composition and pickup-tick replay)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS** on `ec79448647f41b4f5994d9a1ff07a2655592fb0a..ac2dd11eb5613f1c6982831da3c343f76a80eec9` (tree `78e10af7e822d1dececdfa21190cd900463b6499`, branch `work/r40-solo-stock-replay`). Reviewed independently by Antigravity/Gemini on 2026-12-03.
+
+- **Source boundary & composition audit:** Confirmed `git diff a546482e..ac2dd11e` is empty across all exclusive R28–R37 C24 production modules (`src/world/`, `src/delivery/`, `src/combat/`, `src/spatial/`, `src/presentation/`, `src/replication/`, `src/profile/ordinary_currency.gd`), and `src/profile/profile_store.gd` has zero diff relative to landed M4 `ec794486`. Confirmed `src/app/solo_starter_run.gd` forwards the committed opening layout version (`1` or `2`) identically to live rebuild and detached replay, and `src/run/starter_encounter.gd` (`solo_replay_witness()`) excludes only settlement-only finite container receipt rows (`outcome.has("container") and outcome.has("issued")`) from the detached replay comparison while preserving mechanical outcomes, checkpoints, progression images, poses, vitals and real profile custody.
+- **Independent clean-archive verification:** Verified all 12/12 writer SHA-256 hashes under `.qa-evidence/R40/c24-stock-replay/` and inspected the rendered balance screenshot. On a clean `git archive` checkout of `ac2dd11e` in managed scratch (evidence under `.qa-evidence/antigravity-review-2026-12-03/r40-stock-replay/`):
+  - **Independent adversarial probe (`probe_r40_stock_replay.gd`):** **94/94 checks passed** (`0` failures, `0` script/engine errors), proving: (1) live pickup tick and post-pickup 5-tick continuation both reconstruct cleanly in cold detached replay with zero profile checkpoint/balance mutation; (2) duplicate container pickup receipt (`issued: false`) produces a byte-identical `solo_replay_witness()` to committed pickup (`issued: true`) and cold-replays without touching the 3-currency balance; (3) legacy version-1 opening commits and cold-replays without placing an opening supply container; and (4) both a forged discovery fact in a strictly higher-tick frontier and a forged opening version (`1 -> 2` in `payload[1]`) are rejected cleanly by `SoloStarterRun.replay_discoveries()` without modifying profile state.
+  - **Regression & Player boundary:** Cold import passed; full **662/662 GUT** (`0` failures, `0` errors) passed; 325-file Windows Player export, exclusion audit (`player-manifest.txt` `89764898...`, exact match to writer) and isolated boot (`player-boot.log` `150bd020...`, exact match) passed.
+  - **Native Windows Dev witnesses:** All six independent native runs passed on the clean-archive dispatcher: `R40/run_stock_replay.py` (headless collected tick `11`, rendered collected tick `12`, both cold-replayed exact pickup tick with balance `3`; inspected reviewer rendered `collected.png`), `R30/run_pickup_native.py` (`summary.json` `1b04f2c5...`, exact match), `R37/run_chakram_supply.py` (`chakram-supply.json` `4c724385...`, exact match), `R31/run_opening_regression.py` (`ordinary-opening.json` `d032c09d...`, exact match), and `R25/run_native.py` (`learned-headless`: `273` ticks, `1` Piercing Mastery fact; `observatory-headless`: `852` ticks, epoch `2`).
+- **Non-blocking limitations and retained gates:** C24 package closure, regional object placement, WP21 live signed discovery issuance, WP23 production identity adoption and cooperative entry, and M4 whole-run recovery retain their separate review and acceptance gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r40-stock-replay/` | SHA-256 |
+|---|---|
+| `probe_r40_stock_replay.gd` | `9a11eafd3604b29938b61867ade3f5900f36c4ed0551cb4b6a2964dbcf4622aa` |
+| `adversarial.log` | `97a20378b5c4e563802f41fa749d6d39617557be1ec018a765a80873d8bd3ba9` |
+| `gut.xml` | `9f3509026421db3211e03c854992105a4543f949d3d2c0fddbc75ff45a6bde37` |
+| `player-manifest.txt` | `89764898b0fbd91886dcb49f9765767648075703ba4195e3f36390488017d836` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/stock-replay.json` | `704f913ae3f710fbb311af11155fae70eb17049364dc98874c02adc6e46aae89` |
+| `native/stock-replay/rendered/collected.png` | `4c1cd5e85a79e2910890c7369a55098333305e9bb2c932b4e3e649a7b1b205c7` |
+| `native/summary.json` | `1b04f2c5bb52ca13651fc32a78fc79ab2f8b107ba1b97b68218a09b9bf3d4180` |
+| `native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
+| `native/ordinary-opening.json` | `d032c09dfad05951818b96956c11393583cfc85b344d6281f5b55ffe7899d336` |
+| `learned-headless/summary.json` | `b3223df9ccd7e3ec27cd57c5f9b853a19d45e299126f98b47f3616ba9011205d` |
+| `observatory-headless/summary.json` | `f21d46b9b1f871801ee0e4ae30ac712d67196d91c9006cc7e65651d9b8c25980` |
+
+Earlier reviewer probe-harness iterations failed before reaching the final clean run (`37e84eca9dc24fb299eb337134bbfcb0`) and hold no unique diagnostic evidence.
+
+Storage job closed b554ca85bf654217922a3b855d368bf1 complete
+
+Storage job closed 81f1b123eb66497e9d69b30ef1710276 complete
+
+Storage job closed 4fd45fe3656648ecbb5a9bba8615ea37 complete
+
 ## Integrated worktree retirement
 
 The writer and independent-review closure for these exact source scopes is recorded above and in the linked package dispositions. The original branches and commits remain reachable. The R24, R25, R26, R27 and R40 evidence directories retain the source, native and review reports outside the listed trees. Inspection found only regenerative Godot cache files in the ignored directories. The retained evidence references stay at their original paths.
