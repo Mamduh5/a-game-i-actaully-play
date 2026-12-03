@@ -66,3 +66,36 @@ Storage job closed 558ab713891a4a3ebb2953986d1414db complete
 Storage job closed ac749352ed444dc0972626b4c108ec39 complete
 Storage job closed e07a36f2c7644d208f158bfcc58620f0 complete
 ```
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent disposition (Antigravity/Gemini, 2026-12-03)
+
+**APPROVED ON DEV.** Antigravity/Gemini independently reviewed the composed R24 integration range `3f7609db0fe283cc5c2b1d9764aa09091194214a..0db6032628133fd6a6e41cd35b211d10aa0fa78c` (tree `61e77c0d523e3eda0960b598920a99d0fbe5be3f`).
+
+- **Composition integrity:** Independently verified all 9 mapped review heads against `0db60326`: all 27 exclusive changed paths match their approved review blobs with 0 mismatches, and overlap is strictly limited to `src/profile/profile_store.gd` and `tests/unit/test_run_authority.gd`. All writer evidence SHA-256 digests under `.qa-evidence/R24/` verified verbatim. Verified that WP25 witness candidate `1588246344dd2415dbb13e621d84657aaf79aaa3` has zero diff against `0db60326` across `src/`, `tests/`, `project.godot`, `export_presets.cfg`, and `addons/`.
+- **Clean-archive verification (`15882463`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):** Cold import passed; **616/616 GUT tests (0 failures, 0 errors)** passed; the unmodified 321-file `Windows Player` export passed `inspect_pack.ps1` (manifest byte-identical to writer) and isolated headless boot.
+- **Independent adversarial probe (154/154 passed, 0 failed, 0 script/engine errors):** Challenged the overlapping `ProfileStore` boundary (`open_connection_id` strict increment across close/reopen fencing `ProfileGrantGuest`, `latest_ordinary_session` commit-generation precedence over lexicographic operation IDs, `sole_committed_claim` rejection of tampered digests, zero/multiple claims and non-`COMMITTED` receipts), `RunIntent.from_receipt` rejection of 53-bit+ `int64`, `NaN`/`INF` and extra keys, and `StarterEncounter.request_local_reward` held-tick retry, once-only application, `replay_local_reward` forgery rejection and rebuilt opening session fencing.
+- **Scoped limitations retained:** The original nine checkpoint boundaries and downstream gates for WP21 signed discovery/purchase, WP23 cooperative entry and custody, WP24 recovery, and C24 live motion/consumers remain in force.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/r24-wp25/` | SHA-256 |
+|---|---|
+| `import/bootstrap.log` | `d0263a6d52428f3eb2c8e315c4b0e40a02d3d860395d1ad9f425d8cc360f71dc` |
+| `import/import.log` | `62822cd7eb59f3187db3d286f41cb35bdc14962150bf8831d75fc5cfc9d1d6a7` |
+| `gut.xml` | `f665469a4986cfd345ee6945b83ab072fa728b6a25b8964390960428039d57f1` |
+| `player-manifest.txt` | `6338356ddd3ceba4329c51b5c051abd2b8e9ca407b883f0f21f4681d2180d759` |
+| `player-boot.log` | `92fdce1ddc786dde32807b2cb7b720e956b848b9f454e1a1c03cfd176a9b0952` |
+| `probe_r24_wp25.gd` | `c1dc9803e8db56963b593b37519066c7819005bcc8ea5f97863256d4b87e7dbb` |
+| `adversarial.log` | `e3ff31cad9bc015c796168669a66648ac4838268ae441432af81f95094297805` |
+
+The earlier reviewer adversarial probe iterations failed only on reviewer harness API/setup mismatches and were superseded by the passing run above; their disposable scratch directories hold no unique evidence.
+
+```text
+Storage job closed 918d3a955e174669ac627c7b5760c123 complete
+Storage job closed 727f399a8b02434d9bc5e14f238d08eb complete
+Storage job closed 454e0ae466944d378491cd8b73466e87 complete
+Storage job closed 9ae6186c515642b79fff7ef9047c368e complete
+Storage job closed 29a7b6664d1e48eaaaf93db0e7d208b5 complete
+Storage job closed addc34403db440f0a2e6dde8b90d22b0 complete
+Storage job closed 85605e93eaa04784bb027be772081414 complete
+```

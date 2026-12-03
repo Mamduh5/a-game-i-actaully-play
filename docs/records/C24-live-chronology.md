@@ -111,6 +111,12 @@ Storage job closed b1e9c040a1b94941b3efec643800593a complete
 
 Storage job closed 288a1981168e419e82495c2664d3472c complete
 
+<a id="independent-antigravity-disposition"></a>
+
+### Independent disposition — live host motion (Antigravity/Gemini, 2026-12-03)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS.** Antigravity/Gemini independently audited `4d33bddd1d28ae1103f4e21d44ddb0e13a4b622b..8f3340be8bbd41020be3ab7cc09f547d91579ea4` (tree `34f542bca916e4570fb586a2e0fe8601f4298838`) and verified it cleanly within the composed C24 R28–R37 stack (`a546482e084bc666cd9e1b566aecdac6345f1d0c`). All writer SHA-256 digests under `.qa-evidence/R28/` verified verbatim (including expanded-load controls `189e114d...` / `0c4a7ed7...`, retained under WP37 capacity qualification). Independent clean-archive execution passed 651/651 GUT, the 431-check C24 adversarial probe, the 321-file `Windows Player` audit/boot, and all 14 headless and rendered Pillar and Warhammer arms of `.qa-evidence/R28/run_live_motion.py` matching `live-motion.json` (`e6e5a5f4...`) byte-for-byte. See the [composed C24 R28–R37 stack disposition](C24.md#independent-antigravity-c24-stack-disposition) for full evidence hashes and retained C24/C25/C26/WP37 boundaries.
+
 <a id="substitute-codex-disposition"></a>
 
 ## Independent disposition (Codex, 2026-12-03)

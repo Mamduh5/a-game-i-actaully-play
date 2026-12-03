@@ -33,3 +33,29 @@ The custody owner accepts a local protection provider. The Windows DPAPI provide
 The initial suite reported an unsupported hash API on a packed array. The corrected exact-head suite and native run passed. The four temporary databases from that failed suite are disposable fixture accounts created before the owner could load. Diagnostic logs and JUnit remain in `.qa-evidence/R26/initial/`.
 
 Storage job closed 068402b3af5f4a3484a6dd2ef3867e2b complete
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent disposition (Antigravity/Gemini, 2026-12-03)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS.** Antigravity/Gemini independently reviewed the production candidate `4cdd3509bd93cb692c2836dcde924e03ab75ffe0..f189714e7634f782ef30cfb1468367485f8a78fc` (tree `77f18dcaf18873c9426d73e1a36a32878a4ae49c`) and its Dev-only witness composition `9ba8231c212da61d719d4c2489bbac49745cc243` (tree `cddf5cbc82fbfe9c003a4b5b21c4b5f75b6ff158`).
+
+- **Exact production clean-archive verification (`f189714e`, pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):** All writer SHA-256 digests under `.qa-evidence/R26/` verified verbatim. Cold import passed; **620/620 GUT tests (0 failures, 0 errors)** passed; the 323-resource `Windows Player` export passed `inspect_pack.ps1` (manifest byte-identical to writer) and isolated headless boot. Verified conflict-free composition with WP21 replay `fbd9619d` (`git merge-tree` tree `8913177ce0cdc922ad2975b56996b9c242410ef4`).
+- **Independent adversarial probe (28/28 passed, 0 failed, 0 script/engine errors):** Challenged concurrent bootstrap owners racing on the same open SQLite store (second owner fails closed cleanly leaving generation 1 intact), tampering of the protected ticket file while async unprotection is pending (fails closed and recovers exact original signer once restored), lost-acknowledgement commit (releases no signer in the failing call, then both same-process retry and cold reopen resolve the exact original signer at generation 1), busy re-entry refusal, and directory-at-ticket-path refusal.
+- **Native restart and fault verification (`9ba8231c`):** Fresh `Windows Dev` dispatcher export passed `.qa-evidence/R25/windows_custody.py` and all **10 isolated native Windows arms** of `.qa-evidence/R26/run_application_custody.py` (refused commit at gen 0, uncommitted reopen, cold authorized retry at gen 1, resumed cold reopen, lost-acknowledgement with cold recovery, altered/missing ticket holding committed identity, restored ticket recovery, unavailable provider holding gen 0, and Player boot).
+- **Non-blocking limitations:** Production platform provider selection/wiring, live cooperative entry, signed discovery issuance, and terminal/important grant closure retain their WP23/WP21/WP24 gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/wp23-custody/` | SHA-256 |
+|---|---|
+| `gut.xml` | `366bf65bda155387d5a94bb8c943a2587b668a3ceff192c4a0d054c2df658729` |
+| `player-manifest.txt` | `f0c6a7a99692f8aee1536f75c7b8d2d7bc6f54acb7a0fee3ccc3eb103fd91d66` |
+| `r26-app-custody/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `probe_wp23_custody.gd` | `bc03015028999107895bc3449eda2dd5d38c28a3a4e238f23a5b36e7012f3add` |
+| `adversarial.log` | `23e88776d88e7c8629333ff1d69be0301bb9f576c39171b49b3faf6cec9dddd7` |
+| `r26-app-custody/summary.json` | `cdfd3ec19f1258f2a9bd1a699633efb2966cb14e8c81803aee21f8df342a8c9a` |
+
+One earlier reviewer probe iteration masked the pre-commit lookup in its fault store and was superseded by the passing run above; its disposable scratch directory holds no unique evidence.
+
+```text
+Storage job closed 9549a6c8978548b1b25db68db9904a42 complete
+```

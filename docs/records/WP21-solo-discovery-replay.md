@@ -47,3 +47,31 @@ The first Dev export stopped on the recorded type inference diagnostics. The fai
 ```text
 Storage job closed b58c2fda52ef4702a2ec14627a5400da complete
 ```
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent disposition (Antigravity/Gemini, 2026-12-03)
+
+**APPROVED FOR INTEGRATION WITH NON-BLOCKING LIMITATIONS.** Antigravity/Gemini independently reviewed `ea1daeb2ba27ccb2356835c3a6070853dd9869ce..fbd9619d82a391801ad08955065546e00539d861` on `work/r25-wp21-solo-discovery-replay`.
+
+- **Clean-archive verification (pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):** All writer SHA-256 digests under `.qa-evidence/R25/verified/` verified verbatim. Cold import passed; **619/619 GUT tests (0 failures, 0 errors)** passed; the 323-resource `Windows Player` export passed `inspect_pack.ps1` (manifest byte-identical to writer) and isolated headless boot. Verified conflict-free composition with `2cb9d779` (`git merge-tree` tree `5ab4db76ae1617acd5838069699ea8db788c6016`) and with `f189714e` (`git merge-tree` tree `8913177ce0cdc922ad2975b56996b9c242410ef4`).
+- **Independent adversarial probe (54/54 passed, 0 failed, 0 script/engine errors):** Confirmed the strict no-write property during detached replay and rejected tampered closing witnesses, wrong discovery owner, wrong input row epoch, duplicate tick rows, empty rows, injected reliable flags, and forged `end_epoch` across the Observatory boundary.
+- **Native cold-replay matrix (`.qa-evidence/R25/run_native.py`):** Fresh `Windows Dev` dispatcher export passed all five native arms with separate cold profile reconstruction processes: `learned-headless` (273 ticks, 4,104 B, 1 Piercing Mastery fact), `learned-rendered` (278 ticks, 4,104 B, 1 fact), `unlearned-headless` (450 ticks, 2,600 B, 0 facts), `observatory-headless` (852 ticks, 8,460 B, epoch 2), and `observatory-rendered` (855 ticks, 8,504 B, epoch 2), with unchanged ledger generations and inspected `piercing-contact.png` and `early-arena.png` captures.
+- **Non-blocking limitations:** Live signed discovery issuance, equipment purchase/reopen, full-length session budgeting, cooperative publication, and original-authority resumption retain their WP21 and WP24 gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/wp21-r25/` | SHA-256 |
+|---|---|
+| `gut.xml` | `ad61305c7d1cc4084ab862976966f62b851d535462382da584c80c7a9fc761db` |
+| `player-manifest.txt` | `61efd95e550a9541632fc9a0cd728b0c8c48b63f06c4eb1fd64ae7010ac0b248` |
+| `native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `probe_wp21_r25.gd` | `fc95f8c4360d24b67ddbd35d351da45bc3fe0c8b1157245f7b1b9490ea87e57a` |
+| `adversarial.log` | `ac1d74d04b14a85e1e3f605c17c7a1ea9076345d4f34c95ef79d4b00d31073f3` |
+| `native/learned-rendered/summary.json` | `139612b61cc2655460ba003e4eeb46f3b0921966d43dad8219496f53d97414b0` |
+| `native/unlearned-headless/summary.json` | `54b921fec39f0823e4d676b5a6968df2598e969431b78f54415198a0c2802a7e` |
+| `native/observatory-rendered/summary.json` | `e8e24664f0af3dcc3d68215b3cea226183068a59b457f8caa0a6aff306a29b33` |
+
+One earlier reviewer probe run reused a single run ID across monotonic frontiers and was superseded by the passing run above; its disposable scratch directory holds no unique evidence.
+
+```text
+Storage job closed 28a04e63ad0a4ca0a77e17cf377f7028 complete
+```

@@ -74,3 +74,29 @@ Storage job closed 475fa1fc5c294408b10bd5c13fe426d9 complete
 Storage job closed 6a12067bf8244b04b20fa0fcadaff77b complete
 Storage job closed 4bc69d4b23404a638307e4406284c47a complete
 ```
+
+<a id="independent-antigravity-disposition"></a>
+
+## Independent disposition (Antigravity/Gemini, 2026-12-03)
+
+**APPROVED FOR INTEGRATION (CLOSES WP21-SO2).** Antigravity/Gemini independently reviewed `0db6032628133fd6a6e41cd35b211d10aa0fa78c..2cb9d779882a2228708b15058e0b6203211e29e8` on `work/r24-wp21-opening-retry`.
+
+- **Clean-archive verification (pinned Godot `4.7.stable.official.5b4e0cb0f`, `GODOT_MCP_RUNTIME=off`):** All writer SHA-256 digests under `.qa-evidence/R24/so2*` verified verbatim. Cold import passed; **619/619 GUT tests (0 failures, 0 errors)** passed, including the independent `WP21-SO2` retry regression on the composed WP23 opening-order store.
+- **Independent adversarial probe (44/44 passed, 0 failed, 0 script/engine errors):** Verified that an unrelated `_pending_operation` refuses a staged legacy retry without clearing the pending operation, that opening-aware lost-acknowledgement commits recover cleanly on retry while fencing both previously staged and fresh legacy calls after frontier advancement (cold reopen `CLEAR` at generation 3), and that a valid legacy start without a competing claim still commits and recovers from an ambiguous write.
+- **Native solo entry verification (`wp23_solo_entry_probe`):** Fresh `Windows Dev` dispatcher export passed all three arms (`advanced-headless`, `advanced-rendered`, `unadvanced-headless`) plus separate cold `read-solo` processes (`generation 6` advanced, `generation 5` unadvanced, `balance 6`, `clear=true`, separate fresh run admitted). Verified conflict-free composition with durable solo replay `fbd9619d` (`git merge-tree` tree `5ab4db76ae1617acd5838069699ea8db788c6016`).
+- **Scoped limitations retained:** Signed discovery issuance, live purchase/reopen, and WP24 whole-run recovery retain their existing package gates.
+
+| Reviewer evidence under `.qa-evidence/antigravity-review-2026-12-03/wp21-so2/` | SHA-256 |
+|---|---|
+| `gut.xml` | `8ec8843373e4ede5d101332b210e41641bd986918bb9197d59ad0d883d6341ad` |
+| `probe_wp21_so2.gd` | `e0a6b32dd49a52fe87c7e8521c5ce8be1bad18959af8400a1bfca235f3d376a2` |
+| `adversarial.log` | `e165e08b2a53e9dda8e7dad5518bd45ea341891536eab88949597f2e083467aa` |
+| `native/summary.json` | `43cc2a25d15b2665ca56f2dd712cc23bc21fe9507ad41f972b5d13aa12e75d6b` |
+
+The three earlier reviewer probe iterations failed on reviewer harness overrides/arguments and were superseded by the passing run above; their disposable scratch directories hold no unique evidence.
+
+```text
+Storage job closed 6e5fdbbe97184c29b8a88df50f25731d complete
+Storage job closed 2a3e92e3fccc491db3eb41b9af658ec9 complete
+Storage job closed 03580bba96a84dbfbdf6718f29047a8b complete
+```
