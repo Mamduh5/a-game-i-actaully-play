@@ -92,3 +92,43 @@ func test_rejected_payment_or_protected_approach_preserves_every_existing_member
 	assert_eq(floor_state.formation_span(SEAT), [123, 303])
 	for id: StringName in LivingFormation.ids(SEAT, 1):
 		assert_null(floor_state.geometry().circle_center(id, 0))
+
+
+func test_resonance_reopens_each_member_and_releases_a_paid_pulse_once() -> void:
+	var floor_state := WorldExploration.create(WorldTopology.generate(3207), [SEAT])
+	var from := RealmSweep.Point.new(62, 153)
+	assert_true(floor_state.geometry().add_circle(SEAT, 0, from, 14, StarterEncounter.PLAYER_BODY))
+	var formation := LivingFormation.new(SEAT, floor_state)
+	var paid := func() -> bool: return true
+	assert_true(formation.place(1, RealmSweep.Point.new(190, 133), [from], paid, 2))
+	var ids := LivingFormation.ids(SEAT, 1)
+	var now := CombatInstant.at_tick(2)
+	floor_state.charge_formation(ids[0], now)
+	floor_state.charge_formation(ids[0], now)
+	floor_state.charge_formation(ids[1], now)
+	var snapshot := floor_state.checkpoint()
+	var reopened := WorldExploration.restore(snapshot, [SEAT])
+	assert_not_null(reopened)
+	if reopened == null:
+		return
+	assert_eq(reopened.checkpoint(), snapshot)
+	reopened.charge_formation(ids[0], CombatInstant.at_tick(3))
+	var pending := reopened.checkpoint()
+	var pending_copy := WorldExploration.restore(pending, [SEAT])
+	assert_not_null(pending_copy)
+	if pending_copy == null:
+		return
+	assert_eq(pending_copy.checkpoint(), pending)
+	assert_true(pending_copy.take_formation_pulses(3).is_empty())
+	var pulses := pending_copy.take_formation_pulses(4)
+	assert_eq(pulses.size(), 1)
+	if pulses.size() == 1:
+		assert_eq(pulses[0].member, ids[0])
+		assert_eq(pulses[0].origin.owner, SEAT)
+		assert_eq(pulses[0].origin.owner_life, 2)
+	assert_true(pending_copy.take_formation_pulses(4).is_empty())
+	assert_true(pending_copy.expire_formations(181))
+	assert_eq(pending_copy.formation_owner(ids[1]), &"")
+	var tampered := snapshot.duplicate(true)
+	tampered.solids[0]["resonance"] = [2, LivingFormation.RESONANCE_THRESHOLD, 4]
+	assert_null(WorldExploration.restore(tampered, [SEAT]))

@@ -188,6 +188,10 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 		return true
 	var held := _attack
 	var clear := _unobstructed(geometry, held.origin, held.center, blockers)
+	var threatens_formation := hostile_to(PARTY)
+	if not clear and threatens_formation and _rules.shield_interceptable and objects != null:
+		if not _intercept_formation(geometry, held, tick, blockers, objects):
+			return false
 	if clear:
 		if _rules.shield_interceptable and (targets & LivingGuardian.BODY) != 0:
 			match _intercept(geometry, subjects, tick, blockers):
@@ -195,7 +199,7 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 				Interception.HIT:
 					_attack = null
 					return held.delivery.finish()
-		var strikes_objects := objects != null and objects.has_placements()
+		var strikes_objects := objects != null and objects.has_faction_targets(threatens_formation)
 		var sample_mask := targets | blockers if strikes_objects else targets
 		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, sample_mask)
 		if plan == null:
@@ -205,7 +209,7 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 		var object_hits: Array[RealmGeometry.Contact] = []
 		for contact: RealmGeometry.Contact in plan.contacts:
 			if strikes_objects and (contact.category & blockers) != 0:
-				if objects.accepts_strike(contact, held.action.components[0].kind):
+				if objects.accepts_faction_strike(contact, held.action.components[0].kind, threatens_formation):
 					var member := geometry.circle_center(contact.entity, contact.shape)
 					if _unobstructed(geometry, held.origin, member, blockers, contact.entity):
 						object_hits.append(contact)
@@ -218,7 +222,7 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 				if held.delivery.admit(tick, contact, other.life, true) not in [
 						CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 					return false
-		if not object_hits.is_empty() and not objects.stage_paid_strike(held.action, object_hits, tick):
+		if not object_hits.is_empty() and not objects.stage_paid_strike(held.action, object_hits, tick, threatens_formation):
 			return false
 		if not watched_contact and not watched_id.is_empty():
 			var watched: Subject = subjects.get(watched_id)
@@ -232,6 +236,27 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 		return false
 	_attack = null
 	return true
+
+
+func _intercept_formation(geometry: RealmGeometry, held: Strike, tick: int,
+		blockers: int, objects: WorldObjectField) -> bool:
+	var sweep := geometry.certify_frozen_path(geometry.realm_id, held.origin, held.center, 0.0, blockers)
+	if sweep == null or not sweep.unresolved.is_empty() or sweep.contacts.is_empty():
+		return true
+	var first := RealmGeometry._first_contact(sweep.contacts)
+	if first == null or not objects.is_formation_contact(first):
+		return true
+	for other: RealmGeometry.Contact in sweep.contacts:
+		if other != first and first.proof.order_against(other.proof) != RealmCircleTime.Order.BEFORE:
+			return true
+	var center := geometry.circle_center(first.entity, first.shape)
+	var snapshot := geometry.certify_circle_snapshot(geometry.realm_id, center, 0.0, blockers)
+	if snapshot == null or not snapshot.unresolved.is_empty():
+		return false
+	for hit: RealmGeometry.Contact in snapshot.contacts:
+		if hit.entity == first.entity and hit.shape == first.shape:
+			return objects.stage_paid_strike(held.action, [hit], tick, true)
+	return false
 
 
 func _ground_evasion(kernel: CombatKernel, floor: RealmGeometry, held: Strike, watched: Subject,

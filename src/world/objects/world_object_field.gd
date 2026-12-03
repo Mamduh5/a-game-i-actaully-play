@@ -30,6 +30,7 @@ class ContactDamage:
 	var amount: Quantity
 	var origin: CombatOrigin
 	var neutral_cause: StringName
+	var formation: bool
 
 class DamageClaim:
 	var target: StringName
@@ -39,6 +40,7 @@ class DamageClaim:
 	var neutral_cause: StringName
 	var reaction_source: StringName
 	var delivery_key: String
+	var formation: bool
 
 class Reaction:
 	var object: StringName
@@ -321,6 +323,14 @@ func accepts_strike(contact: RealmGeometry.Contact, kind: CombatAction.Damage) -
 	return contact != null and _object_member(contact) and can_target(contact.entity, kind)
 
 
+func has_faction_targets(hostile_to_formation: bool) -> bool:
+	return has_placements() or (hostile_to_formation and _world.has_formation_members())
+
+
+func accepts_faction_strike(contact: RealmGeometry.Contact, kind: CombatAction.Damage, hostile: bool) -> bool:
+	return accepts_strike(contact, kind) or (hostile and is_formation_contact(contact))
+
+
 func can_target(id: StringName, kind: CombatAction.Damage) -> bool:
 	var placement := _live(id)
 	return placement != null and placement.profile.accepts(kind)
@@ -328,10 +338,12 @@ func can_target(id: StringName, kind: CombatAction.Damage) -> bool:
 
 ## The delivery owner calls this only after its normal activation has paid.
 ## Stationary samples belong to the opening instant of their contact tick.
-func stage_paid_strike(action: CombatAction, contacts: Array[RealmGeometry.Contact], contact_tick: int = -1) -> bool:
+func stage_paid_strike(action: CombatAction, contacts: Array[RealmGeometry.Contact], contact_tick: int = -1,
+		hostile_to_formation: bool = false) -> bool:
 	if contacts.is_empty():
 		return true
-	if action == null or action.origin == null or action.components.size() != 1:
+	if (action == null or action.origin == null or action.components.size() != 1
+			or (hostile_to_formation and action.origin.provenance != CombatOrigin.Provenance.SPAWN)):
 		return false
 	var at := CombatInstant.at_tick(contact_tick) if contact_tick >= 0 else action.origin.committed_at
 	if (not _can_advance(at) or not action.origin.valid_for(at)
@@ -345,7 +357,7 @@ func stage_paid_strike(action: CombatAction, contacts: Array[RealmGeometry.Conta
 		return true
 	var staged: Array[ContactDamage] = []
 	for contact: RealmGeometry.Contact in contacts:
-		if not accepts_strike(contact, component.kind):
+		if not accepts_faction_strike(contact, component.kind, hostile_to_formation):
 			return false
 		var due := CombatInstant.at_contact(at.tick, contact.proof)
 		if due == null or due.order_against(at) != RealmCircleTime.Order.SAME:
@@ -355,6 +367,7 @@ func stage_paid_strike(action: CombatAction, contacts: Array[RealmGeometry.Conta
 		hit.kind = component.kind
 		hit.amount = amount
 		hit.origin = action.origin.copy()
+		hit.formation = hostile_to_formation and is_formation_contact(contact)
 		staged.append(hit)
 	_strike_at = at
 	_strike_contacts.append_array(staged)
@@ -463,9 +476,12 @@ func _prepare_contacts(realm: StringName, at: CombatInstant, start_tick: int, hi
 		var contact_time := CombatInstant.at_contact(start_tick, hit.contact.proof)
 		if contact_time == null or contact_time.order_against(at) != RealmCircleTime.Order.SAME:
 			return null
-		if not _object_member(hit.contact):
+		var formation := (hit.formation and hit.origin != null
+			and hit.origin.provenance == CombatOrigin.Provenance.SPAWN and is_formation_contact(hit.contact))
+		if not formation and not _object_member(hit.contact):
 			continue
 		var claim := _damage(hit.contact.entity, hit.kind, hit.amount, hit.origin, hit.neutral_cause)
+		claim.formation = formation
 		var cause := hit.origin.occurrence_key() if hit.origin != null else "neutral/%s" % hit.neutral_cause
 		claim.delivery_key = "%s/%d" % [cause, claim.kind]
 		var key := "%d:%s/%s" % [claim.target.length(), claim.target, claim.delivery_key]
@@ -490,8 +506,11 @@ func _prepare_contacts(realm: StringName, at: CombatInstant, start_tick: int, hi
 	for id: String in impact_ids:
 		var collision := target_impacts[id]
 		var amount := _impact_damage(collision.impact.strength)
-		if _object_member(collision.contact):
-			claims.append(_kinetic_debit(collision.contact.entity, collision, amount))
+		var formation := is_formation_contact(collision.contact)
+		if formation or _object_member(collision.contact):
+			var claim := _kinetic_debit(collision.contact.entity, collision, amount)
+			claim.formation = formation
+			claims.append(claim)
 			continue
 		var posted := CreatureImpact.new()
 		posted.collision = collision
@@ -1180,7 +1199,8 @@ func _gather_collision(collision: Collision, at: CombatInstant, start_tick: int,
 				or (collision.impact.strength == previous.impact.strength
 					and String(target.entity) < String(previous.contact.entity))):
 			self_impacts[collision.mover] = collision
-	if ((_object_member(target) and _impact_damage(collision.impact.strength) > 0)
+	if ((mover != null and is_formation_contact(target))
+			or (_object_member(target) and _impact_damage(collision.impact.strength) > 0)
 			or ((target.category & _creature_mask) != 0
 				and (_impact_damage(collision.impact.strength) > 0 or collision.creature_transfer))):
 		# This group has already proved one common contact instant. Debit
@@ -1310,6 +1330,9 @@ func _sample_reaction(event: Reaction, claims: Array[DamageClaim], result: Resol
 func _post(at: CombatInstant, claims: Array[DamageClaim], result: Resolution) -> void:
 	claims.sort_custom(_claim_before)
 	for claim: DamageClaim in claims:
+		if claim.formation:
+			_post_formation_impact(at, claim, result)
+			continue
 		var placement := _live(claim.target)
 		if (placement == null or not placement.profile.accepts(claim.kind)
 				or placement.debits.has(claim.delivery_key)):
@@ -1334,6 +1357,18 @@ func _post(at: CombatInstant, claims: Array[DamageClaim], result: Resolution) ->
 				_schedule_reaction(claim.target, placement, paid, at, due)
 		elif not claim.delivery_key.is_empty():
 			placement.debits[claim.delivery_key] = true
+
+
+func _post_formation_impact(at: CombatInstant, claim: DamageClaim, result: Resolution) -> void:
+	if _world.formation_owner(claim.target).is_empty():
+		return
+	if claim.amount.sign_value > 0:
+		var paid := _world.damage_route_solid(claim.target, claim.amount, claim.origin, claim.neutral_cause)
+		if paid == null:
+			result.unsettled.append(claim.target)
+			return
+		result.damage.append(paid)
+	_world.charge_formation(claim.target, at)
 
 
 func _schedule_reaction(id: StringName, placement: Placement, paid: WorldExploration.SolidDamage,
@@ -1372,6 +1407,11 @@ func _live(id: StringName) -> Placement:
 func _object_member(contact: RealmGeometry.Contact) -> bool:
 	var category := _world.geometry().circle_category(contact.entity, contact.shape)
 	return (category & contact.category & WorldExploration.BLOCKER) != 0 and _live(contact.entity) != null
+
+
+func is_formation_contact(contact: RealmGeometry.Contact) -> bool:
+	return (contact != null and contact.shape == 0 and not _world.formation_owner(contact.entity).is_empty()
+		and (contact.category & _world.geometry().circle_category(contact.entity, 0) & WorldExploration.BLOCKER) != 0)
 
 
 static func _damage(target: StringName, kind: CombatAction.Damage, amount: Quantity,

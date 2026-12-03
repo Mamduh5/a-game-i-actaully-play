@@ -9,6 +9,11 @@ const DURABILITY := 40
 const REACH := 160.0
 const COOLDOWN := 120
 const LIFETIME := 180
+const RESONANCE_THRESHOLD := 3
+const RESONANCE_RADIUS := 48.0
+const RESONANCE_DAMAGE := 30
+const RESONANCE_SLOT := 13
+const RESONANCE_MIN_APPROACH := 1.0
 const OFFSETS := [Vector2(0, -32), Vector2(28, 16), Vector2(-28, 16)]
 
 var _owner: StringName
@@ -20,7 +25,8 @@ func _init(owner: StringName, floor: WorldExploration) -> void:
 	_floor = floor
 
 
-func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point], commit: Callable) -> bool:
+func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point], commit: Callable,
+		owner_life: int = 1) -> bool:
 	if (point == null or not is_finite(point.x) or not is_finite(point.y) or not commit.is_valid()
 			or tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME):
 		return false
@@ -35,7 +41,7 @@ func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point]
 	for i: int in OFFSETS.size():
 		var offset: Vector2 = OFFSETS[i]
 		centers.append(RealmSweep.Point.new(point.x + offset.x, point.y + offset.y))
-	return _floor.settle_formation(_owner, tick, centers, occupied, commit)
+	return _floor.settle_formation(_owner, tick, centers, occupied, commit, owner_life)
 
 
 static func ids(owner: StringName, placed: int) -> Array[StringName]:

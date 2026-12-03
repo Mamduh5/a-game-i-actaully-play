@@ -226,6 +226,8 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		seat.unbroken_motion = UnbrokenMotion.new(id, seat.weapon.id)
 	match build.preparation.hero:
 		LivingFormation.HERO:
+			if not _kernel.bind_formation_impacts(id):
+				return false
 			seat.manual = LivingFormation.ID
 			seat.formation = LivingFormation.new(id, _floor)
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
@@ -799,7 +801,8 @@ func _move_seat(id: StringName, tick: int) -> RealmSweep.Point:
 func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> StarterCombat.Attempt:
 	var seat := _seats[id]
 	if seat.formation != null:
-		if not _kernel.actor_snapshot(id).cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
+		var actor := _kernel.actor_snapshot(id)
+		if not actor.cooldown_ready(seat.manual, CombatInstant.at_tick(tick)):
 			return StarterCombat.Attempt.REJECTED
 		var occupied: Array[RealmSweep.Point] = []
 		for body: StringName in _seats.keys() + _enemies:
@@ -807,7 +810,7 @@ func _try_manual(id: StringName, tick: int, pointer: RealmSweep.Point) -> Starte
 			if at != null:
 				occupied.append(at)
 		return (StarterCombat.Attempt.COMMITTED if seat.formation.place(tick, pointer, occupied,
-			seat.combat.commit_formation.bind(tick)) else StarterCombat.Attempt.REJECTED)
+			seat.combat.commit_formation.bind(tick), actor.life) else StarterCombat.Attempt.REJECTED)
 	if seat.guardian != null:
 		return seat.guardian.summon(tick, pointer)
 	if seat.manual != StarterCombatRules.VAULT:

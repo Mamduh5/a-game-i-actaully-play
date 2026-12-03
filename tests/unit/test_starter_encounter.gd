@@ -208,6 +208,46 @@ func test_paid_warhammer_moves_the_pillar_on_encounter_ticks() -> void:
 	assert_gt(settled.y, origin.y, "Published encounter ticks moved the pillar south")
 
 
+func test_formation_intercepts_hostile_strikes_and_pulses_from_one_member() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H09")
+	var foe := _foe()
+	foe.radius = 3.0
+	foe.sight = 220.0
+	foe.attack_range = 210.0
+	foe.attack_radius = 20.0
+	foe.windup_ticks = 8
+	foe.damage = Quantity.from_count(4)
+	foe.shield_interceptable = true
+	assert_true(encounter.place_enemy(&"near", foe, RealmSweep.Point.new(228, 145)))
+	assert_true(encounter.place_enemy(&"mid", foe, RealmSweep.Point.new(238, 149)))
+	assert_true(encounter.place_enemy(&"far", foe, RealmSweep.Point.new(248, 151)))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.view_for(SEAT).threats.size(), 3)
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 190, 133)), RunAuthority.Admission.QUEUED)
+	var members := LivingFormation.ids(SEAT, 2)
+	var effects: Array[Dictionary] = []
+	for tick: int in range(2, 12):
+		assert_true(encounter.close_tick(), "Closed formation tick %d" % tick)
+		assert_eq(encounter.fault(), &"")
+		for outcome: Dictionary in encounter.closed_result().outcomes:
+			if outcome.get("family") == &"object_reaction":
+				effects.append(outcome)
+	assert_eq(encounter._floor.formation_span(SEAT), [2, 182])
+	var stock := encounter._floor.checkpoint()
+	var intercepting := members[1]
+	for solid: Dictionary in stock.get("solids", []):
+		if solid.has("formation_owner"):
+			var remaining := QuantityCodec.decode(solid["durability"])
+			assert_eq(remaining.native_at_scale(0), 28 if solid.id == intercepting else 40)
+	assert_eq(effects.size(), 3, "One surviving member emitted its own area pulse")
+	for hit: Dictionary in effects:
+		assert_eq(hit.owner, SEAT)
+		assert_eq(hit.at, 10)
+		assert_true(hit.damage)
+		assert_false(hit.pushed)
+	assert_eq(encounter._kernel.actor_vitals(SEAT).hp.native_at_scale(0), 100)
+
+
 func test_normal_warhammer_resolves_a_container_at_its_paid_impact() -> void:
 	for blocked: bool in [false, true]:
 		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W05")

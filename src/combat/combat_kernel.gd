@@ -482,6 +482,7 @@ class ReprisalRule:
 var _wakes: Array[Wake] = []
 var _forced_creature_masks: Dictionary[StringName, int] = {}
 var _impact_discovery_masks: Dictionary[StringName, int] = {}
+var _formation_impact_owners: Dictionary[StringName, bool] = {}
 var _cinder_transfer_shares: Dictionary[StringName, int] = {}
 var _glacial_rules: Dictionary[StringName, GlacialImpactRule] = {}
 var _vital_exchange: Dictionary[StringName, VitalExchangeBinding] = {}
@@ -691,6 +692,15 @@ func bind_impact_discovery(actor: StringName, hostile_mask: int) -> bool:
 			or not source.controller.is_empty() or hostile_mask <= 0 or _impact_discovery_masks.has(source.owner)):
 		return false
 	_impact_discovery_masks[source.owner] = hostile_mask
+	return true
+
+
+func bind_formation_impacts(actor: StringName) -> bool:
+	var source: CombatantState = _actors.get(actor)
+	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
+			or not source.controller.is_empty() or _formation_impact_owners.has(source.owner)):
+		return false
+	_formation_impact_owners[source.owner] = true
 	return true
 
 
@@ -2717,6 +2727,9 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 		var burst := false
 		if (hit.hostile and hit.origin.provenance == CombatOrigin.Provenance.SEAT
 				and target.provenance == CombatOrigin.Provenance.SPAWN):
+			if _formation_impact_owners.has(hit.origin.owner):
+				minimum_approach = (LivingFormation.RESONANCE_MIN_APPROACH if minimum_approach == 0.0
+					else minf(minimum_approach, LivingFormation.RESONANCE_MIN_APPROACH))
 			creature_mask = _forced_creature_masks.get(hit.origin.owner, 0)
 			if group.burst_ranks.get(hit.origin.owner, 0) > 0:
 				var mask := _burst_rules[hit.origin.owner].hostiles
