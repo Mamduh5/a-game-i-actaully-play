@@ -55,3 +55,29 @@ Storage job closed 1efdce6565c9496fa17eb7773ecf5c58 complete
 | `observatory-rendered/summary.json` | `5d0947a70522cb7ffc21d3f6b55932970991ed8015f4686f4fa37afd2c67bf3e` |
 | `custody-summary.json` | `87246bb5e2ca682a00286e24d8f602474ad57a284c7af1f9924223cc9c2ba145` |
 | `summary.json` | `1256da8cb5f4b3c5be435c4ac910c28489fb2ca4d6d844d0734aaeb9772a3cf4` |
+
+<a id="r40-c24-stock-replay-review"></a>
+
+## C24 composition and stock replay independent review
+
+**REVIEW REQUIRED.** Codex releases the composed C24 candidate `ac2dd11eb5613f1c6982831da3c343f76a80eec9` (tree `78e10af7e822d1dececdfa21190cd900463b6499`) relative to landed M4 base `ec79448647f41b4f5994d9a1ff07a2655592fb0a`. The isolated branch is `work/r40-solo-stock-replay`. The existing independent approval covers C24 through `a546482e`. The focused review covers its versioned opening/replay composition, the fix at `f87fe18` and the new native witness. Faction damage `a0339c4` retains its separate review gate.
+
+- The same committed opening image controls the object layout for live rebuild and detached discovery replay. Settlement-only stock rows are excluded from the replay comparison. Mechanical outcomes, input and ownership, progression, and the original profile receipt and balance remain in their existing authority paths.
+- Pinned Godot passed **662/662 GUT** at this exact head. The native Sword arms reached the opening supply, released it at tick 1 and collected at ticks 11 and 12. Separate profile processes reconstructed each exact pickup tick and left the original balance at three currency. The attended native screenshot shows that balance after the pickup.
+- Both native held-write pickup arms exposed the same stock until the receipt settled. Sword, Staff and Chakram native contact and reopen arms passed on the same dispatcher. The learned route reproduced 273 ticks and one Piercing Mastery fact. The Observatory scope reproduced 852 ticks and its epoch transition. The Windows Player 325-file exclusion audit and isolated boot passed.
+- Challenge a profile prefix ending at a tied combat and pickup event, a duplicate pickup receipt, an original version-one opening, and a forged opening or discovery fact. Confirm that the profile connection, receipts and balance stay untouched during detached proof. The normal M4 landing preserves independent C24 acceptance and package closure.
+
+| File under `.qa-evidence/R40/` | SHA-256 |
+|---|---|
+| `c24-stock-replay/gut.xml` | `5690d20d9509be62c64c8f43ddec65e839082cfb50629c18fed2ec1e803e2963` |
+| `c24-stock-replay/dispatch-source.json` | `98260dd617a739eb34b2f7fbfaa4442185558511299f8958b8b3bb49890e70ac` |
+| `c24-stock-replay/native/stock-replay.json` | `a7957f7ab894f87259c52e9cf4cdd1d14abd95dc721b3b42cf96cfc7ff4125a9` |
+| `c24-stock-replay/native/stock-replay/rendered/collected.png` | `b6ada4aa2dfd11089464922ab92e9fbf605bec6debbe9603b866dcca6d795964` |
+| `c24-stock-replay/native/summary.json` | `1b04f2c5bb52ca13651fc32a78fc79ab2f8b107ba1b97b68218a09b9bf3d4180` |
+| `c24-stock-replay/native/supply-summary.json` | `a420522c0009b24d23ec8b186b48327bcae30201efbae0d5acaa34c44331d611` |
+| `c24-stock-replay/native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
+| `c24-stock-replay/learned-headless/summary.json` | `61ad0e00eb63cee6876fa8bf84cd06c3049f246bcba084a625e54d361c0ccd0d` |
+| `c24-stock-replay/observatory-headless/summary.json` | `f359bcf660b3f9e6102b798b5354c251515bb4c45c3fd2e664c3e0e29b3addc5` |
+| `c24-stock-replay/player-manifest.txt` | `89764898b0fbd91886dcb49f9765767648075703ba4195e3f36390488017d836` |
+| `c24-stock-replay/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `run_stock_replay.py` | `218e0e18e5b4f4a476474a41c0ff6aef4be39b32f1c8382b6d3105497d5facd5` |
