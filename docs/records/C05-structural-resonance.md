@@ -75,6 +75,12 @@ Integrated exact composition `9df5dd4fa2ebac14fb32d94a6ff07652126b8f3d` from `6e
 
 The composition passed 683/683 GUT across 76 scripts, the 335-file Windows Player audit and isolated boot. The six Architect and five Gravity Weaver/Warhammer native arms passed. Their digest summaries match both independently reviewed standalone checkpoints. [C05 package closure](C05.md#c05-composed-closure)
 
+Independent C05 package closure preserves the exact reviewed and landed tips. Their writer and reviewer evidence remains outside the clean linked checkouts. Inspection found only regenerable caches and no active jobs at either path. [Closure disposition](C05.md#c05-closure-disposition)
+
+Storage worktree closed 0e22f4f279296fe1d0646765fcac9d089fa32f5e D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R52\resonance-worktree
+
+Storage worktree closed 9df5dd4fa2ebac14fb32d94a6ff07652126b8f3d D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R58\resonance-composition-worktree
+
 | Evidence under `.qa-evidence/R58/verified/` | SHA-256 |
 |---|---|
 | `gut.xml` | `b0b521260081f7a697b7ec624a0869ac8d812a7c1d8b9ae9204938830bcb5eae` |

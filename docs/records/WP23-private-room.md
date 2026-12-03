@@ -73,3 +73,9 @@ Cold import and the exact 685-test GUT inventory passed across 76 scripts with 3
 | `private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
 | `alice-host-connected.png` | `1d28aace7926e87768b16453adcc4b0682babf1fd7d319334dd2e9c1367b6147` |
 | `alice-guest-connected.png` | `46917b73853d090fd508179ed183a4847cdcc1254efa3dd99e1744d56cd98a6f` |
+
+The approved room and its verified composition remain reachable through their original branches. Evidence for each remains outside the linked checkouts. Inspection found clean source, only regenerable caches and no open jobs at either path. Later WP23 work has separate checkouts.
+
+Storage worktree closed 5c59545d75b5dff0c7a60fe4798c1f3c4d24b921 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R54\private-room-worktree
+
+Storage worktree closed 090db017a7c589904355c8bc0514e62880921f80 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R60\private-room-composition-worktree
