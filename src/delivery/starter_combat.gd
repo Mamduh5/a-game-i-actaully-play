@@ -8,6 +8,7 @@ const WEAPON_COOLDOWN := &"main_weapon"
 const GRAVITY_PULL_SLOT := 2
 const ADAPTIVE_SWEEP_ANGLES := [-15.0, 15.0, -30.0, 30.0]
 const ADAPTIVE_SIGIL_OFFSET := 12.0
+const ADAPTIVE_HAMMER_OFFSET := 6.0
 
 class Cue:
 	var visibility_sample: RealmSweep.Point
@@ -68,6 +69,9 @@ class Hammer:
 	var source: RealmSweep.Point
 	var center: RealmSweep.Point
 	var impact: int
+	var impact_radius: float
+	var wave_radius: float
+	var outer_edge: bool
 	var front_radius: float
 
 class GravityField:
@@ -194,9 +198,12 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 
 
 func weapon_target_reach() -> float:
+	var rank := _spatial_reach_rank()
+	if _weapon.delivery == StarterWeapon.Delivery.HAMMER:
+		return _weapon.reach - _weapon.area_radius + StarterCombatRules.expanded_distance(_weapon.area_radius, rank)
 	if _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.THRUST,
 			StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.WHIP]:
-		return StarterCombatRules.expanded_distance(_weapon.reach, _spatial_reach_rank())
+		return StarterCombatRules.expanded_distance(_weapon.reach, rank)
 	return _weapon.reach
 
 
@@ -244,9 +251,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
 	var spatial_rank := _spatial_reach_rank()
 	var thrust_width := StarterCombatRules.expanded_distance(_weapon.thrust_width, spatial_rank)
+	var known: Dictionary[StringName, bool] = {}
 	if spatial_rank >= 3 and _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.SIGIL,
-			StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.WHIP]:
-		var known: Dictionary[StringName, bool] = {}
+			StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.WHIP, StarterWeapon.Delivery.HAMMER]:
 		for candidate: PlayerTargeting.Candidate in settled:
 			if candidate.kind == PlayerTargeting.Kind.HOSTILE:
 				known[candidate.id] = true
@@ -254,7 +261,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			if _weapon.delivery == StarterWeapon.Delivery.SIGIL:
 				aim = _adaptive_sigil_center(start, aim, heading, spatial_rank, id, known)
 				heading = PlayerControlState.direction(start, aim, heading)
-			else:
+			elif _weapon.delivery != StarterWeapon.Delivery.HAMMER:
 				heading = _adaptive_melee_heading(start, heading, reach, thrust_width, id, known)
 	var action := _action(source, tick, 0, _weapon.id, _weapon.damage, _weapon.cooldown_ticks, _weapon_damage_kind())
 	action.outer_edge = spatial_rank == 5 and _weapon.id in CombatAction.SPATIAL_EDGE_FAMILIES
@@ -315,7 +322,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, thrust_width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading)
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
-		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id)
+		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
 		if _weapon.id == &"W01" and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
 			var rank := _rewards.rank(ECHO_STRIKE)
@@ -966,7 +973,7 @@ func cues() -> Array[Cue]:
 			visible.append(cue)
 	for hammer: Hammer in _hammers:
 		if _last_tick < hammer.impact:
-			visible.append(_ring(&"W05", hammer.center, _weapon.area_radius, hammer.impact, hammer.impact + 1))
+			visible.append(_ring(&"W05", hammer.center, hammer.impact_radius, hammer.impact, hammer.impact + 1))
 	for blade: Chakram in _chakrams:
 		if blade.flight.phase == CombatReturningFlight.Phase.FINISHED:
 			continue
@@ -1410,15 +1417,20 @@ func _resolve_sigil(sigil: Sigil, tick: int) -> bool:
 
 
 func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim: RealmSweep.Point,
-		heading: RealmSweep.Point, target: StringName) -> Attempt:
-	var travel_ticks := ceili(_weapon.wave_radius / _weapon.travel_per_tick)
+		heading: RealmSweep.Point, target: StringName, rank: int, known: Dictionary[StringName, bool]) -> Attempt:
+	var hammer := Hammer.new()
+	hammer.impact_radius = StarterCombatRules.expanded_distance(_weapon.area_radius, rank)
+	hammer.wave_radius = StarterCombatRules.expanded_distance(_weapon.wave_radius, rank)
+	hammer.outer_edge = action.outer_edge
+	var travel_ticks := ceili(hammer.wave_radius / _weapon.travel_per_tick)
 	if tick > RunAuthority.MAX_TICK - _weapon.delay_ticks - maxi(travel_ticks + 2, 10):
 		return Attempt.REJECTED
 	var distance := sqrt((aim.x - start.x) ** 2 + (aim.y - start.y) ** 2)
 	var lead := clampf(distance - _weapon.area_radius * 0.5, 0.0, _weapon.reach - _weapon.area_radius)
-	var hammer := Hammer.new()
 	hammer.source = start
 	hammer.center = _offset(start, heading, lead)
+	if known.has(target):
+		hammer.center = _adaptive_hammer_center(hammer, heading, target, known)
 	hammer.impact = tick + _weapon.delay_ticks
 	action.ground_only = true
 	action.shockwave = CombatAction.Shockwave.new()
@@ -1440,6 +1452,33 @@ func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim
 	return Attempt.COMMITTED
 
 
+func _adaptive_hammer_center(hammer: Hammer, heading: RealmSweep.Point, priority: StringName,
+		known: Dictionary[StringName, bool]) -> RealmSweep.Point:
+	var best := hammer.center
+	var score := _hammer_coverage(hammer.source, best, hammer.impact_radius, priority, known)
+	var travel := _weapon.reach - _weapon.area_radius
+	for axis: RealmSweep.Point in [heading, RealmSweep.Point.new(-heading.x, -heading.y),
+			RealmSweep.Point.new(-heading.y, heading.x), RealmSweep.Point.new(heading.y, -heading.x)]:
+		var center := _offset(hammer.center, axis, ADAPTIVE_HAMMER_OFFSET)
+		if (hammer.source.x - center.x) ** 2 + (hammer.source.y - center.y) ** 2 > travel ** 2:
+			continue
+		var candidate := _hammer_coverage(hammer.source, center, hammer.impact_radius, priority, known)
+		if candidate > score:
+			score = candidate
+			best = center
+	return best
+
+
+func _hammer_coverage(source: RealmSweep.Point, center: RealmSweep.Point, radius: float,
+		priority: StringName, known: Dictionary[StringName, bool]) -> int:
+	var path := _blockers_between(source, center)
+	if not _certified(path) or not path.contacts.is_empty():
+		return -1
+	var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, center, radius, _hostiles, _actor)
+	var hits: Array[RealmGeometry.Contact] = []
+	return _coverage_score(hits, priority, known) if _sample_hammer_hits(center, contacts, hits) else -1
+
+
 func _advance_hammers(tick: int) -> bool:
 	for index: int in range(_hammers.size() - 1, -1, -1):
 		var hammer := _hammers[index]
@@ -1449,7 +1488,7 @@ func _advance_hammers(tick: int) -> bool:
 			var strikes_objects := _weapon_strikes_objects()
 			var mask := _hostiles | WorldExploration.BLOCKER if strikes_objects else _hostiles
 			var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, hammer.center,
-				_weapon.area_radius, mask, _actor)
+				hammer.impact_radius, mask, _actor)
 			if not _certified(contacts):
 				return false
 			var object_hits: Array[RealmGeometry.Contact] = []
@@ -1476,26 +1515,28 @@ func _advance_hammers(tick: int) -> bool:
 					return false
 				_hammers.remove_at(index)
 				continue
-			if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.PRIMARY):
+			var reference := _weapon.area_radius if hammer.outer_edge else 0.0
+			if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.PRIMARY, reference):
 				return false
 			if not object_hits.is_empty() and not _objects.stage_paid_strike(hammer.object_action, object_hits, tick):
 				return false
-			_effects.append(_ring(&"W05", hammer.center, _weapon.area_radius, tick, tick + 9))
+			_effects.append(_ring(&"W05", hammer.center, hammer.impact_radius, tick, tick + 9))
 			continue
-		var radius := minf(_weapon.wave_radius, hammer.front_radius + _weapon.travel_per_tick)
+		var radius := minf(hammer.wave_radius, hammer.front_radius + _weapon.travel_per_tick)
 		var mask := _hostiles
 		if _objects != null and _objects.has_movable_placements():
 			mask |= WorldExploration.BLOCKER
 		var contacts := _geometry.certify_expanding_front(_geometry.realm_id, hammer.center,
 			hammer.front_radius, radius, mask, _actor)
-		if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.SHOCKWAVE):
+		var reference := _weapon.wave_radius if hammer.outer_edge and radius > _weapon.wave_radius else 0.0
+		if not _admit_hammer(hammer, contacts, tick, CombatAction.Stage.SHOCKWAVE, reference):
 			return false
 		if mask != _hostiles and not _objects.sample_wave(hammer.center, contacts, tick,
 				hammer.push_distance, hammer.origin, hammer.reached_objects):
 			return false
 		hammer.front_radius = radius
 		_effects.append(_ring(StarterWeapon.HAMMER_FRONT, hammer.center, radius, tick, tick + 1))
-		if radius == _weapon.wave_radius:
+		if radius == hammer.wave_radius:
 			if not hammer.delivery.finish():
 				return false
 			_hammers.remove_at(index)
@@ -1503,7 +1544,30 @@ func _advance_hammers(tick: int) -> bool:
 
 
 func _admit_hammer(hammer: Hammer, contacts: RealmGeometry.SweepCandidates, tick: int,
-		stage: CombatAction.Stage) -> bool:
+		stage: CombatAction.Stage, reference_radius: float) -> bool:
+	var hits: Array[RealmGeometry.Contact] = []
+	if not _sample_hammer_hits(hammer.center, contacts, hits):
+		return false
+	var edge_hits: Dictionary[StringName, bool] = {}
+	if reference_radius > 0.0 and not hits.is_empty():
+		var reference := _geometry.certify_circle_snapshot(_geometry.realm_id,
+			hammer.center, reference_radius, _hostiles, _actor)
+		var interior: Array[RealmGeometry.Contact] = []
+		if not _sample_hammer_hits(hammer.center, reference, interior):
+			return false
+		edge_hits = _added_coverage(hits, interior)
+	for contact: RealmGeometry.Contact in hits:
+		var target := _living_target(contact.entity)
+		var at := _geometry.circle_center(contact.entity, contact.shape)
+		var result := hammer.delivery.admit(tick, contact, target.life, true, 0, at, null, stage,
+			edge_hits.has(contact.entity))
+		if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
+			return false
+	return true
+
+
+func _sample_hammer_hits(center: RealmSweep.Point, contacts: RealmGeometry.SweepCandidates,
+		hits: Array[RealmGeometry.Contact]) -> bool:
 	if not _certified(contacts):
 		return false
 	for contact: RealmGeometry.Contact in contacts.contacts:
@@ -1511,14 +1575,11 @@ func _admit_hammer(hammer: Hammer, contacts: RealmGeometry.SweepCandidates, tick
 		if target == null or not target.ground_reachable or target.prevents_hit:
 			continue
 		var at := _geometry.circle_center(contact.entity, contact.shape)
-		var cover := _blockers_between(hammer.center, at)
+		var cover := _blockers_between(center, at)
 		if not _certified(cover):
 			return false
-		if not cover.contacts.is_empty():
-			continue
-		var result := hammer.delivery.admit(tick, contact, target.life, true, 0, at, null, stage)
-		if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
-			return false
+		if cover.contacts.is_empty():
+			hits.append(contact)
 	return true
 
 

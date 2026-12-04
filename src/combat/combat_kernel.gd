@@ -1427,7 +1427,7 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 			return CombatRootQueue.Result.INVALID
 		payload = held.shockwave
 	if added_coverage:
-		if stage != CombatAction.Stage.PRIMARY or not hostile or not payload.outer_edge:
+		if not hostile or not payload.outer_edge:
 			return CombatRootQueue.Result.INVALID
 		payload = payload.copy()
 		var multiplier := Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2)

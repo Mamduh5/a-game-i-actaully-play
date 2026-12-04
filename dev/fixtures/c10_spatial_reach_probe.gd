@@ -9,7 +9,8 @@ const P15 := StarterCombatRules.SPATIAL_REACH
 const RANKS := {"sword-base": 0, "sword-one": 1, "sword-two": 2, "sword-cover": 2, "staff-snapshot": 0}
 const HIGH_RANKS := {"sword-adaptive": 3, "sword-four": 4, "sword-edge": 5, "staff-adaptive": 3, "staff-edge": 5}
 const MELEE_ARMS := {"spear-adaptive": [&"W04", 3], "spear-edge": [&"W04", 5],
-	"daggers-edge": [&"W06", 5], "whip-edge": [&"W08", 5]}
+	"daggers-edge": [&"W06", 5], "whip-edge": [&"W08", 5],
+	"hammer-adaptive": [&"W05", 3], "hammer-edge": [&"W05", 5]}
 
 var _encounter: StarterEncounter
 var _powers: RunRewardQueue
@@ -19,6 +20,7 @@ var _arm_rank: int
 var _staff: bool
 var _weapon: StringName
 var _melee: bool
+var _hammer: bool
 var _capture: String
 var _saved := false
 var _geometry_sample: Array = []
@@ -31,6 +33,10 @@ var _aim: Array[float] = []
 var _right_hp: int
 var _cue_radius: float
 var _edge_x: float
+var _wave_hp: int
+var _wave_x: float
+var _front_radius: float
+var _front_saved := false
 
 
 func _ready() -> void:
@@ -43,6 +49,7 @@ func _ready() -> void:
 	_arm_rank = RANKS.get(_mode, HIGH_RANKS.get(_mode, 0))
 	_staff = _mode.begins_with("staff-")
 	_melee = MELEE_ARMS.has(_mode)
+	_hammer = _mode.begins_with("hammer-")
 	_weapon = &"W03" if _staff else &"W01"
 	if _melee:
 		_weapon = MELEE_ARMS[_mode][0]
@@ -133,6 +140,11 @@ func _place_melee_targets(enemy: WorldEnemy.Rules) -> bool:
 		"whip-edge":
 			center = RealmSweep.Point.new(132, 128)
 			edge = RealmSweep.Point.new(247, 128)
+		"hammer-adaptive", "hammer-edge":
+			center = RealmSweep.Point.new(112, 128)
+			edge = RealmSweep.Point.new(102, 156 if _mode == "hammer-adaptive" else 154)
+			if _mode == "hammer-edge" and not _encounter.place_enemy(&"wave", enemy, RealmSweep.Point.new(232, 128)):
+				return false
 	return _encounter.place_enemy(&"center", enemy, center) and _encounter.place_enemy(&"edge", enemy, edge)
 
 
@@ -148,8 +160,9 @@ func _learn(rank: int, start: int) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
-	if tick == 1 and _mode in ["sword-two", "daggers-edge"]:
-		var command := PlayerCommand.new(PlayerCommand.TARGET, 104 if _melee else 150, 128)
+	if tick == 1 and (_mode in ["sword-two", "daggers-edge"] or _hammer):
+		var x := 112 if _hammer else (104 if _melee else 150)
+		var command := PlayerCommand.new(PlayerCommand.TARGET, x, 128)
 		var intent := RunIntent.new(RUN, 1, REALM, SEAT, 1, 1, command.action, command)
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
 			_finish(false, "target")
@@ -175,6 +188,12 @@ func _physics_process(_delta: float) -> void:
 			return
 		view = scope.encounter
 	_display.display(view)
+	if _mode == "hammer-edge" and tick == 34:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == StarterWeapon.HAMMER_FRONT:
+				_front_radius = cue.reach
+		if not _capture.is_empty():
+			RenderingServer.frame_post_draw.connect(_save_front, CONNECT_ONE_SHOT)
 	if tick == (12 if _staff else 2):
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == _weapon:
@@ -185,7 +204,8 @@ func _physics_process(_delta: float) -> void:
 		_selected = view.selected
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
-	if tick == 26:
+	var final_tick := 19 if _mode == "hammer-adaptive" else (36 if _hammer else 26)
+	if tick == final_tick:
 		if HIGH_RANKS.has(_mode):
 			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(0)
 			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(0)
@@ -195,6 +215,12 @@ func _physics_process(_delta: float) -> void:
 			_edge_x = _encounter._floor.geometry().circle_center(&"edge", 0).x
 			if _mode == "daggers-edge":
 				_right_hp = _encounter._kernel.actor_vitals(&"right").hp.native_at_scale(2)
+			if _mode == "hammer-edge":
+				_wave_hp = _encounter._kernel.actor_vitals(&"wave").hp.native_at_scale(2)
+				_wave_x = _encounter._floor.geometry().circle_center(&"wave", 0).x
+				if not _capture.is_empty() and not _front_saved:
+					_finish(false, "front-capture")
+					return
 		_finish(_verdict() and (_capture.is_empty() or _saved), "complete")
 
 
@@ -217,6 +243,13 @@ func _verdict() -> bool:
 			"whip-edge":
 				return (_hits == [&"center", &"edge"] and _center_hp == 8200 and _edge_hp == 7750
 					and _geometry_sample[0] == 195.0 and is_equal_approx(_edge_x, 229.0))
+			"hammer-adaptive":
+				return (_hits == [&"center", &"edge"] and _center_hp == 7200 and _edge_hp == 7200
+					and _aim == [102.0, 134.0, 0.0] and _geometry_sample == [24.0, 0.0, 19])
+			"hammer-edge":
+				return (_hits == [&"center", &"center", &"edge", &"edge", &"wave"] and _center_hp == 6400
+					and _edge_hp == 5700 and _wave_hp == 9000 and _aim == [102.0, 128.0, 0.0]
+					and _geometry_sample == [26.0, 0.0, 19] and _front_radius == 143.0 and _wave_x == 252.0)
 	if HIGH_RANKS.has(_mode):
 		if _hits != [&"center", &"edge"] or _aim.is_empty() or _geometry_sample.is_empty():
 			return false
@@ -242,6 +275,10 @@ func _save() -> void:
 	_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("spatial-reach.png")) == OK
 
 
+func _save_front() -> void:
+	_front_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("hammer-front.png")) == OK
+
+
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
 	var receipt := {"passed": passed, "arm": _mode, "stage": stage,
@@ -251,5 +288,7 @@ func _finish(passed: bool, stage: String) -> void:
 	elif _melee:
 		receipt.merge({"aim": _aim, "radius": _cue_radius, "center_hp": _center_hp,
 			"edge_hp": _edge_hp, "edge_x": _edge_x, "right_hp": _right_hp})
+	if _mode == "hammer-edge":
+		receipt.merge({"wave_hp": _wave_hp, "wave_x": _wave_x, "front_radius": _front_radius})
 	print("C10_SPATIAL_REACH ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

@@ -210,6 +210,58 @@ func test_whip_outer_edge_extends_the_sweep_and_preserves_retraction() -> void:
 	assert_eq(arena.combat.cues()[0].reach, 195.0)
 
 
+func test_hammer_snapshots_impact_and_wave_reach_and_awards_only_outer_damage() -> void:
+	for rank: int in [0, 4, 5]:
+		var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+		var rewards := _equip(arena, &"W05")
+		_learn(rewards, rank)
+		assert_true(arena.add(&"priority", 50, 0, 100))
+		assert_true(arena.add(&"impact_edge", 40, 26, 100))
+		assert_true(arena.add(&"wave_edge", 170, 0, 100))
+		assert_true(arena.add(&"screened", 36, -125, 100))
+		assert_true(arena.wall(38, -95, -55))
+		assert_true(arena.geometry.add_circle(&"screened", 1, RealmSweep.Point.new(37, -120), 3.0, StarterHarness.HOSTILE))
+		assert_eq(arena.combat.weapon_target_reach(), 65.0 if rank == 0 else 71.0)
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		_learn(rewards, 5)
+		var primary: Dictionary[StringName, int] = {}
+		var wave: Dictionary[StringName, int] = {}
+		for tick: int in range(1, 37):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.origin.activation, 1)
+				var stage := primary if hit.stage == CombatAction.Stage.PRIMARY else wave
+				assert_false(stage.has(hit.target))
+				stage[hit.target] = hit.components[0].hp_removed.native_at_scale(0)
+		assert_eq(primary, {&"priority": 28} if rank == 0 else
+			{&"priority": 28, &"impact_edge": 35 if rank == 5 else 28})
+		assert_eq(wave, {&"priority": 8, &"impact_edge": 8} if rank == 0 else
+			{&"priority": 8, &"impact_edge": 8, &"wave_edge": 10 if rank == 5 else 8})
+		assert_eq(arena.geometry.circle_center(&"wave_edge", 0).x, 170.0 if rank == 0 else 190.0)
+
+
+func test_adaptive_hammer_keeps_ground_priority_and_skips_a_screened_contact() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+		_learn(_equip(arena, &"W05"), 3)
+		assert_true(arena.add(&"priority", 50, 0, 100))
+		assert_true(arena.add(&"neighbor", 40, 28, 100))
+		assert_true(arena.add(&"air", 38, -25, 100, StarterHarness.HOSTILE, true, &"", 0.0, 1.0, false))
+		if screened:
+			assert_true(arena.wall(40, 12, 26))
+		var selected := arena.targeting.select(RealmSweep.Point.new(0, 0), RealmSweep.Point.new(50, 0),
+			arena.combat.weapon_target_reach(), arena.candidates)
+		assert_eq(selected, &"priority")
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_eq(arena.combat.cues()[0].position.y, 0.0 if screened else 6.0)
+		assert_eq(arena.combat.cues()[0].reach, 24.0)
+		assert_true(arena.combat.advance(19))
+		assert_eq(arena.settle(19).size(), 1 if screened else 2)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 72)
+		assert_eq(arena.hp(&"neighbor").native_at_scale(0), 100 if screened else 72)
+		assert_eq(arena.hp(&"air").native_at_scale(0), 100)
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
