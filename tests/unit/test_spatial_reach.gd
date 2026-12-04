@@ -222,6 +222,9 @@ func test_hammer_snapshots_impact_and_wave_reach_and_awards_only_outer_damage() 
 		assert_true(arena.wall(38, -95, -55))
 		assert_true(arena.geometry.add_circle(&"screened", 1, RealmSweep.Point.new(37, -120), 3.0, StarterHarness.HOSTILE))
 		assert_eq(arena.combat.weapon_target_reach(), 65.0 if rank == 0 else 71.0)
+		var selected := arena.targeting.select(RealmSweep.Point.new(0, 0), RealmSweep.Point.new(50, 0),
+			arena.combat.weapon_target_reach(), arena.candidates)
+		assert_eq(selected, &"priority")
 		assert_eq(arena.attack(1), StarterHarness.Committed)
 		_learn(rewards, 5)
 		var primary: Dictionary[StringName, int] = {}
