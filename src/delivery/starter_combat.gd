@@ -295,7 +295,8 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
 	if _lightning_equipped:
-		action.lightning_reach = _rules.lightning_reach
+		action.lightning_reach = StarterCombatRules.expanded_distance(_rules.lightning_reach, spatial_rank)
+		action.lightning_reference_reach = _rules.lightning_reach if spatial_rank == 5 else 0.0
 		action.lightning_targets = _hostiles
 		action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
 		if _flame_equipped:

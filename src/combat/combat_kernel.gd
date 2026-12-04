@@ -3426,6 +3426,16 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 				best = distance
 		if selected == null:
 			continue
+		var damage := action.conductive_rime_damage if rime else action.lightning_damage
+		if action.lightning_reference_reach > 0.0:
+			match _lightning_reference_contact(geometry, at, hit.target, selected.entity,
+					action.lightning_reference_reach, action.lightning_targets):
+				RealmCircleTime.Result.UNRESOLVED:
+					return &"reaction_geometry"
+				RealmCircleTime.Result.MISS:
+					damage = damage.multiply(Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2))
+					if damage == null:
+						return &"reaction_numeric"
 		var rule := CombatFollowUp.new()
 		rule.id = &"R02.lightning" if i == 0 else &"RP03.storm_relay"
 		if rime:
@@ -3433,7 +3443,7 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 		rule.family = rule.id
 		rule.component = CombatAction.Component.new()
 		rule.component.kind = CombatAction.Damage.MAGICAL
-		rule.component.base = action.conductive_rime_damage if rime else action.lightning_damage
+		rule.component.base = damage
 		var claim := ReactionClaim.new()
 		claim.rule = rule
 		claim.posting = posting
@@ -3444,6 +3454,25 @@ func _queue_lightning(group: Group, claims: Array[ReactionClaim], posting: Posti
 		claim.arc_end = geometry.circle_center(selected.entity, selected.shape)
 		claims.append(claim)
 	return &""
+
+
+func _lightning_reference_contact(geometry: RealmGeometry, start: RealmSweep.Point, excluded: StringName,
+		target: StringName, reach: float, mask: int) -> RealmCircleTime.Result:
+	var contacts := geometry.certify_circle_snapshot(geometry.realm_id, start, reach, mask, excluded)
+	if contacts == null or not contacts.unresolved.is_empty():
+		return RealmCircleTime.Result.UNRESOLVED
+	for contact: RealmGeometry.Contact in contacts.contacts:
+		if contact.entity != target:
+			continue
+		var point := geometry.circle_center(target, contact.shape)
+		if point == null:
+			continue
+		var sight := geometry.certify_frozen_path(geometry.realm_id, start, point, 0.0, _blocker_masks[geometry.realm_id], excluded)
+		if sight == null or not sight.unresolved.is_empty():
+			return RealmCircleTime.Result.UNRESOLVED
+		if sight.contacts.is_empty():
+			return RealmCircleTime.Result.HIT
+	return RealmCircleTime.Result.MISS
 
 
 func _gather_claims(group: Group, claims: Array[ReactionClaim], actor: CombatantState, counterpart: CombatantState,

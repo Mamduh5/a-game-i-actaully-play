@@ -1219,6 +1219,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 
 **C10 provisional Death Bloom geometry under OWNER-T04.** The paid source's credited defeat fixes the center, so Adaptive Coverage does not move it. Apply the common Spatial Reach curve to the radius of each cascade step, using the owner's rank sampled at group opening or the last closed living-owner rank. At rank five compare the two disks with the same center and solid cover. Any reachable body shape inside the original disk keeps that life at ordinary damage. The original blooms use their expanded areas to test Bloom Convergence, and its separate posting keeps its authored damage coefficient. Tune the common curve after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
+**C10 provisional Lightning chain distance under OWNER-T04.** Snapshot the common Spatial Reach curve for eligible Lightning, Storm Relay and Conductive Rime hops at weapon commitment. Each hop uses its ordinary realized source position and nearest clear target. Adaptive Coverage does not redirect a paid chain or add hops. Rank-five Outer Edge modifies the direct arc only when no reachable shape of the selected hostile lies within the original hop distance from that same origin. The original per-hop damage coefficients and downstream reaction rules apply. Tune the common curve after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e15a"></a>
 **E15A - Kinetic Expansion. Recipe: Spatial Reach 5 + Momentum Charge.** An eligible attack releasing full Momentum Charge receives additional compatible spatial amplification; its charged shockwave also benefits. This is a movement-earned expanded activation, not universal constant extra damage.
 

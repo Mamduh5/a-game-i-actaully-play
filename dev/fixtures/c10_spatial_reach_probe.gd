@@ -11,7 +11,8 @@ const HIGH_RANKS := {"sword-adaptive": 3, "sword-four": 4, "sword-edge": 5, "sta
 const WEAPON_ARMS := {"spear-adaptive": [&"W04", 3], "spear-edge": [&"W04", 5],
 	"daggers-edge": [&"W06", 5], "whip-edge": [&"W08", 5],
 	"hammer-adaptive": [&"W05", 3], "hammer-edge": [&"W05", 5],
-	"focus-adaptive": [&"W09", 3], "focus-edge": [&"W09", 5], "focus-snapshot": [&"W09", 2]}
+	"focus-adaptive": [&"W09", 3], "focus-edge": [&"W09", 5], "focus-snapshot": [&"W09", 2],
+	"arc-base": [&"W01", 0], "arc-one": [&"W01", 1], "arc-two": [&"W01", 2], "arc-edge": [&"W01", 5]}
 
 var _encounter: StarterEncounter
 var _powers: RunRewardQueue
@@ -23,6 +24,7 @@ var _weapon: StringName
 var _weapon_arm: bool
 var _hammer: bool
 var _focus: bool
+var _arc: bool
 var _capture: String
 var _saved := false
 var _geometry_sample: Array = []
@@ -42,6 +44,7 @@ var _front_saved := false
 var _focus_tip_hp: int
 var _focus_samples: Array[Array] = []
 var _focus_paid: Array[int] = []
+var _arcs: Array[Array] = []
 
 
 func _ready() -> void:
@@ -56,6 +59,7 @@ func _ready() -> void:
 	_weapon_arm = WEAPON_ARMS.has(_mode)
 	_hammer = _mode.begins_with("hammer-")
 	_focus = _mode.begins_with("focus-")
+	_arc = _mode.begins_with("arc-")
 	_weapon = &"W03" if _staff else &"W01"
 	if _weapon_arm:
 		_weapon = WEAPON_ARMS[_mode][0]
@@ -83,7 +87,8 @@ func _prepare(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	slots[0] = P15
 	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", _weapon, [&"", &""], slots, {P15: true, _weapon: true})
+	var runes: Array[StringName] = [&"R02" if _arc else &"", &""]
+	build.preparation = RunPreparation.select(catalog, &"H01", _weapon, runes, slots, {P15: true, _weapon: true})
 	_powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if _powers == null or not _learn(_arm_rank, 0):
 		return false
@@ -114,6 +119,12 @@ func _prepare(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 1
 	if _encounter == null:
 		return false
+	if _mode == "arc-edge":
+		var cover := RealmOutline.Edge.new()
+		cover.first = RealmSweep.Point.new(154, 136)
+		cover.last = RealmSweep.Point.new(154, 159)
+		if not floor.geometry().add_segment(&"arc-cover", 0, cover, WorldExploration.SEALED_BLOCKER, true):
+			return false
 	if _weapon_arm:
 		return _place_weapon_targets(enemy)
 	if HIGH_RANKS.has(_mode):
@@ -163,6 +174,12 @@ func _place_weapon_targets(enemy: WorldEnemy.Rules) -> bool:
 			center = RealmSweep.Point.new(102, 128)
 			edge = RealmSweep.Point.new(162, 144)
 			if not _encounter.place_enemy(&"tip", enemy, RealmSweep.Point.new(437, 128)):
+				return false
+		"arc-base", "arc-one", "arc-two", "arc-edge":
+			center = RealmSweep.Point.new(122, 128)
+			var x := 204 if _mode == "arc-edge" else (198 if _mode == "arc-two" else 192)
+			edge = RealmSweep.Point.new(x, 128)
+			if _mode == "arc-edge" and not _encounter.place_enemy(&"screened", enemy, RealmSweep.Point.new(182, 151)):
 				return false
 	return _encounter.place_enemy(&"center", enemy, center) and _encounter.place_enemy(&"edge", enemy, edge)
 
@@ -234,6 +251,8 @@ func _physics_process(_delta: float) -> void:
 			RenderingServer.frame_post_draw.connect(_save_front, CONNECT_ONE_SHOT)
 	if tick == (12 if _staff else 2):
 		for cue: StarterCombat.Cue in view.cues:
+			if _arc and cue.id == &"R02.lightning":
+				_arcs.append([cue.position.x, cue.position.y, cue.reach])
 			if cue.id == _weapon:
 				_geometry_sample = [cue.reach, cue.half_angle, cue.impact]
 				if HIGH_RANKS.has(_mode) or _weapon_arm:
@@ -255,6 +274,8 @@ func _physics_process(_delta: float) -> void:
 			_edge_x = _encounter._floor.geometry().circle_center(&"edge", 0).x
 			if _mode == "daggers-edge":
 				_right_hp = _encounter._kernel.actor_vitals(&"right").hp.native_at_scale(2)
+			if _mode == "arc-edge":
+				_right_hp = _encounter._kernel.actor_vitals(&"screened").hp.native_at_scale(2)
 			if _focus and _mode != "focus-adaptive":
 				_focus_tip_hp = _encounter._kernel.actor_vitals(&"tip").hp.native_at_scale(2)
 			if _mode == "hammer-edge":
@@ -294,6 +315,8 @@ func _verdict() -> bool:
 					and _geometry_sample == [26.0, 0.0, 19] and _front_radius == 143.0 and _wave_x == 252.0)
 			"focus-adaptive", "focus-edge", "focus-snapshot":
 				return _focus_verdict()
+			"arc-base", "arc-one", "arc-two", "arc-edge":
+				return _arc_verdict()
 	if HIGH_RANKS.has(_mode):
 		if _hits != [&"center", &"edge"] or _aim.is_empty() or _geometry_sample.is_empty():
 			return false
@@ -337,6 +360,17 @@ func _focus_verdict() -> bool:
 		and _hits.count(&"tip") == (4 if rank_five else 0))
 
 
+func _arc_verdict() -> bool:
+	if _center_hp != 8000:
+		return false
+	if _mode == "arc-base":
+		return _edge_hp == 10000 and _arcs.is_empty() and _hits == [&"center"]
+	var outer := _mode == "arc-edge"
+	var distance := 82.0 if outer else (76.0 if _mode == "arc-two" else 70.0)
+	return (_hits == [&"center", &"edge"] and _edge_hp == (8750 if outer else 9000)
+		and _arcs == [[122.0, 128.0, distance]] and (not outer or _right_hp == 10000))
+
+
 func _save() -> void:
 	_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("spatial-reach.png")) == OK
 
@@ -362,5 +396,7 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt.merge({"wave_hp": _wave_hp, "wave_x": _wave_x, "front_radius": _front_radius})
 	if _focus:
 		receipt.merge({"beam_samples": _focus_samples, "paid": _focus_paid, "tip_hp": _focus_tip_hp})
+	if _arc:
+		receipt["arcs"] = _arcs
 	print("C10_SPATIAL_REACH ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

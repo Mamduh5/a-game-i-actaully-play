@@ -129,6 +129,7 @@ var retraction_distance: float
 var ground_only: bool
 var shockwave: Shockwave
 var lightning_reach: float
+var lightning_reference_reach: float
 var lightning_targets: int
 var lightning_damage: Quantity
 var flashfire_damage: Quantity
@@ -176,6 +177,8 @@ func is_valid() -> bool:
 			or (push_center != null and (displacement != null or not is_finite(push_center.x) or not is_finite(push_center.y)))
 			or not is_finite(lightning_reach) or lightning_reach < 0.0 or lightning_targets < 0
 			or (lightning_damage == null) != (lightning_reach == 0.0)
+			or not is_finite(lightning_reference_reach) or lightning_reference_reach < 0.0
+			or (lightning_reference_reach > 0.0 and (lightning_damage == null or lightning_reference_reach >= lightning_reach))
 			or (lightning_damage == null) != (lightning_targets == 0)
 			or (lightning_damage != null and lightning_damage.sign_value <= 0)
 			or not is_finite(flashfire_radius) or flashfire_radius < 0.0
@@ -245,6 +248,7 @@ func copy() -> CombatAction:
 	result.status_units = status_units
 	result.consume_status = consume_status
 	result.lightning_reach = lightning_reach
+	result.lightning_reference_reach = lightning_reference_reach
 	result.lightning_targets = lightning_targets
 	result.lightning_damage = lightning_damage
 	result.flashfire_damage = flashfire_damage

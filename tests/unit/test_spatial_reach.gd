@@ -345,7 +345,77 @@ func test_focus_freezes_paid_dimensions_and_checks_outer_edge_at_each_pulse_pose
 		assert_true(arena.combat.cues().is_empty())
 
 
-func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRewardQueue:
+func test_bow_lightning_keeps_its_paid_hop_distance_through_rank_gains_in_flight() -> void:
+	var cases := [[0, 65, 1000], [0, 69, 0], [1, 72, 1000], [2, 78, 1000], [4, 84, 1000], [5, 84, 1250]]
+	for case: Array in cases:
+		var arena := Arena.new(&"W02", &"H01", false, &"R02")
+		var rewards := _equip(arena, &"W02", false, [&"R02", &""])
+		_learn(rewards, case[0])
+		assert_true(arena.add(&"primary", 60, 0, 100))
+		assert_true(arena.add(&"secondary", 60 + case[1], 0, 100, StarterHarness.HOSTILE, false))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		var arcs: Array[int] = []
+		for tick: int in range(1, 15):
+			if tick == 2:
+				_learn(rewards, 5)
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == &"R02.lightning":
+					arcs.append(hit.components[0].hp_removed.native_at_scale(2))
+		assert_eq(arcs, [] if case[2] == 0 else [case[2]])
+		assert_eq(arena.hp(&"primary").native_at_scale(0), 76)
+
+
+func test_lightning_outer_edge_checks_only_reachable_shapes_of_its_selected_life() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W02", &"H01", false, &"R02")
+		_learn(_equip(arena, &"W02", false, [&"R02", &""]), 5)
+		assert_true(arena.add(&"primary", 60, 0, 100))
+		assert_true(arena.add(&"recipient", 143, 0, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.geometry.add_circle(&"recipient", 1, RealmSweep.Point.new(119, 28), 3, StarterHarness.HOSTILE))
+		if screened:
+			assert_true(arena.wall(95, 12, 36))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		var arcs: Array[Array] = []
+		for tick: int in range(1, 15):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == &"R02.lightning":
+					arcs.append([hit.arc_start.x, hit.arc_end.x, hit.components[0].hp_removed.native_at_scale(2)])
+		assert_eq(arcs, [[60.0, 143.0, 1250]] if screened else [[60.0, 119.0, 1000]])
+
+
+func test_spatial_lightning_uses_each_real_storm_relay_and_conductive_rime_origin() -> void:
+	for force: bool in [true, false]:
+		var pair := &"R03" if force else &"R05"
+		var arena := Arena.new(&"W02", &"H01", false, &"R02", pair, {&"R05": true})
+		_learn(_equip(arena, &"W02", false, [&"R02", pair]), 5)
+		assert_true(arena.add(&"primary", 60, 0, 100))
+		assert_true(arena.add(&"first", 15 if force else 60, 70 if force else 74, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.add(&"last", 125 if force else 126, 60 if force else 120, 100, StarterHarness.HOSTILE, false))
+		if not force:
+			var primer := arena.swing_action(HERO, 1, 1)
+			primer.chill = arena.rules.chill_application()
+			assert_true(arena.admit_swing(primer, &"first", 1))
+			assert_eq(arena.settle(1).size(), 1)
+		assert_eq(arena.attack(2), StarterHarness.Committed)
+		var arcs: Dictionary[StringName, Array] = {}
+		for tick: int in range(2, 17):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.arc_start != null:
+					assert_false(arcs.has(hit.family))
+					arcs[hit.family] = [hit.target, hit.arc_start.x, hit.arc_start.y, hit.components[0].hp_removed.native_at_scale(2)]
+		assert_eq(arcs.size(), 2)
+		assert_eq(arcs.get(&"R02.lightning"), [&"first", 60.0, 0.0, 1250])
+		if force:
+			assert_eq(arcs.get(&"RP03.storm_relay"), [&"last", 80.0, 0.0, 1250])
+		else:
+			assert_eq(arcs.get(StarterCombatRules.CONDUCTIVE_RIME), [&"last", 60.0, 74.0, 750])
+
+
+func _equip(arena: Arena, weapon: StringName, with_echo: bool = false,
+		runes: Array[StringName] = [&"", &""]) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
@@ -353,7 +423,8 @@ func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRew
 	assert_null(RunPreparation.select(arena.catalog, &"H01", weapon, [&"", &""], slots, {}))
 	if with_echo:
 		slots[1] = StarterCombat.ECHO_STRIKE
-	var prepared := RunPreparation.select(arena.catalog, &"H01", weapon, [&"", &""], slots, {P15: true, weapon: true})
+	var unlocked: Dictionary[StringName, bool] = {P15: true, weapon: true, &"R05": true}
+	var prepared := RunPreparation.select(arena.catalog, &"H01", weapon, runes, slots, unlocked)
 	var rewards := RunRewardQueue.begin(prepared, RunRandom.new(17), HERO)
 	assert_eq(rewards.rank(P15), 0)
 	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prepared, arena.kernel, arena.geometry,
