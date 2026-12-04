@@ -55,11 +55,12 @@ func _draw() -> void:
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
-			RicochetShard.FAMILY:
+			RicochetShard.FAMILY, RicochetShard.SPLINTER:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				var side := axis.orthogonal() * cue.reach
-				draw_colored_polygon(PackedVector2Array([center + axis * 6.0, center + side,
-					center - axis * 4.0, center - side]), Color("#c3daee"))
+				var size := 0.75 if cue.id == RicochetShard.SPLINTER else 1.0
+				draw_colored_polygon(PackedVector2Array([center + axis * 6.0 * size, center + side,
+					center - axis * 4.0 * size, center - side]), Color("#c3daee"))
 			MomentumCharge.ID:
 				var forward := Vector2(cue.heading.x, cue.heading.y)
 				var angle := forward.angle()

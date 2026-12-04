@@ -134,7 +134,7 @@ func plan_snapshot(geometry: RealmGeometry, center: RealmSweep.Point, radius: fl
 
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
 		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null,
-		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> Result:
+		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY, ricochet_phase: int = 0) -> Result:
 	if _commitment.is_empty():
 		return Result.CLOSED
 	if contact == null or contact.entity.is_empty() or target_life <= 0 or phase < 0 or _next_part == Quantity.INT_MAX:
@@ -160,7 +160,7 @@ func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, ho
 				RealmCircleTime.Order.AFTER: return Result.CADENCE
 				RealmCircleTime.Order.UNRESOLVED: return Result.UNRESOLVED
 	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life,
-			hostile, position, travel_heading, stage):
+			hostile, position, travel_heading, stage, ricochet_phase):
 		CombatRootQueue.Result.ACCEPTED:
 			_next_part += 1
 			_last_contact[key] = due

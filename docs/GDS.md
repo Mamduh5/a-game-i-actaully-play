@@ -1155,6 +1155,8 @@ Rebound count/lifetime remain bounded. A destructible surface must still exist a
 | 4 | Further compatible scaling. |
 | 5 - Splinter Reflection | First successful solid-surface rebound releases one weaker offset shard; splinters do not recursively create more Splinter Reflections. |
 
+**C10 provisional Rebound Momentum and Splinter Reflection under OWNER-T04.** Rank three starts at 12 base physical damage and adds three per certified rebound. Ranks four and five start at 14 and add four per rebound. The two-rebound limit caps the bonuses at six and eight. At rank five the first rebound releases a seven-damage splinter, offset 20 degrees from the reflection toward the clear side of the normal. It shares the launch's original offense, expiry, five contacts and per-life interval. The splinter travels at most 110 of the remaining units and stops at the first blocker. Snapshot the rank at launch and adjust these values in `RicochetShard` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e13a"></a>
 **E13A - Mirror Trajectory. Recipe: Ricochet Shard 5 + Sharpsight.** Evaluate viable reflected paths before launch, increase compatible rebound allowance and improve reflected-splinter prediction. Reflections remain physically determined; no automatic in-flight enemy steering is conferred.
 

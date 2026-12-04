@@ -1090,6 +1090,16 @@ func view_for(id: StringName) -> View:
 			cue.impact = view.tick
 			cue.ends = view.tick
 			view.cues.append(cue)
+		var splinter := other.shard.splinter_position()
+		if _visible(pose, splinter):
+			var cue := StarterCombat.Cue.new()
+			cue.id = RicochetShard.SPLINTER
+			cue.position = splinter
+			cue.heading = other.shard.splinter_heading()
+			cue.reach = RicochetShard.RADIUS
+			cue.impact = view.tick
+			cue.ends = view.tick
+			view.cues.append(cue)
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
 		_append_visible(view.lances, pose, [other.lance.position()])
