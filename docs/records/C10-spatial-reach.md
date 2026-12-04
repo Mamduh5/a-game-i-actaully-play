@@ -4,7 +4,25 @@
 
 ## Adaptive Coverage and Outer Edge
 
-**IN PROGRESS.** Codex owns this Sword and Staff rank-three-through-five scope from `d7bb04d84eb0694865fbbbab7d7ed2ecf84512fb` on `work/r74-c10-spatial-ranks`. Antigravity/Gemini or the assigned non-writer reviews. Use the existing paid geometry and range checks. Qualify the retained priority target, covered and compound targets, the same-pose baseline for Outer Edge, delayed sigil snapshots and the existing Sword Echo coverage. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+**REVIEW REQUIRED.** Codex releases `d7bb04d84eb0694865fbbbab7d7ed2ecf84512fb..782acacf7e4181589d9f19cedaa90c88564b36e9` (tree `f6c0547513750ed1af675c9d340a232214ebb148`) on `work/r74-c10-spatial-ranks` to Antigravity/Gemini or the assigned non-writer. The scope covers Sword and Staff Adaptive Coverage, rank-four radius scaling, Outer Edge and the captured Sword Echo geometry. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Sword evaluates four bounded turns up to 30 degrees. Staff evaluates four center shifts of 12 units within placement range and line of effect. Both require the original known hostile priority and strictly more distinct known eligible lives. Rank four and five extend the radius by 30%. Outer Edge adds 25% direct damage when the same attack pose, time and cover place every eligible shape of that hostile life outside the unexpanded radius. Staff snapshots both radii at placement. A Sword Echo retains the original attack's radius and eligibility and tests its own settled contacts. The candidate GDS records these OWNER-T04 choices.
+
+Pinned Godot 4.7 imported the exact candidate. **689/689 GUT across 77 scripts with 34,500 assertions** and the **341-file Windows Player** exclusion audit and isolated boot passed. Unit tests cover a screened adaptive target, a compound creature with both interior and edge shapes, rank-four scaling and a Staff rank gain during a placed sigil.
+
+All 16 Windows Dev headless and rendered pairs matched. Five original Spatial Reach controls and all six Beyond the Boundary controls reproduced their earlier receipts. The rank-three Sword rotated 15 degrees and retained both direct hits. Staff shifted 12 units, then kept radius 78 and its original damage after reaching rank five. The rank-five Staff used radius 84.5 and dealt 30 to the edge and 24 to the priority. Rank-five Sword dealt 25 and 20 respectively. Decoded captures show both the directed Sword sector and the shifted Staff outline.
+
+Repeat the managed import, suite, Windows Player audit and Dev dispatcher with `.qa-evidence/R74/verify_spatial_reach.py`. Challenge a selected non-nearest target, tied adaptive scores, current compound geometry and an independently aimed Echo. Other compatible P15 geometries, authenticated peer play, career acquisition, broad performance qualification and Evolutions retain their gates. Compose the contact-admission arguments with P13 at integration and recheck both families.
+
+| Evidence under `.qa-evidence/R74/782acac/` | SHA-256 |
+|---|---|
+| `gut.xml` | `1b754d6fb3fe8d36cd3166e8cd80ca7fa5d3303adb31bd4f122512d61ff1f9ab` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `d91a97249881d7fb4a3879639efed03317659f100c52c23c7c72e2f7c875cfce` |
+| `native/matrix.json` | `9965ce20801d26fc0e641d9ea12f445b7936e1252c7856e8e7bf6c876ed97119` |
+| `native/fixture-sword-adaptive-rendered/spatial-reach.png` | `013bfc9a5d5e9b2f839217b963dd9985e6e5d9b0605db5033a970b31e2a2eea9` |
+| `native/fixture-staff-edge-rendered/spatial-reach.png` | `df3451ff96449227ac95877a6f3519fa2ecb5e8ba5d9605354525275a513f0bc` |
 
 ## Writer claim
 
