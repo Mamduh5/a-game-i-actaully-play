@@ -138,10 +138,11 @@ func _exercise_shared_host() -> bool:
 
 
 func _fixture_preparation(hero: StringName, weapon: StringName) -> RunPreparation:
+	var shop: ProfileShop = _app._shop
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
-	return _app._shop.prepare(hero, weapon, [&"", &""], slots)
+	return shop.prepare(hero, weapon, [&"", &""], slots)
 
 
 func _press(button: Button) -> void:
