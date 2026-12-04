@@ -2,7 +2,7 @@
 
 The owner accepted the ART-03R material direction demonstrated by The Blind Impression, The Root Vault, The Counterweight Hall and The High Pools. Graphite craftsmanship, meaningful color, atmospheric depth and variable finish govern environment art. The Undying provides the temporary character and scale reference for the playable environment fixtures. [The Blind Impression](records/ART-03R.md) · [Environment studies](records/ART-03R-environments.md) · [Owner approval and living-world review](records/ART-04C.md)
 
-ART-04 exposed fixed painted road widths on approach. ART-04B established consistent arrival proportions from independent metre-scale geometry. The owner prefers that perspective presentation. The owner withheld the production benchmark after evaluating ART-04C, and ART-04D is the regional environment and atmosphere candidate for review. [Spatial presentation benchmark](records/ART-04B.md) · [Regional owner review](records/ART-04D.md)
+ART-04 exposed fixed painted road widths on approach. ART-04B established consistent arrival proportions from independent metre-scale geometry. The owner prefers that perspective presentation. ART-04D demonstrated regional and day-night presentation. The owner retained its general lighting direction and withheld runtime artistic approval. ART-04E is the Root Vault construction and fidelity candidate for owner review. [Spatial presentation benchmark](records/ART-04B.md) · [Regional review evidence](records/ART-04D.md) · [Root Vault fidelity review](records/ART-04E.md)
 
 ## Drawing and composition
 
