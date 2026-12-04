@@ -1,10 +1,31 @@
-# C10 Spatial Reach for Sword and Staff
+# C10 Spatial Reach for starter weapon geometry
 
 <a id="c10-spatial-melee"></a>
 
 ## Spear, Twin Daggers and Chain Whip scope
 
-**IN PROGRESS.** Codex owns the next Spatial Reach melee consumers from R74 `782acacf7e4181589d9f19cedaa90c88564b36e9` on `work/r80-c10-spatial-melee`. The stack shares only the Sword/Staff geometry prerequisite, which retains its independent review. Cover certified range and width, adaptive multi-target coverage, rank-five contacts, shield/solid priority, hand alternation and retraction. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+**REVIEW REQUIRED.** Codex releases `782acacf7e4181589d9f19cedaa90c88564b36e9..e2f9377034fcaa663dd19dee1f7f772c95441ec9` (tree `b8d0a26a76d13161b8cbf23c1b4298f911fe4cec`) on `work/r80-c10-spatial-melee` to Antigravity/Gemini or the assigned non-writer. The base is the separate Sword/Staff review candidate. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Spear and Twin Daggers expand both certified capsule dimensions. Chain Whip expands sweep radius and applies its original retraction on real damage. Spear and Whip use the bounded Sword turns when certified geometry keeps the known priority and adds a known hostile. Daggers retain hand alternation and the first eligible contact. Rank five compares the same attack pose and current geometry against the original dimensions and adds 25% direct damage to hostile lives only in the expanded coverage. The candidate GDS records the OWNER-T04 scope.
+
+Pinned Godot 4.7 cold import, **693/693 GUT across 77 scripts and 34,613 assertions**, and the **341-file Windows Player** exclusion audit and isolated boot passed. All **20 Windows Dev headless/rendered pairs** matched. Ten Sword/Staff Spatial Reach receipts and six Beyond the Boundary receipts exactly reproduced R74. Rank-three Spear turned 15 degrees to hit both eligible lives. At rank five it struck the added target for 25 and the interior target for 20. The Daggers struck different bodies on alternating hands for 11.25 each and left the selected center intact. Whip dealt 22.5 to the expanded contact and pulled it 18 units. Rendered cues showed the rotated capsule, off-center dagger path and extended sweep with the two realized pull arrows.
+
+Repeat the managed import, suite, Player audit and Dev dispatcher with `.qa-evidence/R80/verify_spatial_melee.py`. Challenge a shield/solid tie, an expanded move intersecting a compound body and a screened adaptive turn. Other P15 deliveries, ordinary career acquisition, authenticated co-op, performance qualification and Evolutions retain their gates.
+
+| Evidence under `.qa-evidence/R80/e2f9377/` | SHA-256 |
+|---|---|
+| `gut.xml` | `c1d446ba03a42a30286f5faa1cd62b9f55e6924cc0ca0c8f855eff9eddf2112a` |
+| `dispatch-source.json` | `18da5923fad1468299c313f069f4ce6bb9f3168d140c0e6814f9df724bea96ee` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/matrix.json` | `67e1d4cd65bef7540a37b45fcd37571c5d2700b804975d41495a122ce9988e52` |
+| `native/fixture-spear-adaptive-rendered/spatial-reach.png` | `89357430a2e604035ba88655652df7a94be9158da8fff41f6728515c5cc29105` |
+| `native/fixture-daggers-edge-rendered/spatial-reach.png` | `ed89d3eaf1e1b379c7f81f91981293287cfc6b128dc344eff92c4331d43af917` |
+| `native/fixture-whip-edge-rendered/spatial-reach.png` | `664f5eee9fa818e27a7630ffc9edb62af2e0d6b92698f140149e6a6b0f0cb07d` |
+
+The first suite invocation had no Godot import cache. Retained `gut-before-import.log` SHA-256 `a43452f623697cc39adddbfc9ddbdb8d1aa127da5575c932b074b2c6d3b606df`. The subsequent cold import and exact suite completed.
+
+Storage job closed 6967c32ef48345dab0b64334d7fcdda7 complete
 
 <a id="c10-spatial-rank-claim"></a>
 
