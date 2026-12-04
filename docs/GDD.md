@@ -685,7 +685,7 @@ That delegation is not permission to change a mechanic silently. Replacing a rea
 
 ### 14.1 An expressive graphite fantasy
 
-The world is predominantly monochrome graphite on white paper. Forms should feel hand-drawn rather than like generic polished vector assets placed on a paper texture. Restrained colored-pencil or watercolor accents distinguish magic, elements and meaningful interactions without turning the battlefield into a fully saturated visual field.
+The world uses expressive graphite, exposed paper, colored pencil and watercolor as physical materials. Give stone, wood, metal, vegetation, soil and water their own marks, values and behavior in light. The degree of finish, contrast and natural color can vary across locations. Keep important interaction and combat cues readable in both richly realized and largely exposed environments.
 
 The style accommodates natural creatures, geometric constructs, undead silhouettes, incomplete invading entities and the Creator's unfinished arena within one visual language. Fragmentation, erasure, disconnected strokes and incomplete geometry express world instability. They should not conceal collision boundaries or turn attacks into deceptive decoration.
 
@@ -699,7 +699,7 @@ Use stylized realism with realistic relative physical scale. Fantasy anatomy, cr
 
 Use an implied **45° oblique top-down** perspective. At **1920 × 1080**, target approximately **75 px** of visible adult character height by default, with limited player-adjustable zoom targeting approximately **60–90 px**. Preserve the authored scale of gigantic entities and structures when they extend beyond the viewport. Keep the player visible, attack geometry readable and ground anchors consistent. Use occlusion handling appropriate to the scene. [Art scale reference](ART_SCALE.md) · [ART-02 owner acceptance](records/ART-02.md#art-02-owner-acceptance)
 
-Use the owner's *Graphite-Watercolor Fantasy Countryside Reference Sheet* and the accepted ART-03 studies as the local environment craftsmanship standard. Keep the paper visible, subject rendering detailed and watercolor restrained. Open combat ground can use lighter and sparser marks. Use stronger color and unfinished contours where they clarify supernatural geography. Cartographic illustrations can simplify the representation of whole regions. Use the Undying for scale and ground registration. Cohesion of the continuous gameplay environment is a separate owner approval gate before environment asset production expands. [ART-03 artistic review](records/ART-03.md#artistic-review) · [Environment art direction](ENVIRONMENT_ART.md) · [ART-04 cohesion benchmark](records/ART-04.md)
+Use the owner-accepted ART-03R studies as the environment art authority. The Blind Impression, The Root Vault, The Counterweight Hall and The High Pools establish a common material language across sparse and richly realized places. Open combat ground can use lighter and sparser marks. Purposeful color and unfinished contours can clarify natural and supernatural geography. Use the Undying's registered foot and pose for scale measurements. Perspective is the owner-preferred presentation candidate. The continuous living-world slice has a separate owner approval gate before environment asset production expands. [Environment art direction](ENVIRONMENT_ART.md) · [ART-03R environment studies](records/ART-03R-environments.md) · [ART-04C living world](records/ART-04C.md)
 
 ### 14.2 The player must remain visible
 
