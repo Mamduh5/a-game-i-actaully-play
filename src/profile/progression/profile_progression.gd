@@ -20,6 +20,7 @@ const PREPARATION_KINDS := [CatalogEntry.Kind.HERO, CatalogEntry.Kind.WEAPON, Ca
 
 var _store: ProfileStore
 var _identity: String
+var _directory: String
 var _catalog: DefinitionCatalog
 
 
@@ -29,6 +30,7 @@ static func open(store: ProfileStore, catalog: DefinitionCatalog) -> ProfileProg
 	var result := ProfileProgression.new()
 	result._store = store
 	result._identity = store.identity()
+	result._directory = store.open_directory()
 	result._catalog = catalog
 	return result
 
@@ -124,8 +126,9 @@ func recipe(id: StringName) -> Recipe:
 	return null
 
 
+## The same profile can reopen, but a name is only unique within its directory root.
 func same_profile() -> bool:
-	return _store.identity() == _identity
+	return _store.identity() == _identity and _store.open_directory() == _directory
 
 
 func ready() -> bool:
