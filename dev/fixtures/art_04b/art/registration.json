@@ -1,0 +1,54 @@
+{
+  "road_crop": [
+    61,
+    24,
+    728,
+    1951
+  ],
+  "road_clear_paving_source_texels": 550,
+  "alder_crop": [
+    11,
+    1,
+    1287,
+    1189
+  ],
+  "alder_crown_end_source_y": 1018,
+  "alder_foot_px": [
+    634,
+    1086
+  ],
+  "ground_atlas_cells": {
+    "worn-track": [
+      0,
+      0,
+      630,
+      623
+    ],
+    "chalk-scree": [
+      630,
+      0,
+      1261,
+      623
+    ],
+    "field-thyme": [
+      0,
+      623,
+      630,
+      1247
+    ],
+    "forecourt": [
+      630,
+      623,
+      1261,
+      1247
+    ]
+  },
+  "sources": {
+    "paved-road.png": "a7b2e8e62d418909f560e48fc5d16c55f3a4a3db56601cd08abbc74873fcc627",
+    "surface-atlas.png": "615673c0385bd62e0cf018502cbe944d898f3b17a8db8a894cf5a351bb57449d",
+    "meadow.png": "b343b51a91017a44955582bcde72694781d8b46c724586bf59aeea8c33f68724",
+    "grounds-atlas.png": "c289c1cd2a7de5f12b226b77129256865f908386dc79b1bf98a20f425e393c29",
+    "alder.png": "62347e0f86776324f2ef7440441ee4801dab56f580cc52c082662d6aa1c483d0",
+    "terrain.png": "9443812b8f74d14c1152fcd333a54de9e71ceecc981d228057e4cdd33bcd122e"
+  }
+}
