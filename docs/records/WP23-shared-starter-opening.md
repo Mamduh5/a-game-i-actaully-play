@@ -72,6 +72,8 @@ The native private-room Dev witness passed both Alice/Bob assignments with match
 
 Repeat managed import and GUT on the corrected head. Run the [Player verification harness](../../.qa-evidence/R67/verify_correction_player.py) and the Windows Dev dispatcher with `AGIP_WP23_SHARED_START=1`, then run the recorded room, binding, shared rewards and solo checks. Adapt the original counterexample to probe each public entry before and after losing the room, including an uncertain write and exact live retry.
 
+The R66 rehearsal base `2236fd5` matches all non-documentation files on current `dev`, but enters the history through an independent composition. A default ancestry merge reports an add/add conflict on the already integrated host-opening test. The dry-run merge using the exact reviewed base `2236fd5` composed cleanly with `dev` at `1006c63`. Apply the scoped range after approval and repeat the affected checks on the landed tree.
+
 | Evidence under `.qa-evidence/R67/correction-7e719ad/` | SHA-256 |
 |---|---|
 | `gut.xml` | `bdee14bf57d896e7a0e2f683381be44a127140604a1647e56737b299c3d4557b` |
