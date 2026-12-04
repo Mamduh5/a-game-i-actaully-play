@@ -11,6 +11,12 @@ const DECAY := DISTANCE_SCALE >> 1
 const REACH := 144.0
 const STEP := 18.0
 const RADIUS := 7.0
+const RESERVE_CAP := 18 * DISTANCE_SCALE
+const FLOW_TICKS := 120
+const FLOW_GAIN := 0.10
+const FLOW_LIMIT := 2
+const CAPACITY_BY_RANK := [0, 60, 48, 48, 42, 42]
+const DAMAGE_BY_RANK := [0, 18, 22, 22, 26, 26]
 
 class Wave:
 	var at: RealmSweep.Point
@@ -26,9 +32,13 @@ var _hostiles: int
 var _blockers: int
 var _stock: int
 var _full: bool
+var _reserve: int
 var _last_moved: int
 var _last_sample: int
 var _waves: Array[Wave] = []
+var _flow_releases: Dictionary[int, int] = {}
+var _flow_life: int
+var _flow_ends: Array[int] = []
 
 
 func _init(actor: StringName, powers: RunRewardQueue, kernel: CombatKernel, floor: RealmGeometry,
@@ -48,10 +58,11 @@ func _rank() -> int:
 func enter_arena(floor: RealmGeometry) -> void:
 	_floor = floor
 	_waves.clear()
+	_flow_releases.clear()
 
 
 static func _capacity(rank: int) -> int:
-	return (60 if rank == 1 else 48) * DISTANCE_SCALE
+	return CAPACITY_BY_RANK[rank] * DISTANCE_SCALE
 
 
 ## The run samples only around a settled voluntary control step. Null poses
@@ -60,7 +71,7 @@ func sample_walk(tick: int, before: RealmSweep.Point, after: RealmSweep.Point) -
 	if tick <= _last_sample:
 		return false
 	var rank := _rank()
-	if rank == 0 or _full:
+	if rank == 0 or (_full and rank < 3):
 		_last_sample = tick
 		return true
 	var distance := 0.0
@@ -71,11 +82,15 @@ func sample_walk(tick: int, before: RealmSweep.Point, after: RealmSweep.Point) -
 	var elapsed := tick - int(distance > 0.0) - maxi(_last_sample, _last_moved + GRACE)
 	_last_sample = tick
 	var cap := _capacity(rank)
-	if elapsed > 0:
+	_stock = mini(_stock, cap)
+	if elapsed > 0 and not _full:
 		_stock = maxi(0, _stock - mini(elapsed, cap) * DECAY)
 	if distance > 0.0:
 		_last_moved = tick
-		_stock += floori(minf(distance, float(cap) / DISTANCE_SCALE) * DISTANCE_SCALE)
+		var sample_limit := cap + (RESERVE_CAP if rank >= 3 else 0)
+		_stock += floori(minf(distance, float(sample_limit) / DISTANCE_SCALE) * DISTANCE_SCALE)
+		if rank >= 3:
+			_reserve = mini(RESERVE_CAP, _reserve + maxi(0, _stock - cap))
 	_stock = mini(_stock, cap)
 	_full = _stock == cap
 	return true
@@ -98,7 +113,7 @@ func after_weapon(tick: int, actor: CombatantState, start: RealmSweep.Point, hea
 	action.origin.committed_at = CombatInstant.at_tick(tick)
 	var part := CombatAction.Component.new()
 	part.kind = CombatAction.Damage.MAGICAL
-	part.base = _powers.prepared_base_damage(18 if rank == 1 else 22)
+	part.base = _powers.prepared_base_damage(DAMAGE_BY_RANK[rank])
 	action.components = [part]
 	var delivery := CombatDelivery.activate(_kernel, action, _floor.realm_id, 0, true)
 	if delivery == null:
@@ -108,12 +123,21 @@ func after_weapon(tick: int, actor: CombatantState, start: RealmSweep.Point, hea
 	wave.at = start
 	wave.heading = heading
 	_waves.append(wave)
+	if rank == 5:
+		_flow_releases[tick] = actor.life
 	_full = false
-	_stock = 0
+	_stock = _reserve
+	_reserve = 0
+	if _stock > 0:
+		_last_moved = tick
 	return true
 
 
 func advance(tick: int) -> bool:
+	# Keep the release eligible through the last sweep's closed contacts.
+	for activation: int in _flow_releases.keys():
+		if tick - activation >= ceili(REACH / STEP):
+			_flow_releases.erase(activation)
 	for index: int in range(_waves.size() - 1, -1, -1):
 		var wave := _waves[index]
 		var travel := minf(STEP, wave.remaining)
@@ -134,6 +158,41 @@ func advance(tick: int) -> bool:
 				return false
 			_waves.remove_at(index)
 	return true
+
+
+func observe(group: CombatKernel.WaveResult) -> void:
+	if _flow_releases.is_empty():
+		return
+	for hit: CombatKernel.Hit in group.hits:
+		if (hit.family != ID or hit.source != _actor or hit.origin.owner != _actor or hit.origin.source_slot != SLOT
+				or hit.parent != 0 or not hit.dealt_hostile_damage()
+				or _flow_releases.get(hit.origin.activation) != hit.source_life):
+			continue
+		_flow_releases.erase(hit.origin.activation)
+		var actor := _kernel.actor_vitals(_actor)
+		if actor == null or actor.life != hit.source_life or actor.hp.sign_value <= 0:
+			continue
+		if _flow_life != actor.life:
+			_flow_ends.clear()
+			_flow_life = actor.life
+		while not _flow_ends.is_empty() and _flow_ends[0] <= group.due.tick:
+			_flow_ends.pop_front()
+		if _flow_ends.size() == FLOW_LIMIT:
+			_flow_ends.pop_front()
+		_flow_ends.append(mini(group.due.tick, RunAuthority.MAX_TICK - FLOW_TICKS) + FLOW_TICKS)
+
+
+func movement_gain(tick: int) -> float:
+	if _flow_ends.is_empty() or _flow_ends.back() < tick:
+		return 0.0
+	var actor := _kernel.actor_vitals(_actor)
+	if actor == null or actor.hp.sign_value <= 0 or actor.life != _flow_life:
+		return 0.0
+	var active := 0
+	for end: int in _flow_ends:
+		if tick <= end:
+			active += 1
+	return active * FLOW_GAIN
 
 
 func cues(tick: int) -> Array[StarterCombat.Cue]:

@@ -403,9 +403,10 @@ func record_close_call(tick: int) -> bool:
 
 
 func movement_multiplier(tick: int) -> float:
-	if _hero != StarterCombatRules.ACROBAT or _boosted_through == 0 or tick > _boosted_through:
-		return 1.0
-	return 1.0 + float(_rules.close_call_basis_points) / RunPreparation.BASIS_POINTS
+	var multiplier := 1.0
+	if _hero == StarterCombatRules.ACROBAT and _boosted_through > 0 and tick <= _boosted_through:
+		multiplier += float(_rules.close_call_basis_points) / RunPreparation.BASIS_POINTS
+	return multiplier + (_momentum.movement_gain(tick) if _momentum != null else 0.0)
 
 
 func _force_strength(authored: float) -> float:
@@ -734,6 +735,8 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 		return
 	_last_observed_group = group.due
 	_observe_offering(group)
+	if _momentum != null:
+		_momentum.observe(group)
 	if _possible_echo != null:
 		var parent := _possible_echo.qualify(group)
 		if parent != null:

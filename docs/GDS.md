@@ -1271,6 +1271,8 @@ Walking against a wall, teleportation, involuntary force and realm transitions d
 | 4 | Further compatible scaling. |
 | 5 - Flow State | A charged wave genuinely damaging an eligible enemy grants one temporary movement enhancement per release, with bounded stacking. |
 
+**C10 provisional Momentum Reserve and Flow State under OWNER-T04.** From rank three, additional settled voluntary distance above the full meter stores up to 18 units of reserve. A paid wave transfers the reserve into the next meter and starts its usual 30-step idle grace. At ranks four and five, the full meter requires 42 units and the wave deals 26 base magical damage. The first hostile HP or barrier debit from a rank-five release grants 10 percentage points of voluntary movement speed for the following 120 steps. Two releases can overlap, with a further grant replacing the earliest expiry. The bonus adds to Close Call within the owner's movement multiplier. An earned window follows the same life into the arena. Retired old-realm flights and replacement lives cannot inherit a pending grant. Tune the reserve, charge, damage and movement values in `MomentumCharge` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e17a"></a>
 **E17A - Kinetic Breaker. Recipe: Momentum Charge 5 + Force Rune.** Charged shockwaves gain outward force against eligible enemies/objects, allowing genuine Collision Burst, Momentum Relay, Glacial Impact and environmental chains. Resistance and geometry remain.
 
