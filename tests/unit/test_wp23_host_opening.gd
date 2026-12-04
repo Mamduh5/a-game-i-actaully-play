@@ -1,0 +1,154 @@
+extends GutTest
+
+const ROSTER := preload("res://src/catalog/starter_roster.tres")
+const HOST := &"host"
+const GUEST := &"guest"
+const RUN := &"wp23-durable-host-opening"
+const REALM := WorldTopology.OVERWORLD
+const Commit := ProfileStore.CommitResult
+
+
+class InterruptedStore extends ProfileStore:
+	var refuse := false
+	var hide_opening_receipt := false
+
+	func _commit_io() -> bool:
+		if refuse:
+			return false
+		var committed := super._commit_io()
+		return committed and not hide_opening_receipt
+
+	func lookup(operation: String) -> ProfileStore.Receipt:
+		if (hide_opening_receipt and operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX)
+				and operation.ends_with("/open")):
+			var receipt := ProfileStore.Receipt.new()
+			receipt.id = operation
+			receipt.status = Commit.UNKNOWN
+			return receipt
+		return super.lookup(operation)
+
+
+func test_shared_opening_holds_publication_and_owns_one_durable_activity() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var directory := DirAccess.create_temp("agip-shared-opening")
+	var store := InterruptedStore.new()
+	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var setup := _setup(catalog.revision)
+	var issuer := Crypto.new().generate_rsa(2048)
+	var guest := Crypto.new().generate_rsa(2048)
+	var local := _binding(setup, "alice", issuer, issuer)
+	var remote := _binding(setup, "bob", issuer, guest)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, remote, issuer).status, Commit.COMMITTED)
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		HOST: OrdinaryCurrency.begin(store, local, issuer, StarterEncounter.COMMON_CURRENCY),
+		GUEST: OrdinaryCurrency.begin(store, remote, issuer, StarterEncounter.COMMON_CURRENCY),
+	}
+	var first := _encounter(setup, catalog, accounts)
+	assert_not_null(first)
+	if first == null:
+		store.close()
+		return
+	var recipe := var_to_bytes(["starter", setup.seed])
+	assert_false(first.require_shared_opening(recipe), "the host's original binding must also be retained")
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, local, issuer).status, Commit.COMMITTED)
+	var competitor := _encounter(setup, catalog, accounts)
+	var legacy := _encounter(setup, catalog, accounts)
+	assert_not_null(competitor)
+	assert_not_null(legacy)
+	if competitor == null or legacy == null:
+		store.close()
+		return
+	assert_true(first.require_shared_opening(recipe))
+	assert_true(competitor.require_shared_opening(recipe))
+	assert_false(first.require_shared_opening(PackedByteArray([2])))
+	var different_account := OrdinaryCurrency.begin(store, local, issuer, "currency/rare")
+	assert_not_null(different_account)
+	assert_false(first.attach_ordinary_currency(different_account))
+	assert_false(first.place_object(&"late-stock", &"supply_container", RealmSweep.Point.new(175, 140)))
+	var command := PlayerCommand.new(PlayerCommand.MANUAL, 130, 128)
+	var input := RunIntent.new(RUN, setup.epoch, REALM, GUEST, 1, 1, command.action, command)
+	store.refuse = true
+	assert_false(legacy.begin_ordinary_session(store))
+	assert_false(competitor.begin_ordinary_session(store))
+	assert_false(first.begin_ordinary_session(store))
+	assert_false(first.close_tick())
+	assert_eq(first.submit(GUEST, input), RunAuthority.Admission.INACTIVE)
+	assert_null(first.movement_state(GUEST, 1, 1))
+	assert_null(first.view_for(HOST))
+	assert_true(first.party_statuses().is_empty())
+	assert_true(store.frontier(String(RUN)).is_empty())
+	store.refuse = false
+	store.hide_opening_receipt = true
+	assert_false(first.begin_ordinary_session(store))
+	assert_null(first.view_for(GUEST))
+	store.hide_opening_receipt = false
+	assert_true(first.begin_ordinary_session(store))
+	var saved := store.verified_frontier(String(RUN))
+	assert_eq(saved.get("tick"), 0)
+	assert_eq(saved.get("epoch"), setup.epoch)
+	var image: Variant = bytes_to_var(saved.image)
+	assert_eq(image[2], recipe)
+	assert_eq(image[4], [[GUEST, accounts[GUEST].original_binding_digest()], [HOST, accounts[HOST].original_binding_digest()]])
+	assert_not_null(PartyProgression.reopen(setup, catalog, {"tick": 0, "epoch": setup.epoch, "image": image[3]}))
+	assert_false(competitor.begin_ordinary_session(store))
+	assert_false(competitor.close_tick())
+	assert_false(legacy.begin_ordinary_session(store))
+	assert_false(legacy.close_tick())
+	assert_not_null(first.movement_state(GUEST, 1, 1))
+	assert_eq(first.submit(GUEST, input), RunAuthority.Admission.QUEUED)
+	assert_true(first.close_tick())
+	assert_not_null(first.view_for(GUEST))
+	assert_true(first.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_false(competitor.begin_ordinary_session(store))
+	assert_eq(store.verified_frontier(String(RUN)).get("image"), saved.image)
+	assert_true(store.close())
+
+
+static func _setup(revision: StringName) -> RunSetup:
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = RUN
+	setup.authority_id = HOST
+	setup.epoch = 1
+	setup.seed = 3207
+	setup.rules_revision = SoloStarterRun.RULES
+	setup.catalog_revision = revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {HOST: REALM, GUEST: REALM}
+	return setup
+
+
+static func _binding(setup: RunSetup, recipient: String, issuer: CryptoKey, key: CryptoKey) -> ProfileGrant.Binding:
+	var binding := ProfileGrant.Binding.new()
+	binding.run = String(setup.run_id)
+	binding.rules = String(setup.rules_revision)
+	binding.catalog = String(setup.catalog_revision)
+	binding.recipient = recipient
+	binding.issuer = issuer
+	binding.recipient_key = key
+	return binding
+
+
+static func _encounter(setup: RunSetup, catalog: DefinitionCatalog,
+		accounts: Dictionary[StringName, OrdinaryCurrency]) -> StarterEncounter:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var host := RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var guest := RunPreparation.select(catalog, &"H03", &"W02", [&"", &""], slots, {})
+	var progression := PartyProgression.begin(setup, {HOST: host, GUEST: guest})
+	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [HOST, GUEST])
+	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
+	for seat: StringName in [HOST, GUEST]:
+		var build := StarterEncounter.Build.new()
+		build.preparation = host if seat == HOST else guest
+		build.powers = progression.reward_queue(seat)
+		build.start = RealmSweep.Point.new(90, 128 if seat == HOST else 176)
+		build.maximum_hp = Quantity.from_count(100)
+		builds[seat] = build
+	var encounter := StarterEncounter.assemble(setup, HOST, floor, builds, progression)
+	return encounter if encounter != null and encounter.bind_enemy_currency(accounts) else null

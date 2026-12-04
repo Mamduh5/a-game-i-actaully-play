@@ -25,15 +25,18 @@ func _issue() -> bool:
 	candidates.resize(RunPreparation.CANDIDATE_SLOTS)
 	candidates.fill(&"")
 	var preparation := RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], candidates, {})
+	var sealed := OS.get_environment("AGIP_WP23_HOST_OPENING") == "1"
+	var progression := PartyProgression.begin(setup, {HOST: preparation, GUEST: preparation}) if sealed else null
 	for id: StringName in [HOST, GUEST]:
 		var build := StarterEncounter.Build.new()
 		build.preparation = preparation
-		build.powers = RunRewardQueue.begin(preparation, RunRandom.new(setup.seed), id)
+		build.powers = (progression.reward_queue(id) if progression != null
+			else RunRewardQueue.begin(preparation, RunRandom.new(setup.seed), id))
 		build.start = RealmSweep.Point.new(positions[id], 128.0)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[id] = build
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [HOST, GUEST])
-	var encounter := StarterEncounter.assemble(setup, HOST, floor, builds)
+	var encounter := StarterEncounter.assemble(setup, HOST, floor, builds, progression)
 	var remote := _store.grant_binding(Original, "bob")
 	var local := ProfileGrant.Binding.new()
 	local.run = Original
@@ -47,8 +50,11 @@ func _issue() -> bool:
 	var guest := OrdinaryCurrency.begin(_store, remote, _identity_key, account)
 	if (encounter == null or not encounter.bind_enemy_currency({HOST: issuer, GUEST: guest})
 			or not encounter.place_enemy(&"first", _foe(20), RealmSweep.Point.new(110, 128), 17)
-			or not encounter.place_enemy(&"second", _foe(24), RealmSweep.Point.new(155, 128), 23)
-			or not encounter.begin_ordinary_session(_store) or not encounter.close_tick()):
+			or not encounter.place_enemy(&"second", _foe(24), RealmSweep.Point.new(155, 128), 23)):
+		return false
+	var opened := (_commit_host_opening(encounter, local, positions) if sealed
+		else encounter.begin_ordinary_session(_store))
+	if not opened or not encounter.close_tick():
 		return false
 	if not _earned_only(encounter, &"first") or not encounter.flush_ordinary_currency():
 		return false
@@ -60,6 +66,23 @@ func _issue() -> bool:
 	print("WP23_PEER_EARNINGS ", JSON.stringify({"kills": ["first", "second"], "guest_damage": false,
 		"host_balance": _store.balance(account).native_at_scale(0), "guest_pending_grants": _store.pending_grants().size()}))
 	return true
+
+
+func _commit_host_opening(encounter: StarterEncounter, local: ProfileGrant.Binding, positions: Dictionary) -> bool:
+	var receipt := ProfileGrantSettlement.retain_original_binding(_store, local, _identity_key)
+	var recipe := var_to_bytes(["wp23-earned-exchange", positions])
+	if (receipt.status != ProfileStore.CommitResult.COMMITTED or not encounter.require_shared_opening(recipe)
+			or encounter.view_for(GUEST) != null or encounter.close_tick()
+			or not encounter.begin_ordinary_session(_store)):
+		return false
+	var saved := _store.verified_frontier(Original)
+	if saved.get("tick") != 0 or encounter.view_for(GUEST) == null:
+		return false
+	var image: Variant = bytes_to_var(saved.image)
+	var matches: bool = image[2] == recipe and image[4].size() == 2
+	print("WP23_HOST_OPENING ", JSON.stringify({"tick": saved.tick, "epoch": saved.epoch,
+		"recipient_count": image[4].size(), "recipe_matches": matches}))
+	return matches
 
 
 static func _earned_only(encounter: StarterEncounter, id: StringName) -> bool:

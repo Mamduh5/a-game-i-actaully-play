@@ -56,6 +56,7 @@ var _closed_input_watermarks: Dictionary[StringName, Array] = {}
 var _ordinary_currency: Array[OrdinaryCurrency] = []
 var _ordinary_session: ProfileOrdinarySession
 var _ordinary_opening_required := false
+var _host_opening: ProfileMutation.Frontier
 var _exit := Exit.ACTIVE
 var _ordinary_ending := false
 var _ordinary_settled := false
@@ -97,7 +98,8 @@ func attach_ordinary_currency(earnings: OrdinaryCurrency) -> bool:
 
 
 func _attach_ordinary_currency_batch(accounts: Array[OrdinaryCurrency]) -> bool:
-	if _identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _closing != null or _gateway != null:
+	if (_identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _closing != null
+			or _gateway != null or _host_opening != null):
 		return false
 	var combined := _ordinary_currency.duplicate()
 	for earnings: OrdinaryCurrency in accounts:
@@ -130,13 +132,39 @@ func require_ordinary_opening() -> bool:
 	return true
 
 
+## A host composition supplies the completed opening before admitting either seat.
+func _require_host_opening(image: PackedByteArray) -> bool:
+	if (_identity.get("role") != RunSetup.Role.HOST or _closed_tick != 0 or _closing != null
+			or _exit != Exit.ACTIVE or _ordinary_session != null or _ordinary_opening_required
+			or image.is_empty() or image.size() > ProfileMutation.MAX_BYTES):
+		return false
+	for input: SeatInputs in _inputs.values():
+		if not input.primary.pending.is_empty() or not input.reliable.pending.is_empty() or input.overflowed:
+			return false
+	_host_opening = ProfileMutation.Frontier.new()
+	_host_opening.run = String(_identity["run"])
+	_host_opening.epoch = _epoch
+	_host_opening.image = image.duplicate()
+	_ordinary_opening_required = true
+	return true
+
+
+func _host_opening_pending() -> bool:
+	return _host_opening != null and (_ordinary_session == null or not _ordinary_session.is_open())
+
+
 ## The live shell confirms the issuer's activity before opening earning groups.
 func begin_ordinary_session(profile: ProfileStore, opening: ProfileMutation.Frontier = null) -> bool:
 	if _identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _gateway != null or _resolving or profile == null:
 		return false
+	if _host_opening != null:
+		if opening != null:
+			return false
+		opening = _host_opening
 	if _ordinary_opening_required and opening == null:
 		return false
-	if (opening != null and (_identity["role"] != RunSetup.Role.SOLO or _closing != null or _closed_tick != 0
+	if (opening != null and ((_host_opening == null and _identity["role"] != RunSetup.Role.SOLO)
+			or _closing != null or _closed_tick != 0
 			or opening.run != _identity["run"] or opening.epoch != _epoch or opening.tick != 0)):
 		return false
 	if _ordinary_session != null:

@@ -114,6 +114,15 @@ func shares_issuer_with(other: OrdinaryCurrency) -> bool:
 		and _store == other._store and _facts_scope[4] == other._facts_scope[4])
 
 
+func original_binding_digest() -> String:
+	if _binding == null or not issued_by(_store):
+		return ""
+	var retained := _store.grant_binding(_binding.run, _binding.recipient)
+	if retained == null or retained.fields() != _binding.fields():
+		return ""
+	return ProfileMutation.retain_binding(retained).record().sha256_text()
+
+
 ## Use the run's paired currency recipients to prepare a discrete award. A
 ## released placement uses one ledger transaction for every eligible profile.
 func draft_container_pickup(realm: StringName, stock: WorldExploration.ContainerContents,

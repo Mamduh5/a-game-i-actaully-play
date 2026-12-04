@@ -306,13 +306,31 @@ func bind_enemy_currency(accounts: Dictionary[StringName, OrdinaryCurrency]) -> 
 	return true
 
 
+## The recipe describes the host's authored world and starting placements.
+## Capture the actual prepared queues and original recipients with that recipe.
+func require_shared_opening(recipe: PackedByteArray) -> bool:
+	if (_progression == null or _party == null or _seats.size() < 2 or recipe.is_empty()
+			or recipe.size() > ProfileMutation.MAX_BYTES or _earning_accounts.size() != _seats.size()):
+		return false
+	var prepared := _progression.frontier(0)
+	if prepared == null:
+		return false
+	var recipients: Array[Array] = []
+	for seat: StringName in _party.initialized_seats():
+		var binding := _earning_accounts[seat].original_binding_digest()
+		if binding.is_empty():
+			return false
+		recipients.append([seat, binding])
+	return _require_host_opening(var_to_bytes([1, Engine.get_version_info()["hash"], recipe, prepared.image, recipients]))
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
-	return (_party != null and next_tick() == 1 and not has_unpublished_tick()
+	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))
 
 
 func place_buried_reliquary(at: RealmSweep.Point, clue: RealmSweep.Point) -> bool:
-	if (_reliquary_clue != null or _objects == null or next_tick() != 1 or has_unpublished_tick()
+	if (_reliquary_clue != null or _objects == null or _host_opening != null or next_tick() != 1 or has_unpublished_tick()
 			or at == null or clue == null or _floor.module_at(at) != WorldTopology.ANCHORS[2]
 			or _floor.module_at(clue) != WorldTopology.ANCHORS[2]
 			or not _floor.reserve_route_approach(RELIQUARY_CLUE, clue, true)):
@@ -326,7 +344,7 @@ func place_buried_reliquary(at: RealmSweep.Point, clue: RealmSweep.Point) -> boo
 
 
 func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
-	if _normal_gateway != null or next_tick() != 1 or has_unpublished_tick():
+	if _normal_gateway != null or _host_opening != null or next_tick() != 1 or has_unpublished_tick():
 		return false
 	_normal_gateway = RunFinalGateway.register(self, _party, _floor, arena, arrivals,
 		GATEWAY_REACH, GATEWAY_PICK, _progression)
@@ -348,7 +366,7 @@ func configure_solo_observatory(arrivals: Dictionary[StringName, RealmSweep.Poin
 
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		common_reward: int = 0, experience_reward: int = 0) -> bool:
-	if (_party == null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
+	if (_party == null or _host_opening != null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
 			or (experience_reward > 0 and _progression == null)
 			or (common_reward > 0 and (_earning_accounts.is_empty() or rules == null))):
 		return false
@@ -446,11 +464,11 @@ func solo_replay_witness() -> String:
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
-	return {} if has_unpublished_tick() else _party.status_ids()
+	return {} if has_unpublished_tick() or _host_opening_pending() else _party.status_ids()
 
 
 func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSnapshot:
-	if has_unpublished_tick():
+	if has_unpublished_tick() or _host_opening_pending():
 		return null
 	var tick := _party.closed_tick
 	var member := _party.view(seat, CombatInstant.at_tick(tick))
@@ -1001,7 +1019,7 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 ## actors, their projectiles, and hidden source identities for warnings.
 func view_for(id: StringName) -> View:
 	var seat: Seat = _seats.get(id)
-	if seat == null or has_unpublished_tick():
+	if seat == null or has_unpublished_tick() or _host_opening_pending():
 		return null
 	var actor := _kernel.actor_snapshot(id)
 	var pose := _geometry.circle_center(id, 0)

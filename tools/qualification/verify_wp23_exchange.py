@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -118,9 +119,13 @@ def main():
     parser.add_argument("--host-bound", action="store_true")
     parser.add_argument("--guest-owned", action="store_true")
     parser.add_argument("--profile-pins", action="store_true")
+    parser.add_argument("--host-opening", action="store_true")
     options = parser.parse_args()
     if options.earned and options.host_bound:
         parser.error("--host-bound uses the direct award fixture")
+    if options.host_opening and not options.earned:
+        parser.error("--host-opening uses the earned award fixture")
+    os.environ["AGIP_WP23_HOST_OPENING"] = "1" if options.host_opening else "0"
     exe, evidence = options.exe.resolve(strict=True), options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="agip-wp23-exchange-") as root:
@@ -150,12 +155,16 @@ def main():
         },
     }
     if options.earned:
-        expected["original"]["host"].update(balance=40, generation=7)
-        expected["reversed"]["guest"].update(balance=40, generation=9)
+        expected["original"]["host"].update(balance=40, generation=7 + int(options.host_opening))
+        expected["reversed"]["guest"].update(balance=40, generation=9 + int(options.host_opening))
     if options.dispatch:
         expected["reversed"]["host"]["received"] = [0, 1, 1]
         expected["reversed"]["guest"]["received"] = [0, 0]
     assert report == expected, report
+    if options.host_opening:
+        opening = exchange_receipt(evidence / "original" / "host.log", "WP23_HOST_OPENING ")
+        assert opening == {"tick": 0, "epoch": 2, "recipient_count": 2, "recipe_matches": True}, opening
+        report["opening"] = opening
     if options.earned:
         sources = exchange_receipt(evidence / "original" / "host.log", "WP23_PEER_EARNINGS ")
         assert sources == {"kills": ["first", "second"], "guest_damage": False,
