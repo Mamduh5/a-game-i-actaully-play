@@ -244,6 +244,8 @@ func _return_from_private_room() -> void:
 	if _quit_requested:
 		request_orderly_quit()
 		return
+	_refresh_equipment_choices()
+	_refresh_preparation_status()
 	_layout.show()
 	_private_room_button.grab_focus()
 

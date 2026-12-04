@@ -4,7 +4,6 @@ extends PanelContainer
 
 signal returned
 
-const BINDING_SEQUENCE := 1
 const BINDING_RETRY_MSEC := 250
 
 @onready var _fingerprint: LineEdit = %RoomFingerprint
@@ -28,6 +27,7 @@ var _paired_fingerprint: String
 var _offer_sent := false
 var _pending_offer: NativeSessionFrame
 var _retry_at: int
+var _reliable_sequence: int
 var _peer_name: String
 var _host := false
 var _ready_link := false
@@ -156,7 +156,7 @@ func _process(_delta: float) -> void:
 
 
 func _prepare_binding() -> bool:
-	if _closing or _ready_link or not _entry.ready():
+	if _closing or not _entry.ready():
 		return false
 	if _binding == null:
 		_binding = (PrivateRunBinding.host(_entry, _profile, _identity, _paired_fingerprint, _rules, _catalog)
@@ -175,20 +175,37 @@ func _advance_host_binding(commands: Array[NativeSessionHost.Command]) -> void:
 		_retry_at = now + BINDING_RETRY_MSEC
 		var offer := _binding.host_offer()
 		if not offer.is_empty():
-			if _entry.host_socket().send(_entry.guest_connection, NativeSessionFrame.Kind.RELIABLE,
-					BINDING_SEQUENCE, offer) != OK:
+			if _send_host_reliable(_entry.guest_connection, offer) != OK:
 				_begin_close("The shared profile binding could not be sent.")
 				return
 			_offer_sent = true
 	for command: NativeSessionHost.Command in commands:
-		if not _offer_sent or not _binding.receive_acknowledgement(command):
+		var grants := _binding.host_grants()
+		if grants != null:
+			var result := grants.receive(command)
+			if result != null and not result.reply.is_empty():
+				_send_host_reliable(command.connection, result.reply)
+		elif not _offer_sent or not _binding.receive_acknowledgement(command):
 			_begin_close("The peer could not confirm the shared profile binding.")
 			return
-	if _binding.host_grants() != null:
-		_show_connected()
+	var grants := _binding.host_grants()
+	if grants != null:
+		if not _ready_link:
+			_show_connected()
+		grants.poll(now, _send_host_reliable)
 
 
 func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
+	if _ready_link:
+		var grants := _binding.guest_grants()
+		if grants == null:
+			return
+		for frame: NativeSessionFrame in frames:
+			var result := grants.receive(frame)
+			if result != null and not result.reply.is_empty():
+				_send_guest_reliable(result.reply)
+		grants.poll(Time.get_ticks_msec(), _send_guest_reliable)
+		return
 	for frame: NativeSessionFrame in frames:
 		if not _binding.matches_offer(frame):
 			_begin_close("The host's shared profile binding does not match this room.")
@@ -201,11 +218,30 @@ func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
 	var acknowledgement := _binding.receive_offer(_pending_offer)
 	if acknowledgement.is_empty():
 		return
-	if _entry.guest_socket().send(NativeSessionFrame.Kind.RELIABLE, BINDING_SEQUENCE, acknowledgement) != OK:
+	if _send_guest_reliable(acknowledgement) != OK:
 		_begin_close("The shared profile binding could not be confirmed.")
 		return
 	_pending_offer = null
 	_show_connected()
+
+
+func _send_host_reliable(connection: int, payload: PackedByteArray) -> Error:
+	if _reliable_sequence == Quantity.INT_MAX:
+		return ERR_UNAVAILABLE
+	var result := _entry.host_socket().send(connection, NativeSessionFrame.Kind.RELIABLE,
+		_reliable_sequence + 1, payload)
+	if result == OK:
+		_reliable_sequence += 1
+	return result
+
+
+func _send_guest_reliable(payload: PackedByteArray) -> Error:
+	if _reliable_sequence == Quantity.INT_MAX:
+		return ERR_UNAVAILABLE
+	var result := _entry.guest_socket().send(NativeSessionFrame.Kind.RELIABLE, _reliable_sequence + 1, payload)
+	if result == OK:
+		_reliable_sequence += 1
+	return result
 
 
 func _show_connected() -> void:
@@ -242,6 +278,7 @@ func _reset_controls() -> void:
 	_offer_sent = false
 	_pending_offer = null
 	_retry_at = 0
+	_reliable_sequence = 0
 	_host_button.disabled = false
 	_join_button.disabled = false
 	_fingerprint.editable = true
