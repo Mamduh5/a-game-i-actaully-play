@@ -10,7 +10,29 @@
 
 ## Death Bloom cascade scope
 
-**IN PROGRESS.** Codex owns Spatial Reach on the credited Death Bloom radius and the basis of Bloom Convergence from `691eb210c16f0404b68e67ccc9e74ee7d4bd20d4` on `work/r84-c10-spatial-bloom`. Cover same-wave rank sampling, cover-aware outer damage, independent cascade roots and the downed owner's last published rank. The stacked Spatial Reach scopes retain their independent gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P09](../GDS.md#catalog-p09)
+**REVIEW REQUIRED.** Codex releases `691eb210c16f0404b68e67ccc9e74ee7d4bd20d4..29a605930d3d5046ab7bc86f2197864339557f91` (tree `24ea71f83d08a0abcb425c085fbd78763b4960e6`) on `work/r84-c10-spatial-bloom` to Antigravity/Gemini or the assigned non-writer. The stacked Spatial Reach scopes retain their independent gates. [P15](../GDS.md#catalog-p15) · [P09](../GDS.md#catalog-p09)
+
+The common Spatial Reach curve expands each actual Death Bloom disk centered on its defeated source. It uses the living owner's rank at group opening and the last closed rank for an eligible downed owner. Outer Edge compares reachable shapes with both radii at the same pose and under the same cover. Bloom Convergence uses the actual expanded intersection and keeps its separate damage coefficient. The candidate GDS records these OWNER-T04 choices.
+
+Pinned Godot 4.7 import, **704/704 GUT across 77 scripts and 35,871 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. **22 Windows Dev headless/rendered pairs** matched. Ten archived Death Bloom receipts and six related Spatial Reach receipts reproduced exactly. The four new cases show a radius-44 first bloom at rank one, radius-52 blooms and 15 outer damage at rank five, and an expanded shared area in both rank-four and rank-five variants. The rank-five overlap dealt two original hits of 20 and one convergence hit of 8. Two existing `convergent-kill` assignments also matched R20 in both headless and rendered authenticated Host/Join runs. The new unit cases cover a blocked interior shape, rank gain during a yielded group and an eligible Bleed kill while its owner is down.
+
+Repeat with `.qa-evidence/R84/verify_spatial_bloom.py`, the managed import and Windows Dev dispatcher. Challenge a compound life only partly screened, a further cascade at the radius cap and independent owners in a shared wave. The multiplayer retest covers existing P09 behavior. New authenticated P15 play, career acquisition and other P15 consumers retain their gates.
+
+| Evidence under `.qa-evidence/R84/29a6059/` | SHA-256 |
+|---|---|
+| `gut.xml` | `cb6978fc211ca472aae319c318a428e9076ba2c58ae4ff29641cb094529d1bca` |
+| `dispatch-source.json` | `edf5565f3144d33f878f38ddba96d5a6fa681d0eea59c7a97ea1e32350d9e891` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/bloom-matrix.json` | `33f6642787df513ec6f4962d62e75ba1ddbc4d41c91093d082d70333c702c595` |
+| `native/regression-matrix.json` | `504f0bde42ee1c34feb4d7284477df047fc5fff4033d48c7a3c4a115aa036614` |
+| `native/peer-regression.json` | `ede7e359b3e07129bb5c3c9d460b48f73d900c62d221da2ebf0d46f74302ac92` |
+| `native/bloom-reach-edge-rendered/death-bloom.png` | `70ad0971d7e6b00609797da182061a44770d8153f7d43c76011598463bf873a8` |
+| `native/bloom-reach-overlap-rendered/death-bloom.png` | `ad48598c994cd03f9b32f5dfa19be41023587ed2a216a868e11554adb69f753e` |
+
+The first native fixture had touching initial body footprints. The corrected layout keeps them separate and preserves the intended edge and overlap controls. Retained `.qa-evidence/R84/9137f94/native/bloom-reach-one-headless/runtime.log` SHA-256 `1b49359befd66f28759c756d8fff82e02e27c6a446ddc9c40a0da5a74bcfc6d3`.
+
+Storage job closed eb208624d7264fe6b9b7a2b2f52d2791 complete
 
 <a id="c10-spatial-mine"></a>
 
