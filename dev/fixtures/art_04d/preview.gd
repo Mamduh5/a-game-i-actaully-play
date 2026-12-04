@@ -66,8 +66,11 @@ func _ready() -> void:
 	_display.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	add_child(_display)
 	_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_attach_label(_help, "WASD / arrows / right-click  ·  Z X C zoom  ·  T combat cues  ·  M pause water and wind  ·  H hide  ·  R reset  ·  Esc exit", -33.0)
-	_attach_label(_cue_label, "Temporary combat readability swatches", -62.0)
+	var keys := "Move  WASD / arrows / right-click    Region  1–3    Light  4–6    Cycle  O    Weather  P"
+	keys += "\nZoom  Z / X / C    Warnings  T    Pause  M    Labels  H    Reset  R    Exit  Esc"
+	_attach_label(_help, keys, -58.0)
+	_help.offset_bottom = -12.0
+	_attach_label(_cue_label, "Temporary combat readability swatches", -87.0)
 	_cue_label.hide()
 	_attach_label(_status, "", -27.0)
 	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -231,9 +234,9 @@ func _present(delta: float, snap := false) -> void:
 		weather_name = Site.WEATHER[region]
 		if absf(weather - target_weather) > 0.03:
 			weather_name += " (transition)"
-	var line := "%s   ?   %s   ?   %s" % [Site.SITES[region], light_name, weather_name]
+	var line := "%s   ·   %s   ·   %s" % [Site.SITES[region], light_name, weather_name]
 	if environment_paused:
-		line += "   ?   Paused"
+		line += "   ·   Paused"
 	if line != _status_line:
 		_status_line = line
 		_status.text = line

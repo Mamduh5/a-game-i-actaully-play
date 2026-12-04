@@ -41,6 +41,8 @@ func _run() -> void:
 		_preview = SCENE.instantiate() as Preview
 		root.add_child(_preview)
 		await _ticks(12)
+		if _mode == "frame":
+			await _launcher_controls()
 		if _mode == "frame" or _mode == "verify":
 			_tap(KEY_H)
 			for index: int in 3:
@@ -444,6 +446,16 @@ func _still(filename: String) -> void:
 	var shot := await _image()
 	_check(shot.get_size() == Vector2i(Preview.FRAME) and shot.save_png(_out.path_join(filename)) == OK,
 		"Native capture saved " + filename)
+
+
+func _launcher_controls() -> void:
+	await RenderingServer.frame_post_draw
+	var shot := root.get_texture().get_image()
+	var help := _preview._help.text
+	_check(help.contains("Region  1") and help.contains("Light  4") and help.contains("Weather  P")
+		and help.contains("Cycle  O") and _preview._status.text.contains("Primeval Wilds"),
+		"Launcher names the site and shows its regional and atmosphere controls")
+	_check(shot.save_png(_out.path_join("launcher-controls.png")) == OK, "Native launcher controls saved")
 
 
 static func _worst_gap(samples: Array[Dictionary]) -> float:
