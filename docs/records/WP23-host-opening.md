@@ -55,3 +55,7 @@ Storage job closed 4f20b9349ac547bfba4e356c825afe85 complete
 Storage job closed b9b78e5d6a3b46d6a8e15857226bc6c9 complete
 
 Storage job closed f098770611854115a669e4084ec5ed6f complete
+
+The approved opening landed at `da4d155`. The branch still identifies the exact reviewed tip and its evidence is retained outside the clean linked checkout. Inspection found only regenerable caches and no open jobs at that path. [R66 integration](DEV-INTEGRATION-R66.md)
+
+Storage worktree closed 3bbfaafac72419374b5ed281f2e7be6b42f107ca D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R61\host-opening-worktree

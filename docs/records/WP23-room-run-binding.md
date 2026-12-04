@@ -55,3 +55,7 @@ Storage job closed 9375f02ecd974c73b3a913b20a00d171 complete
 Storage job closed a445d1a1e99e4fa8b027e8b74d4ab3e0 complete
 
 Storage job closed e778ff59504d47d6a7114709160b8c89 complete
+
+The approved room consumer landed at `ff4bbfc`. The branch still identifies the exact reviewed tip and its evidence is retained outside the clean linked checkout. Inspection found only regenerable caches and no open jobs at that path. R67 has a separate checkout. [R66 integration](DEV-INTEGRATION-R66.md)
+
+Storage worktree closed 5ad40f5105c9ddf09f3694376703e3abbb055f45 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R64\normal-binding-worktree
