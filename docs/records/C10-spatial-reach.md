@@ -4,7 +4,28 @@
 
 ## Warhammer impact and wave scope
 
-**IN PROGRESS.** Codex owns Warhammer Spatial Reach from R80 `e2f9377034fcaa663dd19dee1f7f772c95441ec9` on `work/r81-c10-spatial-hammer`. Cover the fixed impact and expanding ground front, current cover, bounded placement, added hostile coverage and the existing object-strike and push contracts. The prerequisite Sword/Staff and melee scopes retain their independent reviews. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+**REVIEW REQUIRED.** Codex releases `e2f9377034fcaa663dd19dee1f7f772c95441ec9..579eb4c450ef93a30a83be4f13f3ae15e382f515` (tree `3d0878827aa6ce7d2059e0d2b85258dda8b953d9`) on `work/r81-c10-spatial-hammer` to Antigravity/Gemini or the assigned non-writer. The stacked Sword/Staff and melee scopes retain their separate review gates. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+One paid Warhammer swing snapshots its impact and maximum front radii and keeps its authored windup, front speed, push, and distinct contact per stage. Adaptive Coverage uses a bounded six-unit placement shift only when the chosen ground target remains eligible and another known life becomes reachable. Outer Edge compares each stage with its original footprint at the settled pose. The existing object contact and force paths use the same expanded certified geometry. The candidate GDS records these OWNER-T04 choices.
+
+Pinned Godot 4.7 cold import, **695/695 GUT across 77 scripts and 34,847 assertions**, and the **341-file Windows Player** audit and isolated boot passed. All **22 Windows Dev headless/rendered pairs** matched, including exact reproduction of all 20 R80 receipts. The two new scenarios show the rank-three shift hitting both enemies at tick 19 and a rank-five impact reaching 26 units and dealing 35 to the newly reached target. The rank-five wave expanded to 143, dealt 10 to its edge target at tick 32 and pushed it 20 units. All seven pre-existing Warhammer object runs reproduced the exact R63 summary. The rendered captures show the committed shift and expanded front.
+
+Repeat with `.qa-evidence/R81/verify_spatial_hammer.py`, the managed import and the Windows Dev dispatcher. Challenge cover across compound shapes and the transition from the final authored wave step into the added radius. Authenticated peer play, career acquisition, other P15 consumers and Evolutions retain their gates.
+
+| Evidence under `.qa-evidence/R81/579eb4c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `e8f535863e7e18db3f649ca60304d03c23934aece50226f6d2b0600d7ec91102` |
+| `dispatch-source.json` | `ed9205999c8475180798d23ea6e06b52212e259dd6f2bfc3d393b091eb91361e` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/matrix.json` | `1f8f1c898927fa01a45df22c13fcf3f87541a7353975e4456da908e73a4de2ef` |
+| `summary.json` | `7de46b140c2ea4bbcba9b1fd8886fc979d6e3e103297c16048dc26294913836f` |
+| `native/fixture-hammer-adaptive-rendered/spatial-reach.png` | `d1d7094cffc56844bff07be7222e01f7e6478eed02308bf169497603275fd129` |
+| `native/fixture-hammer-edge-rendered/hammer-front.png` | `e35d1f75695874b8188bd5c6fcf2a627e8c8583524a487b4d8272602ea70f1f3` |
+
+The initial snapshot test let auto-targeting choose the nearer edge actor while assuming the other priority. The fixture now selects the intended priority using ordinary targeting. Original diagnostic `.qa-evidence/R81/de3ad81/gut.log` SHA-256 `cb30fb6df62449d08919e933bec94fff0ce072190076124a979be38d6275877a`.
+
+Storage job closed bd41dddfe97647faa5ac815cfc7e5a3c complete
 
 <a id="c10-spatial-melee"></a>
 
