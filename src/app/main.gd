@@ -235,7 +235,8 @@ func _show_private_room() -> void:
 	if (_local_identity == null or _identity_pending or _quit_requested or _starting != null
 			or _solo != null or not _layout.visible):
 		return
-	if _private_room.open_room(_profile, _local_identity, _selected_peer_fingerprint):
+	if _private_room.open_room(_profile, _local_identity, _selected_peer_fingerprint,
+			SoloStarterRun.RULES, _catalog.revision):
 		_layout.hide()
 
 

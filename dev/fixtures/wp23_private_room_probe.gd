@@ -120,13 +120,32 @@ func _until(test: Callable, delay_msec: int) -> bool:
 
 
 func _is_connected() -> bool:
-	_connected = (_panel._entry != null and _panel._entry.ready()
-		and _panel._status.text.begins_with("Connected to"))
+	var binding := _panel.ready_binding()
+	if binding == null or not _panel._status.text.begins_with("Connected to"):
+		return false
+	var profile: ProfileStore = _app._profile
+	var is_host := _role == "host"
+	var recipient: String = _panel._peer_name if is_host else profile.identity()
+	var retained := profile.grant_binding(String(binding.run_id), recipient)
+	if retained == null:
+		return false
+	if is_host:
+		var local := profile.grant_binding(String(binding.run_id), profile.identity())
+		if (local == null or binding.host_grants() == null
+				or ProfileGrant.fingerprint(local.issuer) != ProfileGrant.fingerprint(retained.issuer)):
+			return false
+	elif binding.guest_grants() == null:
+		return false
+	if not _connected:
+		var digest := ProfileMutation.retain_binding(retained).record().sha256_text()
+		print("WP23_ROOM_BINDING ", JSON.stringify({"run": binding.run_id, "recipient": recipient, "digest": digest}))
+	_connected = true
 	return _connected
 
 
 func _back_at_preparation() -> bool:
-	return not _panel.visible and not _panel.draining() and _app.get_node("Layout").visible
+	return (not _panel.visible and not _panel.draining() and _panel.ready_binding() == null
+		and _app.get_node("Layout").visible)
 
 
 func _capture(name: String) -> bool:

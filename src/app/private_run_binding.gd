@@ -73,8 +73,7 @@ func host_offer() -> PackedByteArray:
 
 ## A confirmed original binding supplies the authenticated guest's acknowledgement.
 func receive_offer(frame: NativeSessionFrame) -> PackedByteArray:
-	if (_guest == null or not _current() or not _entry.guest_socket().controls_frame(frame)
-			or not _is_packet(frame, Stage.OFFER)):
+	if not matches_offer(frame):
 		return PackedByteArray()
 	if not _retained:
 		var receipt := _guest.retain_original(_remote.run, _remote.rules, _remote.catalog)
@@ -82,6 +81,11 @@ func receive_offer(frame: NativeSessionFrame) -> PackedByteArray:
 			return PackedByteArray()
 		_retained = true
 	return _packet(Stage.ACK)
+
+
+func matches_offer(frame: NativeSessionFrame) -> bool:
+	return (_guest != null and _current() and _entry.guest_socket().controls_frame(frame)
+		and _is_packet(frame, Stage.OFFER))
 
 
 func receive_acknowledgement(command: NativeSessionHost.Command) -> bool:
