@@ -205,6 +205,27 @@ func test_first_reflection_creates_one_paid_offset_splinter() -> void:
 		assert_null(shard.splinter_position())
 
 
+func test_both_projectiles_spend_one_contact_budget_in_contact_order() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make(arena, 5)
+	assert_true(arena.add(&"aim", 30, 0, 100))
+	assert_true(arena.add(&"main", 70, 0, 100, Harness.HOSTILE, false))
+	assert_true(arena.add(&"first-splinter", 70, -9, 100, Harness.HOSTILE, false))
+	assert_true(arena.add(&"second-splinter", 53, -15, 100, Harness.HOSTILE, false))
+	assert_true(arena.add(&"too-late", 40, -20, 100, Harness.HOSTILE, false))
+	assert_true(_edge(arena, &"wall", 96, -60, 96, 60))
+	var targets: Array[StringName] = []
+	for tick: int in range(1, 22):
+		assert_true(shard.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			targets.append(hit.target)
+	assert_eq(targets, [&"aim", &"main", &"main", &"first-splinter", &"second-splinter"])
+	assert_eq(arena.hp(&"main").native_at_scale(0), 68)
+	assert_eq(arena.hp(&"too-late").native_at_scale(0), 100)
+	assert_null(shard.position())
+	assert_null(shard.splinter_position())
+
+
 func _make(arena: Arena, rank: int) -> RicochetShard:
 	var rewards := _reward_queue(arena)
 	_learn(rewards, rank)

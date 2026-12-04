@@ -65,19 +65,19 @@ static func create(owner: StringName, rewards: RunRewardQueue, kernel: CombatKer
 
 
 func position() -> RealmSweep.Point:
-	return PlayerControlState.copy_point(_position) if _delivery != null else null
+	return PlayerControlState.copy_point(_position) if _position != null else null
 
 
 func heading() -> RealmSweep.Point:
-	return PlayerControlState.copy_point(_heading) if _delivery != null else null
+	return PlayerControlState.copy_point(_heading) if _heading != null else null
 
 
 func splinter_position() -> RealmSweep.Point:
-	return PlayerControlState.copy_point(_splinter_position) if _delivery != null else null
+	return PlayerControlState.copy_point(_splinter_position) if _splinter_position != null else null
 
 
 func splinter_heading() -> RealmSweep.Point:
-	return PlayerControlState.copy_point(_splinter_heading) if _delivery != null else null
+	return PlayerControlState.copy_point(_splinter_heading) if _splinter_heading != null else null
 
 
 func enter_arena(floor: RealmGeometry) -> void:
@@ -150,11 +150,12 @@ func _launch(tick: int, owner: CombatantState, start: RealmSweep.Point, aim: Rea
 
 
 func _fly(tick: int) -> bool:
-	var end := _end(_position, _heading, _remaining)
+	var end: RealmSweep.Point
 	var main: CombatDelivery.SweepPlan
 	var splinter: CombatDelivery.SweepPlan
 	var contacts: Array[RealmGeometry.Contact] = []
 	if _position != null:
+		end = _end(_position, _heading, _remaining)
 		main = _delivery.plan_sweep(_floor, _position, end, RADIUS, _targets, _blockers, true)
 		if main == null:
 			return false
@@ -222,8 +223,6 @@ func _split(at: RealmSweep.Point, normal: RealmSweep.Point) -> void:
 
 
 static func _end(from: RealmSweep.Point, along: RealmSweep.Point, remaining: float) -> RealmSweep.Point:
-	if from == null:
-		return null
 	var length := minf(STEP, remaining)
 	return RealmSweep.Point.new(from.x + along.x * length, from.y + along.y * length)
 
