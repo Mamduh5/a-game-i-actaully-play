@@ -41,9 +41,9 @@ static func _commit_delivery(kernel: CombatKernel, action: CombatAction, realm: 
 	return _from_commitment(kernel, kernel.commit(action), action.source, realm, target_interval, once_per_target)
 
 
-static func release_sword_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
+static func release_weapon_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
 		tick: int) -> CombatDelivery:
-	var key := kernel.release_sword_echo(commitment, actor, realm, tick)
+	var key := kernel.release_weapon_echo(commitment, actor, realm, tick)
 	return _from_commitment(kernel, key, actor, realm, 0, true)
 
 

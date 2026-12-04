@@ -11,12 +11,14 @@ const SEED := 3207
 const TEMPO_ARMS := ["duo", "tempo-only"]
 const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1, "dead": 1,
 	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5, "duo": 1, "tempo-only": 0}
+const BOW_RANKS := {"bow-one": 1, "bow-two": 2, "bow-three": 3, "bow-four": 4, "bow-adaptive": 5, "bow-covered": 1, "bow-miss": 1}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _mode: String
 var _rank: int
+var _bow: bool
 var _capture: String
 var _captured: bool
 var _hits: Array = []
@@ -31,11 +33,13 @@ var _owner_hp_after_strike := -1
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or not RANKS.has(args[0]) or not DirAccess.dir_exists_absolute(args[1]):
+	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]))
+			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
-	_rank = RANKS[_mode]
+	_bow = BOW_RANKS.has(_mode)
+	_rank = BOW_RANKS[_mode] if _bow else RANKS[_mode]
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var members: Array[StringName] = [SEAT]
 	if _mode == "dead":
@@ -69,7 +73,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	var hero := &"H04" if _mode == "compressed" else &"H01"
 	if _mode in TEMPO_ARMS:
 		hero = SharedEssence.HERO
-	build.preparation = RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, {hero: true})
+	var weapon := &"W02" if _bow else &"W01"
+	build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, {hero: true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
@@ -126,7 +131,9 @@ func _assemble(floor: WorldExploration) -> bool:
 		enemy.sight = 65.0
 		enemy.attack_range = 55.0
 		enemy.windup_ticks = 1
-	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(120, 128)):
+	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(123 if _bow else 120, 128)):
+		return false
+	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
 		return false
 	if _mode in ["pair", "fidelity", "newcomer", "fixed", "adaptive", "hidden"]:
 		var y := 150 if _mode in ["pair", "fidelity"] else 213
@@ -148,6 +155,9 @@ func _add_wall() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
+	if _bow:
+		_observe_bow_tick(tick)
+		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
 		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, command.action, command)
@@ -225,8 +235,59 @@ func _physics_process(_delta: float) -> void:
 			and _headings == expected_axis and (_capture.is_empty() or _captured), "complete")
 
 
-func _hp(id: StringName) -> int:
-	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(0)
+func _observe_bow_tick(tick: int) -> void:
+	if tick == 2 and _mode == "bow-miss" and not _move(TARGET, 123, 185):
+		_finish(false, "bow miss motion")
+		return
+	if tick == 12:
+		if _mode == "bow-covered" and not _add_wall():
+			_finish(false, "bow cover")
+			return
+		if _mode == "bow-adaptive" and (not _move(TARGET, 120, 210) or not _move(&"second", 35, 128)):
+			_finish(false, "bow adaptive motion")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "bow tick")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W02":
+			_hits.append([outcome.at, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "bow recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_BOW and _cue_ticks.is_empty():
+			_cue_ticks.append(cue.impact)
+			_headings.append([cue.heading.x, cue.heading.y])
+	if tick == 31 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 47:
+		_samples.append([tick, _hp(&"first", 1), _hp(&"second", 1) if _mode == "bow-adaptive" else -1])
+		_finish(_bow_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _bow_verdict() -> bool:
+	if _mode == "bow-miss":
+		return _hits.is_empty() and _cue_ticks.is_empty() and _samples[0][1] == 4000
+	if _hits.is_empty() or _cue_ticks != [int(_hits[0][0]) + StarterCombat.ECHO_DELAY]:
+		return false
+	if _hits[0][1] != "first":
+		return false
+	if _mode == "bow-covered":
+		return _hits.size() == 1 and _headings == [[1.0, 0.0]] and _samples[0][1] == 3760
+	if _hits.size() != 2 or _hits[1][0] <= _cue_ticks[0]:
+		return false
+	if _mode == "bow-adaptive":
+		return (_hits[1][1] == "second" and _headings == [[-1.0, 0.0]]
+			and _samples[0][1] == 3760 and _samples[0][2] == 3844)
+	var expected: int = [3640, 3628, 3616, 3604][_rank - 1]
+	return _hits[1][1] == "first" and _headings == [[1.0, 0.0]] and _samples[0][1] == expected
+
+
+func _hp(id: StringName, scale: int = 0) -> int:
+	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
 
 func _move(id: StringName, x: int, y: int) -> bool:

@@ -68,12 +68,13 @@ func _draw() -> void:
 				draw_arc(center, cue.reach, -PI / 2.0, -PI / 2.0 + TAU * cue.radius, 40, Color("#b2d9ff"), 2.0, true)
 			&"W01": _fan(center, cue)
 			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
-			&"W02":
+			&"W02", StarterCombat.ECHO_BOW:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
-				draw_line(center - axis * 17.0, center, ARROW, 2.0, true)
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_BOW else ARROW
+				draw_line(center - axis * 17.0, center, ink, 2.0, true)
 				draw_colored_polygon(PackedVector2Array([center + axis * 4.0,
 					center - axis * 5.0 + axis.orthogonal() * 4.0,
-					center - axis * 5.0 - axis.orthogonal() * 4.0]), ARROW)
+					center - axis * 5.0 - axis.orthogonal() * 4.0]), ink)
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
 			&"W04": _thrust(center, cue)
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)

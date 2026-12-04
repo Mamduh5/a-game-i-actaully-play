@@ -23,11 +23,13 @@ class Cue:
 
 const ECHO_STRIKE := &"P10"
 const ECHO_SWORD := &"P10.sword"
-const ECHO_SLOT := SwordEchoStrike.SLOT
-const ECHO_DELAY := SwordEchoStrike.DELAY
+const ECHO_BOW := &"P10.bow"
+const ECHO_SLOT := WeaponEchoStrike.SLOT
+const ECHO_DELAY := WeaponEchoStrike.DELAY
 
 class Arrow:
 	var delivery: CombatDelivery
+	var echo: bool
 	var object_action: CombatAction
 	var world_step: WorldObjectField.ProjectileStep
 	var position: RealmSweep.Point
@@ -112,8 +114,8 @@ var _targets: int
 var _hostiles: int
 var _blockers: int
 var _last_tick := -1
-var _possible_echo: SwordEchoStrike
-var _sword_echoes: Array[SwordEchoStrike] = []
+var _possible_echoes: Array[WeaponEchoStrike] = []
+var _weapon_echoes: Array[WeaponEchoStrike] = []
 var _arrows: Array[Arrow] = []
 var _chakrams: Array[Chakram] = []
 var _sigils: Array[Sigil] = []
@@ -327,17 +329,18 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	var result: Attempt
 	match _weapon.delivery:
 		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading, reach)
-		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading, reach)
+		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading, reach, width)
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
-		if _weapon.id == &"W01" and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
+		if _rewards != null and WeaponEchoStrike.supports(_weapon.id):
 			var rank := _rewards.rank(ECHO_STRIKE)
-			if rank > 0:
-				_possible_echo = SwordEchoStrike.capture(action, tick, start, heading, reach, rank)
+			var flight := ceili(reach / _weapon.travel_per_tick) if _weapon.id == &"W02" else 0
+			if rank > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9 - 2 * flight:
+				_possible_echoes.append(WeaponEchoStrike.capture(action, start, heading, reach, rank, tick + flight))
 		targeting.commit_attack_target(id)
 		if _weapon_rate != null:
 			_weapon_recovery = CombatCadenceProgress.create(_weapon.cooldown_ticks)
@@ -372,16 +375,19 @@ func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormul
 			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
 
 
-func _advance_sword_echoes(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
-	if _possible_echo != null and _possible_echo.parent_tick < tick:
-		_possible_echo = null
-	if _sword_echoes.is_empty():
+func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
+	var possible: Array[WeaponEchoStrike] = []
+	for echo: WeaponEchoStrike in _possible_echoes:
+		if echo.qualify_through >= tick:
+			possible.append(echo)
+	_possible_echoes = possible
+	if _weapon_echoes.is_empty():
 		return true
 	var actor := _kernel.actor_vitals(_actor)
-	var remaining: Array[SwordEchoStrike] = []
-	for echo: SwordEchoStrike in _sword_echoes:
-		if actor == null or actor.life != echo.action.source_life:
-			_kernel.discard_sword_echo(echo.commitment)
+	var remaining: Array[WeaponEchoStrike] = []
+	for echo: WeaponEchoStrike in _weapon_echoes:
+		if actor == null or actor.life != echo.action.source_life or actor.realm != _geometry.realm_id:
+			_kernel.discard_weapon_echo(echo.commitment)
 			continue
 		if echo.due > tick and compresses_at(_actor, _geometry.realm_id, tick, echo.center):
 			echo.due -= 1
@@ -392,6 +398,8 @@ func _advance_sword_echoes(tick: int, candidates: Array[PlayerTargeting.Candidat
 		if echo.rank == 5:
 			var exposed: Array[PlayerTargeting.Candidate] = []
 			for candidate: PlayerTargeting.Candidate in _settled_candidates(candidates):
+				if echo.action.family == &"W02" and candidate.kind != PlayerTargeting.Kind.HOSTILE:
+					continue
 				var sight := _blockers_between(echo.center, candidate.position)
 				if not _certified(sight):
 					return false
@@ -400,9 +408,11 @@ func _advance_sword_echoes(tick: int, candidates: Array[PlayerTargeting.Candidat
 			var target := PlayerTargeting.new().attack_target(echo.center, echo.reach, exposed)
 			if not target.is_empty():
 				heading = PlayerControlState.direction(echo.center, _geometry.circle_center(target, 0), heading)
-		if _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment) == Attempt.FAULT:
+		var result := (_launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
+			if echo.action.family == &"W02" else _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment))
+		if result == Attempt.FAULT:
 			return false
-	_sword_echoes = remaining
+	_weapon_echoes = remaining
 	return true
 
 
@@ -776,14 +786,18 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 		return
 	_last_observed_group = group.due
 	_observe_offering(group)
-	if _possible_echo != null:
-		var parent := _possible_echo.qualify(group)
-		if parent != null:
-			var key := _kernel.schedule_sword_echo(_possible_echo.action, parent, _geometry.realm_id)
-			if not key.is_empty():
-				_possible_echo.commitment = key
-				_sword_echoes.append(_possible_echo)
-			_possible_echo = null
+	if _momentum != null:
+		_momentum.observe(group)
+	for index: int in range(_possible_echoes.size() - 1, -1, -1):
+		var echo := _possible_echoes[index]
+		var parent := echo.qualify(group)
+		if parent == null:
+			continue
+		var key := _kernel.schedule_weapon_echo(echo.action, parent, _geometry.realm_id)
+		if not key.is_empty():
+			echo.commitment = key
+			_weapon_echoes.append(echo)
+		_possible_echoes.remove_at(index)
 	for hit: CombatKernel.Hit in group.hits:
 		if hit.burst_radius > 0.0 and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
@@ -889,6 +903,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 			return false
 		_effects.append(sigil.cue)
 		_sigils.remove_at(index)
+	if not _advance_weapon_echoes(tick, candidates):
+		return false
 	var surviving: Array[Arrow] = []
 	for arrow: Arrow in _arrows:
 		if arrow.world_step != null and arrow.world_step.ended:
@@ -900,7 +916,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 				return false
 			surviving.append(arrow)
 			continue
-		var plan := arrow.delivery.plan_sweep(_geometry, arrow.position, finish, 0.0, _targets, _blockers)
+		var mask := _hostiles if arrow.echo else _targets
+		var plan := arrow.delivery.plan_sweep(_geometry, arrow.position, finish, 0.0, mask, _blockers)
 		if plan == null:
 			return false
 		var hit := false
@@ -929,7 +946,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 		else:
 			surviving.append(arrow)
 	_arrows = surviving
-	if not _advance_sword_echoes(tick, candidates) or not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
+	if not _advance_beams(tick) or not _advance_chakrams(tick) or not _advance_hammers(tick):
 		return false
 	if _momentum != null and not _momentum.advance(tick):
 		return false
@@ -946,6 +963,10 @@ func enter_arena(geometry: RealmGeometry) -> void:
 	_geometry = geometry
 	_objects = null
 	_arrows.clear()
+	_possible_echoes.clear()
+	for echo: WeaponEchoStrike in _weapon_echoes:
+		_kernel.discard_weapon_echo(echo.commitment)
+	_weapon_echoes.clear()
 	_chakrams.clear()
 	_sigils.clear()
 	_beams.clear()
@@ -1004,7 +1025,7 @@ func cues() -> Array[Cue]:
 		if arrow.world_step != null and arrow.world_step.ended:
 			continue
 		var at := arrow.world_step.start if arrow.world_step != null else arrow.position
-		var cue := _ring(&"W02", PlayerControlState.copy_point(at), 0.0, _last_tick, _last_tick + 1)
+		var cue := _ring(ECHO_BOW if arrow.echo else &"W02", PlayerControlState.copy_point(at), 0.0, _last_tick, _last_tick + 1)
 		cue.heading = PlayerControlState.copy_point(arrow.heading)
 		visible.append(cue)
 	return visible
@@ -1147,12 +1168,15 @@ func _added_coverage(expanded: Array[RealmGeometry.Contact], reference: Array[Re
 	return outer
 
 
-func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point, reach: float) -> Attempt:
-	var delivery := CombatDelivery.activate(_kernel, action, _geometry.realm_id)
+func _launch_arrow(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
+		reach: float, echo_commitment: String = "") -> Attempt:
+	var delivery := (CombatDelivery.activate(_kernel, action, _geometry.realm_id) if echo_commitment.is_empty()
+		else CombatDelivery.release_weapon_echo(_kernel, echo_commitment, action.source, _geometry.realm_id, tick))
 	if delivery == null:
 		return Attempt.REJECTED
 	var arrow := Arrow.new()
 	arrow.delivery = delivery
+	arrow.echo = not echo_commitment.is_empty()
 	if _objects != null:
 		arrow.object_action = action.copy()
 	arrow.position = center
@@ -1171,7 +1195,7 @@ func _offer_arrow_step(arrow: Arrow, tick: int, finish: RealmSweep.Point, distan
 	step.finish = finish
 	step.action = arrow.object_action
 	step.delivery = arrow.delivery
-	step.targets = _targets
+	step.targets = _hostiles if arrow.echo else _targets
 	step.hostiles = _hostiles
 	step.blockers = _blockers
 	step.advance_distance = distance
@@ -1624,7 +1648,7 @@ func _instant_delivery(action: CombatAction, tick: int, contacts: Array[RealmGeo
 		echo_commitment: String = "", object_hits: Array[RealmGeometry.Contact] = [],
 		edge_hits: Dictionary[StringName, bool] = {}) -> Attempt:
 	var delivery := (CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true) if echo_commitment.is_empty()
-		else CombatDelivery.release_sword_echo(_kernel, echo_commitment, action.source, _geometry.realm_id, tick))
+		else CombatDelivery.release_weapon_echo(_kernel, echo_commitment, action.source, _geometry.realm_id, tick))
 	if delivery == null:
 		return Attempt.REJECTED
 	if not _admit_all(delivery, contacts, tick, edge_hits) or not delivery.finish():

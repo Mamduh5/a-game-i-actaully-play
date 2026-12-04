@@ -171,9 +171,11 @@ class Commitment:
 	var parts: Dictionary[int, bool] = {}
 	var payment_pending: bool
 
-class SwordEchoPayment:
+class WeaponEchoPayment:
 	var action: CombatAction
 	var realm: StringName
+	var visit: int
+	var parent_hit_tick: int
 
 class Impact:
 	var lance: Commitment
@@ -503,8 +505,8 @@ var _actors: Dictionary[StringName, CombatantState] = {}
 var _bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 var _burns: Dictionary[StringName, Dictionary] = {}
 var _actions: Dictionary[String, Commitment] = {}
-var _sword_echo_payments: Dictionary[String, SwordEchoPayment] = {}
-var _claimed_sword_echo_parents: Dictionary[String, bool] = {}
+var _weapon_echo_payments: Dictionary[String, WeaponEchoPayment] = {}
+var _claimed_weapon_echo_parents: Dictionary[String, bool] = {}
 var _last_published_group: WaveResult
 var _hp_activations: Dictionary[String, Commitment] = {}
 var _latest_activation: Dictionary[String, int] = {}
@@ -1204,45 +1206,49 @@ func commit(action: CombatAction) -> String:
 	return key
 
 
-## Only a published, paid Sword hit can reserve this later activation.
-func schedule_sword_echo(action: CombatAction, parent: Hit, realm: StringName) -> String:
-	if (not _accepting() or action == null or not action.is_valid() or not SwordEchoStrike.is_copy(action)
+## Only a published, paid weapon hit can reserve this later activation.
+func schedule_weapon_echo(action: CombatAction, parent: Hit, realm: StringName) -> String:
+	if (not _accepting() or action == null or not action.is_valid() or not WeaponEchoStrike.is_copy(action)
 			or action.hp_cost != null or action.continuation != CombatAction.Continuation.COMMITTED
 			or _last_published_group == null or not parent in _last_published_group.hits
 			or _last_published_group.due.order_against(_closed) != RealmCircleTime.Order.SAME
-			or not SwordEchoStrike.is_parent_hit(parent, action)):
+			or _last_published_group.due.tick > RunAuthority.MAX_TICK - WeaponEchoStrike.DELAY
+			or not WeaponEchoStrike.is_parent_hit(parent, action)):
 		return ""
 	var source: CombatantState = _actors.get(action.source)
 	if not _is_player_life(source, action.source_life) or source.realm != realm or source.owner != action.origin.owner:
 		return ""
-	# All direct Sword contacts from one activation share this claim.
+	# All direct contacts from one activation share this claim.
 	var parent_claim := "%s/%d" % [parent.origin.activation_stream_key(), parent.origin.activation]
 	var key := action.origin.occurrence_key()
-	if _claimed_sword_echo_parents.has(parent_claim) or _sword_echo_payments.has(key):
+	if _claimed_weapon_echo_parents.has(parent_claim) or _weapon_echo_payments.has(key):
 		return ""
-	var waiting := SwordEchoPayment.new()
+	var waiting := WeaponEchoPayment.new()
 	waiting.action = action.copy()
 	waiting.realm = realm
-	_sword_echo_payments[key] = waiting
-	_claimed_sword_echo_parents[parent_claim] = true
+	waiting.visit = source.realm_visit
+	waiting.parent_hit_tick = _last_published_group.due.tick
+	_weapon_echo_payments[key] = waiting
+	_claimed_weapon_echo_parents[parent_claim] = true
 	return key
 
 
 ## The geometry owner releases a due copy against current cover. The original
 ## life can still spend its captured ordinary costs after death or lost control.
-func release_sword_echo(key: String, actor: StringName, realm: StringName, tick: int) -> String:
-	var waiting: SwordEchoPayment = _sword_echo_payments.get(key)
+func release_weapon_echo(key: String, actor: StringName, realm: StringName, tick: int) -> String:
+	var waiting: WeaponEchoPayment = _weapon_echo_payments.get(key)
 	if not _accepting() or waiting == null or waiting.realm != realm or waiting.action.source != actor:
 		return ""
-	var parent_tick := waiting.action.origin.committed_at.tick
-	if tick < parent_tick + ceili(SwordEchoStrike.DELAY / 2.0) or tick > parent_tick + SwordEchoStrike.DELAY:
+	var parent_tick := waiting.parent_hit_tick
+	if tick < parent_tick + ceili(WeaponEchoStrike.DELAY / 2.0) or tick > parent_tick + WeaponEchoStrike.DELAY:
 		return ""
 	var now := CombatInstant.at_tick(tick)
 	if now == null or (_closed != null and _closed.order_against(now) != RealmCircleTime.Order.BEFORE):
 		return ""
-	_sword_echo_payments.erase(key)
+	_weapon_echo_payments.erase(key)
 	var source: CombatantState = _actors.get(actor)
-	if not _is_player_life(source, waiting.action.source_life) or source.realm != realm:
+	if (not _is_player_life(source, waiting.action.source_life) or source.realm != realm
+			or source.realm_visit != waiting.visit):
 		return ""
 	waiting.action.origin.committed_at = now
 	if not source.pay_activation(waiting.action):
@@ -1251,8 +1257,8 @@ func release_sword_echo(key: String, actor: StringName, realm: StringName, tick:
 	return key
 
 
-func discard_sword_echo(key: String) -> void:
-	_sword_echo_payments.erase(key)
+func discard_weapon_echo(key: String) -> void:
+	_weapon_echo_payments.erase(key)
 
 
 ## Some authored deliveries pay only for a particular eligible target. Stage
@@ -1280,7 +1286,7 @@ func commit_for_target(action: CombatAction, realm: StringName, start_tick: int,
 
 
 func _activation_source(action: CombatAction) -> CombatantState:
-	if not _accepting() or action == null or not action.is_valid() or SwordEchoStrike.is_copy(action):
+	if not _accepting() or action == null or not action.is_valid() or WeaponEchoStrike.is_copy(action):
 		return null
 	var source: CombatantState = _actors.get(action.source)
 	var controller := _controller(_actors, source) if source != null else null
@@ -2627,7 +2633,7 @@ func _publish_group() -> WaveResult:
 	_closed = group.root.due
 	_group = null
 	_last_published_group = group.receipt
-	_claimed_sword_echo_parents.clear()
+	_claimed_weapon_echo_parents.clear()
 	_terminal = _evaluate_terminal()
 	group.receipt.terminal = _terminal
 	if _terminal != Terminal.ACTIVE:
@@ -2647,8 +2653,8 @@ func _retire_combat_work() -> void:
 	_impacts.clear()
 	_mine_entries.clear()
 	_actions.clear()
-	_sword_echo_payments.clear()
-	_claimed_sword_echo_parents.clear()
+	_weapon_echo_payments.clear()
+	_claimed_weapon_echo_parents.clear()
 	_last_published_group = null
 	_hp_activations.clear()
 

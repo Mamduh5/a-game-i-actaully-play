@@ -838,7 +838,8 @@ func settle_projectile_contacts(plan: MotionInterval, due: CombatInstant, group:
 			if step.delivery.admit(plan._tick, contact, arrival.life, (contact.category & step.hostiles) != 0,
 					0, position, null, CombatAction.Stage.PRIMARY, arrival.added_coverage) != CombatDelivery.Result.ADMITTED:
 				return false
-		elif not arrival.caught and accepts_strike(contact, CombatAction.Damage.PHYSICAL):
+		elif (not arrival.caught and not WeaponEchoStrike.is_copy(step.action)
+				and accepts_strike(contact, CombatAction.Damage.PHYSICAL)):
 			var component := step.action.components[0]
 			var amount := QuantityFormula.amplified_damage(component.base, component.categories)
 			if amount == null or amount.sign_value < 0:
