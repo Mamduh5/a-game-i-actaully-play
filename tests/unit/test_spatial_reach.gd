@@ -329,7 +329,7 @@ func test_focus_freezes_paid_dimensions_and_checks_outer_edge_at_each_pulse_pose
 			assert_true(arena.combat.advance(tick))
 			for hit: CombatKernel.Hit in arena.settle(tick):
 				assert_eq(hit.origin.activation, 1)
-				var amount := hit.components[0].hp_removed.native_at_scale(2)
+			var amount: int = hit.components[0].hp_removed.native_at_scale(2)
 				match hit.target:
 					&"side": side.append([tick, amount])
 					&"tip": tip.append([tick, amount])

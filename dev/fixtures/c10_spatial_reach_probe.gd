@@ -219,6 +219,9 @@ func _physics_process(_delta: float) -> void:
 	if _focus and tick in [1, 16, 31, 46]:
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == &"W09":
+				if cue.ends != 61:
+					_finish(false, "beam-lifetime")
+					return
 				_focus_samples.append([cue.impact, snappedf(cue.position.y, 0.001), snappedf(cue.heading.y, 0.000001),
 					snappedf(cue.reach, 0.001), snappedf(cue.radius, 0.001)])
 		if tick == 16 and not _capture.is_empty():
@@ -315,15 +318,19 @@ func _verdict() -> bool:
 func _focus_verdict() -> bool:
 	if _focus_paid != [1] or _focus_samples.size() != 4 or _center_hp != 7600 or _selected != &"center":
 		return false
+	for index: int in _focus_samples.size():
+		if _focus_samples[index][0] != 1 + index * 15:
+			return false
 	if _mode == "focus-adaptive":
 		return (_edge_hp == 7600 and _hits.count(&"center") == 4 and _hits.count(&"edge") == 4
-			and _focus_samples.all(func(sample: Array) -> bool: return sample[2] == 0.258819 and sample[4] == 14.4))
+			and _focus_samples.all(func(sample: Array) -> bool:
+				return is_equal_approx(sample[2], 0.258819) and is_equal_approx(sample[4], 14.4)))
 	var rank_five := _mode == "focus-edge"
 	var radius := 15.6 if rank_five else 14.4
 	var reach := 390.0 if rank_five else 360.0
 	for index: int in _focus_samples.size():
 		var at: Array = _focus_samples[index]
-		if (at[0] != 1 + index * 15 or at[2] != 0.0 or at[3] != reach or at[4] != radius
+		if (at[2] != 0.0 or at[3] != reach or not is_equal_approx(at[4], radius)
 				or (at[1] != 128.0 if index == 0 else at[1] <= 135.0)):
 			return false
 	return (_edge_hp == (7450 if rank_five else 7600) and _focus_tip_hp == (7000 if rank_five else 10000)
