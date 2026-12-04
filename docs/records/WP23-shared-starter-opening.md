@@ -1,6 +1,8 @@
 # WP23 shared starter encounter assembly
 
-**CHANGES REQUESTED.** The owner-assigned non-writer reviewed the Codex writer handoff `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` on `work/r67-wp23-shared-starter-assembly` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). The base has the same runtime files as the landed R66 composition. [Independent disposition](#independent-r67-disposition) · [R66](DEV-INTEGRATION-R66.md)
+**CORRECTION IN PROGRESS.** Codex retains the R67-01 writer claim from `fc21acdd945e03ccd67d65a12f05f73cbccf90cc` on `work/r67-wp23-shared-starter-assembly`. The scope is the shared opening wrapper, the private-room witness and the focused host-opening tests. The reviewer is Antigravity/Gemini or the owner-assigned non-writer. Exercise expired-room refusal, a withheld opening receipt, exact retry and native admission in both host assignments. Normal cooperative preparation and play depend on independent acceptance of the correction. [Independent finding](#independent-r67-disposition)
+
+The owner-assigned non-writer reviewed `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). The base has the same runtime files as the landed R66 composition. [R66](DEV-INTEGRATION-R66.md)
 
 Use the original pairing's run token and both retained recipients. Assemble the ordinary starter world with separate frozen preparations, starting bodies, shared experience and personal ordinary earnings. Confirm the exact opening with the host's current profile before the first combat tick. Exercise it through the authenticated binding path. The normal room's preparation exchange, gameplay presentation and WP24 recovery remain separate consumers of the resulting authority.
 
