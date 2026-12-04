@@ -28,6 +28,83 @@ class InterruptedStore extends ProfileStore:
 		return super.lookup(operation)
 
 
+func test_original_room_opens_before_exposing_the_encounter() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var directory := DirAccess.create_temp("agip-room-opening")
+	var store := InterruptedStore.new()
+	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var setup := _setup(catalog.revision)
+	var issuer := Crypto.new().generate_rsa(2048)
+	var guest_key := Crypto.new().generate_rsa(2048)
+	var local := _binding(setup, "alice", issuer, issuer)
+	var remote := _binding(setup, "bob", issuer, guest_key)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, local, issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, remote, issuer).status, Commit.COMMITTED)
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		HOST: OrdinaryCurrency.begin(store, local, issuer, StarterEncounter.COMMON_CURRENCY),
+		GUEST: OrdinaryCurrency.begin(store, remote, issuer, StarterEncounter.COMMON_CURRENCY),
+	}
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var host := RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var guest := RunPreparation.select(catalog, &"H03", &"W02", [&"", &""], slots, {})
+	var room := {"current": true}
+	var opening := SharedStarterOpening.assemble(store, setup, host, guest, accounts,
+		func() -> bool: return room.current)
+	assert_not_null(opening)
+	if opening == null:
+		store.close()
+		return
+	var before: int = store.checkpoint().generation
+	var run := String(RUN)
+	var opening_claim := "ordinary-opening/" + run.sha256_text()
+	room.current = false
+	assert_null(opening.get("encounter"), "assembly must not expose the authority through the old entry")
+	assert_null(opening.open(), "the original room expired before the first write")
+	assert_true(store.frontier(run).is_empty())
+	assert_eq(store.lookup_claim(opening_claim).status, Commit.MISSING)
+	assert_eq(store.checkpoint().generation, before)
+	room.current = true
+	store.refuse = true
+	assert_null(opening.open(), "a refused write cannot expose the authority")
+	store.refuse = false
+	room.current = false
+	assert_null(opening.open(), "an expired room cannot retry a staged opening")
+	assert_true(store.frontier(run).is_empty())
+	assert_eq(store.checkpoint().generation, before)
+	room.current = true
+	store.hide_opening_receipt = true
+	assert_null(opening.open(), "a committed but unobserved receipt cannot expose the authority")
+	assert_null(opening.get("encounter"))
+	room.current = false
+	store.hide_opening_receipt = false
+	assert_null(opening.open(), "confirmation still requires the original room")
+	room.current = true
+	var encounter: StarterEncounter = opening.open()
+	assert_not_null(encounter)
+	if encounter == null:
+		store.close()
+		return
+	var saved := store.verified_frontier(run)
+	assert_eq(saved.get("tick"), 0)
+	assert_eq(saved.get("epoch"), setup.epoch)
+	assert_eq(store.lookup_claim(opening_claim).status, Commit.COMMITTED)
+	assert_eq(store.checkpoint().generation, before + 1)
+	assert_same(opening.open(), encounter)
+	assert_eq(store.verified_frontier(run), saved, "exact retry keeps the original tick-zero receipt")
+	assert_not_null(encounter.view_for(HOST))
+	assert_not_null(encounter.view_for(GUEST))
+	assert_true(encounter.close_tick())
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.verified_frontier(run), saved)
+	assert_true(store.close())
+
+
 func test_shared_opening_holds_publication_and_owns_one_durable_activity() -> void:
 	if not OS.has_feature("windows"):
 		return

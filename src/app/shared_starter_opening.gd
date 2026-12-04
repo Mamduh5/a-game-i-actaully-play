@@ -8,9 +8,6 @@ const RECIPE := &"shared_starter"
 const RECIPE_VERSION := 1
 const REGION := WorldTopology.OVERWORLD
 
-var encounter: StarterEncounter:
-	get: return _encounter
-
 var _encounter: StarterEncounter
 var _profile: ProfileStore
 var _connection_current: Callable
@@ -56,8 +53,11 @@ static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparatio
 	return opening
 
 
-func open() -> bool:
-	return _connection_current.is_valid() and _connection_current.call() and _encounter.begin_ordinary_session(_profile)
+## Publish the authority only after the current original room confirms its opening receipt.
+func open() -> StarterEncounter:
+	if not _connection_current.is_valid() or not _connection_current.call():
+		return null
+	return _encounter if _encounter.begin_ordinary_session(_profile) else null
 
 
 static func _build(preparation: RunPreparation, powers: RunRewardQueue, center: RealmSweep.Point,

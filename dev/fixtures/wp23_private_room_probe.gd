@@ -121,8 +121,10 @@ func _exercise_shared_host() -> bool:
 	var opening := binding.prepare_shared_starter(host, guest) if binding != null else null
 	if opening == null or binding.prepare_shared_starter(host, guest) != null:
 		return false
-	var encounter := opening.encounter
-	if (encounter.view_for(SharedStarterOpening.HOST) != null or encounter.close_tick() or not opening.open()):
+	if not _app._profile.frontier(String(binding.run_id)).is_empty():
+		return false
+	var encounter := opening.open()
+	if encounter == null:
 		return false
 	var opening_receipt: Dictionary = _app._profile.verified_frontier(String(binding.run_id))
 	var guest_view := encounter.view_for(SharedStarterOpening.GUEST)
