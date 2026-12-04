@@ -29,6 +29,7 @@ static func capture(parent: CombatAction, tick: int, from: RealmSweep.Point, aim
 	echo.action.source = parent.source
 	echo.action.source_life = parent.source_life
 	echo.action.family = parent.family
+	echo.action.outer_edge = parent.outer_edge
 	echo.action.origin = parent.origin.copy()
 	echo.action.origin.source_slot = SLOT
 	echo.action.activation_costs = parent.activation_costs.duplicate()

@@ -1410,7 +1410,8 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 
 func admit_contact(key: String, part: int, realm: StringName, start_tick: int, contact: RealmGeometry.Contact,
 		target_life: int, hostile: bool, position: RealmSweep.Point = null,
-		travel_heading: RealmSweep.Point = null, stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> CombatRootQueue.Result:
+		travel_heading: RealmSweep.Point = null, stage: CombatAction.Stage = CombatAction.Stage.PRIMARY,
+		added_coverage: bool = false) -> CombatRootQueue.Result:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or part <= 0 or held.realm != realm
 			or contact == null or contact.shape < 0):
@@ -1425,6 +1426,13 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		if stage != CombatAction.Stage.SHOCKWAVE or held.shockwave == null:
 			return CombatRootQueue.Result.INVALID
 		payload = held.shockwave
+	if added_coverage:
+		if stage != CombatAction.Stage.PRIMARY or not hostile or not payload.outer_edge:
+			return CombatRootQueue.Result.INVALID
+		payload = payload.copy()
+		var multiplier := Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2)
+		for component: CombatAction.Component in payload.components:
+			component.base = component.base.multiply(multiplier)
 	if held.action.continuation == CombatAction.Continuation.LIVE_CONTROLLER:
 		var source: CombatantState = _actors.get(held.action.source)
 		if source == null or source.life != held.action.source_life or not _live_controller(_actors, source):

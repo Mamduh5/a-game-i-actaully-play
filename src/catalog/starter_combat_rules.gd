@@ -13,6 +13,7 @@ const VITAL_EXCHANGE := &"P07"
 const REPRISAL_PULSE := &"P12"
 const LINGERING_ESSENCE := &"P16"
 const SPATIAL_REACH := &"P15"
+const OUTER_EDGE_PERCENT := 125
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -223,7 +224,8 @@ static func lingering_duration(authored: int, rank: int) -> int:
 
 
 static func expanded_distance(authored: float, rank: int) -> float:
-	return authored * (10 + mini(rank, 2)) / 10.0 if rank > 0 else authored
+	var steps := 3 if rank >= 4 else clampi(rank, 0, 2)
+	return authored * (10 + steps) / 10.0 if steps > 0 else authored
 
 
 func vital_exchange(rank: int) -> CombatAction.DamageRecovery:

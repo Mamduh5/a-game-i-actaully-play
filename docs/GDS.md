@@ -1207,6 +1207,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 | 4 | Further compatible scaling. |
 | 5 - Outer Edge | Bounded damage bonus for genuine hits in added coverage outside otherwise applicable geometry. |
 
+**C10 provisional Adaptive Coverage and Outer Edge for Sword and Staff under OWNER-T04.** At rank three, Sword can turn 15 or 30 degrees in either direction and Staff can shift its sigil center by up to 12 units along or across its aim. Choose an option only if it keeps the original known hostile priority and reaches more known eligible lives. Preserve legal placement, the Sword's cover check and the original option on a tie. Rank four and five use 30% more Sword reach and Staff sigil radius. Rank five deals 25% more direct damage to a hostile life reached only outside the unexpanded radius at the same pose and instant. An inside shape keeps the life in ordinary coverage. The sigil snapshots radius and eligibility when placed. A paid Sword Echo rechecks its captured sector against current contacts. Adjust the rank curve and damage in `StarterCombatRules` and the aim options in `StarterCombat` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e15a"></a>
 **E15A - Kinetic Expansion. Recipe: Spatial Reach 5 + Momentum Charge.** An eligible attack releasing full Momentum Charge receives additional compatible spatial amplification; its charged shockwave also benefits. This is a movement-earned expanded activation, not universal constant extra damage.
 
