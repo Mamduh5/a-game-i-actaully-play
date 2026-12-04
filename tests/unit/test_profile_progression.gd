@@ -82,6 +82,40 @@ func test_discovery_and_paid_ownership_have_different_preparation_access() -> vo
 	assert_eq(progression.access_to(&"H99"), ProfileProgression.Access.OWNED)
 
 
+func test_shop_refuses_another_profile_directory_with_the_same_local_name() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var original_root := _scratch.get_current_dir()
+	var other_root := DirAccess.create_temp("agip-same-name-profile")
+	var facts := ProfileProgression.open(_alice, _catalog)
+	var shop := ProfileShop.open(_alice, _catalog, "rules-v1", _offers())
+	assert_eq(_fund(_alice, "ordinary-earnings", ProfileShop.COMMON, 30), STATUS.COMMITTED)
+	var original := shop.buy("original-rank", &"movement", 1)
+	assert_eq(original.status, STATUS.COMMITTED)
+	assert_true(_alice.close())
+	assert_eq(_alice.open("alice", other_root.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(_fund(_alice, "ordinary-earnings", ProfileShop.COMMON, 30), STATUS.COMMITTED)
+	assert_eq(_claim(_alice, "other-hero-discovered", facts.discovery_claim(&"H99")), STATUS.COMMITTED)
+	assert_eq(facts.access_to(&"H99"), ProfileProgression.Access.UNAVAILABLE)
+	assert_false(facts.has_discovery(&"H99"))
+	assert_null(shop.quote(&"movement", 1))
+	assert_null(shop.prepare(&"H01", &"W01", [&"", &""], _empty_candidates()))
+	assert_eq(shop.buy("original-rank", &"movement", 1).status, STATUS.UNAVAILABLE)
+	assert_eq(_alice.balance(ProfileShop.COMMON).native_at_scale(0), 30)
+	var other_shop := ProfileShop.open(_alice, _catalog, "rules-v1", _offers())
+	assert_eq(other_shop.equipment_access(&"H99"), ProfileProgression.Access.DISCOVERED)
+	assert_eq(other_shop.buy("other-hero", &"H99").status, STATUS.COMMITTED)
+	assert_eq(_alice.balance(ProfileShop.COMMON).native_at_scale(0), 21)
+
+	assert_true(_alice.close())
+	assert_eq(_alice.open("alice", original_root), ProfileStore.OpenResult.OPENED)
+	assert_eq(facts.access_to(&"H99"), ProfileProgression.Access.LOCKED)
+	var replay := shop.buy("original-rank", &"movement", 1)
+	assert_eq(replay.status, STATUS.DUPLICATE)
+	assert_eq(replay.anchor, original.anchor)
+	assert_eq(_alice.balance(ProfileShop.COMMON).native_at_scale(0), 24)
+
+
 func test_rank_prerequisite_and_private_balances_hold_under_contending_requests() -> void:
 	if not OS.has_feature("windows"):
 		return
