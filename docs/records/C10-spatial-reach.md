@@ -10,7 +10,31 @@
 
 ## Arcane Focus beam scope
 
-**IN PROGRESS.** Codex owns the Arcane Focus Spatial Reach consumer from R81 `579eb4c450ef93a30a83be4f13f3ae15e382f515` on `work/r82-c10-spatial-focus`. Verify length, width, initial adaptive heading, Outer Edge at each translated pulse, and the existing clipped object-debit and cadence contracts. The preceding Spatial Reach consumers retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+**REVIEW REQUIRED.** Codex releases `579eb4c450ef93a30a83be4f13f3ae15e382f515..1e06688722d1a08237ad85ae74ba89d24495910d` (tree `b9a0363c1577ecf3ff7a0d90b1a1fe739b8699ca`) on `work/r82-c10-spatial-focus` to Antigravity/Gemini or the assigned non-writer. The preceding Spatial Reach candidates keep their independent review gates. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Arcane Focus fixes its length, width and heading at payment. Adaptive Coverage chooses an existing bounded turn only if the selected hostile stays in the certified clear capsule and additional known hostiles are eligible. Later pulses translate with the owner and compare the original and expanded capsules against current geometry for Outer Edge. The candidate GDS records these OWNER-T04 choices. Pulse cadence, lifetime, blocker ties and object debit stay under the existing W09 rules.
+
+Pinned Godot 4.7 cold import, **698/698 GUT across 77 scripts and 35,302 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. All **27 Windows Dev headless/rendered pairs** matched. The 22 R81 receipts and two existing Arcane Focus clear/blocked pairs reproduced exactly. With one paid beam the new cases showed a 15-degree initial turn, the rank-two geometry retaining 360 length and 28.8 width after reaching rank five, and the rank-five beam reaching 390 length and 31.2 width. The side target took 7.5 on the first pulse and 6 once movement brought it inside the unexpanded capsule. The far target took 7.5 on each of the four pulses. Both ordinary supply runs reproduced the second-pulse break and cold reopen with three currency.
+
+Repeat with `.qa-evidence/R82/verify_spatial_focus.py`, the managed import and Windows Dev dispatcher. Challenge a compound body with one inner shape, expanded-width contact with two co-first blockers and an overlapping beam with an earlier rank snapshot. Authenticated peer play, career acquisition and the remaining P15 consumers retain their gates.
+
+| Evidence under `.qa-evidence/R82/1e06688/` | SHA-256 |
+|---|---|
+| `gut.xml` | `b00148ca71bb66333bdd8b1163862e573c97c484ed516d6b3ee722072b970ac0` |
+| `dispatch-source.json` | `7b05fdae6c7fb789bd8d066c7375d2cf32d731867207295021f4cdadeddb3bd9` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/matrix.json` | `9b97b222265dd3e22b80ddd7734659f18c665380bda7521c3333dad8304ebbfd` |
+| `native/focus-controls.json` | `ca597c8d0f214b97d5376dfa92c4f3443e55219edab43850f69895648b9a53e7` |
+| `native/focus-supply.json` | `ae25f01febac2c57988f4936f24282b063ee84dd7c45e449910410c8b8c5ca4a` |
+| `native/fixture-focus-adaptive-rendered/spatial-reach.png` | `90ae0d225d70e8845fe58f02a6819f302b98210d684d28a31212cd6531df4899` |
+| `native/fixture-focus-edge-rendered/focus-translated.png` | `bf45b607ff83b19908f0d9af8bfd71e1289e334d4ae507def0da54435cdc70c9` |
+
+The two initial suite runs skipped the new fixture because its damage sample first lacked a type and then had incorrect indentation. Both were corrected before the full retest. Retained `.qa-evidence/R82/8b881ed/gut.log` SHA-256 `cb0b2676dddb80d4915d836ee53ca2894f20b3b808e8212a8c1a0974b196ae53` and `.qa-evidence/R82/4c282f3/gut.log` SHA-256 `4a439b6fe69939262ce9f117d8984f5f8029c365cdb135e7a228d134cf5de911`.
+
+Storage job closed c3070cd9f1b743ffb358f77d07aaab50 complete
+
+Storage job closed 60aa52b39ae94cb69b6447a2f79b3c98 complete
 
 <a id="c10-spatial-hammer"></a>
 
