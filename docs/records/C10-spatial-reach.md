@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-bloom"></a>
+
+## Death Bloom cascade scope
+
+**IN PROGRESS.** Codex owns Spatial Reach on the credited Death Bloom radius and the basis of Bloom Convergence from `691eb210c16f0404b68e67ccc9e74ee7d4bd20d4` on `work/r84-c10-spatial-bloom`. Cover same-wave rank sampling, cover-aware outer damage, independent cascade roots and the downed owner's last published rank. The stacked Spatial Reach scopes retain their independent gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P09](../GDS.md#catalog-p09)
+
 <a id="c10-spatial-mine"></a>
 
 ## Runic Mine blast scope
