@@ -109,6 +109,7 @@ var source_life: int
 var family: StringName
 var origin: CombatOrigin
 var continuation: Continuation
+var outer_edge: bool
 var components: Array[Component] = []
 var ricochet_damage: Array[Quantity] = []
 var activation_costs: Dictionary[StringName, Quantity] = {}
@@ -161,6 +162,7 @@ func is_valid() -> bool:
 	if (source.is_empty() or source_life <= 0 or family.is_empty() or origin == null
 			or origin.delivery_part != 0 or not origin.valid_for(origin.committed_at)
 			or continuation not in Continuation.values()
+			or (outer_edge and family not in [&"W01", &"W03"])
 			or cooldown_ticks < 0 or (cooldown_ticks > 0 and cooldown.is_empty())
 			or (add_status.is_empty() and status_units != 0) or (not add_status.is_empty() and status_units <= 0)
 			or (hp_cost != null and hp_cost.sign_value <= 0) or (automatic_hp_cost and hp_cost == null)
@@ -244,6 +246,7 @@ func copy() -> CombatAction:
 	result.origin = origin.copy()
 	result.continuation = continuation
 	result.ricochet_damage = ricochet_damage.duplicate()
+	result.outer_edge = outer_edge
 	result.activation_costs = activation_costs.duplicate()
 	result.hp_cost = hp_cost
 	result.automatic_hp_cost = automatic_hp_cost

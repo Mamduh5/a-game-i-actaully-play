@@ -6,6 +6,8 @@ enum Attempt { COMMITTED, NO_TARGET, REJECTED, FAULT }
 
 const WEAPON_COOLDOWN := &"main_weapon"
 const GRAVITY_PULL_SLOT := 2
+const ADAPTIVE_SWEEP_ANGLES := [-15.0, 15.0, -30.0, 30.0]
+const ADAPTIVE_SIGIL_OFFSET := 12.0
 
 class Cue:
 	var visibility_sample: RealmSweep.Point
@@ -41,6 +43,11 @@ class Sigil:
 	var delivery: CombatDelivery
 	var object_action: CombatAction
 	var cue: Cue
+	var edge_reference: float
+
+class CleaveContacts:
+	var hits: Array[RealmGeometry.Contact] = []
+	var objects: Array[RealmGeometry.Contact] = []
 
 class Beam:
 	var delivery: CombatDelivery
@@ -225,14 +232,29 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			return blade.flight.phase != CombatReturningFlight.Phase.FINISHED).size() >= _weapon.blade_limit):
 		return Attempt.REJECTED
 	var reach := weapon_target_reach()
-	var id := targeting.attack_target(start, reach, _settled_candidates(candidates))
+	var settled := _settled_candidates(candidates)
+	var id := targeting.attack_target(start, reach, settled)
 	if id.is_empty():
 		return Attempt.NO_TARGET
 	var aim := _geometry.circle_center(id, 0)
 	if _weapon.delivery == StarterWeapon.Delivery.ARROW and _rewards != null:
 		aim = Sharpsight.aim(start, aim, id, candidates, _weapon.travel_per_tick, _weapon.reach,
 			_rewards.rank(Sharpsight.ID))
+	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
+	var spatial_rank := _spatial_reach_rank()
+	if spatial_rank >= 3 and _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.SIGIL]:
+		var known: Dictionary[StringName, bool] = {}
+		for candidate: PlayerTargeting.Candidate in settled:
+			if candidate.kind == PlayerTargeting.Kind.HOSTILE:
+				known[candidate.id] = true
+		if known.has(id):
+			if _weapon.delivery == StarterWeapon.Delivery.CLEAVE:
+				heading = _adaptive_sword_heading(start, heading, reach, id, known)
+			else:
+				aim = _adaptive_sigil_center(start, aim, heading, spatial_rank, id, known)
+				heading = PlayerControlState.direction(start, aim, heading)
 	var action := _action(source, tick, 0, _weapon.id, _weapon.damage, _weapon.cooldown_ticks, _weapon_damage_kind())
+	action.outer_edge = spatial_rank == 5 and _weapon.id in [&"W01", &"W03"]
 	if _weapon_rate != null:
 		action.cooldown = &""
 		action.cooldown_ticks = 0
@@ -268,7 +290,6 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		action.storm_relay = _force_equipped
 		if _bleed_equipped:
 			action.rupture_per_stack = _rules.rupture_per_stack
-	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
 	if _force_equipped:
 		if _bleed_equipped:
 			action.wake_targets = _hostiles
@@ -970,10 +991,30 @@ func cues() -> Array[Cue]:
 func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
 		reach: float, echo_commitment: String = "") -> Attempt:
 	var strikes_objects := _weapon_strikes_objects() and echo_commitment.is_empty()
+	var contacts := _sample_cleave(center, heading, reach, strikes_objects)
+	if contacts == null:
+		return Attempt.FAULT
+	var edge_hits: Dictionary[StringName, bool] = {}
+	if action.outer_edge:
+		var reference := _sample_cleave(center, heading, _weapon.reach, false)
+		if reference == null:
+			return Attempt.FAULT
+		edge_hits = _added_coverage(contacts.hits, reference.hits)
+	var result := _instant_delivery(action, tick, contacts.hits, echo_commitment, contacts.objects, edge_hits)
+	if result == Attempt.COMMITTED:
+		var cue := _ring(_weapon.id if echo_commitment.is_empty() else ECHO_SWORD, center, reach, tick, tick + 9)
+		cue.heading = heading
+		cue.half_angle = deg_to_rad(_weapon.half_angle_degrees)
+		_effects.append(cue)
+	return result
+
+
+func _sample_cleave(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float,
+		strikes_objects: bool) -> CleaveContacts:
 	var mask := _targets | WorldExploration.BLOCKER if strikes_objects else _targets
 	var possible := _geometry.certify_circle_snapshot(_geometry.realm_id, center, reach, mask, _actor)
 	if not _certified(possible):
-		return Attempt.FAULT
+		return null
 	var angle := deg_to_rad(_weapon.half_angle_degrees)
 	var forward := cos(angle)
 	var side := sin(angle)
@@ -982,8 +1023,7 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 	var left := _offset(center, RealmSweep.Point.new(heading.x * forward + heading.y * side,
 		-heading.x * side + heading.y * forward), reach)
 	var certifier := RealmCircleTime.new()
-	var hits: Array[RealmGeometry.Contact] = []
-	var object_hits: Array[RealmGeometry.Contact] = []
+	var result := CleaveContacts.new()
 	for candidate: RealmGeometry.Contact in possible.contacts:
 		var object_hit := strikes_objects and _objects.accepts_strike(candidate, CombatAction.Damage.PHYSICAL)
 		if not object_hit and (candidate.category & _targets) == 0:
@@ -999,24 +1039,87 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 			for boundary: RealmSweep.Point in [left, right]:
 				var edge := certifier.measure_segment(target, target, radius, center, boundary)
 				if edge.outcome == RealmCircleTime.Result.UNRESOLVED:
-					return Attempt.FAULT
+					return null
 				inside = inside or edge.outcome == RealmCircleTime.Result.HIT
 		if inside:
 			var blockers := _blockers_between(center, target, candidate.entity if object_hit else &"")
 			if not _certified(blockers):
-				return Attempt.FAULT
+				return null
 			if blockers.contacts.is_empty():
 				if object_hit:
-					object_hits.append(candidate)
+					result.objects.append(candidate)
 				else:
-					hits.append(candidate)
-	var result := _instant_delivery(action, tick, hits, echo_commitment, object_hits)
-	if result == Attempt.COMMITTED:
-		var cue := _ring(_weapon.id if echo_commitment.is_empty() else ECHO_SWORD, center, reach, tick, tick + 9)
-		cue.heading = heading
-		cue.half_angle = angle
-		_effects.append(cue)
+					result.hits.append(candidate)
 	return result
+
+
+func _adaptive_sword_heading(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float,
+		priority: StringName, known: Dictionary[StringName, bool]) -> RealmSweep.Point:
+	var original := _sample_cleave(center, heading, reach, false)
+	if original == null:
+		return heading
+	var best := heading
+	var score := _coverage_score(original.hits, priority, known)
+	for degrees: float in ADAPTIVE_SWEEP_ANGLES:
+		var radians := deg_to_rad(degrees)
+		var direction := RealmSweep.Point.new(heading.x * cos(radians) - heading.y * sin(radians),
+			heading.x * sin(radians) + heading.y * cos(radians))
+		var sample := _sample_cleave(center, direction, reach, false)
+		if sample == null:
+			continue
+		var candidate := _coverage_score(sample.hits, priority, known)
+		if candidate > score:
+			score = candidate
+			best = direction
+	return best
+
+
+func _adaptive_sigil_center(source: RealmSweep.Point, aim: RealmSweep.Point, heading: RealmSweep.Point,
+		rank: int, priority: StringName, known: Dictionary[StringName, bool]) -> RealmSweep.Point:
+	var radius := StarterCombatRules.expanded_distance(_weapon.area_radius, rank)
+	var sight := _blockers_between(source, aim)
+	var original := _geometry.certify_circle_snapshot(_geometry.realm_id, aim, radius, _hostiles, _actor)
+	if not _certified(original) or not _certified(sight) or not sight.contacts.is_empty():
+		return aim
+	var score := _coverage_score(original.contacts, priority, known)
+	var best := aim
+	for axis: RealmSweep.Point in [heading, RealmSweep.Point.new(-heading.x, -heading.y),
+			RealmSweep.Point.new(-heading.y, heading.x), RealmSweep.Point.new(heading.y, -heading.x)]:
+		var center := _offset(aim, axis, ADAPTIVE_SIGIL_OFFSET)
+		if (source.x - center.x) ** 2 + (source.y - center.y) ** 2 > _weapon.reach ** 2:
+			continue
+		var path := _blockers_between(source, center)
+		if not _certified(path) or not path.contacts.is_empty():
+			continue
+		var sample := _geometry.certify_circle_snapshot(_geometry.realm_id, center, radius, _hostiles, _actor)
+		if not _certified(sample):
+			continue
+		var candidate := _coverage_score(sample.contacts, priority, known)
+		if candidate > score:
+			score = candidate
+			best = center
+	return best
+
+
+static func _coverage_score(contacts: Array[RealmGeometry.Contact], priority: StringName,
+		known: Dictionary[StringName, bool]) -> int:
+	var seen: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in contacts:
+		if known.has(contact.entity):
+			seen[contact.entity] = true
+	return seen.size() if seen.has(priority) else -1
+
+
+func _added_coverage(expanded: Array[RealmGeometry.Contact], reference: Array[RealmGeometry.Contact]) -> Dictionary[StringName, bool]:
+	var interior: Dictionary[StringName, bool] = {}
+	var outer: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in reference:
+		if (contact.category & _hostiles) != 0:
+			interior[contact.entity] = true
+	for contact: RealmGeometry.Contact in expanded:
+		if (contact.category & _hostiles) != 0 and not interior.has(contact.entity):
+			outer[contact.entity] = true
+	return outer
 
 
 func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
@@ -1264,6 +1367,8 @@ func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, cen
 	var impact := tick + _weapon.delay_ticks
 	var radius := StarterCombatRules.expanded_distance(_weapon.area_radius, _spatial_reach_rank())
 	sigil.cue = _ring(&"W03", center, radius, impact, impact + 12)
+	if action.outer_edge:
+		sigil.edge_reference = _weapon.area_radius
 	_sigils.append(sigil)
 	return Attempt.COMMITTED
 
@@ -1281,7 +1386,14 @@ func _resolve_sigil(sigil: Sigil, tick: int) -> bool:
 			object_hits.append(contact)
 		elif (contact.category & _targets) != 0:
 			hits.append(contact)
-	if not _admit_all(sigil.delivery, hits, tick) or not sigil.delivery.finish():
+	var edge_hits: Dictionary[StringName, bool] = {}
+	if sigil.edge_reference > 0.0:
+		var reference := _geometry.certify_circle_snapshot(_geometry.realm_id, sigil.cue.position,
+			sigil.edge_reference, _hostiles, _actor)
+		if not _certified(reference):
+			return false
+		edge_hits = _added_coverage(hits, reference.contacts)
+	if not _admit_all(sigil.delivery, hits, tick, edge_hits) or not sigil.delivery.finish():
 		return false
 	return object_hits.is_empty() or _objects.stage_paid_strike(sigil.object_action, object_hits, tick)
 
@@ -1400,24 +1512,28 @@ func _admit_hammer(hammer: Hammer, contacts: RealmGeometry.SweepCandidates, tick
 
 
 func _instant_delivery(action: CombatAction, tick: int, contacts: Array[RealmGeometry.Contact],
-		echo_commitment: String = "", object_hits: Array[RealmGeometry.Contact] = []) -> Attempt:
+		echo_commitment: String = "", object_hits: Array[RealmGeometry.Contact] = [],
+		edge_hits: Dictionary[StringName, bool] = {}) -> Attempt:
 	var delivery := (CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true) if echo_commitment.is_empty()
 		else CombatDelivery.release_sword_echo(_kernel, echo_commitment, action.source, _geometry.realm_id, tick))
 	if delivery == null:
 		return Attempt.REJECTED
-	if not _admit_all(delivery, contacts, tick) or not delivery.finish():
+	if not _admit_all(delivery, contacts, tick, edge_hits) or not delivery.finish():
 		return Attempt.FAULT
 	if not object_hits.is_empty() and not _objects.stage_paid_strike(action, object_hits):
 		return Attempt.FAULT
 	return Attempt.COMMITTED
 
 
-func _admit_all(delivery: CombatDelivery, contacts: Array[RealmGeometry.Contact], tick: int) -> bool:
+func _admit_all(delivery: CombatDelivery, contacts: Array[RealmGeometry.Contact], tick: int,
+		edge_hits: Dictionary[StringName, bool] = {}) -> bool:
 	for contact: RealmGeometry.Contact in contacts:
 		var target := _living_target(contact.entity)
 		if target == null:
 			continue
-		var result := delivery.admit(tick, contact, target.life, (contact.category & _hostiles) != 0)
+		var hostile := (contact.category & _hostiles) != 0
+		var result := delivery.admit(tick, contact, target.life, hostile, 0, null, null,
+			CombatAction.Stage.PRIMARY, 0, hostile and edge_hits.has(contact.entity))
 		if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 			return false
 	return true

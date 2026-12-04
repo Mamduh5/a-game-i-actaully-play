@@ -95,6 +95,56 @@ func test_sword_echo_keeps_the_parent_reach_after_a_rank_change() -> void:
 		assert_eq(cues[0].reach, 82.5)
 
 
+func test_adaptive_sword_retains_priority_and_skips_screened_coverage() -> void:
+	for arm: int in range(3):
+		var arena := Arena.new(&"W01")
+		_learn(_equip(arena, &"W01"), 2 if arm == 0 else 3)
+		assert_true(arena.add(&"priority", 50, 0, 100))
+		assert_true(arena.add(&"neighbor", 32, 64, 100))
+		if arm == 2:
+			assert_true(arena.wall(16, 18, 38))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_eq(arena.settle(1).size(), 2 if arm == 1 else 1)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 80)
+		assert_eq(arena.hp(&"neighbor").native_at_scale(0), 80 if arm == 1 else 100)
+		assert_almost_eq(arena.combat.cues()[0].heading.y, sin(deg_to_rad(15.0)) if arm == 1 else 0.0, 0.000001)
+
+
+func test_outer_edge_compares_eligible_lives_instead_of_the_first_shape() -> void:
+	for rank: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		_learn(_equip(arena, &"W01"), rank)
+		assert_true(arena.add(&"priority", 50, 0, 100))
+		assert_true(arena.add(&"compound", 92, 0, 100))
+		assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(73, 0), 3.0, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"edge", 91, -12, 100))
+		assert_true(arena.add(&"outside", 110, 0, 100))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_eq(arena.settle(1).size(), 3)
+		assert_eq(arena.combat.weapon_target_reach(), 97.5)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 80)
+		assert_eq(arena.hp(&"compound").native_at_scale(0), 80)
+		assert_eq(arena.hp(&"edge").native_at_scale(0), 75 if rank == 5 else 80)
+		assert_eq(arena.hp(&"outside").native_at_scale(0), 100)
+
+
+func test_staff_shifts_lawful_placement_and_snapshots_outer_edge() -> void:
+	for rank: int in [2, 3, 4, 5]:
+		var arena := Arena.new(&"W03")
+		var rewards := _equip(arena, &"W03")
+		_learn(rewards, rank)
+		assert_true(arena.add(&"priority", 120, 0, 100))
+		assert_true(arena.add(&"edge", 120, 90, 100))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		_learn(rewards, 5)
+		for tick: int in range(1, 26):
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+			assert_eq(arena.combat.cues()[0].position.y, 0.0 if rank == 2 else 12.0)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 76)
+		assert_eq(arena.hp(&"edge").native_at_scale(0), [100, 76, 76, 70][rank - 2])
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
