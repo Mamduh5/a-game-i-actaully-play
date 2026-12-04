@@ -2,9 +2,27 @@
 
 <a id="c08-bow-echo"></a>
 
-## Bow Echo writer claim
+## Bow Echo review handoff
 
-**IN PROGRESS.** Codex owns the Bow Echo scope from `48ccbc32` on `work/r78-c08-bow-echo`. Use the integrated paid Sword reservation and ordinary Bow flight. Cover launch-time rank and offense, the first closed hostile debit, real interception, replay refusal, same-life owner death and retirement on replacement. Antigravity/Gemini or the assigned non-writer reviews the combat authority and projectile changes. [P10](../GDS.md#catalog-p10) · [C08](../IMPLEMENTATION_PLAN.md#c08)
+**REVIEW REQUIRED.** Codex releases `48ccbc32727b2fef8eb203bcb9f6c4cff860712c..0f01eb9d53e88698ff86b09db4dcd149e4734d04` on `work/r78-c08-bow-echo` to Antigravity/Gemini or the assigned non-writer. The exact candidate tree is `01ab8928321388d6adc4942d17d04b9992c207eb`. [P10](../GDS.md#catalog-p10) · [C08](../IMPLEMENTATION_PLAN.md#c08)
+
+Bow shares the paid reservation with Sword. One closed hostile debit starts its countdown. It keeps the original rank, offense, origin and costs, and releases a fixed-flight arrow through the ordinary Bow collision path. Rank five can choose a known hostile before release. Cover blocks the copy, including moving world objects. Object durability debit and rune applications remain with the original shot. The kernel refuses duplicate reservations and releases and checks the owner life and realm visit.
+
+Pinned Godot 4.7 imported the exact candidate. **689/689 GUT across 77 scripts with 34,683 assertions** and the **341-file Windows Player** audit and boot passed. GUT covers paid and refused releases after the owner's death, a duplicate reservation, late cover, adaptive aim, a miss and a non-hostile hit. The suite logged the expected SQLite refusal in the existing backup test.
+
+All **24 Windows Dev headless and rendered pairs** agreed. Seventeen Sword controls reproduced their earlier receipts, normalizing the earlier empty bonus field where applicable. Seven Bow controls covered ranks one through five, late cover and an original miss. The original hit at tick five preceded the tick-29 release and tick-33 rank-one hit. The rank-five arrow re-aimed at a different enemy and resolved through the recipient view. The rank-one frame shows the actual spectral arrow. Both native ordinary Bow supply runs broke the container at the prior flight delay and cold-reopened with three currency.
+
+Repeat with `.qa-evidence/R78/verify_bow_echo.py`. Challenge source and realm replacement, two claims for one closed parent, a current shield or moving blocker, and ordinary Bow object damage. The dry compose with `a935a184` requires reconciliation in `StarterCombat` and the optional cue table. Other Echo deliveries, the P01 shared counter, native authenticated Bow Echo and broader C08 closure retain their gates.
+
+| Evidence under `.qa-evidence/R78/0f01eb9/` | SHA-256 |
+|---|---|
+| `gut.xml` | `fd2c61dbeed508759177b2768ebd709ce912e4886973ff25ca10cd72bd2d821c` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `784848fd5e1211adeac68e977cdfb86e1a11fe42ee3741a3149ea4a2de6fa418` |
+| `native/matrix.json` | `3f16c8119198e93203d528c0afe54a1497506118f38679a0812048e6d10328f0` |
+| `native/bow-one-rendered/echo.png` | `9e18ea66c37aa5260758da06345b2d34c06ea409031fb566b3c1fa812a65dd0a` |
+| `bow-supply-control/bow-supply.json` | `6fbeb48ffd707ffc9d008690ce830a7132591ee1b81167529c62c50f66852e66` |
 
 ## Independent disposition (2026-11-30)
 
