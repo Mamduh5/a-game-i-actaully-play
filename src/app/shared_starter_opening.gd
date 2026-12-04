@@ -19,6 +19,7 @@ var _connection_current: Callable
 static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparation, guest: RunPreparation,
 		accounts: Dictionary[StringName, OrdinaryCurrency], connection_current: Callable) -> SharedStarterOpening:
 	if (profile == null or setup == null or setup.role != RunSetup.Role.HOST or setup.authority_id != HOST
+			or setup.rules_revision != SoloStarterRun.RULES or setup.epoch != 1
 			or setup.initial_realms != {HOST: REGION, GUEST: REGION} or not connection_current.is_valid()
 			or not connection_current.call()):
 		return null

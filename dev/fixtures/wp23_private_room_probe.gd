@@ -128,13 +128,19 @@ func _exercise_shared_host() -> bool:
 	var guest_view := encounter.view_for(SharedStarterOpening.GUEST)
 	var host_view := encounter.view_for(SharedStarterOpening.HOST)
 	if (opening_receipt.get("tick") != 0 or guest_view == null or host_view == null
-			or host_view.player.at.y - guest_view.player.at.y != 38.0 or not encounter.close_tick()):
+			or host_view.player.at.y - guest_view.player.at.y != 38.0):
 		return false
+	while encounter.next_tick() <= 90 and encounter.reward_ordinals(SharedStarterOpening.HOST).is_empty():
+		if not encounter.close_tick():
+			return false
+	var host_offer := encounter.reward_offer(SharedStarterOpening.HOST, 1)
+	var guest_offer := encounter.reward_offer(SharedStarterOpening.GUEST, 1)
 	var tick := encounter.next_tick() - 1
 	var settled := encounter.settle_orderly_quit()
+	var earned := host_offer != null and guest_offer != null and host_offer.earned_at == tick and guest_offer.earned_at == tick
 	print("WP23_SHARED_START ", JSON.stringify({"tick": tick, "frontier": opening_receipt.tick,
-		"seats": [SharedStarterOpening.HOST, SharedStarterOpening.GUEST], "settled": settled}))
-	return tick == 1 and settled
+		"seats": [SharedStarterOpening.HOST, SharedStarterOpening.GUEST], "settled": settled, "earned": earned}))
+	return tick > 0 and earned and settled
 
 
 func _fixture_preparation(hero: StringName, weapon: StringName) -> RunPreparation:
