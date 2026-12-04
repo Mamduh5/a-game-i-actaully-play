@@ -1,5 +1,11 @@
 # C10 Spatial Reach for Sword and Staff
 
+<a id="c10-spatial-melee"></a>
+
+## Spear, Twin Daggers and Chain Whip scope
+
+**IN PROGRESS.** Codex owns the next Spatial Reach melee consumers from R74 `782acacf7e4181589d9f19cedaa90c88564b36e9` on `work/r80-c10-spatial-melee`. The stack shares only the Sword/Staff geometry prerequisite, which retains its independent review. Cover certified range and width, adaptive multi-target coverage, rank-five contacts, shield/solid priority, hand alternation and retraction. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+
 <a id="c10-spatial-rank-claim"></a>
 
 ## Adaptive Coverage and Outer Edge
