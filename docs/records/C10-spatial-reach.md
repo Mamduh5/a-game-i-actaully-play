@@ -1,5 +1,11 @@
 # C10 Spatial Reach for starter weapon geometry
 
+<a id="c10-spatial-focus"></a>
+
+## Arcane Focus beam scope
+
+**IN PROGRESS.** Codex owns the Arcane Focus Spatial Reach consumer from R81 `579eb4c450ef93a30a83be4f13f3ae15e382f515` on `work/r82-c10-spatial-focus`. Verify length, width, initial adaptive heading, Outer Edge at each translated pulse, and the existing clipped object-debit and cadence contracts. The preceding Spatial Reach consumers retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+
 <a id="c10-spatial-hammer"></a>
 
 ## Warhammer impact and wave scope
