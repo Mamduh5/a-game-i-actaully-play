@@ -1,5 +1,11 @@
 # C10 Ricochet Shard against fixed solids
 
+<a id="c10-ricochet-rank-claim"></a>
+
+## Rebound Momentum and Splinter Reflection
+
+**IN PROGRESS.** Codex owns P13 ranks three through five from `2359e3a0fcde83daaa139a72bbf1a85640945da2` on `work/r73-c10-ricochet-ranks`. Antigravity/Gemini or the assigned non-writer reviews. The scope covers bounded damage from certified rebounds and a single weaker offset shard from the first rebound. Verify offense and rank snapshots, the contact and lifetime bounds, corner and grazing controls, and the original two ranks. [P13](../GDS.md#catalog-p13) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned original P13 ranks one and two, the locked catalog entry, certified flight against fixed terrain and native witnesses. [C10](../IMPLEMENTATION_PLAN.md#c10) · [P13](../GDS.md#catalog-p13) · [Approved delivery and geometry](WP10.md#independent-re-review-91dcaf0)
