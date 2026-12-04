@@ -127,6 +127,8 @@ func test_flow_awards_one_window_per_damaging_release_and_retires_on_replacement
 	assert_eq(total, 4)
 	assert_true(first_hit > 0 and later_hit > first_hit)
 	assert_almost_eq(arena.combat.movement_multiplier(71), 1.20, 0.000001)
+	arena.combat.enter_arena(RealmGeometry.new(RunSetup.FINAL_REALM))
+	assert_almost_eq(arena.combat.movement_multiplier(71), 1.20, 0.000001)
 	assert_almost_eq(arena.combat.movement_multiplier(first_hit + 120), 1.20, 0.000001)
 	assert_almost_eq(arena.combat.movement_multiplier(first_hit + 121), 1.10, 0.000001)
 	assert_eq(arena.combat.movement_multiplier(later_hit + 121), 1.0)
@@ -141,7 +143,7 @@ func test_flow_uses_launch_rank_and_requires_a_paid_hostile_debit() -> void:
 	for rank: int in [4, 5]:
 		var arena := Arena.new(&"W01")
 		var rewards := _equip(arena, rank)
-		assert_true(arena.add(&"target", 42, 0, 100))
+		assert_true(arena.add(&"target", 50, 0, 100))
 		if rank == 5:
 			assert_true(arena.wall(40, -20, 20))
 		assert_true(arena.combat.record_ground_step(1, RealmSweep.Point.new(0, 0), RealmSweep.Point.new(42, 0)))
