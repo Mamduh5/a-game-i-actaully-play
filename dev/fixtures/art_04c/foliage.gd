@@ -4,6 +4,7 @@ extends Node3D
 const Terrain := preload("terrain.gd")
 const Piece := preload("mesh_piece.gd")
 const PLANT := preload("foliage.gdshader")
+const Anchor := preload("res://dev/fixtures/art_common/terrain_anchor.gd")
 const TEX: Array[Texture2D] = [
 	preload("art/shore-reeds.png"), preload("art/crevice-shrub.png"), preload("art/fern.png"),
 	preload("art/bronze-grass.png"), preload("art/juniper.png"), preload("art/seed-rush.png"),
@@ -54,6 +55,8 @@ const PATCHES: Array[Vector4] = [
 
 var blockers: Array[Vector3] = []
 var _paint: Array[ShaderMaterial] = []
+var _roots: Array[PackedFloat32Array] = []
+var tree_root_gaps: Array[float] = []
 
 
 func _ready() -> void:
@@ -63,6 +66,7 @@ func _ready() -> void:
 		material.set_shader_parameter("pigment", TEX[i])
 		material.set_shader_parameter("breeze", 0.1 if i < 6 else 0.14)
 		_paint.append(material)
+		_roots.append(Anchor.root_profile(TEX[i], 0.91 if i >= 6 else 0.93))
 	for row: Vector4 in TREES:
 		var at := Vector2(row.x, row.y)
 		_place(at, row.z, int(row.w), sin(row.x) * 0.14, true)
@@ -85,13 +89,13 @@ func _place(at: Vector2, height: float, index: int, yaw: float, tree: bool) -> v
 	if ground < Terrain.WATER_LEVEL + rooted_margin:
 		return
 	var texture := TEX[index]
-	var aspect := float(texture.get_width()) / texture.get_height()
-	var plane := QuadMesh.new()
-	plane.size = Vector2(height * aspect, height)
-	var signpost := Piece.instance(self, "Rooted pine" if tree else "Plant pocket", plane, _paint[index])
+	var datum := Vector2(ROOT_U[index], 0.91 if tree else 0.93)
+	var mesh := Anchor.fitted(texture, _roots[index], datum, height, at, yaw, Terrain.height)
+	var signpost := Piece.instance(self, "Rooted pine" if tree else "Plant pocket", mesh, _paint[index])
 	signpost.rotation.y = yaw
-	var offset := Basis(Vector3.UP, yaw) * Vector3((0.5 - ROOT_U[index]) * plane.size.x, 0.0, 0.0)
-	signpost.position = Vector3(at.x, ground + height * (0.456 if tree else 0.45), at.y) + offset
+	signpost.position = Vector3(at.x, ground, at.y)
 	signpost.extra_cull_margin = 0.30
-	if not tree:
+	if tree:
+		tree_root_gaps.append(Anchor.worst_root_gap(mesh, at, yaw, Terrain.height))
+	else:
 		signpost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
