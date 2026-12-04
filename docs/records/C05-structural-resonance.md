@@ -67,6 +67,8 @@ Storage job closed 03c985ff7f55485fb34a9dd7e7b39ce0 complete
 
 Storage job closed b096ddd1654249e984ba2680452912cd complete
 
+The 2026-12-04 follow-up verified the retained reviewer hashes. Managed recovery refused to seal this scratch because the SQLite template DLL still has shared links. The registry entry and directory remain held under the storage lifecycle.
+
 <a id="r58-resonance-landed"></a>
 
 ## H09 integration on dev

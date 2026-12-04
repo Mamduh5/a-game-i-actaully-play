@@ -1,6 +1,6 @@
 # WP23 shared starter encounter assembly
 
-**REVIEW REQUIRED.** Codex releases `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` on `work/r67-wp23-shared-starter-assembly` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). Antigravity/Gemini independently reviews the assembled authority and profile scope. The base has the same runtime files as the landed R66 composition. [R66](DEV-INTEGRATION-R66.md)
+**CHANGES REQUESTED.** The owner-assigned non-writer reviewed the Codex writer handoff `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` on `work/r67-wp23-shared-starter-assembly` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). The base has the same runtime files as the landed R66 composition. [Independent disposition](#independent-r67-disposition) · [R66](DEV-INTEGRATION-R66.md)
 
 Use the original pairing's run token and both retained recipients. Assemble the ordinary starter world with separate frozen preparations, starting bodies, shared experience and personal ordinary earnings. Confirm the exact opening with the host's current profile before the first combat tick. Exercise it through the authenticated binding path. The normal room's preparation exchange, gameplay presentation and WP24 recovery remain separate consumers of the resulting authority.
 
@@ -55,3 +55,5 @@ The native reviewer reran the recorded Windows Dev build after matching the cand
 The first clean-archive attempt stopped during storage initialization because the isolated Windows environment could not resolve its application-data known folder. The retained diagnostic is `wp23-archive/import-command.log` (`8de0c1743285a02a2af132d2be0b3156a313511318c8d57455aa2d414beb65be`). The successful rerun used the workstation environment for the managed import and GUT wrappers and isolated the Player boot and adversarial profile. The superseded scratch contains the regenerable candidate archive, its extracted copy and empty test environment directories.
 
 Storage job closed 7ff18cafdfaa46df99951447dfb20a1b complete
+
+The managed recovery then sealed and deleted only that scratch job, recording 38,354,765 logical bytes and a measured D: free-space increase of 40,706,048 bytes during cleanup. The cleanup receipt in the reviewer directory is `wp23-cleanup-result.json` (`d9cb9f49cde5a8ba9babe114c6a82a47a15c7a0a1d098258183ecd2e3769f7ce`). Both native room assignments retained the established host-drain diagnostic allowance with three occurrences each and zero guest diagnostics.
