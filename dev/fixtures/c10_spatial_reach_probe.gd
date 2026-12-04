@@ -7,6 +7,7 @@ const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const P15 := StarterCombatRules.SPATIAL_REACH
 const RANKS := {"sword-base": 0, "sword-one": 1, "sword-two": 2, "sword-cover": 2, "staff-snapshot": 0}
+const HIGH_RANKS := {"sword-adaptive": 3, "sword-four": 4, "sword-edge": 5, "staff-adaptive": 3, "staff-edge": 5}
 
 var _encounter: StarterEncounter
 var _powers: RunRewardQueue
@@ -20,16 +21,20 @@ var _geometry_sample: Array = []
 var _hits: Array[StringName] = []
 var _impact_tick: int
 var _selected: StringName
+var _center_hp: int
+var _edge_hp: int
+var _aim: Array[float] = []
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or not RANKS.has(args[0]) or not DirAccess.dir_exists_absolute(args[1]):
+	if (args.size() != 2 or (not RANKS.has(args[0]) and not HIGH_RANKS.has(args[0]))
+			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
-	_arm_rank = RANKS[_mode]
-	_staff = _mode == "staff-snapshot"
+	_arm_rank = RANKS.get(_mode, HIGH_RANKS.get(_mode, 0))
+	_staff = _mode.begins_with("staff-")
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _prepare(floor):
@@ -78,7 +83,17 @@ func _prepare(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 2.0
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
-	if (_encounter == null or not _encounter.place_enemy(&"center", enemy, RealmSweep.Point.new(130, 128))
+	if _encounter == null:
+		return false
+	if HIGH_RANKS.has(_mode):
+		var center := RealmSweep.Point.new(114, 128) if _mode == "sword-adaptive" else RealmSweep.Point.new(130, 128)
+		var edge := RealmSweep.Point.new(154, 128)
+		if _staff:
+			edge = RealmSweep.Point.new(130, 218)
+		elif _mode == "sword-adaptive":
+			edge = RealmSweep.Point.new(94, 192)
+		return _encounter.place_enemy(&"center", enemy, center) and _encounter.place_enemy(&"edge", enemy, edge)
+	if (not _encounter.place_enemy(&"center", enemy, RealmSweep.Point.new(130, 128))
 			or not _encounter.place_enemy(&"inner", enemy, RealmSweep.Point.new(130, 201) if _staff else RealmSweep.Point.new(143, 128))
 			or not _encounter.place_enemy(&"outer", enemy, RealmSweep.Point.new(130, 51) if _staff else RealmSweep.Point.new(150, 128))):
 		return false
@@ -108,9 +123,10 @@ func _physics_process(_delta: float) -> void:
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
 			_finish(false, "target")
 			return
-	if tick == 2 and _staff and not _learn(2, tick):
-		_finish(false, "choice")
-		return
+	if tick == 2:
+		if (_mode == "staff-snapshot" and not _learn(2, tick)) or (_mode == "staff-adaptive" and not _learn(5, tick)):
+			_finish(false, "choice")
+			return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "closed-tick")
 		return
@@ -119,20 +135,43 @@ func _physics_process(_delta: float) -> void:
 			_hits.append(outcome.target)
 			_impact_tick = outcome.at
 	var view := _encounter.view_for(SEAT)
+	if HIGH_RANKS.has(_mode):
+		var motion := _encounter.movement_state(SEAT, 1, tick + 1)
+		var packet := RecipientView.pack_encounter(view, motion, REALM, _encounter.party_statuses(), null)
+		var scope := RecipientView.read(packet)
+		if scope == null or scope.encounter == null:
+			_finish(false, "recipient")
+			return
+		view = scope.encounter
 	_display.display(view)
 	if tick == (12 if _staff else 2):
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == (&"W03" if _staff else &"W01"):
 				_geometry_sample = [cue.reach, cue.half_angle, cue.impact]
+				if HIGH_RANKS.has(_mode):
+					_aim = [cue.position.x, cue.position.y, snappedf(cue.heading.y, 0.000001) if cue.heading != null else 0.0]
 		_selected = view.selected
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	if tick == 26:
+		if HIGH_RANKS.has(_mode):
+			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(0)
+			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(0)
 		_finish(_verdict() and (_capture.is_empty() or _saved), "complete")
 
 
 func _verdict() -> bool:
 	_hits.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	if HIGH_RANKS.has(_mode):
+		if _hits != [&"center", &"edge"] or _aim.is_empty() or _geometry_sample.is_empty():
+			return false
+		if _staff:
+			return (_impact_tick == 25 and _aim == [130.0, 140.0, 0.0] and _center_hp == 76
+				and _edge_hp == (70 if _mode == "staff-edge" else 76)
+				and _geometry_sample[0] == (84.5 if _mode == "staff-edge" else 78.0))
+		return (_impact_tick == 1 and _center_hp == 80 and _edge_hp == (75 if _mode == "sword-edge" else 80)
+			and _geometry_sample[0] == (90.0 if _mode == "sword-adaptive" else 97.5)
+			and (_aim[2] > 0.0 if _mode == "sword-adaptive" else _aim[2] == 0.0))
 	if _staff:
 		return (_hits == [&"center"] and _geometry_sample == [65.0, 0.0, 25]
 			and _impact_tick == 25 and _powers.rank(P15) == 2)
@@ -150,6 +189,9 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C10_SPATIAL_REACH ", JSON.stringify({"passed": passed, "arm": _mode, "stage": stage,
-		"hits": _hits, "geometry": _geometry_sample, "selected": _selected, "impact": _impact_tick}))
+	var receipt := {"passed": passed, "arm": _mode, "stage": stage,
+		"hits": _hits, "geometry": _geometry_sample, "selected": _selected, "impact": _impact_tick}
+	if HIGH_RANKS.has(_mode):
+		receipt.merge({"aim": _aim, "center_hp": _center_hp, "edge_hp": _edge_hp})
+	print("C10_SPATIAL_REACH ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
