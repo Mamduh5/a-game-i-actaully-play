@@ -274,6 +274,7 @@ class Group:
 	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
 	var death_bloom_ranks: Dictionary[StringName, int] = {}
+	var death_bloom_spatial_ranks: Dictionary[StringName, int] = {}
 	var penetrations: Dictionary[Commitment, int] = {}
 	var spent_flashfire: Dictionary[Commitment, bool] = {}
 	var currents: Dictionary[Commitment, Dictionary] = {}
@@ -1735,7 +1736,9 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		var rule := _death_bloom_rules[owner]
 		var actor: CombatantState = _actors.get(rule.actor)
 		if actor != null:
-			_group.death_bloom_ranks[owner] = rule.sample_rank(actor.is_alive())
+			var living := actor.is_alive()
+			_group.death_bloom_ranks[owner] = rule.sample_rank(living)
+			_group.death_bloom_spatial_ranks[owner] = rule.sample_spatial_rank(living)
 	for id: StringName in _bleeds:
 		_group.bleeds[id] = _bleeds[id].copy()
 	for id: StringName in _burns:
@@ -2595,7 +2598,7 @@ func _publish_group() -> WaveResult:
 	for owner: StringName in group.burst_ranks:
 		_burst_rules[owner].last_active_rank = group.burst_ranks[owner]
 	for owner: StringName in group.death_bloom_ranks:
-		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner])
+		_death_bloom_rules[owner].record_closed_rank(group.death_bloom_ranks[owner], group.death_bloom_spatial_ranks[owner])
 	_bleeds = group.bleeds
 	_burns = group.burns
 	_wakes = group.wakes
@@ -3223,15 +3226,40 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 		return true
 	var center := floor.circle_center(victim.id, 0)
 	var step := mini(posting.impact.bloom_step + 1, maxi(CombatDeathBloom.MAX_CASCADE_STEP, CombatDeathBloom.MAX_RADIUS_STEP))
-	var radius := CombatDeathBloom.radius_at(rank, step)
-	var area := floor.certify_circle_snapshot(realm, center, radius, rule.hostiles, victim.id)
-	if area == null or not area.unresolved.is_empty():
-		return false
+	var authored_radius := CombatDeathBloom.radius_at(rank, step)
+	var spatial_rank: int = group.death_bloom_spatial_ranks.get(hit.origin.owner, 0)
+	var radius := StarterCombatRules.expanded_distance(authored_radius, spatial_rank)
 	var damage := rule.damage_at(rank, step)
 	if damage == null:
 		return false
+	var reached: Dictionary[StringName, RealmGeometry.Contact] = {}
+	if not _sample_bloom_contacts(group, floor, victim, center, radius, rule.hostiles, reached):
+		return false
+	var reference: Dictionary[StringName, RealmGeometry.Contact] = {}
+	var edge_damage := damage
+	if spatial_rank == 5 and not reached.is_empty():
+		if not _sample_bloom_contacts(group, floor, victim, center, authored_radius, rule.hostiles, reference):
+			return false
+		edge_damage = damage.multiply(Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2))
+		if edge_damage == null:
+			return false
 	var source := group.actors[rule.actor]
-	var reached: Dictionary[StringName, bool] = {}
+	for id: StringName in reached:
+		var contact_damage := damage if reference.has(id) else edge_damage
+		var claim := _queue_damage_reaction(claims, posting, source, group.actors[id], CombatDeathBloom.ID,
+			contact_damage, reached[id].shape)
+		claim.bloom_step = step
+	hit.bloom_at = center
+	hit.bloom_radius = radius
+	return true
+
+
+func _sample_bloom_contacts(group: Group, floor: RealmGeometry, victim: CombatantState, center: RealmSweep.Point,
+		radius: float, hostiles: int, reached: Dictionary[StringName, RealmGeometry.Contact]) -> bool:
+	var realm := victim.realm
+	var area := floor.certify_circle_snapshot(realm, center, radius, hostiles, victim.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
 	for contact: RealmGeometry.Contact in area.contacts:
 		var target: CombatantState = group.actors.get(contact.entity)
 		if (target == null or not target.is_alive() or target.realm != realm
@@ -3242,11 +3270,7 @@ func _queue_death_bloom(group: Group, claims: Array[ReactionClaim], posting: Pos
 		if sight == null or not sight.unresolved.is_empty():
 			return false
 		if sight.contacts.is_empty():
-			var claim := _queue_damage_reaction(claims, posting, source, target, CombatDeathBloom.ID, damage, contact.shape)
-			claim.bloom_step = step
-			reached[target.id] = true
-	hit.bloom_at = center
-	hit.bloom_radius = radius
+			reached[target.id] = contact
 	return true
 
 
