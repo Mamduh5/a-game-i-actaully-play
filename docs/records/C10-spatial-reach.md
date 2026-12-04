@@ -1,5 +1,11 @@
 # C10 Spatial Reach for starter weapon geometry
 
+<a id="c10-spatial-hammer"></a>
+
+## Warhammer impact and wave scope
+
+**IN PROGRESS.** Codex owns Warhammer Spatial Reach from R80 `e2f9377034fcaa663dd19dee1f7f772c95441ec9` on `work/r81-c10-spatial-hammer`. Cover the fixed impact and expanding ground front, current cover, bounded placement, added hostile coverage and the existing object-strike and push contracts. The prerequisite Sword/Staff and melee scopes retain their independent reviews. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+
 <a id="c10-spatial-melee"></a>
 
 ## Spear, Twin Daggers and Chain Whip scope
