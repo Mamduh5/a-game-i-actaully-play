@@ -39,7 +39,7 @@ A top-down fantasy PvE roguelite about discovering, assembling and playing extra
 
 Play solo or with friends sharing one world and its progression clock. The world contains distinct hostile ecosystems, landmarks, secrets, NPCs, environmental mechanisms, optional realms and autonomous invading threats. Regional bosses provide optional run-long blessings. A final gateway leads to the Forgotten Creator and a complete victory. Remaining in the collapsing overworld instead becomes an increasingly extreme endurance choice.
 
-The visual identity is expressive hand-drawn graphite on white paper, with restrained colored-pencil or watercolor accents for magic. The world is incomplete not only in its appearance but in its fiction: its inhabitants have grown beyond the Forgotten Creator's original design. The playable heroes, the **Unwritten**, embody that independence.
+The visual identity is a physical world drawn from graphite, paper, colored pencil and watercolor. Natural and supernatural color have distinct purposes, and locations range from richly realized to visibly unfinished. The inhabitants have grown beyond the Forgotten Creator's original design. The playable heroes, the **Unwritten**, embody that independence. [Environment art direction](ENVIRONMENT_ART.md)
 
 This is a separate product direction from the old Jangan Lari reference project and the earlier mobile-first Diep-like tank/PvP concept. Historical prototypes can inform deliberate reuse, but they do not determine the new game's weapons, controls, multiplayer scope or technical architecture. The project should remain one coherent design rather than an accumulation of unrelated feature experiments.
 
