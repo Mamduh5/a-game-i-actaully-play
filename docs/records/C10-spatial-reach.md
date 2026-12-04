@@ -1,5 +1,11 @@
 # C10 Spatial Reach for Sword and Staff
 
+<a id="c10-spatial-rank-claim"></a>
+
+## Adaptive Coverage and Outer Edge
+
+**IN PROGRESS.** Codex owns this Sword and Staff rank-three-through-five scope from `d7bb04d84eb0694865fbbbab7d7ed2ecf84512fb` on `work/r74-c10-spatial-ranks`. Antigravity/Gemini or the assigned non-writer reviews. Use the existing paid geometry and range checks. Qualify the retained priority target, covered and compound targets, the same-pose baseline for Outer Edge, delayed sigil snapshots and the existing Sword Echo coverage. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the P15 catalog entry, rank-one and rank-two Sword reach and Staff sigil radius and the focused geometry witnesses. [C10](../IMPLEMENTATION_PLAN.md#c10) · [P15](../GDS.md#catalog-p15) · [Beyond the Boundary](WP21-beyond-boundary.md#independent-disposition-2026-11-30)
