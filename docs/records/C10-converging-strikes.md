@@ -4,7 +4,28 @@
 
 ## Convergent Shock and Third Vector
 
-**IN PROGRESS.** Codex owns P18 ranks three through five from `e130c542a107a4f96c25783a2a3b1b59823f83ab` on `work/r72-c10-convergence-ranks`. Antigravity/Gemini or the owner-assigned non-writer reviews. Scope covers the authoritative source window, area claims and presentation, the P13 source identity and focused native and unit witnesses. Qualify covered and multi-shape targets, the post-pair third-source deadline, simultaneous sources, fresh cooldown evidence and old rank behavior. [P18](../GDS.md#catalog-p18) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+**REVIEW REQUIRED.** Codex releases `e130c542a107a4f96c25783a2a3b1b59823f83ab..3889cc788127e4c278a3b4e691e05b2d542d0222` (tree `c5a5e763ef425d33876c35636fe09c46e6eec7f2`) on `work/r72-c10-convergence-ranks` to Antigravity/Gemini or the assigned non-writer. The scope covers the authoritative source window, rank-three and rank-four area claims, Third Vector at rank five, the original paid P13 source and the serialized shock cue. The candidate GDS records the provisional OWNER-T04 values. [P18](../GDS.md#catalog-p18) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Rank three creates a 36-unit shock centered on the triggering target shape and applies eight base magical damage once per reached hostile life with clear line of effect. Rank four deals 20 to the primary target and ten to each reached neighbor. Rank five arms one 30-damage single-target follow-up for a later third source within 30 ticks, including the deadline. The ordinary 60-tick cooldown still starts with the pair. The shock adds no source identity.
+
+Pinned Godot 4.7 imported the exact candidate. **689/689 GUT across 77 scripts with 34,322 assertions** and the **341-file Windows Player** exclusion audit and isolated boot passed. Tests cover a compound neighbor, cover and range, a third contact at the exact deadline, simultaneous sources, repeated sources, a late third, learning rank five after the pair and cooldown persistence.
+
+All eight paired Windows Dev headless and rendered scenarios agreed. The five original cases reproduced their earlier receipts. Sword and Familiar triggered pairs at ticks 5 and 127. The rank-five Siphon added Third Vector at tick 10. The nearby enemy finished at 384 HP at rank three and 380 at ranks four and five. Rank five left the primary at 222 HP. The inspected rank-five frame at tick 7 shows both the primary mark and the serialized shock ring. The fixtures earn ranks in a controlled pool and verify one serialized recipient. Authenticated cooperative P18 play, permanent career acquisition and Evolutions retain their gates.
+
+Repeat the managed cold import, full GUT, Windows Player audit and Windows Dev dispatcher with `.qa-evidence/R72/verify_convergence.py`. Challenge multi-shape cover, a broader same-instant source set, a third vector after revival and proc attribution. A source compose dry run with the P17 candidate `5c2434c5` was clean. The combined runtime was not exercised.
+
+| Evidence under `.qa-evidence/R72/3889cc7/` | SHA-256 |
+|---|---|
+| `gut.xml` | `93fd0f0c4da59a593d5b2a9f71de05562b567d45348ffbc2602b4c7453dcfcdb` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `c20c456b3da55e1b84dee2b27d7e7e3db6317edf71a9e53d4a055579002c783e` |
+| `native/matrix.json` | `60755659594e79f208ef797d49af034835c6a94958a8e5434d8bf4fd22118d39` |
+| `native/rank-five-rendered/convergence-7.png` | `6b9c284686d8dfa53f32daf54314a3f21e062a2d098a18f9fbe82dd2ba321c36` |
+
+The first Dev run rejected the three new fixture labels before assembly. The corrected candidate passed all arms and repeated the full suite. The first attempt's sole diagnostic is `.qa-evidence/R72/412eb5b/native/rank-three-headless/runtime.log`, SHA-256 `009a57622422adbbeec8bfaf71286015e215da005fcfd6f251b2a24c1811a5d0`.
+
+Storage job closed 1632f8aa6e7f4237832c1c8cf26d6e7b complete
 
 ## Writer claim
 
