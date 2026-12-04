@@ -1,5 +1,11 @@
 # C10 Spatial Reach for starter weapon geometry
 
+<a id="c10-spatial-mine"></a>
+
+## Runic Mine blast scope
+
+**IN PROGRESS.** Codex owns the Runic Mine blast radius and exact-instant Outer Edge comparison from `1e06688722d1a08237ad85ae74ba89d24495910d` on `work/r83-c10-spatial-mine`. Preserve the original trigger, placement, arming, Pressure Charge, and expiry. The stacked weapon scopes retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+
 <a id="c10-spatial-focus"></a>
 
 ## Arcane Focus beam scope
