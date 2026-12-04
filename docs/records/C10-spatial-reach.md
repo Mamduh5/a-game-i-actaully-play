@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-lightning"></a>
+
+## Lightning chain scope
+
+**IN PROGRESS.** Codex owns the committed Lightning hop reach and added-coverage comparison from `29a605930d3d5046ab7bc86f2197864339557f91` on `work/r85-c10-spatial-lightning`. Verify ordinary arcs, the eligible secondary hops and compound bodies, without changing the source cast, hop count, or nearest-clear selection. The underlying Spatial Reach scopes retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+
 <a id="c10-spatial-bloom"></a>
 
 ## Death Bloom cascade scope
