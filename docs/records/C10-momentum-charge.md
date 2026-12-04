@@ -1,5 +1,11 @@
 # C10 Momentum Charge on settled ground movement
 
+<a id="c10-momentum-rank-claim"></a>
+
+## Momentum Reserve and Flow State claim
+
+**IN PROGRESS.** Codex owns P17 ranks three through five on `work/r69-c10-momentum-ranks` from `c3dc49b`. Antigravity/Gemini or the owner-assigned non-writer reviews. Scope covers the settled voluntary meter, paid-wave rank snapshot, personal movement bonus, and focused native and unit witnesses. Keep rank-one/two receipts, compare reserve after a refused and paid activation, prove one bonus per damaging release and no bonus for a miss or an earlier-rank wave, and check replacement life and arena carryover. [P17](../GDS.md#catalog-p17) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned original P17 ranks one and two, the locked catalog entry, settled ground-movement sampling, paid main-weapon consumption and the directional magical wave. [C10](../IMPLEMENTATION_PLAN.md#c10) · [P17](../GDS.md#catalog-p17) · [WP10](WP10.md)
