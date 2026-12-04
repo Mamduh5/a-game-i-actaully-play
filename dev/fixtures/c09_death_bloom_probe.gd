@@ -52,10 +52,10 @@ func _ready() -> void:
 		if _arm == "triple":
 			_poses.append(Vector2(130, 128))
 		elif _spatial_rank > 0:
-			_poses[2] = Vector2(175, 128)
-			_poses[3] = Vector2(181, 128)
+			_poses[2] = Vector2(173, 128)
+			_poses[3] = Vector2(182, 128)
 	elif _spatial_rank > 0:
-		_poses = [Vector2(120, 96), Vector2(158, 96), Vector2(166, 96), Vector2(174, 96), Vector2(156, 128)]
+		_poses = [Vector2(120, 96), Vector2(158, 96), Vector2(166, 106), Vector2(174, 96), Vector2(156, 128)]
 	else:
 		_poses = SPACED_POSES if _arm in ["fixed", "expanding", "four"] else POSES
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
@@ -213,7 +213,7 @@ func _check_convergence(view: StarterEncounter.View) -> bool:
 			expected = {"lane_3": 48}
 		"reach-overlap", "reach-overlap-four":
 			centers = [[130.0, 110.0, 52.0], [130.0, 146.0, 52.0]]
-			cues = [[175.0, 128.0, 5.0]]
+			cues = [[173.0, 128.0, 5.0]]
 			expected = {"lane_2": 52, "lane_3": 60} if _spatial_rank == 5 else {"lane_2": 60, "lane_3": 68}
 	var health := {}
 	for id: StringName in _remaining:
