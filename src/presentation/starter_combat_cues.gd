@@ -121,6 +121,7 @@ func _draw() -> void:
 				var at := center + Vector2(0.0, -cue.reach - 10.0)
 				draw_polyline(PackedVector2Array([at + Vector2(-4, -3), at, at + Vector2(4, -3)]), ink, 2.0, true)
 			CombatConvergence.ID: _circle(center, cue.reach + 9.0, Color("#e0b3ff"), false)
+			CombatConvergence.SHOCK: _circle(center, cue.reach, Color("#e0b3ff"), true)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)

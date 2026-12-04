@@ -76,6 +76,75 @@ func test_convergence_window_ends_inclusively_and_is_fed_by_actual_damage() -> v
 			_assert_burst(closed, HERO, 12)
 
 
+func test_convergent_shock_uses_clear_geometry_and_one_contact_per_creature() -> void:
+	for rank: int in [2, 3, 4]:
+		var arena := Arena.new(&"W01")
+		_learn(_bind(arena, HERO), rank)
+		assert_true(arena.add(TARGET, 34, 0, 200))
+		assert_true(arena.add(&"open", 54, -12, 200))
+		assert_true(arena.add(&"screened", 54, 16, 200))
+		assert_true(arena.add(&"outside", 82, 0, 200))
+		assert_true(arena.geometry.add_circle(&"open", 1, RealmSweep.Point.new(56, -12), 4.0, Harness.HOSTILE))
+		var edge := RealmOutline.Edge.new()
+		edge.first = RealmSweep.Point.new(45, 2)
+		edge.last = RealmSweep.Point.new(45, 32)
+		assert_true(arena.geometry.add_segment(&"screen", 0, edge, Harness.BLOCKER, true))
+		assert_true(_strike(arena, HERO, &"W01", 0, 1))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_true(_strike(arena, HERO, SketchFamiliar.FAMILY, 3, 2))
+		var hits := arena.settle(2)
+		var main_damage := 20 if rank == 4 else 16
+		var splash := (main_damage >> 1) if rank >= 3 else 0
+		assert_eq(hits.size(), 3 if splash > 0 else 2)
+		assert_eq(arena.hp(TARGET).native_at_scale(0), 198 - main_damage)
+		assert_eq(arena.hp(&"open").native_at_scale(0), 200 - splash)
+		assert_eq(arena.hp(&"screened").native_at_scale(0), 200)
+		assert_eq(arena.hp(&"outside").native_at_scale(0), 200)
+		var action := arena.swing_action(HERO, 1, 3)
+		action.family = &"W01"
+		assert_true(arena.admit_swing(action, &"open", 3))
+		assert_eq(arena.settle(3).size(), 1, "the splash supplies no independent source")
+
+
+func test_third_vector_is_later_distinct_and_single_use_and_preserves_pair_cooldown() -> void:
+	var arena := Arena.new(&"W01")
+	_learn(_bind(arena, HERO), 5)
+	assert_true(arena.add(TARGET, 34, 0, 500))
+	assert_true(_strike(arena, HERO, &"W01", 0, 1))
+	assert_eq(arena.settle(1).size(), 1)
+	assert_true(_strike(arena, HERO, SketchFamiliar.FAMILY, 3, 2))
+	assert_true(_strike(arena, HERO, SpectralLance.FAMILY, 6, 2))
+	assert_eq(arena.settle(2).size(), 3, "simultaneous third contact cannot spend the window")
+	assert_true(_strike(arena, HERO, &"W01", 0, 3))
+	assert_eq(arena.settle(3).size(), 1)
+	var due := 2 + CombatConvergence.THIRD_WINDOW
+	assert_true(_strike(arena, HERO, RicochetShard.FAMILY, RicochetShard.SLOT, due))
+	_assert_burst(arena.settle(due), HERO, 30)
+	assert_true(_strike(arena, HERO, ArcaneTether.FAMILY, 7, due + 1))
+	assert_eq(arena.settle(due + 1).size(), 1)
+	var ready := 2 + CombatConvergence.COOLDOWN
+	assert_true(_strike(arena, HERO, &"W01", 0, ready))
+	assert_eq(arena.settle(ready).size(), 1)
+	assert_true(_strike(arena, HERO, SketchFamiliar.FAMILY, 3, ready + 1))
+	_assert_burst(arena.settle(ready + 1), HERO, 20)
+
+
+func test_late_third_and_rank_advancement_after_a_pair_do_not_create_a_burst() -> void:
+	for rank: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		var powers := _bind(arena, HERO)
+		_learn(powers, rank)
+		assert_true(arena.add(TARGET, 34, 0, 500))
+		assert_true(_strike(arena, HERO, &"W01", 0, 1))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_true(_strike(arena, HERO, SketchFamiliar.FAMILY, 3, 2))
+		_assert_burst(arena.settle(2), HERO, 20)
+		_learn(powers, 5)
+		var due := 2 + CombatConvergence.THIRD_WINDOW + int(rank == 5)
+		assert_true(_strike(arena, HERO, SpectralLance.FAMILY, 6, due))
+		assert_eq(arena.settle(due).size(), 1)
+
+
 func _assert_burst(hits: Array[CombatKernel.Hit], owner: StringName, damage: int) -> void:
 	assert_eq(hits.size(), 2)
 	if hits.size() != 2:
@@ -104,7 +173,7 @@ func _bind(arena: Arena, owner: StringName) -> RunRewardQueue:
 	assert_null(RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {}))
 	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {ID: true})
 	var powers := RunRewardQueue.begin(prep, RunRandom.new(17), owner)
-	assert_true(arena.kernel.bind_convergence(owner, powers, &"W01"))
+	assert_true(arena.kernel.bind_convergence(owner, powers, &"W01", Harness.HOSTILE))
 	_learn(powers, 1)
 	return powers
 

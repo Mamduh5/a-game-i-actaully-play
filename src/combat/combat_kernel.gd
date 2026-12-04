@@ -97,6 +97,7 @@ class Hit:
 	var burst_radius: float
 	var bloom_at: RealmSweep.Point
 	var bloom_radius: float
+	var convergence_center: RealmSweep.Point
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -614,13 +615,13 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 	return true
 
 
-func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName) -> bool:
+func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName, hostiles: int) -> bool:
 	var source: CombatantState = _actors.get(actor)
 	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
 			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
-			or weapon.is_empty() or _convergence_rules.has(source.owner)):
+			or weapon.is_empty() or hostiles <= 0 or _convergence_rules.has(source.owner)):
 		return false
-	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon)
+	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon, hostiles)
 	return true
 
 
@@ -2974,8 +2975,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if source != null and (source.life != posting.hit.source_life or source.realm != target.realm):
 			source = null
 		if source != null:
-			if not group.convergence_ranks.is_empty():
-				_queue_convergence(group, claims, posting, source, target)
+			if not group.convergence_ranks.is_empty() and not _queue_convergence(group, claims, posting, source, target):
+				return &"convergence_geometry"
 			if (posting.impact.action.retraction_distance > 0.0
 					and not _queue_retraction(group, claims, posting, source, target)):
 				return &"retraction_geometry"
@@ -3024,23 +3025,58 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 
 
 func _queue_convergence(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
-		target: CombatantState) -> void:
+		target: CombatantState) -> bool:
 	var hit := posting.hit
 	var rank: int = group.convergence_ranks.get(hit.origin.owner, 0)
 	if (rank == 0 or hit.origin.provenance != CombatOrigin.Provenance.SEAT
 			or target.provenance != CombatOrigin.Provenance.SPAWN or not target.is_alive()):
-		return
+		return true
 	var binding := _convergence_rules[hit.origin.owner]
 	if not binding.compatible(hit):
-		return
+		return true
 	var window: CombatSourceWindow = group.convergence_windows.get(target.id)
 	if window == null or not window.for_life(target.id, target.life):
-		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW, CombatConvergence.COOLDOWN)
+		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW,
+			CombatConvergence.COOLDOWN, CombatConvergence.THIRD_WINDOW)
 	else:
 		window = window.copy()
 	group.convergence_windows[target.id] = window
-	if window.observe(group.receipt, hit, true) != null:
-		_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank))
+	var matched := window.observe(group.receipt, hit, true, rank == 5)
+	if matched == null:
+		return true
+	var third := matched.third != null
+	_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank, third))
+	return third or rank < 3 or _queue_convergent_shock(group, claims, posting, source, target, binding, rank)
+
+
+func _queue_convergent_shock(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		primary: CombatantState, binding: CombatConvergence, rank: int) -> bool:
+	var realm := primary.realm
+	var floor: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+	if floor == null or _geometry[realm].revision != group.revisions[realm]:
+		return false
+	var center := floor.circle_center(primary.id, posting.hit.shape)
+	if center == null:
+		return false
+	var area := floor.certify_circle_snapshot(realm, center, CombatConvergence.SHOCK_RADIUS, binding.hostiles, primary.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var damage := binding.shock_damage(rank)
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or target == primary or target.realm != realm or not target.is_alive()
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(realm, center, at, 0.0, _blocker_masks[realm], primary.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			_queue_damage_reaction(claims, posting, source, target, CombatConvergence.SHOCK, damage, contact.shape)
+			reached[target.id] = true
+	posting.hit.convergence_center = center
+	return true
 
 
 func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Posting,

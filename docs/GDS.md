@@ -1300,6 +1300,8 @@ Main weapon is one source; each independent power and compatible damaging hero a
 | 4 | Further compatible scaling. |
 | 5 - Third Vector | A third distinct source hitting the original target in a follow-up window adds one enhanced burst; does not reset ordinary cooldown. |
 
+**C10 provisional Convergent Shock and Third Vector under OWNER-T04.** A rank-three pair retains 16 primary magical damage and adds an eight-damage shock to nearby hostile lives within a radius of 36 at the triggering contact. Check line of effect from that contact and debit each reached life once. Rank four increases the primary and shock to 20 and 10. A rank-five pair arms one Third Vector for 30 logical ticks, inclusive. A third compatible direct family must strike the original life at a later combat instant and then adds one single-target burst of 30. The first pair still sets the 60-tick cooldown. The separate paid P13 shard is an eligible source. Values and source identities live in `CombatConvergence` for owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e18a"></a>
 **E18A - Unified Assault. Recipe: Converging Strikes 5 + Battle Tempo.** Successful convergence grants a temporary enhancement to the next eligible activation from a source not participating in that convergence. It expires if unused and has bounded stored charges. This rewards source diversity, not duplicated copies of one attack.
 

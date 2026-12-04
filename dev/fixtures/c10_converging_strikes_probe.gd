@@ -4,11 +4,13 @@ extends Node2D
 
 const SEAT := &"player"
 const TARGET := &"target"
+const NEARBY := &"nearby"
 const RUN := &"c10-converging-strikes"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const ID := CombatConvergence.ID
 const ARMS := ["rank-one", "rank-two", "sword-only", "unlearned", "covered"]
+const HIGH_RANKS := {"rank-three": 3, "rank-four": 4, "rank-five": 5}
 
 var _encounter: StarterEncounter
 var _display := StarterEncounterView.new()
@@ -18,8 +20,12 @@ var _saved := false
 var _sword: Array[int] = []
 var _darts: Array[int] = []
 var _bursts: Array[int] = []
+var _shocks: Array[int] = []
+var _manual: Array[int] = []
 var _cue: bool
+var _shock_cue: bool
 var _hp: int
+var _nearby_hp: int
 
 
 func _ready() -> void:
@@ -50,6 +56,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {ID: true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	var rank := 0 if _arm == "unlearned" else (2 if _arm == "rank-two" else 1)
+	rank = HIGH_RANKS.get(_arm, rank)
 	if (build.powers == null or not _learn(build.powers, ID, rank)
 			or not _learn(build.powers, SketchFamiliar.FAMILY, 0 if _arm == "sword-only" else 1)):
 		return false
@@ -79,6 +86,9 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 1
 	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(126, 128)):
 		return false
+	if HIGH_RANKS.has(_arm):
+		enemy.radius = 4.0
+		return _encounter.place_enemy(NEARBY, enemy, RealmSweep.Point.new(165, 128))
 	if _arm != "covered":
 		return true
 	var wall := RealmOutline.Edge.new()
@@ -99,6 +109,11 @@ static func _learn(queue: RunRewardQueue, id: StringName, rank: int) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
+	if _arm == "rank-five" and tick == 10:
+		var cast := PlayerCommand.new(PlayerCommand.MANUAL, 126, 128)
+		if _encounter.submit(SEAT, RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, cast.action, cast)) != RunAuthority.Admission.QUEUED:
+			_finish(false, "cast")
+			return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty() or not _collect(tick):
 		_finish(false, "closed-tick")
 		return
@@ -113,11 +128,16 @@ func _physics_process(_delta: float) -> void:
 		view = scope.encounter
 		_cue = view.cues.any(func(cue: StarterCombat.Cue) -> bool:
 			return cue.id == ID and cue.position.x == 126 and cue.position.y == 128)
+		_shock_cue = view.cues.any(func(cue: StarterCombat.Cue) -> bool:
+			return (cue.id == CombatConvergence.SHOCK and cue.position.x == 126 and cue.position.y == 128
+				and cue.reach == CombatConvergence.SHOCK_RADIUS))
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 	_display.display(view)
 	if tick == 130:
 		_hp = _encounter._kernel.actor_vitals(TARGET).hp.native_at_scale(0)
+		if HIGH_RANKS.has(_arm):
+			_nearby_hp = _encounter._kernel.actor_vitals(NEARBY).hp.native_at_scale(0)
 		_finish(_verdict() and (_capture.is_empty() or _saved), "complete")
 
 
@@ -125,16 +145,22 @@ func _collect(tick: int) -> bool:
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
 		if not outcome.get("damage", false):
 			continue
+		if outcome.owner == SEAT and outcome.target == NEARBY and outcome.family == CombatConvergence.SHOCK:
+			_shocks.append(tick)
+			continue
 		if outcome.owner != SEAT or outcome.target != TARGET:
 			return false
 		match outcome.family:
 			&"W01": _sword.append(tick)
 			SketchFamiliar.FAMILY: _darts.append(tick)
 			ID: _bursts.append(tick)
+			StarterCombatRules.SIPHON: _manual.append(tick)
 	return true
 
 
 func _verdict() -> bool:
+	if _shock_cue != HIGH_RANKS.has(_arm):
+		return false
 	if _arm == "covered":
 		return _sword.is_empty() and _darts.is_empty() and _bursts.is_empty() and not _cue and _hp == 400
 	if _sword != [1, 61, 121]:
@@ -145,6 +171,12 @@ func _verdict() -> bool:
 		return false
 	if _arm == "unlearned":
 		return _bursts.is_empty() and not _cue and _hp == 316
+	if HIGH_RANKS.has(_arm):
+		if not _cue or _shocks != [5, 127] or _nearby_hp != (384 if _arm == "rank-three" else 380):
+			return false
+		if _arm == "rank-five":
+			return _manual == [10] and _bursts == [5, 10, 127] and _hp == 222
+		return _bursts == [5, 127] and _hp == (284 if _arm == "rank-three" else 276)
 	return _bursts == [5, 127] and _cue and _hp == (292 if _arm == "rank-one" else 284)
 
 
@@ -154,6 +186,9 @@ func _save() -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C10_CONVERGING_STRIKES ", JSON.stringify({"passed": passed, "stage": stage, "arm": _arm,
-		"sword": _sword, "darts": _darts, "bursts": _bursts, "cue": _cue, "hp": _hp}))
+	var receipt := {"passed": passed, "stage": stage, "arm": _arm,
+		"sword": _sword, "darts": _darts, "bursts": _bursts, "cue": _cue, "hp": _hp}
+	if HIGH_RANKS.has(_arm):
+		receipt.merge({"shocks": _shocks, "shock_cue": _shock_cue, "nearby_hp": _nearby_hp, "manual": _manual})
+	print("C10_CONVERGING_STRIKES ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

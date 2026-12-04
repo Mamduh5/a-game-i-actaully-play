@@ -746,6 +746,10 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 				_sword_echoes.append(_possible_echo)
 			_possible_echo = null
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.convergence_center != null:
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			_effects.append(_ring(CombatConvergence.SHOCK, hit.convergence_center,
+				CombatConvergence.SHOCK_RADIUS, group.due.tick, through))
 		if hit.burst_radius > 0.0 and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			var cue := _ring(CombatCollisionBurst.ID, hit.burst.at, hit.burst_radius, group.due.tick, through)
