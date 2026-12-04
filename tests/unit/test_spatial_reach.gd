@@ -145,6 +145,71 @@ func test_staff_shifts_lawful_placement_and_snapshots_outer_edge() -> void:
 		assert_eq(arena.hp(&"edge").native_at_scale(0), [100, 76, 76, 70][rank - 2])
 
 
+func test_spear_adapts_the_capsule_with_the_priority_still_inside() -> void:
+	for rank: int in [2, 3]:
+		var arena := Arena.new(&"W04", &"H01", false, &"", &"", {&"W04": true})
+		_learn(_equip(arena, &"W04"), rank)
+		assert_true(arena.add(&"priority", 35, 0, 100))
+		assert_true(arena.add(&"side", 100, 29, 100))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_eq(arena.settle(1).size(), 1 if rank == 2 else 2)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 80)
+		assert_eq(arena.hp(&"side").native_at_scale(0), 100 if rank == 2 else 80)
+		assert_almost_eq(arena.combat.cues()[0].heading.y, sin(deg_to_rad(15.0)) if rank == 3 else 0.0, 0.000001)
+
+
+func test_spear_outer_edge_compares_reach_and_width_with_unchanged_interception() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W04", &"H01", false, &"", &"", {&"W04": true})
+		_learn(_equip(arena, &"W04"), 5)
+		assert_true(arena.add(&"center", 45, 0, 100))
+		assert_true(arena.add(&"width", 96, 16, 100))
+		assert_true(arena.add(&"tip", 151, 0, 100))
+		if screened:
+			assert_true(arena.wall(130, -25, 25))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_eq(arena.settle(1).size(), 2 if screened else 3)
+		assert_eq(arena.hp(&"center").native_at_scale(0), 80)
+		assert_eq(arena.hp(&"width").native_at_scale(0), 75)
+		assert_eq(arena.hp(&"tip").native_at_scale(0), 100 if screened else 75)
+		assert_almost_eq(arena.combat.cues()[0].radius, 14.3, 0.000001)
+
+
+func test_dagger_expansion_preserves_the_alternating_hand_and_first_hit() -> void:
+	for rank: int in [0, 5]:
+		var arena := Arena.new(&"W06", &"H01", false, &"", &"", {&"W06": true})
+		_learn(_equip(arena, &"W06"), rank)
+		assert_true(arena.add(&"anchor", 42, 0, 100))
+		assert_true(arena.add(&"left", 32, -15, 100))
+		assert_true(arena.add(&"right", 32, 15, 100))
+		var selected := arena.targeting.select(RealmSweep.Point.new(0, 0), RealmSweep.Point.new(42, 0),
+			arena.combat.weapon_target_reach(), arena.candidates)
+		assert_eq(selected, &"anchor")
+		for tick: int in [1, 25]:
+			assert_eq(arena.attack(tick), StarterHarness.Committed)
+			var hits := arena.settle(tick)
+			assert_eq(hits.size(), 1)
+			assert_eq(arena.combat.cues()[0 if tick == 1 else -1].position.y, -5.0 if tick == 1 else 5.0)
+		assert_eq(arena.hp(&"anchor").native_at_scale(0), 100 if rank == 5 else 82)
+		assert_eq(arena.hp(&"left").native_at_scale(2), 8875 if rank == 5 else 10000)
+		assert_eq(arena.hp(&"right").native_at_scale(2), 8875 if rank == 5 else 10000)
+
+
+func test_whip_outer_edge_extends_the_sweep_and_preserves_retraction() -> void:
+	var arena := Arena.new(&"W08", &"H01", false, &"", &"", {&"W08": true})
+	_learn(_equip(arena, &"W08"), 5)
+	assert_true(arena.add(&"priority", 70, 0, 100))
+	assert_true(arena.add(&"edge", 185, 0, 100))
+	assert_eq(arena.attack(1), StarterHarness.Committed)
+	var hits := arena.settle(1)
+	var direct := hits.filter(func(hit: CombatKernel.Hit) -> bool: return hit.family == &"W08")
+	assert_eq(direct.size(), 2)
+	assert_eq(arena.hp(&"priority").native_at_scale(0), 82)
+	assert_eq(arena.hp(&"edge").native_at_scale(1), 775)
+	assert_almost_eq(arena.geometry.circle_center(&"edge", 0).x, 167.0, 0.000001)
+	assert_eq(arena.combat.cues()[0].reach, 195.0)
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
@@ -153,7 +218,7 @@ func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRew
 	assert_null(RunPreparation.select(arena.catalog, &"H01", weapon, [&"", &""], slots, {}))
 	if with_echo:
 		slots[1] = StarterCombat.ECHO_STRIKE
-	var prepared := RunPreparation.select(arena.catalog, &"H01", weapon, [&"", &""], slots, {P15: true})
+	var prepared := RunPreparation.select(arena.catalog, &"H01", weapon, [&"", &""], slots, {P15: true, weapon: true})
 	var rewards := RunRewardQueue.begin(prepared, RunRandom.new(17), HERO)
 	assert_eq(rewards.rank(P15), 0)
 	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prepared, arena.kernel, arena.geometry,

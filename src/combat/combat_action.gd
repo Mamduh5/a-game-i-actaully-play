@@ -8,6 +8,8 @@ enum BarrierRule { KEEP, STRONGEST, ACCUMULATE }
 enum Continuation { COMMITTED, LIVE_CONTROLLER }
 enum Stage { PRIMARY, SHOCKWAVE }
 
+const SPATIAL_EDGE_FAMILIES := [&"W01", &"W03", &"W04", &"W06", &"W08"]
+
 class Shockwave:
 	var base: Quantity
 	var center: RealmSweep.Point
@@ -161,7 +163,7 @@ func is_valid() -> bool:
 	if (source.is_empty() or source_life <= 0 or family.is_empty() or origin == null
 			or origin.delivery_part != 0 or not origin.valid_for(origin.committed_at)
 			or continuation not in Continuation.values()
-			or (outer_edge and family not in [&"W01", &"W03"])
+			or (outer_edge and family not in SPATIAL_EDGE_FAMILIES)
 			or cooldown_ticks < 0 or (cooldown_ticks > 0 and cooldown.is_empty())
 			or (add_status.is_empty() and status_units != 0) or (not add_status.is_empty() and status_units <= 0)
 			or (hp_cost != null and hp_cost.sign_value <= 0) or (automatic_hp_cost and hp_cost == null)

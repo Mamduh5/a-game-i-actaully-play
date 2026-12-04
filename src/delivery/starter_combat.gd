@@ -194,7 +194,8 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 
 
 func weapon_target_reach() -> float:
-	if _weapon.delivery == StarterWeapon.Delivery.CLEAVE:
+	if _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.THRUST,
+			StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.WHIP]:
 		return StarterCombatRules.expanded_distance(_weapon.reach, _spatial_reach_rank())
 	return _weapon.reach
 
@@ -242,19 +243,21 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			_rewards.rank(Sharpsight.ID))
 	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
 	var spatial_rank := _spatial_reach_rank()
-	if spatial_rank >= 3 and _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.SIGIL]:
+	var thrust_width := StarterCombatRules.expanded_distance(_weapon.thrust_width, spatial_rank)
+	if spatial_rank >= 3 and _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.SIGIL,
+			StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.WHIP]:
 		var known: Dictionary[StringName, bool] = {}
 		for candidate: PlayerTargeting.Candidate in settled:
 			if candidate.kind == PlayerTargeting.Kind.HOSTILE:
 				known[candidate.id] = true
 		if known.has(id):
-			if _weapon.delivery == StarterWeapon.Delivery.CLEAVE:
-				heading = _adaptive_sword_heading(start, heading, reach, id, known)
-			else:
+			if _weapon.delivery == StarterWeapon.Delivery.SIGIL:
 				aim = _adaptive_sigil_center(start, aim, heading, spatial_rank, id, known)
 				heading = PlayerControlState.direction(start, aim, heading)
+			else:
+				heading = _adaptive_melee_heading(start, heading, reach, thrust_width, id, known)
 	var action := _action(source, tick, 0, _weapon.id, _weapon.damage, _weapon.cooldown_ticks, _weapon_damage_kind())
-	action.outer_edge = spatial_rank == 5 and _weapon.id in [&"W01", &"W03"]
+	action.outer_edge = spatial_rank == 5 and _weapon.id in CombatAction.SPATIAL_EDGE_FAMILIES
 	if _weapon_rate != null:
 		action.cooldown = &""
 		action.cooldown_ticks = 0
@@ -309,7 +312,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
-		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading)
+		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, thrust_width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading)
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id)
@@ -1046,25 +1049,28 @@ func _sample_cleave(center: RealmSweep.Point, heading: RealmSweep.Point, reach: 
 	return result
 
 
-func _adaptive_sword_heading(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float,
-		priority: StringName, known: Dictionary[StringName, bool]) -> RealmSweep.Point:
-	var original := _sample_cleave(center, heading, reach, false)
-	if original == null:
-		return heading
+func _adaptive_melee_heading(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float,
+		width: float, priority: StringName, known: Dictionary[StringName, bool]) -> RealmSweep.Point:
 	var best := heading
-	var score := _coverage_score(original.hits, priority, known)
+	var score := _melee_coverage(center, heading, reach, width, priority, known)
 	for degrees: float in ADAPTIVE_SWEEP_ANGLES:
 		var radians := deg_to_rad(degrees)
 		var direction := RealmSweep.Point.new(heading.x * cos(radians) - heading.y * sin(radians),
 			heading.x * sin(radians) + heading.y * cos(radians))
-		var sample := _sample_cleave(center, direction, reach, false)
-		if sample == null:
-			continue
-		var candidate := _coverage_score(sample.hits, priority, known)
+		var candidate := _melee_coverage(center, direction, reach, width, priority, known)
 		if candidate > score:
 			score = candidate
 			best = direction
 	return best
+
+
+func _melee_coverage(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float, width: float,
+		priority: StringName, known: Dictionary[StringName, bool]) -> int:
+	if _weapon.delivery == StarterWeapon.Delivery.THRUST:
+		var thrust := _thrust_path(center, heading, reach, width, Callable())
+		return _coverage_score(thrust.contacts, priority, known) if thrust != null else -1
+	var sweep := _sample_cleave(center, heading, reach, false)
+	return _coverage_score(sweep.hits, priority, known) if sweep != null else -1
 
 
 func _adaptive_sigil_center(source: RealmSweep.Point, aim: RealmSweep.Point, heading: RealmSweep.Point,
@@ -1294,18 +1300,15 @@ func _beam_cue(beam: Beam) -> Cue:
 	return cue
 
 
-func _thrust(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
+func _thrust(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
+		reach: float, width: float) -> Attempt:
 	var single := _weapon.delivery == StarterWeapon.Delivery.DAGGERS
 	var first_eligible := Callable()
 	if single:
 		var side := RealmSweep.Point.new(heading.y, -heading.x)
 		center = _offset(center, side, _weapon.hand_offset if _left_dagger_next else -_weapon.hand_offset)
 		first_eligible = func(id: StringName) -> bool: return _living_target(id) != null
-	var radius := _weapon.thrust_width * 0.5
-	var first := _offset(center, heading, radius)
-	var tip := _offset(center, heading, _weapon.reach - radius)
-	var path := _geometry.certify_capsule_snapshot(_geometry.realm_id, first, tip, radius,
-		_targets, _blockers, _actor, first_eligible)
+	var path := _thrust_path(center, heading, reach, width, first_eligible)
 	if path == null:
 		return Attempt.FAULT
 	var object_hits: Array[RealmGeometry.Contact] = []
@@ -1313,18 +1316,33 @@ func _thrust(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 		var object_hit := _capsule_object_contact(path, CombatAction.Damage.PHYSICAL)
 		if object_hit != null:
 			object_hits.append(object_hit)
-	var result := _instant_delivery(action, tick, path.contacts, "", object_hits)
+	var edge_hits: Dictionary[StringName, bool] = {}
+	if action.outer_edge:
+		var reference := _thrust_path(center, heading, _weapon.reach, _weapon.thrust_width, first_eligible)
+		if reference == null:
+			return Attempt.FAULT
+		edge_hits = _added_coverage(path.contacts, reference.contacts)
+	var result := _instant_delivery(action, tick, path.contacts, "", object_hits, edge_hits)
 	if result == Attempt.COMMITTED:
-		var reach := _weapon.reach
+		var shown_reach := reach
 		if path.blocker != null:
-			reach = lerpf(_weapon.thrust_width, _weapon.reach, path.blocker.proof.earliest)
-		var cue := _ring(_weapon.id, center, reach, tick, tick + 9)
+			shown_reach = lerpf(width, reach, path.blocker.proof.earliest)
+		var cue := _ring(_weapon.id, center, shown_reach, tick, tick + 9)
 		cue.heading = heading
-		cue.radius = radius
+		cue.radius = width * 0.5
 		_effects.append(cue)
 		if single:
 			_left_dagger_next = not _left_dagger_next
 	return result
+
+
+func _thrust_path(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float, width: float,
+		first_eligible: Callable) -> RealmGeometry.SweepCandidates:
+	var radius := width * 0.5
+	var first := _offset(center, heading, radius)
+	var tip := _offset(center, heading, reach - radius)
+	return _geometry.certify_capsule_snapshot(_geometry.realm_id, first, tip, radius,
+		_targets, _blockers, _actor, first_eligible)
 
 
 func _capsule_object_contact(path: RealmGeometry.SweepCandidates, kind: CombatAction.Damage) -> RealmGeometry.Contact:

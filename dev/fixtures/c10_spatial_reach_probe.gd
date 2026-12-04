@@ -8,6 +8,8 @@ const SEED := 3207
 const P15 := StarterCombatRules.SPATIAL_REACH
 const RANKS := {"sword-base": 0, "sword-one": 1, "sword-two": 2, "sword-cover": 2, "staff-snapshot": 0}
 const HIGH_RANKS := {"sword-adaptive": 3, "sword-four": 4, "sword-edge": 5, "staff-adaptive": 3, "staff-edge": 5}
+const MELEE_ARMS := {"spear-adaptive": [&"W04", 3], "spear-edge": [&"W04", 5],
+	"daggers-edge": [&"W06", 5], "whip-edge": [&"W08", 5]}
 
 var _encounter: StarterEncounter
 var _powers: RunRewardQueue
@@ -15,6 +17,8 @@ var _display := StarterEncounterView.new()
 var _mode: String
 var _arm_rank: int
 var _staff: bool
+var _weapon: StringName
+var _melee: bool
 var _capture: String
 var _saved := false
 var _geometry_sample: Array = []
@@ -24,17 +28,25 @@ var _selected: StringName
 var _center_hp: int
 var _edge_hp: int
 var _aim: Array[float] = []
+var _right_hp: int
+var _cue_radius: float
+var _edge_x: float
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if (args.size() != 2 or (not RANKS.has(args[0]) and not HIGH_RANKS.has(args[0]))
+	if (args.size() != 2 or (not RANKS.has(args[0]) and not HIGH_RANKS.has(args[0]) and not MELEE_ARMS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
 	_arm_rank = RANKS.get(_mode, HIGH_RANKS.get(_mode, 0))
 	_staff = _mode.begins_with("staff-")
+	_melee = MELEE_ARMS.has(_mode)
+	_weapon = &"W03" if _staff else &"W01"
+	if _melee:
+		_weapon = MELEE_ARMS[_mode][0]
+		_arm_rank = MELEE_ARMS[_mode][1]
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var floor := WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if floor == null or not _prepare(floor):
@@ -53,8 +65,7 @@ func _prepare(floor: WorldExploration) -> bool:
 	slots.fill(&"")
 	slots[0] = P15
 	var build := StarterEncounter.Build.new()
-	var weapon := &"W03" if _staff else &"W01"
-	build.preparation = RunPreparation.select(catalog, &"H01", weapon, [&"", &""], slots, {P15: true})
+	build.preparation = RunPreparation.select(catalog, &"H01", _weapon, [&"", &""], slots, {P15: true, _weapon: true})
 	_powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if _powers == null or not _learn(_arm_rank, 0):
 		return false
@@ -85,6 +96,8 @@ func _prepare(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 1
 	if _encounter == null:
 		return false
+	if _melee:
+		return _place_melee_targets(enemy)
 	if HIGH_RANKS.has(_mode):
 		var center := RealmSweep.Point.new(114, 128) if _mode == "sword-adaptive" else RealmSweep.Point.new(130, 128)
 		var edge := RealmSweep.Point.new(154, 128)
@@ -105,6 +118,24 @@ func _prepare(floor: WorldExploration) -> bool:
 	return floor.geometry().add_segment(&"screen", 0, wall, WorldExploration.SEALED_BLOCKER, true)
 
 
+func _place_melee_targets(enemy: WorldEnemy.Rules) -> bool:
+	var center := RealmSweep.Point.new(107, 128)
+	var edge := RealmSweep.Point.new(213, 128)
+	match _mode:
+		"spear-adaptive":
+			center = RealmSweep.Point.new(97, 128)
+			edge = RealmSweep.Point.new(162, 157)
+		"daggers-edge":
+			center = RealmSweep.Point.new(104, 128)
+			edge = RealmSweep.Point.new(94, 113.5)
+			if not _encounter.place_enemy(&"right", enemy, RealmSweep.Point.new(94, 142.5)):
+				return false
+		"whip-edge":
+			center = RealmSweep.Point.new(132, 128)
+			edge = RealmSweep.Point.new(247, 128)
+	return _encounter.place_enemy(&"center", enemy, center) and _encounter.place_enemy(&"edge", enemy, edge)
+
+
 func _learn(rank: int, start: int) -> bool:
 	for at: int in range(start, start + 20):
 		if _powers.rank(P15) == rank:
@@ -117,8 +148,8 @@ func _learn(rank: int, start: int) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
-	if tick == 1 and _mode == "sword-two":
-		var command := PlayerCommand.new(PlayerCommand.TARGET, 150, 128)
+	if tick == 1 and _mode in ["sword-two", "daggers-edge"]:
+		var command := PlayerCommand.new(PlayerCommand.TARGET, 104 if _melee else 150, 128)
 		var intent := RunIntent.new(RUN, 1, REALM, SEAT, 1, 1, command.action, command)
 		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
 			_finish(false, "target")
@@ -135,7 +166,7 @@ func _physics_process(_delta: float) -> void:
 			_hits.append(outcome.target)
 			_impact_tick = outcome.at
 	var view := _encounter.view_for(SEAT)
-	if HIGH_RANKS.has(_mode):
+	if HIGH_RANKS.has(_mode) or _melee:
 		var motion := _encounter.movement_state(SEAT, 1, tick + 1)
 		var packet := RecipientView.pack_encounter(view, motion, REALM, _encounter.party_statuses(), null)
 		var scope := RecipientView.read(packet)
@@ -146,10 +177,11 @@ func _physics_process(_delta: float) -> void:
 	_display.display(view)
 	if tick == (12 if _staff else 2):
 		for cue: StarterCombat.Cue in view.cues:
-			if cue.id == (&"W03" if _staff else &"W01"):
+			if cue.id == _weapon:
 				_geometry_sample = [cue.reach, cue.half_angle, cue.impact]
-				if HIGH_RANKS.has(_mode):
+				if HIGH_RANKS.has(_mode) or _melee:
 					_aim = [cue.position.x, cue.position.y, snappedf(cue.heading.y, 0.000001) if cue.heading != null else 0.0]
+					_cue_radius = cue.radius
 		_selected = view.selected
 		if not _capture.is_empty():
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
@@ -157,11 +189,34 @@ func _physics_process(_delta: float) -> void:
 		if HIGH_RANKS.has(_mode):
 			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(0)
 			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(0)
+		if _melee:
+			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(2)
+			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(2)
+			_edge_x = _encounter._floor.geometry().circle_center(&"edge", 0).x
+			if _mode == "daggers-edge":
+				_right_hp = _encounter._kernel.actor_vitals(&"right").hp.native_at_scale(2)
 		_finish(_verdict() and (_capture.is_empty() or _saved), "complete")
 
 
 func _verdict() -> bool:
 	_hits.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	if _melee:
+		if _aim.is_empty() or _geometry_sample.is_empty():
+			return false
+		match _mode:
+			"spear-adaptive":
+				return (_hits == [&"center", &"edge"] and _center_hp == 8000 and _edge_hp == 8000
+					and _aim[2] > 0.0 and _geometry_sample[0] == 150.0 and is_equal_approx(_cue_radius, 13.2))
+			"spear-edge":
+				return (_hits == [&"center", &"edge"] and _center_hp == 8000 and _edge_hp == 7500
+					and _geometry_sample[0] == 162.5 and is_equal_approx(_cue_radius, 14.3))
+			"daggers-edge":
+				return (_hits == [&"edge", &"right"] and _center_hp == 10000 and _edge_hp == 8875
+					and _right_hp == 8875 and _selected == &"center" and _aim[1] == 123.0
+					and _geometry_sample[0] == 65.0 and is_equal_approx(_cue_radius, 7.8))
+			"whip-edge":
+				return (_hits == [&"center", &"edge"] and _center_hp == 8200 and _edge_hp == 7750
+					and _geometry_sample[0] == 195.0 and is_equal_approx(_edge_x, 229.0))
 	if HIGH_RANKS.has(_mode):
 		if _hits != [&"center", &"edge"] or _aim.is_empty() or _geometry_sample.is_empty():
 			return false
@@ -193,5 +248,8 @@ func _finish(passed: bool, stage: String) -> void:
 		"hits": _hits, "geometry": _geometry_sample, "selected": _selected, "impact": _impact_tick}
 	if HIGH_RANKS.has(_mode):
 		receipt.merge({"aim": _aim, "center_hp": _center_hp, "edge_hp": _edge_hp})
+	elif _melee:
+		receipt.merge({"aim": _aim, "radius": _cue_radius, "center_hp": _center_hp,
+			"edge_hp": _edge_hp, "edge_x": _edge_x, "right_hp": _right_hp})
 	print("C10_SPATIAL_REACH ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
