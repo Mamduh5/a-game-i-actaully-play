@@ -213,8 +213,10 @@ func _advance_main(end: RealmSweep.Point, sweep: CombatDelivery.SweepPlan) -> vo
 
 
 func _split(at: RealmSweep.Point, normal: RealmSweep.Point) -> void:
+	# Orient the normal along the clear side before choosing the offset.
+	var clear_side := signf(_heading.x * normal.x + _heading.y * normal.y)
 	var side := -_heading.y * normal.x + _heading.x * normal.y
-	var turn := SPLINTER_ANGLE if side >= 0.0 else -SPLINTER_ANGLE
+	var turn := SPLINTER_ANGLE if side * clear_side >= 0.0 else -SPLINTER_ANGLE
 	_splinter_position = at
 	_splinter_heading = RealmSweep.Point.new(
 		_heading.x * cos(turn) - _heading.y * sin(turn),

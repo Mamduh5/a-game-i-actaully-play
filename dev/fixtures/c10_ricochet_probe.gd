@@ -127,14 +127,15 @@ func _physics_process(_delta: float) -> void:
 		if _reflected == 0 and cue.heading.x < 0.0:
 			_reflected = tick
 	_display.display(recipient.encounter)
-	if tick in [5, 10] and not _capture.is_empty():
+	var capture_ticks := [5, 10, 12] if _arm == "rank-five" else [5, 10]
+	if tick in capture_ticks and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
 	if tick == 17:
 		if HIGH_RANKS.has(_arm):
 			_return_hp = _encounter._kernel.actor_vitals(&"return").hp.native_at_scale(0)
 			if HIGH_RANKS[_arm] == 5:
 				_offset_hp = _encounter._kernel.actor_vitals(&"offset").hp.native_at_scale(0)
-		_finish(_verdict() and (_capture.is_empty() or _captures == [5, 10]), "complete")
+		_finish(_verdict() and (_capture.is_empty() or _captures == capture_ticks), "complete")
 
 
 func _collect(tick: int) -> bool:
