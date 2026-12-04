@@ -265,6 +265,86 @@ func test_adaptive_hammer_keeps_ground_priority_and_skips_a_screened_contact() -
 		assert_eq(arena.hp(&"air").native_at_scale(0), 100)
 
 
+func test_focus_base_ranks_expand_the_same_capsule_used_for_targeting_and_damage() -> void:
+	for rank: int in [0, 1, 2]:
+		var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+		_learn(_equip(arena, &"W09"), rank)
+		assert_true(arena.add(&"priority", 45, 0, 100))
+		assert_true(arena.add(&"near_length", 325, 0, 100))
+		assert_true(arena.add(&"far_length", 355, 0, 100))
+		assert_true(arena.add(&"near_width", 120, 16, 100))
+		assert_true(arena.add(&"far_width", 120, -17, 100))
+		assert_eq(arena.combat.weapon_target_reach(), 300.0 + 30.0 * rank)
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_true(arena.combat.advance(1))
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 1 + 2 * rank)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 94)
+		for id: StringName in [&"near_length", &"near_width"]:
+			assert_eq(arena.hp(id).native_at_scale(0), 94 if rank >= 1 else 100)
+		for id: StringName in [&"far_length", &"far_width"]:
+			assert_eq(arena.hp(id).native_at_scale(0), 94 if rank == 2 else 100)
+		assert_eq(arena.combat.cues()[0].reach, 300.0 + 30.0 * rank)
+		assert_almost_eq(arena.combat.cues()[0].radius, 12.0 + 1.2 * rank, 0.000001)
+
+
+func test_focus_adapts_once_for_visible_coverage_and_keeps_the_priority_through_cover() -> void:
+	for arm: int in range(4):
+		var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+		_learn(_equip(arena, &"W09"), 2 if arm == 0 else 3)
+		assert_true(arena.add(&"priority", 40, 0, 100))
+		assert_true(arena.add(&"neighbor", 145, 39, 100, StarterHarness.HOSTILE, arm != 2))
+		if arm == 3:
+			assert_true(arena.wall(100, 16, 54))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_true(arena.combat.advance(1))
+		assert_eq(arena.settle(1).size(), 2 if arm == 1 else 1)
+		assert_eq(arena.hp(&"priority").native_at_scale(0), 94)
+		assert_eq(arena.hp(&"neighbor").native_at_scale(0), 94 if arm == 1 else 100)
+		var heading := sin(deg_to_rad(15.0)) if arm == 1 else 0.0
+		assert_almost_eq(arena.combat.cues()[0].heading.y, heading, 0.000001)
+		assert_true(arena.move(HERO, 0, 6))
+		assert_true(arena.combat.advance(2))
+		assert_almost_eq(arena.combat.cues()[0].heading.y, heading, 0.000001)
+		assert_eq(arena.combat.cues()[0].position.y, 6.0)
+
+
+func test_focus_freezes_paid_dimensions_and_checks_outer_edge_at_each_pulse_pose() -> void:
+	for rank: int in [2, 4, 5]:
+		var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+		var rewards := _equip(arena, &"W09")
+		_learn(rewards, rank)
+		assert_true(arena.add(&"priority", 44, 0, 100))
+		assert_true(arena.add(&"side", 120, 17, 100))
+		assert_true(arena.add(&"compound", 145, 17, 100))
+		assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(145, 12), 3.0, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"tip", 375, 0, 100))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(3)}), StarterHarness.Committed)
+		_learn(rewards, 5)
+		var side: Array[Array] = []
+		var tip: Array[Array] = []
+		for tick: int in range(1, 63):
+			if tick == 16:
+				assert_true(arena.move(HERO, 0, 8))
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.origin.activation, 1)
+				var amount := hit.components[0].hp_removed.native_at_scale(2)
+				match hit.target:
+					&"side": side.append([tick, amount])
+					&"tip": tip.append([tick, amount])
+					_: assert_eq(amount, 600)
+			if tick == 31:
+				assert_eq(arena.combat.cues()[0].reach, 360.0 if rank == 2 else 390.0)
+				assert_eq(arena.combat.cues()[0].position.y, 8.0)
+		assert_eq(side, [[1, 750 if rank == 5 else 600], [16, 600], [31, 600], [46, 600]])
+		var tip_amount := 750 if rank == 5 else 600
+		assert_eq(tip, [] if rank == 2 else [[1, tip_amount], [16, tip_amount], [31, tip_amount], [46, tip_amount]])
+		assert_eq(arena.hp(&"compound").native_at_scale(0), 76)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 7)
+		assert_true(arena.combat.cues().is_empty())
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
