@@ -163,6 +163,7 @@ class Commitment:
 	var mine_center: RealmSweep.Point
 	var mine_trigger_radius: float
 	var mine_blast_radius: float
+	var mine_reference_radius: float
 	var mine_targets: int
 	var action: CombatAction
 	var shockwave: CombatAction
@@ -1319,18 +1320,30 @@ func finish_delivery(key: String) -> bool:
 	return _accepting() and _actions.erase(key)
 
 
+static func _outer_edge_action(action: CombatAction) -> CombatAction:
+	var amplified := action.copy()
+	var multiplier := Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2)
+	for component: CombatAction.Component in amplified.components:
+		component.base = component.base.multiply(multiplier)
+	return amplified
+
+
 func bind_mine(key: String, mine: CombatMineCharge, center: RealmSweep.Point, trigger_radius: float,
-		blast_radius: float, targets: int) -> bool:
+		blast_radius: float, targets: int, reference_radius: float = 0.0) -> bool:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or held.action.family != &"P03" or held.action.components.size() != 1
 			or center == null or not is_finite(center.x) or not is_finite(center.y) or not is_finite(trigger_radius)
 			or not is_finite(blast_radius) or trigger_radius <= 0 or blast_radius < trigger_radius or targets <= 0
+			or not is_finite(reference_radius) or reference_radius < 0.0
+			or (reference_radius > 0.0) != held.action.outer_edge
+			or (held.action.outer_edge and (reference_radius < trigger_radius or reference_radius >= blast_radius))
 			or held.armed_mine != null or not held.parts.is_empty() or mine == null or mine.end_reason != CombatMineCharge.End.LIVE):
 		return false
 	held.armed_mine = mine
 	held.mine_center = PlayerControlState.copy_point(center)
 	held.mine_trigger_radius = trigger_radius
 	held.mine_blast_radius = blast_radius
+	held.mine_reference_radius = reference_radius
 	held.mine_targets = targets
 	return true
 
@@ -1388,6 +1401,16 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 		return false
 	var action := held.action.copy()
 	action.components[0].base = potency
+	var interior: Dictionary[StringName, bool] = {}
+	var edge_action := action
+	if held.mine_reference_radius > 0.0:
+		var reference := geometry.certify_disk_at(held.realm, held.mine_center, held.mine_reference_radius,
+			entry.proof, held.mine_targets, held.action.source)
+		if reference == null or not reference.unresolved.is_empty():
+			return false
+		for contact: RealmGeometry.Contact in reference.contacts:
+			interior[contact.entity] = true
+		edge_action = _outer_edge_action(action)
 	group.detonations.append(held.armed_mine)
 	var seen: Dictionary[StringName, bool] = {}
 	for contact: RealmGeometry.Contact in blast.contacts:
@@ -1396,7 +1419,7 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 			continue
 		seen[target.id] = true
 		var impact := Impact.new()
-		impact.action = action
+		impact.action = action if interior.has(target.id) else edge_action
 		impact.origin = origin
 		impact.root_occurrence = origin.occurrence_key()
 		impact.target = target.id
@@ -1429,10 +1452,7 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 	if added_coverage:
 		if not hostile or not payload.outer_edge:
 			return CombatRootQueue.Result.INVALID
-		payload = payload.copy()
-		var multiplier := Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2)
-		for component: CombatAction.Component in payload.components:
-			component.base = component.base.multiply(multiplier)
+		payload = _outer_edge_action(payload)
 	if held.action.continuation == CombatAction.Continuation.LIVE_CONTROLLER:
 		var source: CombatantState = _actors.get(held.action.source)
 		if source == null or source.life != held.action.source_life or not _live_controller(_actors, source):

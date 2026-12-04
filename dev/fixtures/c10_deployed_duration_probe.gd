@@ -1,13 +1,17 @@
 extends "res://dev/fixtures/c10_lingering_essence_probe.gd"
 ## Exercise the original mine at its exact deadline and the first two paid links.
 
+const SPATIAL := StarterCombatRules.SPATIAL_REACH
+
 var _family: StringName
 var _late: bool
 var _chrono := false
+var _blast := false
 var _queue: RunRewardQueue
 var _geometry: RealmGeometry
 var _hits: Array[int] = []
 var _samples: Array[Array] = []
+var _blast_hp: Array[int] = []
 
 
 func _ready() -> void:
@@ -16,25 +20,35 @@ func _ready() -> void:
 		_finish(false, "arguments")
 		return
 	var parts := args[0].split("-")
-	if parts.size() != 3 or parts[0] not in ["mine", "link", "chrono"] or parts[1] not in ["0", "1", "2"] or parts[2] not in ["at", "after"]:
+	if parts.size() != 3 or parts[0] not in ["mine", "link", "chrono", "blast"] or parts[2] not in ["at", "after"]:
 		_finish(false, "scenario")
+		return
+	_blast = parts[0] == "blast"
+	if parts[1] not in (["0", "2", "5"] if _blast else ["0", "1", "2"]):
+		_finish(false, "rank")
 		return
 	_chrono = parts[0] == "chrono"
 	_family = ArcaneTether.FAMILY if parts[0] == "link" else RunicMines.FAMILY
 	_rank = parts[1].to_int()
 	_late = parts[2] == "after"
 	var name_text := "Runic Mine" if _family == RunicMines.FAMILY else "Arcane Tether"
-	_start_display(args[1], "%s / Lingering Essence %d" % [name_text, _rank])
+	var power := "Spatial Reach" if _blast else "Lingering Essence"
+	_start_display(args[1], "%s / %s %d" % [name_text, power, _rank])
 
 
 func _prepare(catalog: DefinitionCatalog, slots: Array[StringName]) -> RunPreparation:
 	slots[1] = _family
+	if _blast:
+		slots[0] = SPATIAL
+		return RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {SPATIAL: true})
 	var hero: StringName = &"H04" if _chrono else &"H01"
 	return RunPreparation.select(catalog, hero, &"W01", [&"", &""], slots, {POWER: true, _family: true, hero: true})
 
 
 func _select_rank(queue: RunRewardQueue) -> bool:
 	_queue = queue
+	if _blast:
+		return _learn_source(0) and (_late or _learn_blast_rank(0))
 	return (_chrono or _learn_source(0)) and super._select_rank(queue)
 
 
@@ -48,11 +62,30 @@ func _learn_source(tick: int) -> bool:
 
 func _populate(floor: WorldExploration) -> bool:
 	_geometry = floor.geometry()
+	if _blast:
+		var enemy := WorldEnemy.Rules.new()
+		enemy.faction = &"fixture"
+		enemy.family = &"fixture/target"
+		enemy.hp = Quantity.from_count(100)
+		enemy.damage = Quantity.from_count(1)
+		enemy.radius = 2.0
+		enemy.sight = 3.0
+		enemy.attack_range = 3.0
+		enemy.attack_radius = 2.0
+		enemy.windup_ticks = 1
+		enemy.recovery_ticks = 1
+		return (_encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(170, 128))
+			and _encounter.place_enemy(&"inner", enemy, RealmSweep.Point.new(180, 102))
+			and _encounter.place_enemy(&"edge", enemy, RealmSweep.Point.new(190, 113))
+			and _encounter.place_enemy(&"far", enemy, RealmSweep.Point.new(200, 148)))
 	return _place_target(RealmSweep.Point.new(170, 128))
 
 
 func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
+	if _blast:
+		_check_mine_blast(tick)
+		return
 	if _chrono:
 		_check_chronomancer(tick)
 		return
@@ -108,6 +141,60 @@ func _physics_process(_delta: float) -> void:
 		_finish(_hits == expected and hp == 200 - expected.size() * damage and (_capture.is_empty() or _captured == 1), "complete")
 
 
+func _learn_blast_rank(tick: int) -> bool:
+	for attempt: int in range(48):
+		if _queue.rank(SPATIAL) == _rank:
+			return true
+		var offer := _queue.read_offer(_queue.earn(tick))
+		if offer == null or (offer.options.has(SPATIAL)
+				and _queue.select(offer.ordinal, SPATIAL) != RunRewardQueue.Selection.APPLIED):
+			return false
+	return _queue.rank(SPATIAL) == _rank
+
+
+func _move_blast_target(id: StringName, x: float) -> bool:
+	var motion := _geometry.displace_circle(id, 0, RealmSweep.Point.new(x, 128), WorldExploration.BLOCKER)
+	return motion != null and motion.finish.x == x and motion.finish.y == 128
+
+
+func _check_mine_blast(tick: int) -> void:
+	if tick == 2:
+		var move := PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 227)
+		var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, move.action, move)
+		if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED or (_late and not _learn_blast_rank(tick)):
+			_finish(false, "move or choice")
+			return
+	if tick == 64 and not (_move_blast_target(TARGET, 79) and _move_blast_target(&"inner", 90)
+			and _move_blast_target(&"edge", 105) and _move_blast_target(&"far", 110)):
+		_finish(false, "approach")
+		return
+	if tick == 65 and not _move_blast_target(TARGET, 70):
+		_finish(false, "entry")
+		return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "closure")
+		return
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "scope")
+		return
+	_display.display(view)
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("family") == RunicMines.FAMILY and outcome.get("damage") and outcome.get("target") == TARGET:
+			_hits.append(tick)
+	if tick in [64, 65]:
+		_samples.append([tick, view.mines.size()])
+		if not _capture.is_empty():
+			RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
+	if tick == 67:
+		for id: StringName in [TARGET, &"inner", &"edge", &"far"]:
+			_blast_hp.append(_encounter._kernel.actor_vitals(id).hp.native_at_scale(0))
+		var rank := 0 if _late else _rank
+		var expected := [84, 84, 80, 80] if rank == 5 else [84, 84, 84 if rank == 2 else 100, 100]
+		_finish((_hits == [65] and _samples == [[64, 1], [65, 0]] and _blast_hp == expected
+			and (_capture.is_empty() or _captured == 2)), "complete")
+
+
 func _check_chronomancer(tick: int) -> void:
 	const PLACED := 117
 	var deadline: int = PLACED + [150, 184, 219][_rank]
@@ -159,6 +246,9 @@ func _check_chronomancer(tick: int) -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C10_DEPLOYED_DURATION ", JSON.stringify({"passed": passed, "stage": stage, "family": _family,
-		"rank": _rank, "late": _late, "hits": _hits, "samples": _samples}))
+	var result := {"passed": passed, "stage": stage, "family": _family,
+		"rank": _rank, "late": _late, "hits": _hits, "samples": _samples}
+	if _blast:
+		result["hp"] = _blast_hp
+	print("C10_DEPLOYED_DURATION ", JSON.stringify(result))
 	get_tree().quit(0 if passed else 1)

@@ -1215,6 +1215,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 
 **C10 provisional Arcane Focus geometry under OWNER-T04 and O27.** Apply the same Spatial Reach curve to the beam length and width and store both at payment. Adaptive Coverage checks the same bounded turns as Sword before fixing the heading. Each later pulse uses the settled owner's position with that paid heading, the original pulse cadence and current blockers. Rank-five Outer Edge compares both certified capsules at each pulse and adds direct damage only to hostile lives reached solely by the expanded capsule. Keep the ordinary object contact and damage rule. Review the curve and initial turns after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
+**C10 provisional Runic Mine blast geometry under OWNER-T04 and O13.** Snapshot the common Spatial Reach curve for the blast when the mine is placed. This power has no selected priority target or steered blast, so Adaptive Coverage leaves its automatic placement rule in effect. Both Twin Runes keep their own positions and charges. Use the original trigger, target mask and exact entry instant for the expansion. At rank five a target reached solely by the expanded blast receives the Outer Edge bonus on that mine's settled Pressure Charge potency. Compare all eligible shapes of the same life. Adjust the blast in `RunicMines` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e15a"></a>
 **E15A - Kinetic Expansion. Recipe: Spatial Reach 5 + Momentum Charge.** An eligible attack releasing full Momentum Charge receives additional compatible spatial amplification; its charged shockwave also benefits. This is a movement-earned expanded activation, not universal constant extra damage.
 

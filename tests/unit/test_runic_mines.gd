@@ -3,6 +3,7 @@ extends GutTest
 const Arena := preload("res://tests/unit/test_starter_combat.gd").Arena
 const FamiliarTest := preload("res://tests/unit/test_sketch_familiar.gd")
 const HERO := &"hero"
+const SPATIAL := StarterCombatRules.SPATIAL_REACH
 
 
 func test_twin_mines_freeze_placement_rank_and_charge_independently_at_detonation() -> void:
@@ -187,3 +188,89 @@ func test_mine_rechecks_displaced_entrant_and_samples_new_bystanders_at_trigger(
 		arena.settle(14)
 		assert_eq(arena.hp(&"bystander").native_at_scale(0), 100 if displaced else 84)
 		assert_eq(mines.positions().size(), 1 if displaced else 0)
+
+
+func test_spatial_reach_snapshots_only_the_blast_and_leaves_arming_and_entry_unchanged() -> void:
+	for rank: int in [0, 1, 2, 4, 5]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(&"entrant", 17, 0, 100))
+		assert_true(arena.add(&"interior", 26, 0, 100))
+		assert_true(arena.add(&"rank_one", 0, 41, 100))
+		assert_true(arena.add(&"rank_two", 44, 0, 100))
+		assert_true(arena.add(&"rank_four", 0, -48, 100))
+		var rewards := _spatial_rewards(arena, 1, rank)
+		var mines := RunicMines.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+		var hits: Dictionary[StringName, int] = {}
+		for tick: int in range(1, 15):
+			if tick == 2:
+				_learn_rank(rewards, SPATIAL, 5)
+			if tick == 14:
+				assert_true(arena.move(&"entrant", 14, 0))
+			assert_true(mines.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(tick, 14)
+				assert_eq(hit.origin.activation, 1)
+				hits[hit.target] = hit.components[0].hp_removed.native_at_scale(0)
+			assert_eq(mines.positions().size(), 1 if tick < 14 else 0)
+		assert_eq(hits.get(&"entrant", 0), 16)
+		assert_eq(hits.get(&"interior", 0), 16)
+		var damage := 20 if rank == 5 else 16
+		assert_eq(hits.get(&"rank_one", 0), damage if rank >= 1 else 0)
+		assert_eq(hits.get(&"rank_two", 0), damage if rank >= 2 else 0)
+		assert_eq(hits.get(&"rank_four", 0), damage if rank >= 4 else 0)
+
+
+func test_twin_mine_outer_edge_uses_the_same_fractional_entry_and_compound_life() -> void:
+	var arena := Arena.new(&"W01")
+	assert_true(arena.add(&"entrant", -46, 0, 100))
+	assert_true(arena.add(&"edge", -16, 75, 100))
+	assert_true(arena.add(&"compound", -16, 45, 100))
+	assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(-12, 36), 3.0, 1))
+	assert_true(arena.add(&"late", -16, 78, 100))
+	var mines := RunicMines.create(HERO, _spatial_rewards(arena, 5, 5), arena.kernel, arena.geometry, 1, 2)
+	for tick: int in range(1, 30):
+		if tick == 29:
+			assert_true(arena.geometry.stage_circle_motion(&"entrant", 0, RealmSweep.Point.new(-16, 0)))
+			assert_true(arena.geometry.stage_circle_motion(&"edge", 0, RealmSweep.Point.new(-16, 17)))
+			assert_true(arena.geometry.stage_circle_motion(&"late", 0, RealmSweep.Point.new(-16, 23)))
+		assert_true(mines.advance(tick))
+		assert_true(arena.settle(tick).is_empty())
+	var due := arena.kernel.next_due()
+	assert_not_null(due)
+	if due == null:
+		return
+	assert_almost_eq(due.proof_snapshot().earliest, 0.5, 0.000001)
+	var hits: Dictionary[StringName, int] = {}
+	for hit: CombatKernel.Hit in arena.settle(30):
+		assert_eq(hit.origin.owner, HERO)
+		assert_eq(hit.origin.activation, 1)
+		assert_eq(hit.origin.source_slot, 4)
+		assert_false(hits.has(hit.target))
+		hits[hit.target] = hit.components[0].hp_removed.native_at_scale(0)
+	assert_eq(hits, {&"entrant": 40, &"edge": 50, &"compound": 40})
+	assert_eq(arena.hp(&"late").native_at_scale(0), 100)
+	assert_eq(mines.positions().size(), 1)
+	assert_eq(mines.positions()[0].x, 16.0)
+
+
+func _spatial_rewards(arena: Arena, mine_rank: int, spatial_rank: int) -> RunRewardQueue:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = RunicMines.FAMILY
+	slots[1] = SPATIAL
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {SPATIAL: true})
+	var result := RunRewardQueue.begin(prep, RunRandom.new(3207), HERO)
+	_learn_rank(result, RunicMines.FAMILY, mine_rank)
+	_learn_rank(result, SPATIAL, spatial_rank)
+	return result
+
+
+func _learn_rank(rewards: RunRewardQueue, power: StringName, rank: int) -> void:
+	for option: int in range(64):
+		if rewards.rank(power) == rank:
+			return
+		var offer := rewards.read_offer(rewards.earn(option))
+		if offer.options.has(power):
+			assert_eq(rewards.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
+	assert_eq(rewards.rank(power), rank)
