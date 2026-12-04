@@ -37,6 +37,10 @@ func _prepared_power() -> StringName:
 	return FRACTURE if _exposure() else REPRISAL
 
 
+func _learns_fixture_power(seat: StringName) -> bool:
+	return _arm == "two-owners" or super._learns_fixture_power(seat)
+
+
 func _runes_for(_seat: StringName) -> Array[StringName]:
 	return [&"", &""]
 
@@ -58,10 +62,6 @@ func _caster_motion() -> PlayerCommand:
 func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 	enemy.hp = Quantity.from_count(400)
 	if _exposure():
-		if _arm == "two-owners":
-			var teammate := GUEST if _caster == HOST else HOST
-			if not _select_rank(_encounter._seats[teammate].powers):
-				return false
 		var armor := CombatantState.Defense.new()
 		armor.rating = Quantity.from_count(100)
 		return (_encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(118, 128))

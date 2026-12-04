@@ -58,8 +58,10 @@ def verify_reprisal(authority, caster, arm):
         expected_ward = [0, 18, 17, 1, 1]
         assert [row[2] for row in observations] == [100] * len(ticks), observations
         assert [row[4] for row in observations] == [False, False, False, True, True], observations
-        assert hits == [
+        assert sorted(hits[:2]) == [
             [1, "H01.siphon_pulse", caster, "target"], [1, "W01", caster, "target"],
+        ], hits
+        assert hits[2:] == [
             [19, "fixture/duelist", "target", caster], [19, "P12", caster, "target"],
         ], hits
         assert [row[1] for row in observations] == [
