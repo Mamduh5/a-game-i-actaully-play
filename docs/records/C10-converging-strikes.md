@@ -1,5 +1,11 @@
 # C10 Converging Strikes with independent attacks
 
+<a id="c10-convergence-ranks"></a>
+
+## Convergent Shock and Third Vector
+
+**IN PROGRESS.** Codex owns P18 ranks three through five from `e130c542a107a4f96c25783a2a3b1b59823f83ab` on `work/r72-c10-convergence-ranks`. Antigravity/Gemini or the owner-assigned non-writer reviews. Scope covers the authoritative source window, area claims and presentation, the P13 source identity and focused native and unit witnesses. Qualify covered and multi-shape targets, the post-pair third-source deadline, simultaneous sources, fresh cooldown evidence and old rank behavior. [P18](../GDS.md#catalog-p18) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned original P18 ranks one and two, the locked catalog entry and the bounded reaction on the closed combat frontier. [C10](../IMPLEMENTATION_PLAN.md#c10) · [P18](../GDS.md#catalog-p18) · [WP10](WP10.md#independent-re-review-91dcaf0)
