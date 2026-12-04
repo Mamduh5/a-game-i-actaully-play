@@ -2,9 +2,30 @@
 
 <a id="c10-momentum-rank-claim"></a>
 
-## Momentum Reserve and Flow State claim
+## Momentum Reserve and Flow State review
 
-**IN PROGRESS.** Codex owns P17 ranks three through five on `work/r69-c10-momentum-ranks` from `c3dc49b`. Antigravity/Gemini or the owner-assigned non-writer reviews. Scope covers the settled voluntary meter, paid-wave rank snapshot, personal movement bonus, and focused native and unit witnesses. Keep rank-one/two receipts, compare reserve after a refused and paid activation, prove one bonus per damaging release and no bonus for a miss or an earlier-rank wave, and check replacement life and arena carryover. [P17](../GDS.md#catalog-p17) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+**REVIEW REQUIRED.** Codex releases `c3dc49b736980cafa3d4db6df9a9e930322b9719..5c2434c5bbba1408406026f08508a73959b5d446` on `work/r69-c10-momentum-ranks` (tree `c09dfdcdd8d0aac1fafb473e3673a067af3f9cc3`). Antigravity/Gemini or the owner-assigned non-writer reviews this P17 scope. C10 remains in progress. [P17](../GDS.md#catalog-p17) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Rank three can retain up to 18 units of settled voluntary distance above a full meter, spent into the next meter when the original weapon releases a paid wave. Rank four fills at 42 units and increases the wave's base magical damage to 26. Rank five grants 10 percentage points of movement on the first qualifying hostile debit of a release for 120 steps, with two overlapping windows. This uses the launch rank and original source life. A later hit from the same release cannot add or refresh a stack. The candidate GDS records these provisional OWNER-T04 values and their adjustment points.
+
+Pinned Windows Godot 4.7 imported the production change. The exact candidate passed **689/689 GUT across 77 scripts with 34,418 assertions**, the **341-file Windows Player** audit and isolated boot. GUT covers refused activation, bounded reserve and idle grace, two-target single credit, overlapping windows and expiry, a later rank selection, screened misses, replacement life and same-life arena carryover. The existing real gateway test repeated the charge carry and old-flight retirement.
+
+**Ten native scenarios matched between headless and rendered runs.** The seven existing arm receipts matched their earlier evidence. In the new arms the charge carried 37.5% at rank three and 42.86% at ranks four and five. One wave debited both fixtures. After the same two contacts, rank four held 100 units/s and rank five reached 110 units/s. Six ordinary movement steps went 10 and 11 units respectively. The inspected rendered frame shows the wave at the Sword release. The fixture obtains ranks from a controlled rewarded pool and inspects one serialized recipient. Authenticated P17 play, career acquisition and the two Evolutions retain their gates.
+
+Repeat managed GUT, Player audit and Windows Dev dispatch with `.qa-evidence/R69/verify_momentum_ranks.py`. Challenge a contact at the last sweep, a two-target release with staggered physical contacts, an older-rank launch followed by rank five, and a new player life. Confirm the old rank-one and rank-two output on the same source.
+
+| Evidence under `.qa-evidence/R69/5c2434c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `fb7f5d7810cf4e3931520302fe8b478cfc12280e3f661f81edc02dac5fb2e164` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `16227863a675c2da3682545cab785c4508eaf3a2020c3f15ae207acf51b0a5c8` |
+| `native/matrix.json` | `3f7608c5e67fc47ccea0fcda9f536ac40a1e1b7cf9abddc86a036adff805db79` |
+| `native/flow-rendered/wave.png` | `15363815d7e5fd37e327726d41077e9a17e7d30a25eb3d38701d12b5c420a493` |
+
+The first screened-miss test put the target far enough forward to receive a certified contact before the wall. Its GUT report is retained at `.qa-evidence/R69/eea5975/gut.xml` (`550548f617d58c00338719d39bf4b65e962fc79b77f123476182884bea9b6a83`). Moving the test target fully behind cover corrected the control. The superseded managed job's scratch contains no files, and its processes have exited.
+
+Storage job closed dec98b8b1edc4ecfb969753850fb619d complete
 
 ## Writer claim
 
