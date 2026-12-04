@@ -2,6 +2,8 @@
 
 Use the owner’s graphite-watercolor countryside illustration and accepted ART-03 art as the craftsmanship standard. ART-04 applies those qualities to one continuous scene. Its owner visual cohesion decision governs adoption for further environment production. [Artistic origin](records/ART-03.md#artistic-review) · [Playable cohesion benchmark](records/ART-04.md)
 
+The owner found the ART-04 art and The Undying visually compatible and identified fixed apparent road widths on approach. ART-04B compares two camera projections on one site with independent metre-scale artwork and ground anchors. It is awaiting owner review of how the world feels in motion. [Spatial presentation benchmark](records/ART-04B.md)
+
 ## Drawing and composition
 
 | Convention | Application |
