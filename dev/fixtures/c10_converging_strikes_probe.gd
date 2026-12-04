@@ -30,7 +30,7 @@ var _nearby_hp: int
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ARMS or not DirAccess.dir_exists_absolute(args[1]):
+	if args.size() != 2 or (args[0] not in ARMS and not HIGH_RANKS.has(args[0])) or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false, "arguments")
 		return
 	_arm = args[0]
