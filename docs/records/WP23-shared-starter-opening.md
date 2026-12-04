@@ -1,6 +1,6 @@
 # WP23 shared starter encounter assembly
 
-**CORRECTION IN PROGRESS.** Codex retains the R67-01 writer claim from `fc21acdd945e03ccd67d65a12f05f73cbccf90cc` on `work/r67-wp23-shared-starter-assembly`. The scope is the shared opening wrapper, the private-room witness and the focused host-opening tests. The reviewer is Antigravity/Gemini or the owner-assigned non-writer. Exercise expired-room refusal, a withheld opening receipt, exact retry and native admission in both host assignments. Normal cooperative preparation and play depend on independent acceptance of the correction. [Independent finding](#independent-r67-disposition)
+**REVIEW REQUIRED.** Codex releases the R67-01 correction `fc21acdd945e03ccd67d65a12f05f73cbccf90cc..7e719ad1621d9ae3eb022dba7513fedbc576cf90` on `work/r67-wp23-shared-starter-assembly` to Antigravity/Gemini or the owner-assigned non-writer. Normal cooperative preparation and play depend on independent acceptance of the corrected shared opening. [Correction evidence](#r67-01-correction) · [Independent finding](#independent-r67-disposition)
 
 The owner-assigned non-writer reviewed `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). The base has the same runtime files as the landed R66 composition. [R66](DEV-INTEGRATION-R66.md)
 
@@ -59,3 +59,27 @@ The first clean-archive attempt stopped during storage initialization because th
 Storage job closed 7ff18cafdfaa46df99951447dfb20a1b complete
 
 The managed recovery then sealed and deleted only that scratch job, recording 38,354,765 logical bytes and a measured D: free-space increase of 40,706,048 bytes during cleanup. The cleanup receipt in the reviewer directory is `wp23-cleanup-result.json` (`d9cb9f49cde5a8ba9babe114c6a82a47a15c7a0a1d098258183ecd2e3769f7ce`). Both native room assignments retained the established host-drain diagnostic allowance with three occurrences each and zero guest diagnostics.
+
+<a id="r67-01-correction"></a>
+
+## R67-01 correction and review handoff
+
+Candidate `7e719ad1621d9ae3eb022dba7513fedbc576cf90` (tree `420036d59ce5429174cf77f25b3aa54af57d9af8`) removes the assembled encounter getter. The only public path to the authority is `open()`, which checks the original room and returns the encounter after the retained host profile confirms tick zero. A refusal, unknown receipt or expired room returns no authority. The same live attempt can recover the exact receipt. The R66 authority and solo opening contracts are unchanged.
+
+Pinned Windows Godot 4.7 import, **687/687 GUT across 77 scripts with 34,197 assertions**, and the **343-file Windows Player audit and isolated boot** passed. The focused case checks the absent public getter after expiry, unchanged ledger generation and absent claim/frontier, a refused write, expiry during retry, a committed but unobserved receipt, and one confirmed tick-zero generation. It then exercises both seats, orderly settlement and cold reopen of the same frontier. The lower-level sealed authority control still covers view, movement and input fencing.
+
+The native private-room Dev witness passed both Alice/Bob assignments with matching original bindings, tick-zero receipts, tick-one personal offers and orderly return. The rendered host capture shows the connected room. The existing host drain logged three scoped engine diagnostics per assignment and the guests logged zero. A separate headless and rendered Staff run retained the eleven-currency Reliquary payout on cold reopen, with the same summary hash as the pre-correction candidate. Guest preparation remains fixture-supplied.
+
+Repeat managed import and GUT on the corrected head. Run the [Player verification harness](../../.qa-evidence/R67/verify_correction_player.py) and the Windows Dev dispatcher with `AGIP_WP23_SHARED_START=1`, then run the recorded room, binding, shared rewards and solo checks. Adapt the original counterexample to probe each public entry before and after losing the room, including an uncertain write and exact live retry.
+
+| Evidence under `.qa-evidence/R67/correction-7e719ad/` | SHA-256 |
+|---|---|
+| `gut.xml` | `bdee14bf57d896e7a0e2f683381be44a127140604a1647e56737b299c3d4557b` |
+| `player-manifest.txt` | `cf4dc01019e1c974add57043b8390a3335dc603cd7f86ae64469008a1b098660` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `16929cc7d5047d48c624a22a805ad730f826dd851a568958341781094b30acc0` |
+| `private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
+| `shared-start.json` | `b83069a14d0e4ca184e90355fb2a2fe4ac3c016002d227720e6f4f67eca39e4e` |
+| `normal-room-bindings.json` | `d2ab27578244f557e312f1eaa2b376966e66edbbb995b3fb25e5693e896c623f` |
+| `native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
+| `alice-host-connected.png` | `6e3b9fabdbd54cd260cf6c5bddc4215e364b6ee07401aa4bdbee30cd90881241` |
