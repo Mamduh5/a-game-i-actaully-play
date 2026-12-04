@@ -344,6 +344,7 @@ func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormul
 		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
 	if _flame_equipped:
 		action.burn = _rules.burn_application(bonuses, lingering)
+		action.burn.final_resonance = lingering == 5 and action.origin.source_slot == 0
 	if _frost_equipped:
 		action.chill = _rules.chill_application(lingering)
 		if _flame_equipped:
@@ -802,7 +803,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
-		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY,
+		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE,
 				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION, CombatConvergence.ID]):
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:

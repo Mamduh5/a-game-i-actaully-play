@@ -284,6 +284,7 @@ class Group:
 	var transmutations: Array[CombatTransmutation] = []
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 	var burns: Dictionary[StringName, Dictionary] = {}
+	var burn_expiry_settled: bool
 	var root: CombatRootQueue.Wave
 	var pending: Array[Impact] = []
 	var actors: Dictionary[StringName, CombatantState]
@@ -1665,19 +1666,24 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 		var unavailable := _open_group(through)
 		if unavailable != null:
 			return unavailable
-	for step: int in maxi(1, wave_budget):
+	var remaining := maxi(1, wave_budget)
+	while true:
 		if authority != null and not authority.can_open_earning_group():
 			return _result(Result.STORAGE_WAIT)
 		# The previous slice can finish its last wave and park before publishing.
 		if _group.pending.is_empty() and _group.receipt.waves > 0:
-			return _publish_group()
+			if not _group.burn_expiry_settled:
+				if not _group.burns.is_empty() and not _advance_burns(_group, true):
+					return _interrupt(&"burn_expiry")
+				_group.burn_expiry_settled = true
+			if _group.pending.is_empty():
+				return _publish_group()
+		if remaining == 0:
+			break
 		var failure := _resolve_wave(_group)
 		if not failure.is_empty():
 			return _interrupt(failure)
-		if _group.pending.is_empty():
-			if authority != null and not authority.can_open_earning_group():
-				return _result(Result.STORAGE_WAIT)
-			return _publish_group()
+		remaining -= 1
 	return _result(Result.YIELDED)
 
 
@@ -1857,18 +1863,27 @@ static func _advance_burns(group: Group, expiring: bool) -> bool:
 				continue
 			if not burn.settle(due):
 				return false
+			var family := CombatBurn.FAMILY
+			var damage := due.unmitigated
 			if expiry:
 				owners.erase(owner)
-				continue
+				if not burn.can_resonate(group.actors.get(due.source), target):
+					continue
+				damage = burn.resonance_damage(now)
+				if damage == null:
+					return false
+				if damage.sign_value == 0:
+					continue
+				family = CombatBurn.FINAL_RESONANCE
 			var impact := Impact.new()
 			impact.action = CombatAction.new()
 			impact.action.source = due.source
 			impact.action.source_life = due.source_life
 			impact.action.origin = due.origin
-			impact.action.family = CombatBurn.FAMILY
+			impact.action.family = family
 			var component := CombatAction.Component.new()
 			component.kind = CombatAction.Damage.MAGICAL
-			component.base = due.unmitigated
+			component.base = damage
 			impact.action.components = [component]
 			impact.origin = due.origin
 			impact.root_occurrence = due.origin.occurrence_key()
@@ -2521,6 +2536,8 @@ static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Applicat
 		application.growth, application.cap)
 	if burn == null:
 		return StatusApplication.FAULT
+	if application.final_resonance:
+		burn.bind_resonance(group.actors.get(hit.source), group.actors[hit.target])
 	owners[owner] = burn
 	return StatusApplication.APPLIED
 
@@ -2575,8 +2592,6 @@ func _publish_group() -> WaveResult:
 		return _interrupt(&"barrier_time")
 	if not _advance_bleeds(group, true):
 		return _interrupt(&"bleed_expiry")
-	if not group.burns.is_empty() and not _advance_burns(group, true):
-		return _interrupt(&"burn_expiry")
 	if not group.root.origins.is_empty() and not _queue.close(group.root):
 		return _interrupt(&"stale_wave")
 	for realm: StringName in group.geometry:
@@ -3155,7 +3170,7 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	var hit := posting.hit
 	if (owner.provenance != CombatOrigin.Provenance.SEAT or not owner.controller.is_empty()
 			or hit.source == owner.id or hit.origin.provenance != CombatOrigin.Provenance.SPAWN
-			or not hit.dealt_hostile_damage() or hit.family in [&"R01.bleed", CombatBurn.FAMILY,
+			or not hit.dealt_hostile_damage() or hit.family in [&"R01.bleed", CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE,
 				&"RP02.blood_wake", StarterCombatRules.BLOODFIRE]):
 		return true
 	var rule := _reprisal_rules[owner.owner]
@@ -3531,7 +3546,7 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 	if not defending:
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
-				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
+				&"R01.bleed", CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
 				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION,
 				StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated

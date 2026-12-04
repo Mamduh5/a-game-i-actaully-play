@@ -18,11 +18,14 @@ var _captured := 0
 var _strikes: Array[int] = []
 var _burns: Array[int] = []
 var _chill_samples: Array[Array] = []
+var _resonances: Array[int] = []
+var _resonance_cue: bool
+var _target_hp: int
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 2 or args[0] not in ["0", "1", "2"] or not DirAccess.dir_exists_absolute(args[1]):
+	if args.size() != 2 or args[0] not in ["0", "1", "2", "3", "4", "5"] or not DirAccess.dir_exists_absolute(args[1]):
 		_finish(false, "arguments")
 		return
 	_rank = args[0].to_int()
@@ -128,24 +131,37 @@ func _physics_process(_delta: float) -> void:
 		match outcome.get("family"):
 			&"W01": _strikes.append(outcome.at)
 			CombatBurn.FAMILY: _burns.append(outcome.at)
+			CombatBurn.FINAL_RESONANCE: _resonances.append(outcome.at)
 	var view := _read_view(tick)
 	if view == null or view.others.size() != 1 or view.others[0].id != TARGET:
 		_finish(false, "recipient_view")
 		return
 	_display.display(view)
-	var last_chilled: int = [121, 151, 181][_rank]
+	var last_chilled: int = [121, 151, 181, 181, 211, 211][_rank]
 	var chilled := view.others[0].chilled
-	if tick in [1, 121, 122, 151, 152, 161, 181, 182, 241, LAST_TICK]:
+	if tick in [1, 121, 122, 151, 152, 161, 181, 182, 241, LAST_TICK] or (_rank >= 3 and tick in [211, 212, 316]):
 		_chill_samples.append([tick, chilled, view.others[0].hp.native_at_scale(0)])
 	if chilled != (tick <= last_chilled):
 		_finish(false, "chill_expiry")
 		return
-	if not _capture.is_empty() and tick in [161, 241]:
+	if tick == 316:
+		_resonance_cue = view.cues.any(func(cue: StarterCombat.Cue) -> bool:
+			return cue.id == CombatBurn.FINAL_RESONANCE and cue.position.x == 120 and cue.position.y == 128)
+		_target_hp = view.others[0].hp.native_at_scale(0)
+	var captures := [211, 316] if _rank >= 3 else [161, 241]
+	if not _capture.is_empty() and tick in captures:
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
-	if tick == LAST_TICK:
-		var expected := [61, 121, 181, 241] if _rank == 2 else [61, 121, 181]
+	if tick == (318 if _rank >= 3 else LAST_TICK):
+		var expected := [61, 121, 181]
+		if _rank >= 2:
+			expected.append(241)
+		if _rank >= 4:
+			expected.append(301)
 		var passed := (_strikes == [1] and _burns == expected and _encounter.movement_acknowledgement(SEAT) == 1
 			and (_capture.is_empty() or _captured == 2))
+		if _rank >= 3:
+			passed = (passed and _resonances == ([316] if _rank == 5 else [])
+				and _resonance_cue == (_rank == 5) and _target_hp == [149, 141, 127][_rank - 3])
 		_finish(passed, "complete")
 
 
@@ -169,6 +185,9 @@ func _save(tick: int) -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C10_LINGERING_ESSENCE ", JSON.stringify({"passed": passed, "stage": stage, "rank": _rank,
-		"strikes": _strikes, "burns": _burns, "chill": _chill_samples}))
+	var receipt := {"passed": passed, "stage": stage, "rank": _rank,
+		"strikes": _strikes, "burns": _burns, "chill": _chill_samples}
+	if _rank >= 3:
+		receipt.merge({"resonances": _resonances, "resonance_cue": _resonance_cue, "target_hp": _target_hp})
+	print("C10_LINGERING_ESSENCE ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
