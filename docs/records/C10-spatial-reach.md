@@ -1,10 +1,27 @@
-# C10 Spatial Reach for starter weapon geometry
+# C10 Spatial Reach geometry
 
 <a id="c10-spatial-mine"></a>
 
 ## Runic Mine blast scope
 
-**IN PROGRESS.** Codex owns the Runic Mine blast radius and exact-instant Outer Edge comparison from `1e06688722d1a08237ad85ae74ba89d24495910d` on `work/r83-c10-spatial-mine`. Preserve the original trigger, placement, arming, Pressure Charge, and expiry. The stacked weapon scopes retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+**REVIEW REQUIRED.** Codex releases `1e06688722d1a08237ad85ae74ba89d24495910d..691eb210c16f0404b68e67ccc9e74ee7d4bd20d4` (tree `0d5d193468b9344f75e0a82d753a9130fdfa60c5`) on `work/r83-c10-spatial-mine` to Antigravity/Gemini or the assigned non-writer. The stacked weapon scopes retain their separate review gates. [P15](../GDS.md#catalog-p15) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Runic Mine snapshots its blast radius at placement. Its automatic placement, trigger radius, arming, charge and expiry use the existing rules. Rank-five Outer Edge compares the two certified disks at the exact entry instant. An eligible inside shape keeps a compound life at the ordinary damage for that mine. The expanded-only hit multiplies the settled Pressure Charge potency. The candidate GDS records the OWNER-T04 rule.
+
+Pinned Godot 4.7 cold import, **700/700 GUT across 77 scripts and 35,659 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. All **44 Windows Dev headless/rendered pairs** matched. These include 25 prior Spatial Reach scenarios, 15 Lingering Essence deployment and Time Fracture controls and four new mine cases. The entrant waited outside the original trigger and set off the mine at tick 65. Rank two reached the nearer added target for 16. Rank five reached both added targets for 20 each while the inner target still took 16. Raising Spatial Reach after placement reproduced the unranked mine's result. In the fractional Twin Runes test the blast compared both disks at the same half-tick, dealt 40 to the ordinary and compound targets and 50 to the outer target, and left the other mine available. The rendered samples show the original mine before entry and its removal after the blast.
+
+Repeat with `.qa-evidence/R83/verify_spatial_mine.py`, the managed import and Windows Dev dispatcher. Challenge a stale entrant, targets crossing the blast after the certified trigger and a partly outside compound life. Authenticated peer play, ordinary career acquisition, other P15 consumers and Evolutions retain their gates.
+
+| Evidence under `.qa-evidence/R83/691eb21/` | SHA-256 |
+|---|---|
+| `gut.xml` | `5cd40f359809a3c3c098cc2c0314ef2ae0ac629279efc83524c4b9305e04ceb8` |
+| `dispatch-source.json` | `e0d866c7d49c897b4c819dd348334150c8df9fa3446877662fb919b4adc43052` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/mine-matrix.json` | `bb106de5acaa70d27c764b4e63810a976d85e6e35ed0b1175e3b189dab6d5591` |
+| `native/matrix.json` | `9b97b222265dd3e22b80ddd7734659f18c665380bda7521c3333dad8304ebbfd` |
+| `native/deployment-blast-5-at-rendered/lingering-64.png` | `1dd35802eb3d8f8951f85c2d7e35a829a408896639a207dfaba075d814c19f34` |
+| `native/deployment-blast-5-at-rendered/lingering-65.png` | `2762e4893fe35cf666b940c87cd488ae70a1a3c2224e742e66a2643d5e66569a` |
 
 <a id="c10-spatial-focus"></a>
 
@@ -30,7 +47,7 @@ Repeat with `.qa-evidence/R82/verify_spatial_focus.py`, the managed import and W
 | `native/fixture-focus-adaptive-rendered/spatial-reach.png` | `90ae0d225d70e8845fe58f02a6819f302b98210d684d28a31212cd6531df4899` |
 | `native/fixture-focus-edge-rendered/focus-translated.png` | `bf45b607ff83b19908f0d9af8bfd71e1289e334d4ae507def0da54435cdc70c9` |
 
-The two initial suite runs skipped the new fixture because its damage sample first lacked a type and then had incorrect indentation. Both were corrected before the full retest. Retained `.qa-evidence/R82/8b881ed/gut.log` SHA-256 `cb0b2676dddb80d4915d836ee53ca2894f20b3b808e8212a8c1a0974b196ae53` and `.qa-evidence/R82/4c282f3/gut.log` SHA-256 `4a439b6fe69939262ce9f117d8984f5f8029c365cdb135e7a228d134cf5de911`.
+The two initial suite runs skipped the Spatial Reach test script because its damage sample first lacked a type and then had incorrect indentation. Both were corrected before the full retest. Retained `.qa-evidence/R82/8b881ed/gut.log` SHA-256 `cb0b2676dddb80d4915d836ee53ca2894f20b3b808e8212a8c1a0974b196ae53` and `.qa-evidence/R82/4c282f3/gut.log` SHA-256 `4a439b6fe69939262ce9f117d8984f5f8029c365cdb135e7a228d134cf5de911`.
 
 Storage job closed c3070cd9f1b743ffb358f77d07aaab50 complete
 
