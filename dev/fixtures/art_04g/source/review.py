@@ -61,7 +61,7 @@ def materials(stills, output):
     boxes = {
         "Wood and root": (245, 313),
         "Stone and leaf": (359, 647),
-        "Paper and deposit edge": (1012, 713),
+        "Paper and litter": (1012, 713),
     }
     size = (398, 260)
     crops = [photo.crop((x, y, x + size[0], y + size[1])) for x, y in boxes.values() for photo in photos]
