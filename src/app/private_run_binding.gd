@@ -18,6 +18,7 @@ var _host: ProfileGrantHost
 var _guest: ProfileGrantGuest
 var _retained := false
 var _acknowledged := false
+var _assembled := false
 
 
 static func host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
@@ -102,6 +103,32 @@ func host_grants() -> ProfileGrantHost:
 
 func guest_grants() -> ProfileGrantGuest:
 	return _guest if _retained and _current() else null
+
+
+## Both preparations have already been validated for their respective profiles.
+func prepare_shared_starter(host: RunPreparation, guest: RunPreparation) -> SharedStarterOpening:
+	if (_assembled or host_grants() == null or host == null or guest == null
+			or String(host.catalog_revision) != _local.catalog or String(guest.catalog_revision) != _remote.catalog):
+		return null
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = _run_id
+	setup.authority_id = SharedStarterOpening.HOST
+	setup.epoch = 1
+	setup.seed = _entry.run.decode_s64(0)
+	setup.rules_revision = StringName(_local.rules)
+	setup.catalog_revision = StringName(_local.catalog)
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {SharedStarterOpening.HOST: SharedStarterOpening.REGION,
+		SharedStarterOpening.GUEST: SharedStarterOpening.REGION}
+	var account := StarterEncounter.COMMON_CURRENCY
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		SharedStarterOpening.HOST: OrdinaryCurrency.begin(_profile, _local, _signer, account),
+		SharedStarterOpening.GUEST: OrdinaryCurrency.begin(_profile, _remote, _signer, account),
+	}
+	var opening := SharedStarterOpening.assemble(_profile, setup, host, guest, accounts, _current)
+	_assembled = opening != null
+	return opening
 
 
 func _current() -> bool:

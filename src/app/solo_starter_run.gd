@@ -261,24 +261,8 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 		if earnings == null or not encounter.bind_enemy_currency({SEAT: earnings}) or not encounter.require_ordinary_opening():
 			return null
 		common_reward = 3
-	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
-				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
-			or not encounter.place_enemy(OPENING_ENEMIES[1], _enemy(40, 12),
-				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), common_reward, SECOND_ENEMY_XP)):
+	if not populate_starter_world(encounter, floor, center, followup_direction, common_reward, version):
 		return null
-	for index: int in FOLLOWUP_ENEMIES.size():
-		var distance: float = FOLLOWUP_DISTANCE[index]
-		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
-		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, common_reward, SECOND_ENEMY_XP):
-			return null
-	if version >= OPENING_SUPPLY_VERSION:
-		for offset: Vector2 in [Vector2(-58, 48), Vector2(-58, -48), Vector2(-24, 60)]:
-			if encounter.place_object(OPENING_SUPPLY, &"supply_container", RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)):
-				break
-	if version >= REGIONAL_OBJECTS_VERSION:
-		_place_regional_objects(encounter, floor)
-	if version == RELIQUARY_VERSION:
-		_place_buried_reliquary(encounter, floor)
 	var run := SoloStarterRun.new()
 	run.authority = encounter
 	run._setup = setup
@@ -293,6 +277,29 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	run._earnings = earnings
 	run._followup_direction = followup_direction
 	return run
+
+
+static func populate_starter_world(encounter: StarterEncounter, floor: WorldExploration, center: RealmSweep.Point,
+		followup_direction: Vector2i, common_reward: int, version: int) -> bool:
+	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
+				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
+			or not encounter.place_enemy(OPENING_ENEMIES[1], _enemy(40, 12),
+				RealmSweep.Point.new(center.x + 56.0, center.y + 38.0), common_reward, SECOND_ENEMY_XP)):
+		return false
+	for index: int in FOLLOWUP_ENEMIES.size():
+		var distance: float = FOLLOWUP_DISTANCE[index]
+		var at := RealmSweep.Point.new(center.x + followup_direction.x * distance, center.y + followup_direction.y * distance)
+		if not encounter.place_enemy(FOLLOWUP_ENEMIES[index], _enemy(40, 12), at, common_reward, SECOND_ENEMY_XP):
+			return false
+	if version >= OPENING_SUPPLY_VERSION:
+		for offset: Vector2 in [Vector2(-58, 48), Vector2(-58, -48), Vector2(-24, 60)]:
+			if encounter.place_object(OPENING_SUPPLY, &"supply_container", RealmSweep.Point.new(center.x + offset.x, center.y + offset.y)):
+				break
+	if version >= REGIONAL_OBJECTS_VERSION:
+		_place_regional_objects(encounter, floor)
+	if version == RELIQUARY_VERSION:
+		_place_buried_reliquary(encounter, floor)
+	return true
 
 
 static func _place_regional_objects(encounter: StarterEncounter, floor: WorldExploration) -> void:

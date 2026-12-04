@@ -68,6 +68,8 @@ func _host() -> bool:
 		return false
 	if not _write("ready", "ready") or not await _until(_is_connected, 17000):
 		return false
+	if OS.get_environment("AGIP_WP23_SHARED_START") == "1" and not await _exercise_shared_host():
+		return false
 	if not await _capture("host-connected.png") or not _write("connected", "ready"):
 		return false
 	if not await _until(func() -> bool: return _panel._closing, 12000):
@@ -91,12 +93,55 @@ func _guest() -> bool:
 	_press(_panel.get_node("%JoinPrivate"))
 	if not await _until(_is_connected, 14000) or not await _capture("guest-connected.png"):
 		return false
+	if OS.get_environment("AGIP_WP23_SHARED_START") == "1":
+		var preparation := _fixture_preparation(&"H03", &"W02")
+		var file := FileAccess.open(_folder.path_join("guest-preparation"), FileAccess.WRITE)
+		if preparation == null or file == null or not file.store_buffer(var_to_bytes(preparation.checkpoint())):
+			return false
+		file.close()
+		if not _write("guest-preparation-ready", "ready"):
+			return false
 	if not _panel.get_node("%RoomInvitation").text.is_empty():
 		return false
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("connected")), 6000):
 		return false
 	_press(_panel.get_node("%LeaveRoom"))
 	return await _until(_back_at_preparation, 6000)
+
+
+func _exercise_shared_host() -> bool:
+	var path := _folder.path_join("guest-preparation")
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("guest-preparation-ready")), 5000):
+		return false
+	# Fixture transfer of the guest's locally legal preparation. The production
+	# assembler receives frozen preparations after the application handshake.
+	var guest := RunPreparation.reopen(_app._catalog, bytes_to_var(FileAccess.get_file_as_bytes(path)))
+	var host := _fixture_preparation(&"H01", &"W01")
+	var binding := _panel.ready_binding()
+	var opening := binding.prepare_shared_starter(host, guest) if binding != null else null
+	if opening == null or binding.prepare_shared_starter(host, guest) != null:
+		return false
+	var encounter := opening.encounter
+	if (encounter.view_for(SharedStarterOpening.HOST) != null or encounter.close_tick() or not opening.open()):
+		return false
+	var opening_receipt: Dictionary = _app._profile.verified_frontier(String(binding.run_id))
+	var guest_view := encounter.view_for(SharedStarterOpening.GUEST)
+	var host_view := encounter.view_for(SharedStarterOpening.HOST)
+	if (opening_receipt.get("tick") != 0 or guest_view == null or host_view == null
+			or host_view.player.at.y - guest_view.player.at.y != 38.0 or not encounter.close_tick()):
+		return false
+	var tick := encounter.next_tick() - 1
+	var settled := encounter.settle_orderly_quit()
+	print("WP23_SHARED_START ", JSON.stringify({"tick": tick, "frontier": opening_receipt.tick,
+		"seats": [SharedStarterOpening.HOST, SharedStarterOpening.GUEST], "settled": settled}))
+	return tick == 1 and settled
+
+
+func _fixture_preparation(hero: StringName, weapon: StringName) -> RunPreparation:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	return _app._shop.prepare(hero, weapon, [&"", &""], slots)
 
 
 func _press(button: Button) -> void:
