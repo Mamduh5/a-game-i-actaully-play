@@ -1,5 +1,11 @@
 # C08 Echo Strike on Sword attacks
 
+<a id="c08-bow-echo"></a>
+
+## Bow Echo writer claim
+
+**IN PROGRESS.** Codex owns the Bow Echo scope from `48ccbc32` on `work/r78-c08-bow-echo`. Use the integrated paid Sword reservation and ordinary Bow flight. Cover launch-time rank and offense, the first closed hostile debit, real interception, replay refusal, same-life owner death and retirement on replacement. Antigravity/Gemini or the assigned non-writer reviews the combat authority and projectile changes. [P10](../GDS.md#catalog-p10) · [C08](../IMPLEMENTATION_PLAN.md#c08)
+
 ## Independent disposition (2026-11-30)
 
 **CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `feeaf5af9906757ba9820d8a868c8722a8162443`.
