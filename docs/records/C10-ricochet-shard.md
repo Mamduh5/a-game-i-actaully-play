@@ -4,7 +4,38 @@
 
 ## Rebound Momentum and Splinter Reflection
 
-**IN PROGRESS.** Codex owns P13 ranks three through five from `2359e3a0fcde83daaa139a72bbf1a85640945da2` on `work/r73-c10-ricochet-ranks`. Antigravity/Gemini or the assigned non-writer reviews. The scope covers bounded damage from certified rebounds and a single weaker offset shard from the first rebound. Verify offense and rank snapshots, the contact and lifetime bounds, corner and grazing controls, and the original two ranks. [P13](../GDS.md#catalog-p13) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+**REVIEW REQUIRED.** Codex releases `2359e3a0fcde83daaa139a72bbf1a85640945da2..16d6f9edeb6e3cd257bbff8c3e165506e353b440` (tree `a2d8b80461c2fa2dcf47c8822a5b06e56af36e49`) on `work/r73-c10-ricochet-ranks` to Antigravity/Gemini or the assigned non-writer. The scope covers launch-rank damage, bounded Rebound Momentum and one weaker offset splinter from the first certified solid rebound. [P13](../GDS.md#catalog-p13) · [C10](../IMPLEMENTATION_PLAN.md#c10)
+
+Rank-three original damage starts at 12 and gains three per certified rebound. Rank four and five start at 14 and gain four per rebound. Two rebounds cap each bonus. Rank five emits a seven-damage splinter at a 20-degree offset chosen toward the clear side. The two trajectories share the original paid activation, five admitted contacts, the per-target interval and the original lifetime. The splinter stops at the first blocker and travels at most 110 of the remaining units. The candidate GDS records the provisional OWNER-T04 choices.
+
+Pinned Godot 4.7 imported the exact candidate. **689/689 GUT across 77 scripts with 34,378 assertions** and the **341-file Windows Player** exclusion audit and isolated boot passed. GUT covers launch-rank and offense custody, two certified rebounds, no late rank-five award during an existing flight, one splinter, reuse of the shared contact budget in time order and base reflection controls.
+
+All eight paired Windows Dev headless and rendered cases agreed, and the four original receipts matched. The returning original dealt 15 at rank three and 18 at ranks four and five. The rank-five splinter dealt seven to the offset target on the oblique arm. The mutable screen stopped the flight and produced no splinter. The decoded recipient frame at tick 12 shows both projectiles on separate paths. The fixture earns ranks in a controlled pool and verifies one serialized recipient. Authenticated cooperative P13 play, career acquisition and Evolutions retain their gates.
+
+Repeat the managed import, suite, Windows Player audit and Dev dispatcher with `.qa-evidence/R73/verify_ricochet.py`. Challenge near-grazing first contacts, competing fractional contacts on one target, bounds after the main flight ends and simultaneous retirement. The P18 candidate also appends an optional cue to the codec. Preserve both cue IDs and rerun packet and runtime checks on integration.
+
+| Evidence under `.qa-evidence/R73/16d6f9e/` | SHA-256 |
+|---|---|
+| `gut.xml` | `b55c6225ed456ade8fc00ac5805e0f9fad47eaf1d93a5aef5e5ffb4a850e3e7f` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `dispatch-source.json` | `71b282dfe8c655bc9a105624a09f1f66d29dcf52392e66898cda504809b91545` |
+| `native/matrix.json` | `6254c43f50f67a407d2a0f3781e89f9313efab8789e58ba247d34bcb8ee55db8` |
+| `native/rank-five-rendered/ricochet-12.png` | `54f7e740ffab01e778c6801e977edef9a9ab30a43bb8b0886d468679a477a3ef` |
+
+The first attempt read absent projectile cues while the other projectile still owned the paid flight. The second pointed the oblique offset toward the wrong side of the surface normal. The final candidate fixes both and repeats the exact-source suite. Retained diagnostics under `.qa-evidence/R73/` are:
+
+| Earlier evidence | SHA-256 |
+|---|---|
+| `98e2ccd/native/rank-three-headless/runtime.log` | `83c49e8e0200043b8d29306ccaafb72ab31ef8b741dfa9d649d23dd35ffbb1ff` |
+| `98e2ccd/gut.log` | `245ed7f6b1e986289088e00298b74b1e40da97323db50a653292027e3fa74815` |
+| `3421cf8/native/rank-five-headless/runtime.log` | `e5b8b2c7d1338a3edfdf212d191b7eb74cc803c0cf23a64465307e9c9ead7e55` |
+
+Storage job closed f5f9d9f9dc1b4c83a797b1f02ff3f67d complete
+
+Storage job closed 8ca89f37b77a4116826ee791327c0fc0 complete
+
+Storage job closed 8d06df9009fd4aa9971e4de6861e310f complete
 
 ## Writer claim
 
