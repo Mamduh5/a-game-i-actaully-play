@@ -74,3 +74,7 @@ Pinned import, **795/795 GUT across 82 scripts with 46,233 assertions**, **367-f
 | `b93df56/before-bob.log` | `f6c63cb52cabb4816fbdf4ccbc38959d799d4767c34dfd6994d570cc9484acf9` |
 
 Initial verification job `4f19c3e6f8544b6d84b697b0d9c4d927` remains held with its cold profile copies.
+
+## R153 Ordinary room currency deadline
+
+**IN PROGRESS.** Codex claims a native authenticated room witness for the actual five-second ordinary-currency deadline from R152 `b34b165946378a121a842b8c62349cc40a3619e4` on `work/r153-wp23-room-currency-deadline`. The scope covers the original host account, independent guest application, held and resumed public frontiers and cold earnings. The exact R152 composition retains its review. Independent reviewer Antigravity/Gemini.
