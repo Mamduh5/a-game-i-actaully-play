@@ -2,7 +2,24 @@
 
 ## R141 Authenticated Runic Mine lifetime
 
-**R141 IN PROGRESS.** Codex owns the Dev fixture and verifier on `work/r141-c10-mine-duration` from `31ea68c5`. Verify original mine expiry for both native caster assignments, exact-deadline contact, one-step-late refusal and rank gained after placement. Use the integrated deployment and rank rules and the existing authenticated encounter probe. Antigravity/Gemini retains independent review of the evidence.
+**R141 REVIEW REQUIRED.** Codex releases `31ea68c52f205753d204312383902fb6a108e31b..4a71a6ff71a31340830b964975f3a3253e71a5d3` (tree `a82fe776e16f7cf26cb94fbb65e5ca12decdc62e`) on `work/r141-c10-mine-duration` to Antigravity/Gemini. The Dev fixture uses integrated deployment and rank rules through the authenticated encounter probe. The scope covers the first automatic mine, paid rank, scoped position and damage, and owner attribution. Source previews with R132 and R134 merged cleanly.
+
+Eight headless/rendered pairs matched across the host and guest caster assignments. The original mine placed at tick 1 hit for 16 damage at the inclusive deadline of tick 151 at rank zero or 254 at rank four. A rank-four mine still appeared at tick 254 in the late-entry control and retired before the target could trigger it at tick 255. Learning rank four at tick 30 left the original base-rank mine visible through 151 and produced zero damage at tick 152. Both peers agreed on the original mine, aggregate active mines and target HP. The authority attributed the hit to the proper caster, and the guest's retreat was acknowledged when it owned the mine. The fixture controls the initial rank and target arrival while normal simulation commits the mine, advances its clock and resolves the hit. Ordinary P16 acquisition, Arcane Tether peer coverage and Enduring Potency retain their gates.
+
+Pinned import, **764/764 GUT across 77 scripts with 44,467 assertions**, the **343-file Windows Player** audit and isolated boot passed. Reproduce with `.qa-evidence/R141/verify_exact.ps1` on the exact candidate with fresh output and `-Role reviewer`. SHA-256 is `228301703656f21c9fcd4c6871e6b2888f2d17470a44c0616b226890c3a09068`. Challenge the guest caster at the original deadline, late selection with a second already-live mine, and a target moving from just beyond the trigger radius. The first driver attempt exited before enrollment because the dispatcher had no fixture name during key generation. The corrected driver supplies that name to enrollment and both peers. The original key-generation log is retained.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R141/` | SHA-256 |
+|---|---|
+| `4a71a6f/dispatch-source.json` | `1313aae32ba46ee61db72f25a3725dd291783acb88c97dbdf2e4784a47e1977a` |
+| `4a71a6f/native/matrix.json` | `11e5c6b4fe1e0133a9d7f65a781fc8d1cb40ae1763359bfa33b27f1a5dd18c11` |
+| `4a71a6f/native/rendered-host-rank-four-deadline/mine-duration-253.png` | `2c87c39b7d5c27cfb05448e0abd53a53ddde190e3195dfd5ca362c280338998b` |
+| `4a71a6f/native/rendered-guest-rank-four-late/mine-duration-255.png` | `da7a05a51359e48241e75c79edd4455acc70516278331579be6c6a7179a373c2` |
+| `4a71a6f/gut.xml` | `f84b5f570394ee8b896de3b6a546fddfd71bbc06bea61b9466c6ff0f947ca352` |
+| `4a71a6f/player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `4a71a6f/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `7c0e68a/native/headless-host-base-deadline/keygen-host.log` | `cdfeadd0d57c8fc686b36f0340152c064f05a70493105005b2fc457f2dbe21c1` |
+
+Storage job closed 3ab6a07b56b741f286c15d720e3361a3 complete
 
 ## Independent disposition (2026-11-30)
 
