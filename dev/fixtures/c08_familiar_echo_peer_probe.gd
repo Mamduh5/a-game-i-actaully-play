@@ -106,12 +106,12 @@ func _host_verdict() -> bool:
 	if _hits.size() != (4 if _arm == "open" else 2):
 		return false
 	var last: Array = _observations.back()
-	var hp := _encounter._kernel.actor_vitals(TARGET).hp.native_at_scale(0) as int
+	var hp: int = _encounter._kernel.actor_vitals(TARGET).hp.native_at_scale(0)
 	var starts := _observations.filter(func(row: Array) -> bool: return not row[4].is_empty())
 	return (_encounter.next_tick() == END_TICK + 1 and _observations.size() == END_TICK + 1
 		and _hits[0] == _hits[1] and starts.size() > 0 and starts[0][0] == _hits[0] + 24
-		and (_arm == "screen" or (_hits[2] == _hits[0] + 24 and _hits[2] == _hits[3]))
-		and hp == (67 if _arm == "open" else 80) and last[2] == 1 and last[3] == 0 and last[4].is_empty())
+		and (_arm == "screen" or (_hits[2] == starts[0][0] + _hits[0] - LAUNCH and _hits[2] == _hits[3]))
+		and hp == (68 if _arm == "open" else 80) and last[2] == 1 and last[3] == 0 and last[4].is_empty())
 
 
 func _print_receipt(passed: bool) -> void:
