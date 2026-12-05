@@ -55,11 +55,12 @@ func _draw() -> void:
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
-			RicochetShard.FAMILY:
+			RicochetShard.FAMILY, RicochetShard.SPLINTER:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				var side := axis.orthogonal() * cue.reach
-				draw_colored_polygon(PackedVector2Array([center + axis * 6.0, center + side,
-					center - axis * 4.0, center - side]), Color("#c3daee"))
+				var size := 0.75 if cue.id == RicochetShard.SPLINTER else 1.0
+				draw_colored_polygon(PackedVector2Array([center + axis * 6.0 * size, center + side,
+					center - axis * 4.0 * size, center - side]), Color("#c3daee"))
 			MomentumCharge.ID:
 				var forward := Vector2(cue.heading.x, cue.heading.y)
 				var angle := forward.angle()
@@ -110,6 +111,7 @@ func _draw() -> void:
 				for index: int in 3:
 					var ember := center + Vector2((index - 1) * 5.0, -cue.reach - 18.0 - 3.0 * int(index == 1))
 					draw_line(ember + Vector2(-1.0, 2.0), ember + Vector2(1.0, -3.0), ink, 2.0, true)
+			CombatBurn.FINAL_RESONANCE: _circle(center, cue.reach + 10.0, Color("#ffd091"), false)
 			StarterCombatRules.THERMAL_SHOCK:
 				var radius := cue.reach + 5.0
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
@@ -121,6 +123,7 @@ func _draw() -> void:
 				var at := center + Vector2(0.0, -cue.reach - 10.0)
 				draw_polyline(PackedVector2Array([at + Vector2(-4, -3), at, at + Vector2(4, -3)]), ink, 2.0, true)
 			CombatConvergence.ID: _circle(center, cue.reach + 9.0, Color("#e0b3ff"), false)
+			CombatConvergence.SHOCK: _circle(center, cue.reach, Color("#e0b3ff"), true)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)

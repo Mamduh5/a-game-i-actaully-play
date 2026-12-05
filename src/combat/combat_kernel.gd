@@ -97,6 +97,7 @@ class Hit:
 	var burst_radius: float
 	var bloom_at: RealmSweep.Point
 	var bloom_radius: float
+	var convergence_center: RealmSweep.Point
 	var reprisal_at: RealmSweep.Point
 	var reprisal_radius: float
 	var arc_start: RealmSweep.Point
@@ -285,6 +286,7 @@ class Group:
 	var transmutations: Array[CombatTransmutation] = []
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 	var burns: Dictionary[StringName, Dictionary] = {}
+	var burn_expiry_settled: bool
 	var root: CombatRootQueue.Wave
 	var pending: Array[Impact] = []
 	var actors: Dictionary[StringName, CombatantState]
@@ -616,13 +618,13 @@ func bind_fracture(actor: StringName, rewards: RunRewardQueue) -> bool:
 	return true
 
 
-func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName) -> bool:
+func bind_convergence(actor: StringName, rewards: RunRewardQueue, weapon: StringName, hostiles: int) -> bool:
 	var source: CombatantState = _actors.get(actor)
 	if (not _accepting() or source == null or source.provenance != CombatOrigin.Provenance.SEAT
 			or not source.controller.is_empty() or rewards == null or rewards.bound_seat != source.owner
-			or weapon.is_empty() or _convergence_rules.has(source.owner)):
+			or weapon.is_empty() or hostiles <= 0 or _convergence_rules.has(source.owner)):
 		return false
-	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon)
+	_convergence_rules[source.owner] = CombatConvergence.new(rewards, weapon, hostiles)
 	return true
 
 
@@ -1435,7 +1437,7 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 func admit_contact(key: String, part: int, realm: StringName, start_tick: int, contact: RealmGeometry.Contact,
 		target_life: int, hostile: bool, position: RealmSweep.Point = null,
 		travel_heading: RealmSweep.Point = null, stage: CombatAction.Stage = CombatAction.Stage.PRIMARY,
-		added_coverage: bool = false) -> CombatRootQueue.Result:
+		added_coverage: bool = false, ricochet_phase: int = 0) -> CombatRootQueue.Result:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or part <= 0 or held.realm != realm
 			or contact == null or contact.shape < 0):
@@ -1450,6 +1452,15 @@ func admit_contact(key: String, part: int, realm: StringName, start_tick: int, c
 		if stage != CombatAction.Stage.SHOCKWAVE or held.shockwave == null:
 			return CombatRootQueue.Result.INVALID
 		payload = held.shockwave
+	if ricochet_phase != 0:
+		if (stage != CombatAction.Stage.PRIMARY or ricochet_phase < 1
+				or ricochet_phase > payload.ricochet_damage.size()
+				or payload.ricochet_damage[ricochet_phase - 1] == null):
+			return CombatRootQueue.Result.INVALID
+		payload = payload.copy()
+		payload.components[0].base = payload.ricochet_damage[ricochet_phase - 1]
+		if ricochet_phase == RicochetShard.SPLINTER_PHASE:
+			payload.family = RicochetShard.SPLINTER
 	if added_coverage:
 		if not hostile or not payload.outer_edge:
 			return CombatRootQueue.Result.INVALID
@@ -1676,19 +1687,24 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 		var unavailable := _open_group(through)
 		if unavailable != null:
 			return unavailable
-	for step: int in maxi(1, wave_budget):
+	var remaining := maxi(1, wave_budget)
+	while true:
 		if authority != null and not authority.can_open_earning_group():
 			return _result(Result.STORAGE_WAIT)
 		# The previous slice can finish its last wave and park before publishing.
 		if _group.pending.is_empty() and _group.receipt.waves > 0:
-			return _publish_group()
+			if not _group.burn_expiry_settled:
+				if not _group.burns.is_empty() and not _advance_burns(_group, true):
+					return _interrupt(&"burn_expiry")
+				_group.burn_expiry_settled = true
+			if _group.pending.is_empty():
+				return _publish_group()
+		if remaining == 0:
+			break
 		var failure := _resolve_wave(_group)
 		if not failure.is_empty():
 			return _interrupt(failure)
-		if _group.pending.is_empty():
-			if authority != null and not authority.can_open_earning_group():
-				return _result(Result.STORAGE_WAIT)
-			return _publish_group()
+		remaining -= 1
 	return _result(Result.YIELDED)
 
 
@@ -1870,18 +1886,27 @@ static func _advance_burns(group: Group, expiring: bool) -> bool:
 				continue
 			if not burn.settle(due):
 				return false
+			var family := CombatBurn.FAMILY
+			var damage := due.unmitigated
 			if expiry:
 				owners.erase(owner)
-				continue
+				if not burn.can_resonate(group.actors.get(due.source), target):
+					continue
+				damage = burn.resonance_damage(now)
+				if damage == null:
+					return false
+				if damage.sign_value == 0:
+					continue
+				family = CombatBurn.FINAL_RESONANCE
 			var impact := Impact.new()
 			impact.action = CombatAction.new()
 			impact.action.source = due.source
 			impact.action.source_life = due.source_life
 			impact.action.origin = due.origin
-			impact.action.family = CombatBurn.FAMILY
+			impact.action.family = family
 			var component := CombatAction.Component.new()
 			component.kind = CombatAction.Damage.MAGICAL
-			component.base = due.unmitigated
+			component.base = damage
 			impact.action.components = [component]
 			impact.origin = due.origin
 			impact.root_occurrence = due.origin.occurrence_key()
@@ -2534,6 +2559,8 @@ static func _apply_burn(group: Group, hit: Hit, application: CombatBurn.Applicat
 		application.growth, application.cap)
 	if burn == null:
 		return StatusApplication.FAULT
+	if application.final_resonance:
+		burn.bind_resonance(group.actors.get(hit.source), group.actors[hit.target])
 	owners[owner] = burn
 	return StatusApplication.APPLIED
 
@@ -2588,8 +2615,6 @@ func _publish_group() -> WaveResult:
 		return _interrupt(&"barrier_time")
 	if not _advance_bleeds(group, true):
 		return _interrupt(&"bleed_expiry")
-	if not group.burns.is_empty() and not _advance_burns(group, true):
-		return _interrupt(&"burn_expiry")
 	if not group.root.origins.is_empty() and not _queue.close(group.root):
 		return _interrupt(&"stale_wave")
 	for realm: StringName in group.geometry:
@@ -3005,8 +3030,8 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 		if source != null and (source.life != posting.hit.source_life or source.realm != target.realm):
 			source = null
 		if source != null:
-			if not group.convergence_ranks.is_empty():
-				_queue_convergence(group, claims, posting, source, target)
+			if not group.convergence_ranks.is_empty() and not _queue_convergence(group, claims, posting, source, target):
+				return &"convergence_geometry"
 			if (posting.impact.action.retraction_distance > 0.0
 					and not _queue_retraction(group, claims, posting, source, target)):
 				return &"retraction_geometry"
@@ -3055,23 +3080,58 @@ func _queue_descendants(group: Group, postings: Array[Posting]) -> StringName:
 
 
 func _queue_convergence(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
-		target: CombatantState) -> void:
+		target: CombatantState) -> bool:
 	var hit := posting.hit
 	var rank: int = group.convergence_ranks.get(hit.origin.owner, 0)
 	if (rank == 0 or hit.origin.provenance != CombatOrigin.Provenance.SEAT
 			or target.provenance != CombatOrigin.Provenance.SPAWN or not target.is_alive()):
-		return
+		return true
 	var binding := _convergence_rules[hit.origin.owner]
 	if not binding.compatible(hit):
-		return
+		return true
 	var window: CombatSourceWindow = group.convergence_windows.get(target.id)
 	if window == null or not window.for_life(target.id, target.life):
-		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW, CombatConvergence.COOLDOWN)
+		window = CombatSourceWindow.create(target.id, target.life, CombatConvergence.WINDOW,
+			CombatConvergence.COOLDOWN, CombatConvergence.THIRD_WINDOW)
 	else:
 		window = window.copy()
 	group.convergence_windows[target.id] = window
-	if window.observe(group.receipt, hit, true) != null:
-		_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank))
+	var matched := window.observe(group.receipt, hit, true, rank == 5)
+	if matched == null:
+		return true
+	var third := matched.third != null
+	_queue_damage_reaction(claims, posting, source, target, CombatConvergence.ID, binding.damage(rank, third))
+	return third or rank < 3 or _queue_convergent_shock(group, claims, posting, source, target, binding, rank)
+
+
+func _queue_convergent_shock(group: Group, claims: Array[ReactionClaim], posting: Posting, source: CombatantState,
+		primary: CombatantState, binding: CombatConvergence, rank: int) -> bool:
+	var realm := primary.realm
+	var floor: RealmGeometry = group.geometry.get(realm, _geometry.get(realm))
+	if floor == null or _geometry[realm].revision != group.revisions[realm]:
+		return false
+	var center := floor.circle_center(primary.id, posting.hit.shape)
+	if center == null:
+		return false
+	var area := floor.certify_circle_snapshot(realm, center, CombatConvergence.SHOCK_RADIUS, binding.hostiles, primary.id)
+	if area == null or not area.unresolved.is_empty():
+		return false
+	var damage := binding.shock_damage(rank)
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in area.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if (target == null or target == primary or target.realm != realm or not target.is_alive()
+				or target.provenance != CombatOrigin.Provenance.SPAWN or reached.has(target.id)):
+			continue
+		var at := floor.circle_center(target.id, contact.shape)
+		var sight := floor.certify_frozen_path(realm, center, at, 0.0, _blocker_masks[realm], primary.id)
+		if sight == null or not sight.unresolved.is_empty():
+			return false
+		if sight.contacts.is_empty():
+			_queue_damage_reaction(claims, posting, source, target, CombatConvergence.SHOCK, damage, contact.shape)
+			reached[target.id] = true
+	posting.hit.convergence_center = center
+	return true
 
 
 func _queue_retraction(group: Group, claims: Array[ReactionClaim], posting: Posting,
@@ -3133,7 +3193,7 @@ func _queue_reprisal(group: Group, claims: Array[ReactionClaim], posting: Postin
 	var hit := posting.hit
 	if (owner.provenance != CombatOrigin.Provenance.SEAT or not owner.controller.is_empty()
 			or hit.source == owner.id or hit.origin.provenance != CombatOrigin.Provenance.SPAWN
-			or not hit.dealt_hostile_damage() or hit.family in [&"R01.bleed", CombatBurn.FAMILY,
+			or not hit.dealt_hostile_damage() or hit.family in [&"R01.bleed", CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE,
 				&"RP02.blood_wake", StarterCombatRules.BLOODFIRE]):
 		return true
 	var rule := _reprisal_rules[owner.owner]
@@ -3559,7 +3619,7 @@ static func _reaction_matches(rule: CombatFollowUp, posting: Posting, alive: boo
 	if not defending:
 		match rule.cause:
 			CombatFollowUp.Cause.PAID_HIT: return alive and posting.hit.family not in [
-				&"R01.bleed", CombatBurn.FAMILY, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
+				&"R01.bleed", CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE, &"RP02.blood_wake", StarterCombatRules.BLOODFIRE,
 				StarterCombatRules.TEMPORAL_ECHO, StarterCombatRules.GLACIAL_IMPACT, StarterWeapon.WHIP_RETRACTION,
 				StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID]
 			CombatFollowUp.Cause.KILL: return posting.hit.eliminated

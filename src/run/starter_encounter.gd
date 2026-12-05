@@ -214,7 +214,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (not _tuning.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
 			or not _kernel.bind_vital_exchange(id, build.powers, _tuning)
 			or not _kernel.bind_fracture(id, build.powers)
-			or not _kernel.bind_convergence(id, build.powers, prep.weapon)
+			or not _kernel.bind_convergence(id, build.powers, prep.weapon, WorldActivity.ACTORS)
 			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_reprisal(id, build.powers, _tuning, WorldActivity.ACTORS)
@@ -1086,6 +1086,16 @@ func view_for(id: StringName) -> View:
 			cue.id = RicochetShard.FAMILY
 			cue.position = shard
 			cue.heading = other.shard.heading()
+			cue.reach = RicochetShard.RADIUS
+			cue.impact = view.tick
+			cue.ends = view.tick
+			view.cues.append(cue)
+		var splinter := other.shard.splinter_position()
+		if _visible(pose, splinter):
+			var cue := StarterCombat.Cue.new()
+			cue.id = RicochetShard.SPLINTER
+			cue.position = splinter
+			cue.heading = other.shard.splinter_heading()
 			cue.reach = RicochetShard.RADIUS
 			cue.impact = view.tick
 			cue.ends = view.tick

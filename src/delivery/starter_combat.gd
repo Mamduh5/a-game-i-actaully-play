@@ -367,6 +367,7 @@ func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormul
 		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
 	if _flame_equipped:
 		action.burn = _rules.burn_application(bonuses, lingering)
+		action.burn.final_resonance = lingering == 5 and action.origin.source_slot == 0
 	if _frost_equipped:
 		action.chill = _rules.chill_application(lingering)
 		if _flame_equipped:
@@ -447,9 +448,10 @@ func record_close_call(tick: int) -> bool:
 
 
 func movement_multiplier(tick: int) -> float:
-	if _hero != StarterCombatRules.ACROBAT or _boosted_through == 0 or tick > _boosted_through:
-		return 1.0
-	return 1.0 + float(_rules.close_call_basis_points) / RunPreparation.BASIS_POINTS
+	var multiplier := 1.0
+	if _hero == StarterCombatRules.ACROBAT and _boosted_through > 0 and tick <= _boosted_through:
+		multiplier += float(_rules.close_call_basis_points) / RunPreparation.BASIS_POINTS
+	return multiplier + (_momentum.movement_gain(tick) if _momentum != null else 0.0)
 
 
 func _force_strength(authored: float) -> float:
@@ -778,6 +780,8 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 		return
 	_last_observed_group = group.due
 	_observe_offering(group)
+	if _momentum != null:
+		_momentum.observe(group)
 	if _possible_echo != null:
 		var parent := _possible_echo.qualify(group)
 		if parent != null:
@@ -787,6 +791,10 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 				_sword_echoes.append(_possible_echo)
 			_possible_echo = null
 	for hit: CombatKernel.Hit in group.hits:
+		if hit.source == _actor and hit.convergence_center != null:
+			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
+			_effects.append(_ring(CombatConvergence.SHOCK, hit.convergence_center,
+				CombatConvergence.SHOCK_RADIUS, group.due.tick, through))
 		if hit.burst_radius > 0.0 and hit.origin.owner == _actor:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
 			var cue := _ring(CombatCollisionBurst.ID, hit.burst.at, hit.burst_radius, group.due.tick, through)
@@ -818,7 +826,7 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 			var cue := _ring(StarterWeapon.WHIP_RETRACTION, motion.start, length, group.due.tick, through)
 			cue.heading = PlayerControlState.direction(motion.start, motion.finish, RealmSweep.Point.new(1.0, 0.0))
 			_effects.append(cue)
-		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY,
+		if (hit.source == _actor and hit.dealt_hostile_damage() and hit.family in [CombatBurn.FAMILY, CombatBurn.FINAL_RESONANCE,
 				StarterCombatRules.THERMAL_SHOCK, StarterCombatRules.CATALYTIC_REACTION, CombatConvergence.ID]):
 			var target := _geometry.circle_center(hit.target, hit.shape)
 			if target != null:

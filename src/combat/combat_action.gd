@@ -8,7 +8,8 @@ enum BarrierRule { KEEP, STRONGEST, ACCUMULATE }
 enum Continuation { COMMITTED, LIVE_CONTROLLER }
 enum Stage { PRIMARY, SHOCKWAVE }
 
-const SPATIAL_EDGE_FAMILIES := [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09", &"P01", &"P03", &"P14"]
+const SPATIAL_EDGE_FAMILIES := [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09",
+	&"P01", &"P03", &"P13", &"P14"]
 
 class Shockwave:
 	var base: Quantity
@@ -113,6 +114,7 @@ var origin: CombatOrigin
 var continuation: Continuation
 var outer_edge: bool
 var components: Array[Component] = []
+var ricochet_damage: Array[Quantity] = []
 var activation_costs: Dictionary[StringName, Quantity] = {}
 var hp_cost: Quantity
 var automatic_hp_cost: bool
@@ -210,6 +212,17 @@ func is_valid() -> bool:
 	for component: Component in components:
 		if component == null or not component.is_valid():
 			return false
+	if not ricochet_damage.is_empty():
+		if (family != RicochetShard.FAMILY or ricochet_damage.size() != RicochetShard.SPLINTER_PHASE
+				or components.size() != 1 or components[0].kind != Damage.PHYSICAL):
+			return false
+		for index: int in ricochet_damage.size():
+			var amount := ricochet_damage[index]
+			if amount == null:
+				if index + 1 != RicochetShard.SPLINTER_PHASE:
+					return false
+			elif amount.sign_value <= 0:
+				return false
 	if (shockwave != null and (family != &"W05" or not ground_only or hp_cost != null
 			or components.size() != 1 or components[0].kind != Damage.PHYSICAL
 			or shockwave.base == null or shockwave.base.sign_value <= 0
@@ -238,6 +251,7 @@ func copy() -> CombatAction:
 	result.family = family
 	result.origin = origin.copy()
 	result.continuation = continuation
+	result.ricochet_damage = ricochet_damage.duplicate()
 	result.outer_edge = outer_edge
 	result.activation_costs = activation_costs.duplicate()
 	result.hp_cost = hp_cost

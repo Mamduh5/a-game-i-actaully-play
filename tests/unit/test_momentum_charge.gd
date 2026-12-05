@@ -76,6 +76,89 @@ func test_a_paid_miss_spends_charge_and_a_wall_wins_the_shockwave_contact_tie() 
 	assert_null(arena.combat.momentum_meter(9))
 
 
+func test_full_charge_keeps_one_bounded_reserve_through_refusal_and_paid_release() -> void:
+	for rank: int in [2, 3, 4]:
+		var arena := Arena.new(&"W01")
+		_equip(arena, rank)
+		var start := RealmSweep.Point.new(0, 0)
+		var cap := 42.0 if rank == 4 else 48.0
+		assert_true(arena.combat.record_ground_step(1, start, RealmSweep.Point.new(cap, 0)))
+		assert_eq(arena.combat.momentum_meter(1).radius, 1.0)
+		assert_true(arena.combat.record_ground_step(2, null, null))
+		assert_true(arena.combat.record_ground_step(3, start, RealmSweep.Point.new(100, 0)))
+		assert_true(arena.add(&"foe", 40, 0, 100))
+		assert_eq(arena.attack(3, {Harness.MANA: Quantity.from_count(100)}), StarterCombat.Attempt.REJECTED)
+		assert_eq(arena.combat.momentum_meter(3).radius, 1.0)
+		assert_eq(arena.attack(3), Harness.Committed)
+		if rank == 2:
+			assert_null(arena.combat.momentum_meter(3))
+		else:
+			assert_almost_eq(arena.combat.momentum_meter(3).radius, 18.0 / cap, 0.000001)
+			assert_true(arena.combat.record_ground_step(33, null, null))
+			assert_almost_eq(arena.combat.momentum_meter(33).radius, 18.0 / cap, 0.000001)
+			assert_true(arena.combat.record_ground_step(34, null, null))
+			assert_almost_eq(arena.combat.momentum_meter(34).radius, 17.5 / cap, 0.000001)
+
+
+func test_flow_awards_one_window_per_damaging_release_and_retires_on_replacement_life() -> void:
+	var arena := Arena.new(&"W01")
+	_equip(arena, 5)
+	assert_true(arena.add(&"first", 42, 0, 500))
+	assert_true(arena.add(&"second", 99, 0, 500, Harness.HOSTILE, false))
+	var first_hit := 0
+	var later_hit := 0
+	var total := 0
+	for tick: int in range(1, 71):
+		if tick in [1, 61]:
+			assert_true(arena.combat.record_ground_step(tick, RealmSweep.Point.new(0, 0), RealmSweep.Point.new(42, 0)))
+			assert_eq(arena.attack(tick), Harness.Committed)
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family != ID:
+				continue
+			assert_eq(hit.components[0].hp_removed.native_at_scale(0), 26)
+			total += 1
+			if first_hit == 0:
+				first_hit = arena.combat._last_observed_group.tick
+			if hit.origin.activation == 61 and later_hit == 0:
+				later_hit = arena.combat._last_observed_group.tick
+		if total == 2:
+			assert_almost_eq(arena.combat.movement_multiplier(tick + 1), 1.10, 0.000001)
+	assert_eq(total, 4)
+	assert_true(first_hit > 0 and later_hit > first_hit)
+	assert_almost_eq(arena.combat.movement_multiplier(71), 1.20, 0.000001)
+	arena.combat.enter_arena(RealmGeometry.new(RunSetup.FINAL_REALM))
+	assert_almost_eq(arena.combat.movement_multiplier(71), 1.20, 0.000001)
+	assert_almost_eq(arena.combat.movement_multiplier(first_hit + 120), 1.20, 0.000001)
+	assert_almost_eq(arena.combat.movement_multiplier(first_hit + 121), 1.10, 0.000001)
+	assert_eq(arena.combat.movement_multiplier(later_hit + 121), 1.0)
+	assert_true(arena.swing_from(&"first", HERO, 1000, 71))
+	arena.settle(71)
+	assert_eq(arena.combat.movement_multiplier(72), 1.0)
+	assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(72), Quantity.from_count(1), 1))
+	assert_eq(arena.combat.movement_multiplier(73), 1.0)
+
+
+func test_flow_uses_launch_rank_and_requires_a_paid_hostile_debit() -> void:
+	for rank: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, rank)
+		assert_true(arena.add(&"target", 50, 0, 100))
+		if rank == 5:
+			assert_true(arena.wall(40, -20, 20))
+		assert_true(arena.combat.record_ground_step(1, RealmSweep.Point.new(0, 0), RealmSweep.Point.new(42, 0)))
+		assert_eq(arena.attack(1), Harness.Committed)
+		_learn(rewards, 5)
+		var wave_debits := 0
+		for tick: int in range(1, 11):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.family == ID and hit.dealt_hostile_damage():
+					wave_debits += 1
+		assert_eq(wave_debits, 1 if rank == 4 else 0)
+		assert_eq(arena.combat.movement_multiplier(11), 1.0)
+
+
 func _equip(arena: Arena, rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

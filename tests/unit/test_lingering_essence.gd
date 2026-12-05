@@ -8,8 +8,8 @@ const TARGET := &"aim"
 const COMMITTED := StarterCombat.Attempt.COMMITTED
 
 
-func test_two_ranks_extend_owned_bleed_and_chill_from_their_authored_lifetimes() -> void:
-	for rank: int in range(3):
+func test_ranks_extend_owned_bleed_and_chill_from_their_authored_lifetimes() -> void:
+	for rank: int in range(6):
 		var arena := Arena.new(&"W01")
 		var rewards := _equip(arena, &"W01", [&"R01", &"R05"])
 		_learn(rewards, rank)
@@ -21,10 +21,10 @@ func test_two_ranks_extend_owned_bleed_and_chill_from_their_authored_lifetimes()
 		assert_not_null(bleed)
 		if hits.size() != 1 or bleed == null:
 			continue
-		var bleed_last: int = 1 + [180, 225, 270][rank]
+		var bleed_last: int = 1 + [180, 225, 270, 270, 315, 315][rank]
 		assert_true(bleed.capture(CombatInstant.at_tick(bleed_last)).has_owner(hits[0].origin))
 		assert_false(bleed.capture(CombatInstant.at_tick(bleed_last + 1)).has_owner(hits[0].origin))
-		var chill_last: int = 1 + [120, 150, 180][rank]
+		var chill_last: int = 1 + [120, 150, 180, 180, 210, 210][rank]
 		assert_true(arena.kernel.is_chilled(TARGET, chill_last))
 		assert_false(arena.kernel.is_chilled(TARGET, chill_last + 1))
 
@@ -51,6 +51,69 @@ func test_burn_refresh_extends_lifetime_without_resetting_phase_or_origin() -> v
 		_assert_burn_tick(arena, tick)
 	assert_true(arena.settle(332).is_empty())
 	assert_null(arena.kernel.next_due())
+
+
+func test_final_resonance_posts_once_on_natural_expiry_across_a_yield() -> void:
+	var arena := Arena.new(&"W01")
+	_learn(_equip(arena, &"W01", [&"R04", &""]), 5)
+	assert_true(arena.add(TARGET, 30, 0, 1000))
+	assert_eq(arena.attack(1), COMMITTED)
+	assert_eq(arena.settle(1).size(), 1)
+	for tick: int in [61, 121, 181, 241, 301]:
+		_assert_burn_tick(arena, tick)
+	var now := CombatInstant.at_tick(316)
+	var before := arena.hp(TARGET)
+	assert_eq(arena.kernel.resolve_next(now, 1).result, CombatKernel.Result.YIELDED)
+	assert_eq(arena.hp(TARGET).compare(before), 0)
+	var result := arena.kernel.resolve_next(now, 1)
+	assert_eq(result.result, CombatKernel.Result.CLOSED)
+	_assert_resonance(result.hits, 14)
+	assert_null(arena.kernel.next_due())
+
+
+func test_final_resonance_waits_for_exact_expiry_refresh_and_caps_the_damage() -> void:
+	var arena := Arena.new(&"W01")
+	_learn(_equip(arena, &"W01", [&"R04", &""]), 5)
+	assert_true(arena.add(TARGET, 30, 0, 1000))
+	assert_eq(arena.attack(1), COMMITTED)
+	arena.settle(1)
+	arena.settle(315)
+	assert_eq(arena.attack(316), COMMITTED)
+	var refreshed := arena.settle(316)
+	assert_eq(refreshed.size(), 1)
+	assert_eq(refreshed[0].family, &"W01")
+	arena.settle(630)
+	_assert_resonance(arena.settle(631), 16)
+	assert_null(arena.kernel.next_due())
+
+
+func test_dead_source_and_a_late_rank_do_not_create_final_resonance() -> void:
+	for dead: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"R04", &""])
+		_learn(rewards, 5 if dead else 4)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		_learn(rewards, 5)
+		if dead:
+			assert_true(arena.add(&"attacker", -24, 0, 1000))
+			assert_true(arena.swing_from(&"attacker", HERO, 1000, 2))
+			arena.settle(2)
+			assert_eq(arena.hp(HERO).sign_value, 0)
+		for tick: int in [61, 121, 181, 241, 301]:
+			_assert_burn_tick(arena, tick)
+		assert_true(arena.settle(316).is_empty())
+		assert_null(arena.kernel.next_due())
+
+
+func _assert_resonance(hits: Array[CombatKernel.Hit], damage: int) -> void:
+	assert_eq(hits.size(), 1)
+	if hits.size() == 1:
+		assert_eq(hits[0].family, CombatBurn.FINAL_RESONANCE)
+		assert_eq(hits[0].origin.owner, HERO)
+		assert_eq(hits[0].origin.activation, 1)
+		assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), damage)
 
 
 func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> void:

@@ -218,8 +218,9 @@ func chill_application(lingering_rank: int = 0) -> CombatChillLedger.Application
 static func lingering_duration(authored: int, rank: int) -> int:
 	if rank <= 0 or authored <= 0 or authored > RunAuthority.MAX_TICK:
 		return authored
+	var quarters := 3 if rank >= 4 else mini(rank, 2)
 	@warning_ignore("integer_division")
-	var added: int = authored / (4 if rank == 1 else 2)
+	var added: int = authored / 4 * quarters + (authored % 4) * quarters / 4
 	return authored + mini(added, RunAuthority.MAX_TICK - authored)
 
 

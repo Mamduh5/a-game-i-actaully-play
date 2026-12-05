@@ -77,7 +77,7 @@ func copy() -> CombatSourceWindow:
 
 ## The caller declares family eligibility, including secondary effects.
 ## Each successful match resets that owner's pair and starts its cooldown.
-func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bool) -> Match:
+func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bool, arm_third: bool = true) -> Match:
 	if (not eligible or hit == null or not hit.accepted or hit.target != _target or hit.target_life != _life
 			or hit.family.is_empty() or hit.origin == null or group == null or group.result != CombatKernel.Result.CLOSED
 			or hit not in group.hits or not hit.origin.valid_for(group.due) or not _dealt_damage(hit)):
@@ -95,7 +95,8 @@ func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bo
 			return null
 		if third_order == RealmCircleTime.Order.AFTER:
 			owned.pending_third = null
-		elif hit.family != owned.pending_third.first_family and hit.family != owned.pending_third.second_family:
+		elif (owned.latest.order_against(now) == RealmCircleTime.Order.BEFORE
+				and hit.family != owned.pending_third.first_family and hit.family != owned.pending_third.second_family):
 			var extended := owned.pending_third
 			extended.third = hit.origin.copy()
 			extended.third_family = hit.family
@@ -122,7 +123,7 @@ func observe(group: CombatKernel.WaveResult, hit: CombatKernel.Hit, eligible: bo
 			owned.latest = now
 			owned.ready = ready
 			owned.origin = null
-			owned.third_deadline = now.after_ticks(_third_ticks) if _third_ticks > 0 else null
+			owned.third_deadline = now.after_ticks(_third_ticks) if arm_third and _third_ticks > 0 else null
 			owned.pending_third = paired.copy() if owned.third_deadline != null else null
 			return paired
 	var deadline := now.after_ticks(_window_ticks)
