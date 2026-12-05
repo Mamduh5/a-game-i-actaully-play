@@ -4,7 +4,24 @@
 
 ## Spectral Lance Echo
 
-**R104 IN PROGRESS.** Codex owns the paid Lance copy, its fixed spear flight and independent Ascending Pierce counter, and the normal-play recipient witnesses. Base `73e4e1572b6208148cc88f74906f516e3be6d397` contains R103 Runic Mine. Antigravity/Gemini reviews copied source identity, compatible initial prediction, paid width, cover and the absence of additional ordinary cooldown or Tempo credit.
+**R104 REVIEW REQUIRED.** Codex releases `73e4e1572b6208148cc88f74906f516e3be6d397..43b8adaa7e051065ae6522a0ceae3f9c28094b72` (tree `9fce588b89f8d46f7cca34d8f038d6aaea39f19f`) on `work/r104-c08-lance-echo` to Antigravity/Gemini or the assigned non-writer. The R103 and underlying scopes retain their separate gates.
+
+The first settled hostile debit reserves a copy at the original point with the paid width, input damage and rank. The copied spear travels through the ordinary certified pierce path and stops at current cover. Rank five may choose a clear replacement from that point and apply compatible Sharpsight prediction at launch. The copied spear tracks Ascending Pierce independently, retains its original life and visit, and leaves the regular cooldown and Battle Tempo untouched.
+
+Pinned Godot 4.7 import, **760/760 GUT across 77 scripts with 44,174 assertions**, and the **341-file Windows Player** audit and boot passed. **31 Windows scenario pairs** matched. Three new arms cover a wide piercing copy with its own counter, retargeting and late cover. The original C03 Lance receipt, three Runic Mine Echo pairs and 24 prior Sword and Bow cases matched. The six ordinary Sword, Staff and Bow stock arms retained their cold receipts. The new Lance arms use controlled solo play and a serialized recipient. Native authenticated Echo remains open.
+
+Repeat with `.qa-evidence/R104/verify_lance_echo.py`. Challenge two equal-time bodies, a cleared velocity sample at adaptive release and an owner visit change after the copy has paid.
+
+| Evidence under `.qa-evidence/R104/43b8ada/` | SHA-256 |
+|---|---|
+| `gut.xml` | `3514c87b85adaa028094a6cc7558ea80b0a5490879b69eed87c68a3f93060cb3` |
+| `dispatch-source.json` | `5fbf1fa1047d40353eab198ed5b4531a935ddc75f4d3b2e0f483e8a62c719d38` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/lance-echo-matrix.json` | `61c461124ceec4e4e588b49bfc39b1319ddb76cb9cb1ce4f6289e08184bdd75f` |
+| `native/lance-control.json` | `b885079ca20882b65d711404c00387be7f79dd683149ade4b7957654b10d1114` |
+| `native/mine-echo-matrix.json` | `047cbe8400b9483464a0c4624761e845072e91c3420c26b82f231dfbb4ae941e` |
+| `native/c08_lance_echo_probe-adaptive-rendered/lingering-32.png` | `3c17dee7ec9aef47a993084759a6755170a2cdd584911805f9a5a448a30f7181` |
 
 <a id="c08-mine-echo"></a>
 
