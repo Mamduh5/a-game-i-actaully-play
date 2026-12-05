@@ -1,0 +1,3 @@
+﻿# WP23 authenticated cooperative reward choices
+
+**R115 IN PROGRESS.** Codex owns private offer publication, authenticated guest choice admission and the shared starter's closed reward selection from `a1a37e8` on `work/r115-wp23-shared-rewards`. The scope uses the integrated WP19/WP20 queue, private native room and durable shared opening. Antigravity/Gemini or the assigned non-writer reviews the exact contract. R112 preparation, R114 recipient terrain, permanent discovery issuance and WP24 recovery keep their separate boundaries. [Shared starter authority](WP23-shared-starter-opening.md) and [Frozen reward rules](WP19.md)
