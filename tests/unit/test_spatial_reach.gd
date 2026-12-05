@@ -210,6 +210,70 @@ func test_whip_outer_edge_extends_the_sweep_and_preserves_retraction() -> void:
 	assert_eq(arena.combat.cues()[0].reach, 195.0)
 
 
+func test_whip_echo_retracts_toward_the_live_body_only_when_the_path_is_open() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W08", &"H01", false, &"", &"", {&"W08": true})
+		var rewards := _equip(arena, &"W08", true)
+		_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+		assert_true(arena.add(&"pulled", 70, 0, 100))
+		assert_true(arena.add(&"resistant", 92, 0, 100, StarterHarness.HOSTILE, true, &"", 1.0))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(3)}), StarterHarness.Committed)
+		arena.settle(1)
+		var initial := arena.geometry.circle_center(&"pulled", 0)
+		assert_almost_eq(initial.x, 52.0, 0.000001)
+		assert_eq(arena.geometry.circle_center(&"resistant", 0).x, 92.0)
+		assert_true(arena.move(HERO, 0, 30))
+		assert_true(arena.add(&"stock", 35, 0, 100, StarterHarness.OBJECT))
+		if screened:
+			assert_true(arena.wall(24, 10, 25))
+		var copies: Array[Array] = []
+		var pulls: Array[StringName] = []
+		for tick: int in range(1, 51):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.origin.source_slot != StarterCombat.ECHO_SLOT:
+					continue
+				if hit.family == &"W08":
+					copies.append([tick, hit.target, hit.components[0].hp_removed.native_at_scale(2)])
+				elif hit.family == StarterWeapon.WHIP_RETRACTION and hit.displacement != null:
+					pulls.append(hit.target)
+					assert_true(hit.components.is_empty())
+		assert_eq(copies, [[25, &"pulled", 1170], [25, &"resistant", 1170]])
+		assert_eq(pulls, [] if screened else [&"pulled"])
+		var final := arena.geometry.circle_center(&"pulled", 0)
+		if screened:
+			assert_eq([final.x, final.y], [52.0, 0.0])
+		else:
+			assert_almost_eq(sqrt((final.x - 52.0) ** 2 + final.y ** 2), 18.0, 0.000001)
+			assert_true(final.x < 52.0 and final.y > 0.0)
+		assert_eq(arena.hp(&"stock").native_at_scale(0), 100)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 4)
+		assert_true(arena.combat.cues().is_empty())
+
+
+func test_whip_echo_awards_outer_edge_for_its_own_sector_contact() -> void:
+	var arena := Arena.new(&"W08", &"H01", false, &"", &"", {&"W08": true})
+	var rewards := _equip(arena, &"W08", true)
+	_learn(rewards, 5)
+	_learn(rewards, 1, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"original", 70, 0, 100))
+	assert_eq(arena.attack(1), StarterHarness.Committed)
+	arena.settle(1)
+	assert_true(arena.move(&"original", 20, 170))
+	assert_true(arena.add(&"edge", 185, 0, 100))
+	for tick: int in range(1, 25):
+		assert_true(arena.combat.advance(tick))
+		arena.settle(tick)
+	assert_true(arena.combat.advance(25))
+	var hits := arena.settle(25)
+	var copied := hits.filter(func(hit: CombatKernel.Hit) -> bool: return hit.origin.source_slot == StarterCombat.ECHO_SLOT)
+	assert_eq(copied.size(), 2)
+	assert_eq(arena.hp(&"edge").native_at_scale(2), 8875)
+	assert_almost_eq(arena.geometry.circle_center(&"edge", 0).x, 167.0, 0.000001)
+	assert_eq(arena.combat.cues()[0].id, StarterCombat.ECHO_WHIP)
+	assert_eq(arena.combat.cues()[0].reach, 195.0)
+
+
 func test_hammer_snapshots_impact_and_wave_reach_and_awards_only_outer_damage() -> void:
 	for rank: int in [0, 4, 5]:
 		var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})

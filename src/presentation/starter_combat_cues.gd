@@ -68,7 +68,7 @@ func _draw() -> void:
 			MomentumCharge.METER:
 				draw_arc(center, cue.reach, -PI / 2.0, -PI / 2.0 + TAU * cue.radius, 40, Color("#b2d9ff"), 2.0, true)
 			&"W01": _fan(center, cue)
-			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
+			StarterCombat.ECHO_SWORD, StarterCombat.ECHO_WHIP: _fan(center, cue, Color("#b9afff"))
 			&"W02", StarterCombat.ECHO_BOW:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_BOW else ARROW

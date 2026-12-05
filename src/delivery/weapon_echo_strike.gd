@@ -33,6 +33,7 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 	echo.action.source_life = parent.source_life
 	echo.action.family = parent.family
 	echo.action.outer_edge = parent.outer_edge
+	echo.action.retraction_distance = parent.retraction_distance
 	echo.action.origin = parent.origin.copy()
 	echo.action.origin.source_slot = SLOT
 	echo.action.activation_costs = parent.activation_costs.duplicate()
@@ -46,7 +47,7 @@ static func is_copy(action: CombatAction) -> bool:
 
 
 static func supports(weapon: StringName) -> bool:
-	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W06", &"W09"]
+	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W06", &"W08", &"W09"]
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:

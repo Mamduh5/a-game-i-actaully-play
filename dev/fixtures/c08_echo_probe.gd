@@ -17,6 +17,7 @@ const STAFF_RANKS := {"staff-one": 1, "staff-fidelity": 3, "staff-fixed": 5, "st
 	"staff-miss": 1, "staff-covered": 1}
 const THRUST_RANKS := {"spear-two": 3, "spear-covered": 1, "spear-adaptive": 5, "dagger-hand": 1}
 const FOCUS_RANKS := {"focus-two": 3, "focus-cover": 1, "focus-adaptive": 5}
+const WHIP_RANKS := {"whip-two": 3, "whip-cover": 1, "whip-adaptive": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -27,6 +28,8 @@ var _bow: bool
 var _staff: bool
 var _thrust: bool
 var _focus: bool
+var _whip: bool
+var _pulls: Array[Array] = []
 var _areas: Array = []
 var _hand_poses: Array = []
 var _capture: String
@@ -44,7 +47,7 @@ var _owner_hp_after_strike := -1
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0])
-			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]))
+			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]) and not WHIP_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
@@ -53,7 +56,11 @@ func _ready() -> void:
 	_staff = STAFF_RANKS.has(_mode)
 	_thrust = THRUST_RANKS.has(_mode)
 	_focus = FOCUS_RANKS.has(_mode)
-	_rank = FOCUS_RANKS.get(_mode, BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, THRUST_RANKS.get(_mode, RANKS.get(_mode, 0)))))
+	_whip = WHIP_RANKS.has(_mode)
+	for ranks: Dictionary in [RANKS, BOW_RANKS, STAFF_RANKS, THRUST_RANKS, FOCUS_RANKS, WHIP_RANKS]:
+		if ranks.has(_mode):
+			_rank = ranks[_mode]
+			break
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var members: Array[StringName] = [SEAT]
 	if _mode == "dead":
@@ -94,8 +101,10 @@ func _assemble(floor: WorldExploration) -> bool:
 		weapon = &"W06" if _mode == "dagger-hand" else &"W04"
 	if _focus:
 		weapon = &"W09"
+	if _whip:
+		weapon = &"W08"
 	var owned: Dictionary[StringName, bool] = {hero: true}
-	if _thrust or _focus:
+	if _thrust or _focus or _whip:
 		owned[weapon] = true
 	if _mode == "staff-rim":
 		owned[P15] = true
@@ -103,7 +112,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(64 if _mode == "staff-rim" or _focus else 20):
+	for tick: int in range(64 if _mode == "staff-rim" or _focus or _whip else 20):
 		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
@@ -159,6 +168,8 @@ func _assemble(floor: WorldExploration) -> bool:
 		enemy.attack_range = 55.0
 		enemy.windup_ticks = 1
 	var x := 100 if _mode == "dagger-hand" else (123 if _bow else 120)
+	if _whip:
+		x = 150
 	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(x, 128)):
 		return false
 	if _thrust and _mode != "dagger-hand":
@@ -167,6 +178,10 @@ func _assemble(floor: WorldExploration) -> bool:
 			return false
 	if _mode in ["focus-two", "focus-adaptive"]:
 		var second := RealmSweep.Point.new(156, 128) if _mode == "focus-two" else RealmSweep.Point.new(70, 190)
+		if not _encounter.place_enemy(&"second", enemy, second):
+			return false
+	if _whip:
+		var second := RealmSweep.Point.new(70, 206) if _mode == "whip-adaptive" else RealmSweep.Point.new(184, 128)
 		if not _encounter.place_enemy(&"second", enemy, second):
 			return false
 	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
@@ -207,6 +222,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _focus:
 		_observe_focus_tick(tick)
+		return
+	if _whip:
+		_observe_whip_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -505,6 +523,60 @@ func _focus_verdict() -> bool:
 		and _headings == [direction, direction, direction, direction])
 
 
+func _observe_whip_tick(tick: int) -> void:
+	if tick == 10:
+		if _mode == "whip-cover" and not _add_wall(146):
+			_finish(false, "whip cover")
+			return
+		if _mode == "whip-adaptive" and not _move(TARGET, 160, 128):
+			_finish(false, "whip re-aim motion")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "whip advance")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W08":
+			_hits.append([tick, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "whip recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_WHIP and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_headings.append([cue.heading.x, cue.heading.y])
+			_areas.append([cue.position.x, cue.position.y, cue.reach])
+	if tick in [1, 25]:
+		_samples.append([tick, _hp(TARGET, 2), _hp(&"second", 2)])
+		var first := _floor.geometry().circle_center(TARGET, 0)
+		var second := _floor.geometry().circle_center(&"second", 0)
+		_pulls.append([tick, first.x, first.y, second.x, second.y])
+	if tick == 26 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 28:
+		_finish(_whip_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _whip_verdict() -> bool:
+	if _cue_ticks != [25] or _areas != [[70.0, 128.0, 150.0]]:
+		return false
+	var direction := [0.0, 1.0] if _mode == "whip-adaptive" else [1.0, 0.0]
+	if _headings != [direction]:
+		return false
+	match _mode:
+		"whip-two":
+			return (_hits == [[1, "first"], [1, "second"], [25, "first"], [25, "second"]]
+				and _samples.back() == [25, 37030, 37030] and _pulls.back() == [25, 114, 128, 148, 128])
+		"whip-cover":
+			return (_hits == [[1, "first"], [1, "second"], [25, "first"]]
+				and _samples.back() == [25, 37300, 38200] and _pulls.back() == [25, 114, 128, 166, 128])
+		"whip-adaptive":
+			return (_hits == [[1, "first"], [25, "second"]]
+				and _samples.back() == [25, 38200, 38830] and _pulls.back() == [25, 160, 128, 70, 188])
+	return false
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -540,8 +612,10 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["survivor_hp"] = _hp(SURVIVOR)
 	if _mode in TEMPO_ARMS:
 		receipt["bonuses"] = _bonuses
-	if _staff or _thrust or _focus:
+	if _staff or _thrust or _focus or _whip:
 		receipt["areas"] = _areas
+	if _whip:
+		receipt["pulls"] = _pulls
 	if _mode == "dagger-hand":
 		receipt["ordinary_hands"] = _hand_poses
 	print("C08_ECHO ", JSON.stringify(receipt))

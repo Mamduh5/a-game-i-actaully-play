@@ -26,6 +26,7 @@ const ECHO_SWORD := &"P10.sword"
 const ECHO_BOW := &"P10.bow"
 const ECHO_STAFF := &"P10.staff"
 const ECHO_THRUST := &"P10.thrust"
+const ECHO_WHIP := &"P10.whip"
 const ECHO_BEAM := &"P10.beam"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
@@ -343,7 +344,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading, reach)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
-		if _rewards != null and _weapon.id in [&"W01", &"W02"]:
+		if _rewards != null and _weapon.id in [&"W01", &"W02", &"W08"]:
 			var rank := _rewards.rank(ECHO_STRIKE)
 			var flight := ceili(reach / _weapon.travel_per_tick) if _weapon.id == &"W02" else 0
 			if rank > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9 - 2 * flight:
@@ -1061,18 +1062,22 @@ func cues() -> Array[Cue]:
 func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
 		reach: float, echo_commitment: String = "") -> Attempt:
 	var strikes_objects := _weapon_strikes_objects() and echo_commitment.is_empty()
-	var contacts := _sample_cleave(center, heading, reach, strikes_objects)
+	var whip_echo := not echo_commitment.is_empty() and action.family == &"W08"
+	var contacts := _sample_cleave(center, heading, reach, strikes_objects, whip_echo)
 	if contacts == null:
 		return Attempt.FAULT
 	var edge_hits: Dictionary[StringName, bool] = {}
 	if action.outer_edge:
-		var reference := _sample_cleave(center, heading, _weapon.reach, false)
+		var reference := _sample_cleave(center, heading, _weapon.reach, false, whip_echo)
 		if reference == null:
 			return Attempt.FAULT
 		edge_hits = _added_coverage(contacts.hits, reference.hits)
 	var result := _instant_delivery(action, tick, contacts.hits, echo_commitment, contacts.objects, edge_hits)
 	if result == Attempt.COMMITTED:
-		var cue := _ring(_weapon.id if echo_commitment.is_empty() else ECHO_SWORD, center, reach, tick, tick + 9)
+		var cue_id := _weapon.id
+		if not echo_commitment.is_empty():
+			cue_id = ECHO_WHIP if whip_echo else ECHO_SWORD
+		var cue := _ring(cue_id, center, reach, tick, tick + 9)
 		cue.heading = heading
 		cue.half_angle = deg_to_rad(_weapon.half_angle_degrees)
 		_effects.append(cue)
@@ -1080,8 +1085,9 @@ func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading:
 
 
 func _sample_cleave(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float,
-		strikes_objects: bool) -> CleaveContacts:
-	var mask := _targets | WorldExploration.BLOCKER if strikes_objects else _targets
+		strikes_objects: bool, only_hostiles: bool = false) -> CleaveContacts:
+	var targets := _hostiles if only_hostiles else _targets
+	var mask := targets | WorldExploration.BLOCKER if strikes_objects else targets
 	var possible := _geometry.certify_circle_snapshot(_geometry.realm_id, center, reach, mask, _actor)
 	if not _certified(possible):
 		return null
@@ -1096,7 +1102,7 @@ func _sample_cleave(center: RealmSweep.Point, heading: RealmSweep.Point, reach: 
 	var result := CleaveContacts.new()
 	for candidate: RealmGeometry.Contact in possible.contacts:
 		var object_hit := strikes_objects and _objects.accepts_strike(candidate, CombatAction.Damage.PHYSICAL)
-		if not object_hit and (candidate.category & _targets) == 0:
+		if not object_hit and (candidate.category & targets) == 0:
 			continue
 		var target := _geometry.circle_center(candidate.entity, candidate.shape)
 		if target == null:
