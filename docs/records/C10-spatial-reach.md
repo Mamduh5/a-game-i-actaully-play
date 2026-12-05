@@ -4,7 +4,30 @@
 
 ## Chakram outbound flight scope
 
-**R91 IN PROGRESS.** Codex owns W07 outbound reach, the original outbound range comparison and the returning-flight delivery and world sweep boundaries on `work/r91-c10-spatial-chakram`. Start from R88 `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410`. Antigravity/Gemini independently reviews the captured reach, original range cutoff, moving-owner return and intervening objects. The prior P15 scopes retain their review gates.
+**R91 REVIEW REQUIRED.** Codex releases `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410..720fcaf4110c91b242fc2e39a7568ea249b3d156` (tree `d72a548cdc92e726db2db1111ee01e9cafb755d4`) on `work/r91-c10-spatial-chakram` to Antigravity/Gemini or the assigned non-writer. The prior P15 scopes retain their review gates.
+
+Paid outbound reach and targeting use 260, 286, 312 or 338 units. The rank-three heading comparison retains the priority target and improves coverage of known hostiles before the first obstruction. Outbound contacts at the exact original 260-unit cutoff use ordinary damage. Later outbound contacts can earn Outer Edge. Both flight branches keep the same travel radius, speed, owner-relative catch, obstruction priority and per-stage contact limits. Object damage and return damage use their ordinary inputs.
+
+Pinned Godot 4.7 import, **717/717 GUT across 77 scripts with 38,926 assertions**, and the **341-file Windows Player** audit and boot passed. All **18 Windows Dev headless/rendered pairs** matched, including seven new Chakram arms, two original C06 flight paths and nine shared projectile controls. The rank-five case dealt 15 on the added outbound reach and 12 on the return. The exact cutoff and wall tie arms distinguished a 12-damage hit from a screened miss. The rank-three arm chose a 15-degree heading and hit the priority and flank targets. The ordinary Chakram and Bow stock checks reproduced the archived receipts and reopened with three currency.
+
+Repeat with `.qa-evidence/R91/verify_spatial_chakram.py` and `.qa-evidence/R88/verify_spatial_bow.py native`. Challenge a changed blocker after planning, an added contact on a replanned suffix, and an original owner crossing the line on return. The new ranked arms use solo encounters and serialized recipient views. Authenticated ranked play and career acquisition retain their gates.
+
+| Evidence under `.qa-evidence/R91/720fcaf/` | SHA-256 |
+|---|---|
+| `gut.xml` | `d041ad6159c9e7fa2c98a219bb22e918f71b2fa93f6e14cef9a2b62d8de0c7c0` |
+| `dispatch-source.json` | `c7200319c997cc4370623a834fe238b1783fe7d14412fac6c12b39d4b35d978e` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/chakram-matrix.json` | `46da4d3372980b1f5618204a11b5803d7dbf3a90e7f591498a9dd4b377f2e242` |
+| `native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
+| `native/bow-matrix.json` | `38a4e45e1c574eed2353feb46b2f06b8a4acae35b0003b2802c53004fba4a632` |
+| `native/rank-edge-rendered/chakram-29.png` | `542f5c0c738222613583730b90cea2927ada6eaccca57d32c1f01964b4b7bf03` |
+
+At `40dc646` the rank-one receipt sampled the same closed health twice when outgoing and return hits settled in one tick. `820113d` samples once and retains both hit events. The arranged wall tie initially prevented the enemy from being placed. `720fcaf` places the target before adding the touching wall. The original `native/rank-range-headless/runtime.log` under `.qa-evidence/R91/40dc646/` hashes to `9784f87e62b344481ac6d3fcb3b9548a2ce4cb05cded12edfc7e0723485b6236`. The original `native/rank-cover-headless/runtime.log` under `.qa-evidence/R91/820113d/` hashes to `816325cffd1c35d9cc1cadd499f44b858deb5a033dcc2d6ef4419500be6b42b5`.
+
+Storage job closed 0af62ef732f94a3d8fcdd68985c26649 complete
+
+Storage job closed 9e9fd8fda6164303980096334dbd84d6 complete
 
 <a id="c10-spatial-bow"></a>
 
