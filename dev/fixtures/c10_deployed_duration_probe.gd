@@ -256,7 +256,7 @@ func _check_tether_span(tick: int) -> void:
 		if _span_arm == "edge":
 			_blast_hp.append(_encounter._kernel.actor_vitals(&"side").hp.native_at_scale(0))
 			side_ok = _blast_hp == [90]
-		_tether_hits.sort()
+		_tether_hits.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 		_finish((_tether_hits == expected_hits and _hits == expected_ticks and side_ok
 			and _samples == [[1, 120.0, 128.0, last_x, 128.0], [16, 120.0, 128.0, last_x, 128.0]]
 			and (_capture.is_empty() or _captured == 1)), "complete")
