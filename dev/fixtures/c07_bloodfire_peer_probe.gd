@@ -110,12 +110,14 @@ func _start_run() -> bool:
 		build.preparation = RunPreparation.select(catalog, &"H01", &"W01", runes, slots, {&"R04": true, LINGERING: learned})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(BLOODFIRE_SEED), seat)
 		if build.powers == null or (learned and not _prepare_lingering(build.powers)):
+			push_error("Bloodfire fixture could not prepare seat %s at rank %d" % [seat, _lingering if learned else 0])
 			return false
 		build.start = RealmSweep.Point.new(62, 128 if casting else 220)
 		build.maximum_hp = Quantity.from_count(100)
 		builds[seat] = build
 	_encounter = StarterEncounter.assemble(setup, HOST, floor, builds)
 	if _encounter == null:
+		push_error("Bloodfire fixture could not assemble the encounter")
 		return false
 	_bridge = HostMovementBridge.new(_encounter)
 	var creature := WorldEnemy.Rules.new()
@@ -130,13 +132,18 @@ func _start_run() -> bool:
 	creature.windup_ticks = 1
 	creature.recovery_ticks = 1
 	if not _encounter.place_enemy(TARGET, creature, RealmSweep.Point.new(120, 128)):
+		push_error("Bloodfire fixture could not place the opening target")
 		return false
 	creature.hp = Quantity.from_count(100)
-	return _encounter.place_enemy(WITNESS, creature, RealmSweep.Point.new(146, 128))
+	if not _encounter.place_enemy(WITNESS, creature, RealmSweep.Point.new(146, 128)):
+		push_error("Bloodfire fixture could not place the pulse target")
+		return false
+	return true
 
 
 func _prepare_lingering(queue: RunRewardQueue) -> bool:
-	for step: int in range(1, 20):
+	# Leave room for both seat-specific offer rotations to reach rank five.
+	for step: int in range(1, 61):
 		var offer := queue.read_offer(queue.earn(step))
 		if not offer.options.has(LINGERING):
 			continue
@@ -149,12 +156,14 @@ func _prepare_lingering(queue: RunRewardQueue) -> bool:
 
 func _publish_scope() -> bool:
 	if Time.get_ticks_msec() >= _deadline:
+		push_error("Bloodfire fixture reached its deadline before baseline publication")
 		return false
 	var baseline := MovementBaseline.new()
 	baseline.realm = OUTSIDE
 	baseline.state = _encounter.movement_state(GUEST, _baseline, 1)
 	if (not _bridge.bind(1, _connection, EPOCH, RUN, EPOCH, OUTSIDE, GUEST, _baseline)
 			or not _send(Kinds.BASELINE, baseline.pack()) or not _publish_sample(0)):
+		push_error("Bloodfire fixture could not publish the initial scope")
 		return false
 	_deadline = Time.get_ticks_msec() + OBSERVE_TIMEOUT_MS
 	return true
@@ -169,6 +178,7 @@ func _guest_ready(_peer: ENetPacketPeer) -> bool:
 
 func _process(delta: float) -> void:
 	if Time.get_ticks_msec() >= _deadline:
+		push_error("Bloodfire fixture reached its deadline during the %s observation" % _role)
 		_finish(false)
 		return
 	super._process(delta)
