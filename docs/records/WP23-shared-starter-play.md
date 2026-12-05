@@ -1,6 +1,6 @@
 # WP23 normal shared starter play
 
-**R117 IN PROGRESS.** Codex owns the normal room-to-play transition, host simulation driver and recipient presentation from `970ab2ca724f7d051db13df08d0416cbe9068864` on `work/r117-wp23-shared-play`. The branch rehearses the exact runtime and fixture patches from authenticated preparation R112 `53a714b`, recipient terrain R114 `293f7f0` and private rewards R115 `858e6a8`. These scopes retain their individual independent review gates. Antigravity/Gemini or the assigned non-writer also reviews the finished room-to-play composition before integration. Preserve the current package records from `dev`. [M4](../IMPLEMENTATION_PLAN.md#m4) · [Shared preparation](WP23-shared-preparation.md) · [Terrain](WP23-recipient-terrain.md) · [Rewards](WP23-shared-reward-choice.md)
+**R117 REVIEW REQUIRED.** Codex owns the normal room-to-play transition, host simulation driver and recipient presentation from `970ab2ca724f7d051db13df08d0416cbe9068864` on `work/r117-wp23-shared-play`. The branch rehearses the exact runtime and fixture patches from authenticated preparation R112 `53a714b`, recipient terrain R114 `293f7f0` and private rewards R115 `858e6a8`. These scopes retain their individual independent review gates. Antigravity/Gemini or the assigned non-writer also reviews the finished room-to-play composition before integration. Preserve the current package records from `dev`. [M4](../IMPLEMENTATION_PLAN.md#m4) · [Shared preparation](WP23-shared-preparation.md) · [Terrain](WP23-recipient-terrain.md) · [Rewards](WP23-shared-reward-choice.md)
 
 ## Normal application boundary
 
@@ -12,11 +12,16 @@ Normal live important-grant adjudication, final-arena content, reclaim and origi
 
 ## Exact native checkpoint
 
-Candidate `b608fafa86597ebd9cd356ca4342edb4e78c860f` has tree `e4b5771a02942d525bbd4d8381a3e3ba14164c6d`. The exact Windows Dev dispatcher passed both rendered role assignments from cold-opened paired profiles. Each normal **Ready ? Start run** route produced a verified tick-zero opening and moved both players in the shared encounter. The host's closed inputs included manual commands from both seats. Each seat settled its own reward. The guest-first case confirmed continued authority ticks after departure and settled six common currency into the host profile. The reverse case confirmed the guest's settled-run notice before return and nine common currency in the host profile. Both runs cleared the host activity marker. The Player audit and remaining compatible-room regression are underway.
+Candidate `b608fafa86597ebd9cd356ca4342edb4e78c860f` has tree `e4b5771a02942d525bbd4d8381a3e3ba14164c6d`. The exact Windows Dev dispatcher passed both rendered role assignments from cold-opened paired profiles. Each normal **Ready ? Start run** route produced a verified tick-zero opening and moved both players in the shared encounter. The host's closed inputs included manual commands from both seats. Each seat settled its own reward. The guest-first case confirmed continued authority ticks after departure and settled six common currency into the host profile. The reverse case confirmed the guest's settled-run notice before return and nine common currency in the host profile. Both runs cleared the host activity marker. The exact build passed 773/773 GUT tests with 44,553 assertions, the 355-file Windows Player exclusion audit and isolated boot. The same Windows Dev dispatcher passed the earlier room regression across both preparation roles and three signed-grant reconciliation connections. Both solo Staff Reliquary controls preserved eleven currency on cold reopen.
 
 ## Earlier attempts
 
 The first export exposed a terrain edge constructor mismatch and a preparation helper removed by the R112 witness. The next build completed the guest-first run and exposed a host-first exit race before the guest had observed its last choice. The host-end acknowledgement now travels after closed choice results on the same reliable stream. The first retest timed out on the manual-input witness after both peers completed movement and reward selection. The first two manual-input witnesses sampled in the display frame and missed the authoritative ticks. The exact native checkpoint observes every physics tick and captures the viewport input on both seats. The earlier Player qualification attempts correctly rejected superseded working trees.
+
+## Reproduction
+
+Run `.qa-evidence/R117/verify_composition.ps1` with the exact checkout in `-Project`, a fresh evidence directory in `-Output` and `-Role reviewer`. This builds the dispatcher and checks both rendered native assignments, the exact GUT inventory, the Player audit and boot, and the prior native room and solo controls. Challenge removal of room authority before the durable start, a choice across a baseline replacement and a dropped end acknowledgement. Preserve the original host during a guest departure. Current captures exercise the normal app through a Dev driver for input and evidence.
+
 
 | Retained evidence under `.qa-evidence/R117/` | SHA-256 |
 | --- | --- |
@@ -53,6 +58,19 @@ The first export exposed a terrain edge constructor mismatch and a preparation h
 | `64bddc5/alice-host-reward.png` | `d1a3280ec44807a7f9e3505a1d19fe484a8d354e059e34a131a9c85dbef48eef` |
 | `64bddc5/alice-guest-play.png` | `de5b8c3ebc2631445a24b8cf9a52e6234f105628ed393fb6d8477825591a6a8d` |
 | `64bddc5/alice-guest-reward.png` | `6f6b67fb6b6b29af4b83adbbd60f1f592702a042803227900614e13c5489b73a` |
+| `verify_composition.ps1` | `9f41c1e9d693618b05acb18ae95b4e8d01d23c7329adc97ca94d3c4754ad02eb` |
+| `verify_shared_play.py` | `1ed76a65f6379b578b3fc260e0f89b4859adfc7a9b20909156c374c3cfa40988` |
+| `verify_prior_room.py` | `3ff00e813e4fc327bb09a53bd347b5fc1c5005dd16e813743dd1980097068efc` |
+| `cleanup-r117-interim.json` | `f766465d8b094d57acfefb8f60beb839321a280a6cefaedb1bc8f47c890bda88` |
+| `cleanup-result.json` | `c5dcc13f8f3a4843f5854e9d6f696ea46c839023c2164fe69377034a4bb44ddb` |
+| `b608faf-native/gut.log` | `b774271bd3828e879d020fa2a30cae00e1bf5675e2d81aef074345031fa596ee` |
+| `b608faf-native/gut.xml` | `42de0d90989035adf69b4fe491f2003a56499086189b3908e5f10617a8ad8798` |
+| `b608faf-native/player-audit.log` | `6d952cd53e7a1abb65833ce633b85ff6cba5fd8495386565709d7b2761a65c73` |
+| `b608faf-native/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `b608faf-native/player-identity.json` | `0ad646f4928d6f33fe487f1bc1730a0cfd1e1db6d34ae9a1f2ecfa7c5ee28e4e` |
+| `b608faf-native/prior-regression/verdicts.json` | `488f9bf291dcd92e1195d3b892f54494bcaf8a9aa72b4701737d031442a6e3ba` |
+| `b608faf-native/prior-regression/room-reconciliation.json` | `22293cec6f02d96cd8e7d9fdb5e3c214a038c3ab96ef2196a50446b46d6b78bf` |
+| `b608faf-native/prior-regression/no-award-control/private-room.json` | `dfedf7503d0a51768d72503748bb2b38c1307108658e60f16147bb133b743f71` |
 
 ## Verification scratch
 
@@ -69,3 +87,5 @@ Storage job closed 21103aadfba74dab9a5151184dc59060 complete
 Storage job closed be540015d2ac4a189ec7433dba07ee06 complete
 
 Storage job closed 16eea9b665a04f9589b0a803f32fb77e complete
+
+Managed cleanup removed 7,491,127 logical bytes from recorded predecessor scratch. Measured D: free space rose by 7,684,096 bytes during cleanup. The separate Antigravity C05 hold remains.
