@@ -4,7 +4,35 @@
 
 ## Bloodfire Final Resonance
 
-**R97 IN PROGRESS.** Codex owns the natural-expiry consumer, its hostile contact and origin checks, and its unit and native peer witnesses on `work/r97-c10-bloodfire-resonance`. Base `fb7ff09db69073c6bb9984602617018caa355c33` is the R94 writer rehearsal. The earlier ranks and underlying candidates retain their independent gates. Antigravity/Gemini reviews the frozen rank, owner life and visit, expiry ordering, current geometry and recursion controls before integration. [P16](../GDS.md#catalog-p16)
+**R97 REVIEW REQUIRED.** Codex releases `fb7ff09db69073c6bb9984602617018caa355c33..25813096a813aca0ccdd762ebd3273cc43561537` (tree `22d319a0e7b79a1628d8b4f0cac2e5b02505a1bc`) on `work/r97-c10-bloodfire-resonance` to Antigravity/Gemini or the assigned non-writer. The base is the R94 writer rehearsal. Earlier rank scopes retain their independent gates. [P16](../GDS.md#catalog-p16)
+
+Bloodfire snapshots rank at the opening of the qualifying combat group. Rank five releases one pulse on natural expiry after other due damage resolves. The original owner must be alive in the same life and realm visit. The pulse uses current contact, ground eligibility and cover, and a final elimination cannot open another Bloodfire field. Rank four and rank five each keep five regular pulses on the original 30-tick phase.
+
+Pinned Godot 4.7 cold import, **736/736 GUT across 77 scripts with 40,392 assertions**, and the **341-file Windows Player** audit and boot passed. The exact production change and GUT sources are at `c3cf1fa9963e57eec4153ec9179df4514136fc92`. Its two successor commits change only the excluded native fixture. The GUT evidence is reused after exact diff and inventory checks. The Dev export, isolated Player audit and native tests use the released revision.
+
+All **14 authenticated headless/rendered scenario pairs** matched in separate native host and guest processes. In both caster roles, rank five removed the field at tick 218 and reduced the eligible witness from 75 to 70.638889 HP, with one replicated P16 cue. Rank four left 75 HP. Ten earlier caster and rune combinations reproduced the independently reviewed Bloodfire receipts alongside four new ranked pairs. The native release uses controlled reward offers. Enduring Potency, other compatible effects and ordinary acquisition remain open.
+
+Repeat with `.qa-evidence/R97/verify_bloodfire_resonance.py`. Challenge a cover change in the expiry group, an owner at a replaced life or visit and a primed victim eliminated by the final pulse.
+
+| Evidence under `.qa-evidence/R97/2581309/` | SHA-256 |
+|---|---|
+| `gut.xml` | `68ad19bbe52a3ead361ba277c98be7f4646b527cedc8f18bd78c79fc845ff825` |
+| `dispatch-source.json` | `ca714f0c46be967676e8024edd955fe6515db77582dbe600dd7dbc1f95664522` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/ranked-matrix.json` | `ddeee3904b1a5a11355beb056f9d8a6fdef071fbbd5de59595109aedc0725ada` |
+| `native/controls/matrix.json` | `dde99d35c89fd01207998fec86a483fb319f9a9bcc7ed329c4abac499e4b295b` |
+| `native/rendered-guest-pair-five/bloodfire-218.png` | `b479677963becc3c4a16a9ccf61bd07a69ea914c909b5a5bd89ac65f55050786` |
+
+The first guest rank-five case and its retry stopped before admission with zero gameplay samples. Their receipts under `.qa-evidence/R97/c3cf1fa/native/` both hash to `10af3c960f4cb1b5ff0a35dadc03174d4d4ecc815ef1b6ef5b4a04f39e4d80b1`. The diagnostic export at `b96712f` confirmed the guest's fixture offer loop ran out before it reached rank five. Its `native/headless-guest-pair-five/host.log` hashes to `2ce2cee331946437c0def3e85bdb47ff52062a45b87a493cd43a278c8092e739`. One diagnostic launch also stopped before starting a peer because its output parent had yet to be created. The final fixture allows 60 real queue offers and retains stage-specific diagnostics. Both guest renderer modes passed on the exact final revision.
+
+Storage job closed eb916cf522cb4672ae448757838182ce complete
+
+Storage job closed 898393ccd5f543b7b0978ebc4f1846d0 complete
+
+Storage job closed 60818c886277426880abf297674561c7 complete
+
+Storage job closed 2eadfadb426f4cca9a1fafaecd1a7e90 complete
 
 ## Writer claim
 
