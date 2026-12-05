@@ -1,6 +1,35 @@
 # WP21 bounded solo discovery proof capacity
 
-**R142 IN PROGRESS.** Codex owns the isolated replay storage correction on `work/r142-wp21-proof-capacity` from exact R113 `3e4dbeb9c68ae8c6532fd441768a84bb4c8b186f`. The normal solo application retains accepted input until a later personal discovery needs its proof. Verify a prefix larger than the current profile mutation budget, exact cold replay, older proof formats and fail-closed limits. The consumer is the existing profile transaction before the encounter publishes the combat group. Antigravity/Gemini retains independent review of R113 and this scope.
+**R142 REVIEW REQUIRED.** Codex releases `3e4dbeb9c68ae8c6532fd441768a84bb4c8b186f..d265845ae61d97a3ce425608dc23237c463e0c6b` (tree `cbefb76f7d2e5acd0dc628e8077348e18de8fe6b`) on `work/r142-wp21-proof-capacity` to Antigravity/Gemini. R113 is the exact base and retains its independent gate.
+
+The uncorrected native control `7f05b2e4412eac58b9f24085ec912ad2382bdfd5` sent ordinary viewport movement inputs in the Ancient Worldtree room. It retained 1,179,776 uncompressed bytes by tick 5,777, then held the Spear discovery at tick 5,868 because the old proof had exceeded the profile mutation budget. The encounter had no simulation fault. The profile and original refusal are retained.
+
+The recorder now seals lossless Zstandard blocks with at most 256 KiB each before expanding. The proof still fits the existing 1 MiB profile mutation, and the reader validates the declared block sizes and the 64 MiB total expansion budget. It unfolds one input block at a time, admitting each accepted command and reward through the original replay path and comparing the original witness. Compact format three captures the published boundary and format four captures the resolved boundary. Short proofs retain formats one and two. The recorder still fails closed when the retained proof falls outside its byte, tick or command limits.
+
+The corrected Windows Dev run retained the same raw input byte count and posted one personal Spear discovery at tick 5,868 in **34,264 bytes**. A separate process replayed the exact witness and discovery. The rendered normal shop bought and equipped Spear for 24 common currency, and a third process reopened with 15 common and Spear owned. An unlearned long run stored its closed proof in **33,116 bytes**, replayed through tick 6,122 and kept Spear undiscovered. Separately exported original builds issued format-one and format-two proofs. Both original cold receipts matched their reads on this candidate.
+
+Pinned Windows import, **768/768 GUT with 44,827 assertions**, the **343-file Windows Player** exclusion audit and isolated boot passed. The capacity stress case serializes one representative accepted command per tick through the 90,000-tick Collapse boundary and checks the restored block boundaries and exact sequence IDs above 2^53. The native route verifies the first six thousand real simulation ticks. Cooperative restart and authored full-run qualification retain their gates.
+
+Reproduce with `.qa-evidence/R142/verify_exact.ps1`, the exact candidate and fresh output using `-Role reviewer`. The script and driver SHA-256 are `d967b2862517905d1d1456934cc3aceca512013ea633e6f659ed34e11774c267` and `04661490ebf87a76f6316f9a6293ecc4d2a2069f483a040fa5429f2aab38c0fe`. For the clean negative use the exact control and `baseline` mode. Challenge a corrupted block, a duplicate or omitted tick across blocks, and a held SQLite write after storing a compact proof. The first negative fixture tried to read a hidden view, and the first legacy compatibility invocation had a transposed commit in its expected stamp. Both diagnostics were corrected and the exact cases reran.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R142/` | SHA-256 |
+|---|---|
+| `7f05b2e/long-discovery.json` | `a1d71913da2e09724a6d7f74c6526df02c9474cacb9966a424466a81f66069b2` |
+| `7f05b2e/long-prefix/held-profile.db` | `c218cdafab336e0ed201ac25ad7495be112c4aed3612c114931a91d947156f0e` |
+| `8a33319/long-prefix/live.log` | `574c3aecec6d0e8896dd31e95668ead4bb7dd985f464c797adba8f8d6830ce89` |
+| `8a33319/long-prefix/held-profile.db` | `e338834a7023d7cf619a2b4183597faee624ab781362171ebd9280bc156eb802` |
+| `d265845/dispatch-source.json` | `16dd3c05e1137ed86e1fbcaec009af323b531dde2dc0a5e4689d22205e2caccf` |
+| `d265845/long-discovery.json` | `80db8b435a211fbb35a5f197a43f8f931ef8855c685d7ac33c15eae1259d3d95` |
+| `d265845/long-closed-proof.json` | `9b53f0221535778d45caa0fd5e403cfc3f2fe0254aa463182b73eee0f2ac7a1b` |
+| `d265845/original-proof-formats.json` | `90be25344b3bf1c2d92035de2c40c429fe0e2851827d8cd85fde75a458296dc1` |
+| `d265845/long-prefix/spear-equipment.png` | `6ffb96af707fa3b24f9b684301681664b37063a1739f4d837871086843b9e5d3` |
+| `d265845/gut.xml` | `3f509162098b7be217e170f752f9976527686e4f97a2fe25e4f290fdadc43606` |
+| `d265845/player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `d265845/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+Storage job closed 5514e9510f8d4b67bbd210e935071743 complete
+
+Storage job closed 45bee7f94b0c4457adf585431baf6fff complete
 
 ## R143 Compatibility with terminal settlement
 
