@@ -4,7 +4,30 @@
 
 ## Spatial Reach on the paid shard
 
-**R92 IN PROGRESS.** Codex owns P15 targeting, paid path length and the original-distance comparison for the main shard and its splinter on `work/r92-c10-spatial-shard`. Base is the R77 rank rehearsal `a935a184649056fc198e2f681b075aeea750387c`. Antigravity/Gemini independently reviews the actual fixed-terrain and mutable-wall cases, inherited split budget, adaptation and post-launch rank changes. The original P13 ranks and P15 candidates retain their reviews.
+**R92 REVIEW REQUIRED.** Codex releases `a935a184649056fc198e2f681b075aeea750387c..eb0014c21780d7e1aa057e0f0c55502947a338a5` (tree `937717d7b47d53f45dea64793b777bf34b3f277f`) on `work/r92-c10-spatial-shard` to Antigravity/Gemini or the assigned non-writer. The branch starts from the R77 rank rehearsal and reuses the certified fractional comparison from R88. The original P13 and P15 scopes keep their review gates.
+
+The main shard snapshots 260, 286, 312 or 336 travel units including the existing lifetime cap. Adaptive Coverage retains the priority target and considers known hostiles before the first obstruction. Each real advance consumes the expanded and reference budgets by the same certified travel. At the first legal rebound the child takes the remaining budget, capped at its authored 110 units. Outer Edge uses the original budget for the applicable main or child contact. The original bounce rules, speed, width, lifetime and shared hit limit stay in force.
+
+Pinned Godot 4.7 import, **703/703 GUT across 77 scripts with 35,749 assertions**, the **341-file Windows Player** audit and boot and the **309-vector WP07 oracle** passed. All **16 Windows Dev headless/rendered pairs** matched. The eight original R73 receipts reproduced byte-for-byte. A ranked direct hit dealt 12.5 in added reach and 10 at the original cutoff. The expanded split hit for 8.75 after a fixed rebound at tick 21. The mutable-wall control neither rebounded nor created a child. Adaptive Coverage reached the flank and retained the original target. Earning rank five after launch left the paid travel bound unchanged.
+
+Repeat with `.qa-evidence/R92/verify_spatial_shard.py`. Challenge the last fractional step, a reflection at the original limit and a child whose remaining path reaches its 110-unit cap. The new rank cases use solo encounters and serialized recipient views. Authenticated ranked play, discovery acquisition and evolved Shards retain their gates.
+
+| Evidence under `.qa-evidence/R92/eb0014c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `7d3e66cef42cddd92717a9953ace69c3e6870f0dd961f44dbc3154d0f78eec11` |
+| `dispatch-source.json` | `457333247efe736706f588dd94506c345c94f18956ad3137f40104a2280ad6f1` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `sweeps.log` | `cec79f7330031a0103fa3c7f85f0556bf5d538817e59338321d16e9c346f0b73` |
+| `native/matrix.json` | `6254c43f50f67a407d2a0f3781e89f9313efab8789e58ba247d34bcb8ee55db8` |
+| `native/spatial-shard-matrix.json` | `c6ed4004d1ec06ad2a6ecf01c485df2c340ffabb1606b5282f03461c99f3220b` |
+| `native/spatial-split-rendered/ricochet-22.png` | `fcc78979bdc31d876fb8b52f9c2d1b8d96f896c93cc7a403922c7bebf5efe2c6` |
+
+The first rehearsal at `83053a9` had the range wrapper without the lower-level exact fraction comparator. The corrected candidate includes the R88 implementation and observes the closed final-tick boundary in the unit witness. Original `.qa-evidence/R92/83053a9/gut.log` hashes to `cc4893dd2ce9a6338daee920e6ce8d60350bcc26e16373d328b3e6ced654542b`. Original `.qa-evidence/R92/83053a9/native/spatial-split-headless/runtime.log` hashes to `085995925bf63f9a4d4d5940471141c0e004f04dfbb50ff19c0f4b9660041a57`.
+
+Storage job closed ed02656eebb546ed951075c86c7c847c complete
+
+Storage job closed f5e183406e01447e97091e5794463987 complete
 
 <a id="c10-ricochet-rank-claim"></a>
 
