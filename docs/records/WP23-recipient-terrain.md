@@ -77,3 +77,7 @@ Storage job closed 85bd354770a6446c854eb0256d7754cd complete
 Storage job closed f878a412c3674c7bae707bdcf9db7cbf complete
 
 Storage job closed 31bfdc4d6d4a4bc0a7b7985e9e3bf5ec complete
+
+## R150 Wildborn recipient view continuity
+
+**IN PROGRESS.** Codex claims the live room continuity investigation from exact R147 diagnostic candidate `f2bd091a0e48dff25338d702e5920b3763e03c95` on `work/r150-wp23-wildborn-recipient-view`. The claim covers the Dev witness for the authority tick, the closed movement sample and the guest's presented view during the original failed approach. Any source correction requires a reproduced boundary. R140 and R147 retain their reviews. Independent reviewer Antigravity/Gemini.
