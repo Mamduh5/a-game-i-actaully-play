@@ -603,7 +603,7 @@ func _observe_hammer_tick(tick: int) -> void:
 		return
 	for outcome: Dictionary in _encounter.closed_result().outcomes:
 		if outcome.get("damage") and outcome.get("family") == &"W05":
-			_hits.append([tick, String(outcome.target)])
+			_hits.append([outcome.at, String(outcome.target)])
 	var view := _read_view(tick)
 	if view == null:
 		_finish(false, "hammer recipient")

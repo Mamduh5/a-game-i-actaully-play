@@ -380,13 +380,14 @@ func test_hammer_echo_can_claim_the_front_and_adapt_the_local_impact_once() -> v
 			assert_true(arena.add(&"air", 0, 15, 100, StarterHarness.HOSTILE, true, &"", 0.0, 1.0, false))
 			assert_true(arena.add(&"new", 0, 55, 100))
 		assert_true(arena.combat.advance(tick, arena.candidates))
+		var at := arena.kernel.next_due()
 		for hit: CombatKernel.Hit in arena.settle(tick):
 			if hit.origin.source_slot == 0:
 				assert_eq(hit.stage, CombatAction.Stage.SHOCKWAVE)
 				assert_eq(hit.target, &"first")
-				first_contact = tick
+				first_contact = at.tick
 			else:
-				copied.append([tick, hit.stage, hit.target])
+				copied.append([at.tick, hit.stage, hit.target])
 		for cue: StarterCombat.Cue in arena.combat.cues():
 			if cue.id == StarterCombat.ECHO_HAMMER and cue.impact == tick:
 				assert_eq([cue.position.x, cue.position.y], [0.0, 45.0])
