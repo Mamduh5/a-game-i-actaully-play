@@ -156,13 +156,15 @@ func _physics_process(_delta: float) -> void:
 	if _arm == "rank-late" and tick == 2 and not _learn(5, tick):
 		_finish(false)
 		return
+	var sampled_rear := false
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
 		if outcome.get("weapon") == &"W07":
 			_launches.append(tick)
 		if outcome.get("family") == &"W07" and outcome["damage"]:
 			_hits.append([outcome["at"], outcome["target"]])
-			if RANKS.has(_arm) and outcome.target == &"rear":
-				_rear_hp.append(_encounter._kernel.actor_vitals(&"rear").hp.native_at_scale(0))
+			sampled_rear = sampled_rear or (RANKS.has(_arm) and outcome.target == &"rear")
+	if sampled_rear:
+		_rear_hp.append(_encounter._kernel.actor_vitals(&"rear").hp.native_at_scale(0))
 	var state := _encounter.movement_state(SEAT, 1, tick)
 	if tick == 1 and not _replica.install_scope(REALM, state):
 		_finish(false)
@@ -208,7 +210,9 @@ func _step_ranked(tick: int, view: StarterEncounter.View) -> void:
 			RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
 	if tick == 70:
 		var expected: Array[int] = []
-		if _arm in ["rank-range", "rank-tie"]:
+		if _arm == "rank-range":
+			expected = [76]
+		elif _arm == "rank-tie":
 			expected = [88, 76]
 		elif _arm == "rank-edge":
 			expected = [85, 73]
