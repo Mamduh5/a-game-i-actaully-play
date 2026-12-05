@@ -4,7 +4,27 @@
 
 ## Shared Sword and Spinning Blade counter
 
-**R93 IN PROGRESS.** Codex owns the O08/O09 shared counter, bonus slash, recipient cue and focused C08 witnesses from `b1a72cd` on `work/r93-c08-sword-blade-counter`. Antigravity/Gemini reviews the qualified activation boundary, authorizing P01 capability, source attribution, life reset and ordinary encounter behavior. Approved orbit and Sword delivery are the prerequisites. M4 remains behind independent review on the separate WP21 and WP23 scopes.
+**R93 REVIEW REQUIRED.** Codex releases `b1a72cd197e6688abcfb4e9f9a15548e153de76e..60a6b9cc9d203fd0eb7dc0a34e9f00b3521b5668` (tree `a85caf466669ffa96e1fad29a2c90f9f4c690640`) on `work/r93-c08-sword-blade-counter` to Antigravity/Gemini or the assigned non-writer. Approved orbit and Sword delivery are the prerequisites. The candidate GDS records the O08/O09 choices under OWNER-T04.
+
+Learned P01 and equipped Sword authorize one per-life counter. Each paid ordinary Sword and paid orbit revolution contributes once. When both pay on one tick, Sword is processed first. The third activation can release a 50%-strength physical Sword sector with a distinct source slot. It uses the settled cover and ordinary target contacts and has no independent cost, cooldown, rune inheritance, or counter contribution. A Blade trigger spends the counter even when it has no eligible aim. A life replacement resets progress.
+
+Pinned Godot 4.7 import, **688/688 GUT across 77 scripts with 34,940 assertions**, and **341-file Windows Player** exclusion audit and boot passed on `5b648ce`. `60a6b9c` changes only the excluded Dev orbit fixture and keeps the production inputs and GUT corpus identical. **19 Windows Dev headless/rendered pairs** matched at the final revision. In the Twin case the bonus cue and 10 damage arrived at tick 61. Bow with a learned orbit, an unlearned Sword, and a target reached after its third empty revolution produced no bonus. The existing orbit contact and Tempo receipts matched their earlier fields, including three Relentless Rhythm cases and four separate Sword Echo regressions. Unit checks covered failed Sword and orbit payments, multiple contacts within a paid event, a stock control and a revived owner life.
+
+Repeat with `.qa-evidence/R93/verify_sword_blade.py`. Challenge the same-tick commit order, the destination after an arena transfer and a closed life replacement with a partially filled counter. The new native witness uses normal solo gameplay and a serialized recipient. Independent peer qualification for the counter, additional P01 inheritance and P10 deliveries remain due.
+
+| Evidence under `.qa-evidence/R93/` | SHA-256 |
+|---|---|
+| `5b648ce/gut.xml` | `eb18e0bf9069a4605283d2c7477937ca4c42e94ddd25a0e5e235a29f1153ec9d` |
+| `5b648ce/player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `5b648ce/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `60a6b9c/dispatch-source.json` | `4d6484001496ddcd433980169bc43b4237a33d817dd42d6ace5ca0b6b3ecb40b` |
+| `60a6b9c/native/orbit-matrix.json` | `d7931f508efe1b24211c493b8ecc854f9c97e8f5dcaa8d8abde23a8fdcabb175` |
+| `60a6b9c/native/regression-matrix.json` | `e524358376bb3dfb00467e54233e452e5a25278c3fec1a995ae26a86776f853f` |
+| `60a6b9c/native/orbit-twin-rendered/bonus-slash.png` | `3264e9a44b68c2c10700770246778b67c7eb7460ec052939992bceba745f6261` |
+
+The first late-target witness tried to place an enemy after assembly. The corrected fixture opens a screen around an existing hostile after the empty third paid revolution. Its original `5b648ce/native/orbit-counter-late-target-headless/runtime.log` hashes to `a3ec08dfdf1b21def679eac66d235f1ff128a4944e1be1cf50050adeb4413d9b`.
+
+Storage job closed 25c86f143cbe4fc9b88037d19b0a8e6c complete
 
 ## Independent disposition (2026-11-30)
 
