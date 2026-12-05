@@ -4,13 +4,43 @@
 
 ## Ordinary Echo Strike acquisition
 
-**R107 IN PROGRESS.** Codex owns the Windows Dev witness for preparing Echo Strike, earning and selecting its offer through normal solo play, and seeing the next ordinary Sword attack produce a paid copy. The base is the R106 candidate `5e49c5e6faf8ce631087f6c01b7330871718c22e`. Antigravity/Gemini independently reviews the witness and the limits of its coverage. The gameplay candidates keep their separate gates.
+**R107 REVIEW REQUIRED.** Codex releases `320a81caffc3dcbe5a88a150cc5a3e23dbd592c7..511298a0123b0a9f50cf78d736284696dafe2ca6` (tree `bfc8a10272a870d7e4da694d5e62d6a89e04a1bd`) on `work/r107-c08-echo-acquisition-dev` to Antigravity/Gemini or the assigned non-writer. The exact range adds the Dev witness, scene and UID to current `dev`. The same files are verified over the R106 candidate on `work/r107-c08-echo-acquisition` at `3e9a7718dfdb782bedd8ce811307ce87d1aaaede` (tree `d3f430ee009d52b6512747144e82d266b190d298`). The standing gameplay reviews keep their gates.
+
+The witness starts fresh local profiles in the real application shell, saves Echo Strike in the candidate pool, earns the opening reward through combat and selects or defers the offered card. Selection waits for the closed reward input. Learning rank one produces a visible Sword copy at tick 85 from the hit at tick 61. The copy has a 10-damage physical input and a separate source slot, and debits the rear enemy's last eight HP after a 12-damage supply-object reaction. In the defer control an ordinary Sword strike ends the same encounter at tick 121. Orderly return and an independent process cold-read six common currency for the completed encounter, plus three for each earlier opening ended while the random offer lacked P10. The witness records every generated seed and offer, leaving random draws and authored combat active.
+
+Pinned Godot 4.7 import and Windows Dev export passed on both trees. The learn and defer arms reproduced the same contact and timing verdicts in headless and rendered play on both exports. The R106-based tree passed a fresh **341-file Windows Player** audit and isolated boot, with **762/762 GUT** carried from identical production and suite inputs at R105. Repeat `.qa-evidence/R107/verify_ordinary_echo.py` with the identified export. Challenge the defer path when P10 is offered and the attribution of the ordinary supply-object damage before the copy. This evidence covers solo acquisition and the existing Sword path.
+
+| Evidence under `.qa-evidence/R107/` | SHA-256 |
+|---|---|
+| `511298a/dispatch-source.json` | `33d4cb78c5c474256b8e55c25dc4d995ee2f5d1991bd8e05bcde650b9113300b` |
+| `511298a/native/ordinary-echo.json` | `0d2085fa56f408c3670573655d0053199f2f55c5318013269af4d897e5cc1354` |
+| `511298a/native/learn-rendered/earned-echo.png` | `f1e8795556b42a21c5596eb20ce12901c6ce33367face65dc4a608b1aaf3f18e` |
+| `511298a/native/learn-rendered/sword-echo.png` | `1372a39665f3bd6b791aa8a4923c81f265dddf947189f1c902577007c08e2329` |
+| `3e9a771/dispatch-source.json` | `ebe794bc77bf4ba72bf3de57d7d08ec4b55244d074a70b792dcb20e48a9f9338` |
+| `3e9a771/native/ordinary-echo.json` | `b43a7c19f47475765218d3cd83f6b409632430651c8447bd8656b689fc0228bd` |
+| `3e9a771/player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `3e9a771/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `ae05ac2/native/learn-headless/play.log` | `5fd718f09ef8d688aa9b0808643af00f99fc13d1a4740b3cde687a492f15e03e` |
+| `live-hp-diagnosis/source-learn.log` | `3e3b852dd035788aa215109811ab23bd1b477d3e30f81e22ac3010c01391456b` |
+| `retained-diagnostics/evidence.sha256` | `b7359f4639b050d05ec60ec582ef51a6a9d64bdc818518edfe11d8e3c1f12e54` |
+
+An initial verdict assumed Sword supplied all of the damage. The kernel receipts exposed the distinct object reaction, and the corrected witness checks each debit and the copy's source slot. The retained manifest preserves the engine logs and local test profiles from the failed runs under their job IDs. The command quoting failure left an empty scratch directory.
+
+Storage job closed 2b8e4a0ce48d4f838e795a74e36e4050 complete
+
+Storage job closed 4848e3abc5e143629bdb5dd7baeb2e76 complete
+
+Storage job closed 29b7fe311a174a4a844e9c3fb0c48db3 complete
+
+Storage job closed 2520e574bcea45e4be8b3461d0f5e9c0 complete
+
+Storage job closed ccc314a63a8a455a8873a577b5c0ac5b complete
 
 <a id="c08-familiar-echo-peers"></a>
 
 ## Authenticated Sketch Familiar Echo
 
-**R106 REVIEW REQUIRED.** Codex releases `e4dc0aa2..5e49c5e6faf8ce631087f6c01b7330871718c22e` (tree `b4cb400c396b9ea3302e60ce6d06824a92e91fc0`) on `work/r106-c08-familiar-echo-peers` to Antigravity/Gemini or the assigned non-writer. The exact base tree equals R105 `2837f79`. The range adds only the Dev fixture, scene and UID. R105 gameplay and other copy sources keep their own gates.
+**R106 REVIEW REQUIRED.** Codex releases `e4dc0aa2beb24ecce791c25ad8811ec02b952ced..5e49c5e6faf8ce631087f6c01b7330871718c22e` (tree `b4cb400c396b9ea3302e60ce6d06824a92e91fc0`) on `work/r106-c08-familiar-echo-peers` to Antigravity/Gemini or the assigned non-writer. The exact base tree equals R105 `2837f79`. The range adds only the Dev fixture, scene and UID. R105 gameplay and other copy sources keep their own gates.
 
 Four authenticated Windows pairs matched across both caster assignments and both cover arms. The host saw twin parent hits at tick 15, twin copied cues at tick 39, and twin copy hits at tick 45 in the clear lane. The original volley reduced HP from 100 to 80 and the copy reduced it to 68. Closing a screen after the parent hit left the target at 80 HP with no copied debit in either assignment. The guest received the same scoped view as the host encoded, including the two opposite quill offsets and one genuine Familiar. The guest acknowledged one command for host casting and two for guest casting. Each case used independent processes with paired DTLS admission, recipient-scoped views and clean accounting for one departure. The host retained the previously scoped mbedTLS teardown diagnostics.
 
