@@ -27,6 +27,8 @@ const ECHO_BOW := &"P10.bow"
 const ECHO_STAFF := &"P10.staff"
 const ECHO_THRUST := &"P10.thrust"
 const ECHO_WHIP := &"P10.whip"
+const ECHO_HAMMER := &"P10.hammer"
+const ECHO_HAMMER_FRONT := &"P10.hammer_front"
 const ECHO_BEAM := &"P10.beam"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
@@ -77,6 +79,9 @@ class Beam:
 class Hammer:
 	var delivery: CombatDelivery
 	var object_action: CombatAction
+	var is_echo: bool
+	var source_life: int
+	var source_visit: int
 	var aimed_object: StringName
 	var origin: CombatOrigin
 	var push_distance: float
@@ -414,6 +419,7 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 				_kernel.discard_weapon_echo(echo.commitment)
 				continue
 		var heading := echo.heading
+		var aim: RealmSweep.Point
 		if echo.rank == 5:
 			var exposed: Array[PlayerTargeting.Candidate] = []
 			for candidate: PlayerTargeting.Candidate in _settled_candidates(candidates):
@@ -426,11 +432,13 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 					exposed.append(candidate)
 			var target := PlayerTargeting.new().attack_target(aim_origin, echo.reach, exposed)
 			if not target.is_empty():
-				heading = PlayerControlState.direction(aim_origin, _geometry.circle_center(target, 0), heading)
+				aim = _geometry.circle_center(target, 0)
+				heading = PlayerControlState.direction(aim_origin, aim, heading)
 		var result: Attempt
 		match echo.action.family:
 			&"W02": result = _launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 			&"W04", &"W06": result = _thrust(echo.action, tick, echo.center, heading, echo.reach, echo.width, echo)
+			&"W05": result = _release_hammer_echo(echo, tick, aim, heading, actor.realm_visit)
 			&"W09": result = _begin_beam(echo.action, tick, aim_origin, heading, echo.reach, echo.width, echo)
 			_: result = _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 		if result == Attempt.FAULT:
@@ -1588,10 +1596,8 @@ func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim
 	var travel_ticks := ceili(hammer.wave_radius / _weapon.travel_per_tick)
 	if tick > RunAuthority.MAX_TICK - _weapon.delay_ticks - maxi(travel_ticks + 2, 10):
 		return Attempt.REJECTED
-	var distance := sqrt((aim.x - start.x) ** 2 + (aim.y - start.y) ** 2)
-	var lead := clampf(distance - _weapon.area_radius * 0.5, 0.0, _weapon.reach - _weapon.area_radius)
 	hammer.source = start
-	hammer.center = _offset(start, heading, lead)
+	hammer.center = _hammer_placement(start, aim, heading)
 	if known.has(target):
 		hammer.center = _adaptive_hammer_center(hammer, heading, target, known)
 	hammer.impact = tick + _weapon.delay_ticks
@@ -1611,6 +1617,43 @@ func _begin_hammer(action: CombatAction, tick: int, start: RealmSweep.Point, aim
 			hammer.aimed_object = target
 	hammer.origin = action.origin.copy()
 	hammer.push_distance = action.shockwave.distance
+	_hammers.append(hammer)
+	if _rewards != null:
+		var echo_rank := _rewards.rank(ECHO_STRIKE)
+		var last_contact := hammer.impact + travel_ticks
+		if echo_rank > 0 and last_contact <= RunAuthority.MAX_TICK - ECHO_DELAY - maxi(travel_ticks + 2, 10):
+			var target_reach := _weapon.reach - _weapon.area_radius + hammer.impact_radius
+			var echo := WeaponEchoStrike.capture(action, start, heading, target_reach, echo_rank, last_contact)
+			echo.impact_radius = hammer.impact_radius
+			echo.wave_radius = hammer.wave_radius
+			_possible_echoes.append(echo)
+	return Attempt.COMMITTED
+
+
+func _hammer_placement(start: RealmSweep.Point, aim: RealmSweep.Point, heading: RealmSweep.Point) -> RealmSweep.Point:
+	var distance := sqrt((aim.x - start.x) ** 2 + (aim.y - start.y) ** 2)
+	var lead := clampf(distance - _weapon.area_radius * 0.5, 0.0, _weapon.reach - _weapon.area_radius)
+	return _offset(start, heading, lead)
+
+
+func _release_hammer_echo(echo: WeaponEchoStrike, tick: int, aim: RealmSweep.Point, heading: RealmSweep.Point,
+		visit: int) -> Attempt:
+	var center := echo.action.shockwave.center if aim == null else _hammer_placement(echo.center, aim, heading)
+	var delivery := CombatDelivery.release_weapon_echo(_kernel, echo.commitment, _actor, _geometry.realm_id,
+		tick, 0, center)
+	if delivery == null:
+		return Attempt.REJECTED
+	var hammer := Hammer.new()
+	hammer.delivery = delivery
+	hammer.is_echo = true
+	hammer.source = echo.center
+	hammer.center = center
+	hammer.source_life = echo.action.source_life
+	hammer.source_visit = visit
+	hammer.impact = tick
+	hammer.impact_radius = echo.impact_radius
+	hammer.wave_radius = echo.wave_radius
+	hammer.outer_edge = echo.action.outer_edge
 	_hammers.append(hammer)
 	return Attempt.COMMITTED
 
@@ -1647,8 +1690,16 @@ func _advance_hammers(tick: int) -> bool:
 		var hammer := _hammers[index]
 		if tick < hammer.impact:
 			continue
+		if hammer.is_echo:
+			var source := _kernel.actor_vitals(_actor)
+			if (source == null or source.life != hammer.source_life or source.realm != _geometry.realm_id
+					or source.realm_visit != hammer.source_visit):
+				if not hammer.delivery.finish():
+					return false
+				_hammers.remove_at(index)
+				continue
 		if tick == hammer.impact:
-			var strikes_objects := _weapon_strikes_objects()
+			var strikes_objects := not hammer.is_echo and _weapon_strikes_objects()
 			var mask := _hostiles | WorldExploration.BLOCKER if strikes_objects else _hostiles
 			var contacts := _geometry.certify_circle_snapshot(_geometry.realm_id, hammer.center,
 				hammer.impact_radius, mask, _actor)
@@ -1683,11 +1734,12 @@ func _advance_hammers(tick: int) -> bool:
 				return false
 			if not object_hits.is_empty() and not _objects.stage_paid_strike(hammer.object_action, object_hits, tick):
 				return false
-			_effects.append(_ring(&"W05", hammer.center, hammer.impact_radius, tick, tick + 9))
+			var cue_id := ECHO_HAMMER if hammer.is_echo else &"W05"
+			_effects.append(_ring(cue_id, hammer.center, hammer.impact_radius, tick, tick + 9))
 			continue
 		var radius := minf(hammer.wave_radius, hammer.front_radius + _weapon.travel_per_tick)
 		var mask := _hostiles
-		if _objects != null and _objects.has_movable_placements():
+		if not hammer.is_echo and _objects != null and _objects.has_movable_placements():
 			mask |= WorldExploration.BLOCKER
 		var contacts := _geometry.certify_expanding_front(_geometry.realm_id, hammer.center,
 			hammer.front_radius, radius, mask, _actor)
@@ -1698,7 +1750,8 @@ func _advance_hammers(tick: int) -> bool:
 				hammer.push_distance, hammer.origin, hammer.reached_objects):
 			return false
 		hammer.front_radius = radius
-		_effects.append(_ring(StarterWeapon.HAMMER_FRONT, hammer.center, radius, tick, tick + 1))
+		var cue_id := ECHO_HAMMER_FRONT if hammer.is_echo else StarterWeapon.HAMMER_FRONT
+		_effects.append(_ring(cue_id, hammer.center, radius, tick, tick + 1))
 		if radius == hammer.wave_radius:
 			if not hammer.delivery.finish():
 				return false

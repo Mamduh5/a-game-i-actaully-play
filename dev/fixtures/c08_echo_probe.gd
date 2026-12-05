@@ -18,6 +18,7 @@ const STAFF_RANKS := {"staff-one": 1, "staff-fidelity": 3, "staff-fixed": 5, "st
 const THRUST_RANKS := {"spear-two": 3, "spear-covered": 1, "spear-adaptive": 5, "dagger-hand": 1}
 const FOCUS_RANKS := {"focus-two": 3, "focus-cover": 1, "focus-adaptive": 5}
 const WHIP_RANKS := {"whip-two": 3, "whip-cover": 1, "whip-adaptive": 5}
+const HAMMER_RANKS := {"hammer-two": 3, "hammer-cover": 1, "hammer-adaptive": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -29,6 +30,8 @@ var _staff: bool
 var _thrust: bool
 var _focus: bool
 var _whip: bool
+var _hammer: bool
+var _fronts: Array[Array] = []
 var _pulls: Array[Array] = []
 var _areas: Array = []
 var _hand_poses: Array = []
@@ -47,7 +50,8 @@ var _owner_hp_after_strike := -1
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0])
-			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]) and not WHIP_RANKS.has(args[0]))
+			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]) and not WHIP_RANKS.has(args[0])
+			and not HAMMER_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
@@ -57,7 +61,8 @@ func _ready() -> void:
 	_thrust = THRUST_RANKS.has(_mode)
 	_focus = FOCUS_RANKS.has(_mode)
 	_whip = WHIP_RANKS.has(_mode)
-	for ranks: Dictionary in [RANKS, BOW_RANKS, STAFF_RANKS, THRUST_RANKS, FOCUS_RANKS, WHIP_RANKS]:
+	_hammer = HAMMER_RANKS.has(_mode)
+	for ranks: Dictionary in [RANKS, BOW_RANKS, STAFF_RANKS, THRUST_RANKS, FOCUS_RANKS, WHIP_RANKS, HAMMER_RANKS]:
 		if ranks.has(_mode):
 			_rank = ranks[_mode]
 			break
@@ -103,8 +108,10 @@ func _assemble(floor: WorldExploration) -> bool:
 		weapon = &"W09"
 	if _whip:
 		weapon = &"W08"
+	if _hammer:
+		weapon = &"W05"
 	var owned: Dictionary[StringName, bool] = {hero: true}
-	if _thrust or _focus or _whip:
+	if _thrust or _focus or _whip or _hammer:
 		owned[weapon] = true
 	if _mode == "staff-rim":
 		owned[P15] = true
@@ -112,7 +119,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(64 if _mode == "staff-rim" or _focus or _whip else 20):
+	for tick: int in range(64 if _mode == "staff-rim" or _focus or _whip or _hammer else 20):
 		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
@@ -176,6 +183,8 @@ func _assemble(floor: WorldExploration) -> bool:
 		var second := RealmSweep.Point.new(70, 190) if _mode == "spear-adaptive" else RealmSweep.Point.new(156, 128)
 		if not _encounter.place_enemy(&"second", enemy, second):
 			return false
+	if _mode in ["hammer-two", "hammer-cover"] and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(176, 128)):
+		return false
 	if _mode in ["focus-two", "focus-adaptive"]:
 		var second := RealmSweep.Point.new(156, 128) if _mode == "focus-two" else RealmSweep.Point.new(70, 190)
 		if not _encounter.place_enemy(&"second", enemy, second):
@@ -225,6 +234,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _whip:
 		_observe_whip_tick(tick)
+		return
+	if _hammer:
+		_observe_hammer_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -577,6 +589,62 @@ func _whip_verdict() -> bool:
 	return false
 
 
+func _observe_hammer_tick(tick: int) -> void:
+	if _mode == "hammer-adaptive":
+		if (tick == 2 and not _move(TARGET, 155, 128)) or (tick == 34 and not _move(TARGET, 70, 180)):
+			_finish(false, "hammer adaptive motion")
+			return
+	elif tick == 38:
+		if not _move(TARGET, 120, 128) or (_mode == "hammer-cover" and not _add_wall(95)):
+			_finish(false, "hammer cover or motion")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "hammer advance")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W05":
+			_hits.append([tick, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "hammer recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_HAMMER and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_areas.append([cue.position.x, cue.position.y, cue.reach])
+		elif cue.id == StarterCombat.ECHO_HAMMER_FRONT:
+			_fronts.append([tick, cue.position.x, cue.position.y, cue.reach])
+	if tick in [31, 60]:
+		_samples.append([tick, _hp(TARGET, 2), _hp(&"second", 2) if _mode != "hammer-adaptive" else -1])
+	var due := 47 if _mode == "hammer-adaptive" else 43
+	if tick == due + 2 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 60:
+		_finish(_hammer_verdict(due) and (_capture.is_empty() or _captured), "complete")
+
+
+func _hammer_verdict(due: int) -> bool:
+	match _mode:
+		"hammer-cover":
+			return (_areas.is_empty() and _fronts.is_empty()
+				and _samples.back() == [60, 36400, 39200] and _hits.size() == 3)
+		"hammer-two":
+			if _samples.back() != [60, 34240, 38720] or _hits.size() != 6:
+				return false
+		"hammer-adaptive":
+			if _samples.back() != [60, 36860, -1] or _hits != [[23, "first"], [47, "first"], [48, "first"]]:
+				return false
+		_: return false
+	var center := [70.0, 170.0] if _mode == "hammer-adaptive" else [110.0, 128.0]
+	if _cue_ticks != [due] or _areas != [[center[0], center[1], 20.0]]:
+		return false
+	var expected: Array[Array] = []
+	for step: int in range(1, 12):
+		expected.append([due + step, center[0], center[1], float(10 * step)])
+	return _fronts == expected
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -612,10 +680,12 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["survivor_hp"] = _hp(SURVIVOR)
 	if _mode in TEMPO_ARMS:
 		receipt["bonuses"] = _bonuses
-	if _staff or _thrust or _focus or _whip:
+	if _staff or _thrust or _focus or _whip or _hammer:
 		receipt["areas"] = _areas
 	if _whip:
 		receipt["pulls"] = _pulls
+	if _hammer:
+		receipt["fronts"] = _fronts
 	if _mode == "dagger-hand":
 		receipt["ordinary_hands"] = _hand_poses
 	print("C08_ECHO ", JSON.stringify(receipt))

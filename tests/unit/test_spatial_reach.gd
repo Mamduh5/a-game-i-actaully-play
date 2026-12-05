@@ -329,6 +329,77 @@ func test_adaptive_hammer_keeps_ground_priority_and_skips_a_screened_contact() -
 		assert_eq(arena.hp(&"air").native_at_scale(0), 100)
 
 
+func test_hammer_echo_replays_both_paid_stages_and_checks_late_cover() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+		var rewards := _equip(arena, &"W05", true)
+		_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+		assert_true(arena.add(&"primary", 48, 0, 100))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(3)}), StarterHarness.Committed)
+		var primary: Array[Array] = []
+		var wave: Dictionary[StringName, int] = {}
+		for tick: int in range(1, 58):
+			if tick == 38:
+				assert_true(arena.move(&"primary", 48, 0))
+				assert_true(arena.add(&"distant", 130, 0, 100))
+				assert_true(arena.add(&"air", 49, 11, 100, StarterHarness.HOSTILE, true, &"", 0.0, 1.0, false))
+				assert_true(arena.add(&"stock", 39, 3, 100, StarterHarness.OBJECT))
+				if screened:
+					assert_true(arena.wall(25, -20, 20))
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.origin.source_slot != StarterCombat.ECHO_SLOT:
+					continue
+				assert_eq(hit.origin.activation, 1)
+				var amount: int = hit.components[0].hp_removed.native_at_scale(2)
+				if hit.stage == CombatAction.Stage.PRIMARY:
+					primary.append([tick, hit.target, amount])
+				else:
+					assert_false(wave.has(hit.target))
+					wave[hit.target] = amount
+		assert_eq(primary, [] if screened else [[43, &"primary", 1680]])
+		assert_eq(wave, {} if screened else {&"primary": 480, &"distant": 480})
+		assert_eq(arena.hp(&"air").native_at_scale(0), 100)
+		assert_eq(arena.hp(&"stock").native_at_scale(0), 100)
+		assert_eq(arena.geometry.circle_center(&"distant", 0).x, 130.0 if screened else 150.0)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 4)
+		assert_null(arena.kernel.next_due())
+
+
+func test_hammer_echo_can_claim_the_front_and_adapt_the_local_impact_once() -> void:
+	var arena := Arena.new(&"W05", &"H01", false, &"", &"", {&"W05": true})
+	var rewards := _equip(arena, &"W05", true)
+	_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"first", 48, 0, 100))
+	assert_eq(arena.attack(1), StarterHarness.Committed)
+	assert_true(arena.move(&"first", 100, 0))
+	var first_contact := -1
+	var copied: Array[Array] = []
+	for tick: int in range(1, 65):
+		if tick == 34:
+			assert_true(arena.add(&"air", 0, 15, 100, StarterHarness.HOSTILE, true, &"", 0.0, 1.0, false))
+			assert_true(arena.add(&"new", 0, 55, 100))
+		assert_true(arena.combat.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.origin.source_slot == 0:
+				assert_eq(hit.stage, CombatAction.Stage.SHOCKWAVE)
+				assert_eq(hit.target, &"first")
+				first_contact = tick
+			else:
+				copied.append([tick, hit.stage, hit.target])
+		for cue: StarterCombat.Cue in arena.combat.cues():
+			if cue.id == StarterCombat.ECHO_HAMMER and cue.impact == tick:
+				assert_eq([cue.position.x, cue.position.y], [0.0, 45.0])
+	assert_true(first_contact > 19)
+	assert_eq(copied, [
+		[first_contact + 24, CombatAction.Stage.PRIMARY, &"new"],
+		[first_contact + 25, CombatAction.Stage.SHOCKWAVE, &"new"],
+	])
+	assert_eq(arena.geometry.circle_center(&"new", 0).y, 75.0)
+	assert_eq(arena.hp(&"new").native_at_scale(2), 7660)
+	assert_eq(arena.hp(&"air").native_at_scale(0), 100)
+
+
 func test_focus_base_ranks_expand_the_same_capsule_used_for_targeting_and_damage() -> void:
 	for rank: int in [0, 1, 2]:
 		var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})

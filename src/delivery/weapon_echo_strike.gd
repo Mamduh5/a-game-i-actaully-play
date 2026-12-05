@@ -13,6 +13,8 @@ var reach: float
 var width: float
 var edge_reference: float
 var edge_reference_width: float
+var impact_radius: float
+var wave_radius: float
 var qualify_through: int
 var due: int
 var rank: int
@@ -34,11 +36,17 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 	echo.action.family = parent.family
 	echo.action.outer_edge = parent.outer_edge
 	echo.action.retraction_distance = parent.retraction_distance
+	echo.action.ground_only = parent.ground_only
 	echo.action.origin = parent.origin.copy()
 	echo.action.origin.source_slot = SLOT
 	echo.action.activation_costs = parent.activation_costs.duplicate()
 	for original: CombatAction.Component in parent.components:
 		echo.action.components.append(original.copy())
+	if parent.shockwave != null:
+		echo.action.shockwave = CombatAction.Shockwave.new()
+		echo.action.shockwave.base = parent.shockwave.base
+		echo.action.shockwave.center = PlayerControlState.copy_point(parent.shockwave.center)
+		echo.action.shockwave.distance = parent.shockwave.distance - parent.radial_distance
 	return echo
 
 
@@ -47,7 +55,7 @@ static func is_copy(action: CombatAction) -> bool:
 
 
 static func supports(weapon: StringName) -> bool:
-	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W06", &"W08", &"W09"]
+	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W08", &"W09"]
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:
@@ -74,4 +82,6 @@ func qualify(group: CombatKernel.WaveResult) -> CombatKernel.Hit:
 	var fraction := Quantity.from_count(percent, 2)
 	for component: CombatAction.Component in action.components:
 		component.base = component.base.multiply(fraction)
+	if action.shockwave != null:
+		action.shockwave.base = action.shockwave.base.multiply(fraction)
 	return parent

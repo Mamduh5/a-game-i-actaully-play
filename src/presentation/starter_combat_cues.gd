@@ -82,6 +82,8 @@ func _draw() -> void:
 			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)
 			StarterWeapon.HAMMER_FRONT: _hammer_front(center, cue.reach)
+			StarterCombat.ECHO_HAMMER: _circle(center, cue.reach, Color("#b9afff"), true)
+			StarterCombat.ECHO_HAMMER_FRONT: _hammer_front(center, cue.reach, Color("#b9afff"))
 			&"W06": _thrust(center, cue, DAGGERS)
 			&"W07":
 				var angle := float(_tick % 28) * TAU / 28.0
@@ -171,7 +173,7 @@ func _draw() -> void:
 				draw_arc(end, 6.0, 0, TAU, 20, ice, 2.0, true)
 
 
-func _hammer_front(center: Vector2, radius: float) -> void:
+func _hammer_front(center: Vector2, radius: float, ink: Color = HAMMER) -> void:
 	const SEGMENTS := 96
 	const STEP := TAU / SEGMENTS
 	var lines := PackedVector2Array()
@@ -187,7 +189,7 @@ func _hammer_front(center: Vector2, radius: float) -> void:
 			lines.append(center + Vector2.from_angle(arc) * radius)
 			lines.append(center + Vector2.from_angle(arc + STEP) * radius)
 	if not lines.is_empty():
-		draw_multiline(lines, HAMMER, 2.5, true)
+		draw_multiline(lines, ink, 2.5, true)
 
 
 func _fan(center: Vector2, cue: StarterCombat.Cue, ink: Color = SWORD) -> void:

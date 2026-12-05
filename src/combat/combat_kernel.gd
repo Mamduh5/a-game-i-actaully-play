@@ -1242,9 +1242,13 @@ func schedule_weapon_echo(action: CombatAction, parent: Hit, realm: StringName) 
 
 ## The geometry owner releases a due copy against current cover. The original
 ## life can still spend its captured ordinary costs after death or lost control.
-func release_weapon_echo(key: String, actor: StringName, realm: StringName, tick: int) -> String:
+func release_weapon_echo(key: String, actor: StringName, realm: StringName, tick: int,
+		wave_center: RealmSweep.Point = null) -> String:
 	var waiting: WeaponEchoPayment = _weapon_echo_payments.get(key)
 	if not _accepting() or waiting == null or waiting.realm != realm or waiting.action.source != actor:
+		return ""
+	if wave_center != null and (waiting.action.shockwave == null or not is_finite(wave_center.x)
+			or not is_finite(wave_center.y)):
 		return ""
 	var parent_tick := waiting.parent_hit_tick
 	if tick < parent_tick + ceili(WeaponEchoStrike.DELAY / 2.0) or tick > parent_tick + WeaponEchoStrike.DELAY:
@@ -1258,6 +1262,8 @@ func release_weapon_echo(key: String, actor: StringName, realm: StringName, tick
 			or source.realm_visit != waiting.visit):
 		return ""
 	waiting.action.origin.committed_at = now
+	if wave_center != null:
+		waiting.action.shockwave.center = PlayerControlState.copy_point(wave_center)
 	if not source.pay_activation(waiting.action):
 		return ""
 	_actions[key] = _hold(waiting.action, realm)
