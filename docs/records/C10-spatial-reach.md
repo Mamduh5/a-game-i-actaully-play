@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-orbit"></a>
+
+## Spinning Blade orbit scope
+
+**IN PROGRESS.** Codex owns the P15 orbit radius and blade contact geometry from `806cc4ddefad5c78468e1506a61ff47c415a7278` on `work/r87-c10-spatial-orbit`. Compare Outer Edge at the certified chord-contact instant and preserve paid revolutions, Twin Blades, shared target cadence and Razor Momentum. The underlying Spatial Reach scopes retain separate review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P01](../GDS.md#catalog-p01)
+
 <a id="c10-spatial-tether"></a>
 
 ## Arcane Tether link scope
