@@ -30,7 +30,7 @@ Repeat with `.qa-evidence/R105/verify_familiar_echo.py`. Challenge a compound ta
 | `native/mine-echo-matrix.json` | `047cbe8400b9483464a0c4624761e845072e91c3420c26b82f231dfbb4ae941e` |
 | `native/familiar-pierce-rendered/lingering-32.png` | `8bba4636e943737abde14a7299a9cf438bd3d85c552daf95b4aca68b9d6a1017` |
 
-The first native piercing fixture also admitted a Sword hit and copy on the same target. Its log is retained at `.qa-evidence/R105/e97a2df/native/familiar-pierce-headless/runtime.log` with SHA-256 `5293e5430749cb27f1d7c52d66fdf72917124575cc63f499d1825b9183eb5ec0`. The corrected fixture puts the targets outside Sword reach and reruns all three arms.
+The first native piercing fixture also admitted a Sword hit and copy on the same target. Its console and engine logs are retained under `.qa-evidence/R105/e97a2df/native/familiar-pierce-headless/`. The SHA-256 values are `5293e5430749cb27f1d7c52d66fdf72917124575cc63f499d1825b9183eb5ec0` for `runtime.log` and `337918f9eabdceb08027a9db5f3a53d45445382cdea411036d568003e5e4cf6c` for `engine.log`. The corrected fixture puts the targets outside Sword reach and reruns all three arms.
 
 Storage job closed 0a470d5371854b19bdae8187363dc0ba complete
 
