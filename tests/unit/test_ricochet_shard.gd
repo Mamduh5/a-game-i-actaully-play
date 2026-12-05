@@ -237,7 +237,7 @@ func test_spatial_range_uses_the_paid_rank_and_exact_original_distance() -> void
 		var shard := RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
 		assert_true(arena.add(&"aim", 60, 0, 100))
 		assert_true(arena.add(&"tip", arm[1], 0, 100, Harness.HOSTILE, false))
-		for tick: int in range(1, 29):
+		for tick: int in range(1, 30):
 			assert_true(shard.advance(tick, arena.candidates))
 			if tick == 1:
 				_learn(rewards, 5, P15)

@@ -58,6 +58,18 @@ class Contact:
 			0: return Order.SAME
 			_: return Order.AFTER
 
+	func order_against_fraction(numerator: float, denominator: float) -> Order:
+		if (outcome != Result.HIT or not is_finite(numerator) or not is_finite(denominator)
+				or denominator <= 0.0 or numerator < 0.0 or numerator > denominator):
+			return Order.UNRESOLVED
+		var time := _root()
+		if time == null:
+			return Order.UNRESOLVED
+		match time.compare(ExactContact.ratio(PackedFloat64Array([numerator, denominator]))):
+			-1: return Order.BEFORE
+			0: return Order.SAME
+			_: return Order.AFTER
+
 	func _root() -> ExactContact.Root:
 		if _exact_root == null:
 			if _path.size() == 10:
