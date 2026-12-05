@@ -240,7 +240,9 @@ func _check_tether_span(tick: int) -> void:
 		RenderingServer.frame_post_draw.connect(_save.bind(tick), CONNECT_ONE_SHOT)
 	if tick == 17:
 		var last_x := 88.0 if _rank == 0 or _late else 237.0
-		var expected_hits: Array[StringName] = [TARGET] if last_x == 88.0 else [&"end", TARGET]
+		var expected_hits: Array[StringName] = [TARGET]
+		if last_x != 88.0:
+			expected_hits.push_front(&"end")
 		if _span_arm == "adaptive":
 			last_x = 207.0
 			expected_hits.assign([&"end", &"middle", TARGET])
