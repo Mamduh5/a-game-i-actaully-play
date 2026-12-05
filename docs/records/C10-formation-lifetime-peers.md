@@ -1,0 +1,3 @@
+# C10 authenticated Living Formation lifetime
+
+**R132 IN PROGRESS.** Codex owns the Dev-only authenticated timing witness for the integrated R90 Living Formation contract on `work/r132-c10-formation-peer-lifetime` from `c4dbcab`. The source worktree is under `%LOCALAPPDATA%/AGIAP-QA/R132/formation-lifetime-worktree`. The witness uses the normal reliable manual command and compares unlearned, rank-five at payment and rank-five after payment in both caster roles. Antigravity/Gemini independently reviews the exact witness after writer verification. [C10](../IMPLEMENTATION_PLAN.md#c10) · [R90 duration scope](C10.md#c10-lingering-formation)
