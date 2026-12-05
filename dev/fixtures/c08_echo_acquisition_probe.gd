@@ -43,6 +43,7 @@ func _exercise() -> void:
 			_fail("first reward")
 			return
 		attempts.append([str(run._setup.seed), offer.options.keys()])
+		print("C08_ECHO_OPENING ", JSON.stringify(attempts.back()))
 		if offer.options.get(ECHO, 0) == 1:
 			break
 		if not await _finish_run(shell, run):
@@ -75,8 +76,11 @@ func _exercise() -> void:
 			_fail("deferred Echo rank")
 			return
 	var combat := await _fight_rear(run, use_echo)
-	if combat.is_empty() or not await _finish_run(shell, run):
-		_fail("ordinary Sword copy or settlement")
+	if combat.is_empty():
+		_fail("ordinary Sword copy")
+		return
+	if not await _finish_run(shell, run):
+		_fail("orderly settlement")
 		return
 	var balance: int = shell._profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var expected := (attempts.size() - 1) * 3 + 6
@@ -123,41 +127,72 @@ func _learn_from_card(run: SoloStarterRun, card: Button, offer: RunRewardQueue.O
 func _fight_rear(run: SoloStarterRun, use_echo: bool) -> Dictionary:
 	var authority := run.authority
 	var rear := _foe_at(authority, REAR)
-	if rear == Vector2.INF or _hit_with(authority, ECHO):
+	if rear == Vector2.INF:
+		print("C08_ECHO_COMBAT rear outside the initial recipient view")
 		return {}
 	_move(run, rear)
 	var hits: Array[Array] = []
-	var seen_copy := false
+	var parents: Array[int] = []
+	var copy_tick := -1
+	var hp := 40
 	for _attempt: int in 240:
 		await get_tree().physics_frame
 		var view := authority.view_for(PLAYER)
 		if view == null or view.defeated or not authority.fault().is_empty():
+			print("C08_ECHO_COMBAT stopped ", authority.next_tick(), " ", authority.fault())
 			return {}
 		var echo_now := false
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == StarterCombat.ECHO_SWORD and cue.impact == view.tick:
 				echo_now = true
+		var copied_this_tick := false
 		for outcome: Dictionary in authority.closed_result().outcomes:
-			if outcome.get("target") != REAR or outcome.get("family") != &"W01" or not outcome.get("damage", false):
+			if outcome.get("target") != REAR or not outcome.get("damage", false):
 				continue
-			var after: int = authority._kernel.actor_vitals(REAR).hp.native_at_scale(0)
-			hits.append([outcome.at, after, echo_now])
-		if echo_now:
-			if seen_copy or not use_echo or hits.size() != 2:
+			var contact := _rear_contact(authority, outcome)
+			if contact == null or contact.components.size() != 1:
 				return {}
-			var delay: int = hits[1][0] - hits[0][0]
-			if hits[1][1] != 10 or delay != StarterCombat.ECHO_DELAY:
+			var component := contact.components[0]
+			var incoming: int = component.incoming.native_at_scale(0)
+			var removed: int = component.hp_removed.native_at_scale(0)
+			var slot := contact.origin.source_slot
+			if removed <= 0 or removed != mini(hp, incoming):
 				return {}
-			seen_copy = true
+			hp -= removed
+			hits.append([outcome.at, outcome.family, slot, incoming, removed, hp])
+			print("C08_ECHO_CONTACT ", JSON.stringify(hits.back()))
+			if outcome.family == &"W01":
+				if slot == 0 and incoming == 20:
+					parents.append(outcome.at)
+				elif (slot == StarterCombat.ECHO_SLOT and incoming == 10 and use_echo and copy_tick < 0
+						and parents.size() == 1 and outcome.at == parents[0] + StarterCombat.ECHO_DELAY):
+					copy_tick = outcome.at
+					copied_this_tick = true
+				else:
+					return {}
+			elif outcome.family != &"object_reaction":
+				return {}
+		if authority._kernel.actor_vitals(REAR).hp.native_at_scale(0) != hp or echo_now != copied_this_tick:
+			return {}
+		if copied_this_tick:
 			await _capture("sword-echo.png")
 		if run.opening_encounter_cleared():
-			var expected_hp := [20, 10, 0] if use_echo else [20, 0]
-			if (seen_copy != use_echo or hits.map(func(hit: Array) -> int: return hit[1]) != expected_hp
-					or hits[-1][0] - hits[0][0] != 60):
+			if (hp != 0 or parents.is_empty() or (copy_tick >= 0) != use_echo
+					or (parents.size() > 1 and parents[1] - parents[0] != 60)):
 				return {}
-			return {"hp": expected_hp, "copy": seen_copy,
-				"relative_ticks": hits.map(func(hit: Array) -> int: return hit[0] - hits[0][0])}
+			return {"copy_tick": copy_tick, "parents": parents, "contacts": hits}
+	print("C08_ECHO_COMBAT timed out ", JSON.stringify(hits))
 	return {}
+
+
+static func _rear_contact(authority: StarterEncounter, outcome: Dictionary) -> CombatKernel.Hit:
+	var group := authority._kernel._last_published_group
+	if group == null or group.due.tick != outcome.at:
+		return null
+	for hit: CombatKernel.Hit in group.hits:
+		if hit.target == REAR and hit.family == outcome.family and hit.origin.owner == PLAYER and hit.dealt_hostile_damage():
+			return hit
+	return null
 
 
 func _finish_run(shell: Control, run: SoloStarterRun) -> bool:
