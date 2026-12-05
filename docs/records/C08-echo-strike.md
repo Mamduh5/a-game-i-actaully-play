@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-whip-echo"></a>
+
+## Chain Whip Echo
+
+**R100 IN PROGRESS.** Codex owns the paid Chain Whip sweep, its innate retraction and the normal-play contact and presentation witnesses. Base `1a901cb5df9735c56ba7fef69471b3eb5508c46d` includes R99 Focus. Antigravity/Gemini reviews the distinct parent occurrence, current sector and cover, settled retraction and object, rune and cooldown controls. Earlier scopes retain their independent gates.
+
 <a id="c08-focus-echo"></a>
 
 ## Arcane Focus Echo
