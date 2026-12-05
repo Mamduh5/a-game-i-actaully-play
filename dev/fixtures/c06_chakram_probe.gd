@@ -54,8 +54,7 @@ func _ready() -> void:
 func _assemble() -> bool:
 	var layout := WorldTopology.generate(SEED)
 	_floor = WorldExploration.create(layout, [SEAT])
-	if (_floor == null or (_blocked and not _screen(&"outbound", 178))
-			or (_arm == "rank-cover" and not _screen(&"cutoff", 349))):
+	if _floor == null or (_blocked and not _screen(&"outbound", 178)):
 		return false
 	if layout.contains_cell(Vector2i.RIGHT):
 		_cells.append(Vector2i.RIGHT)
@@ -106,7 +105,8 @@ func _assemble() -> bool:
 		front.x = 90
 		rear = RealmSweep.Point.new(162, 155)
 	return (_encounter != null and _encounter.place_enemy(&"front", target, front)
-		and _encounter.place_enemy(&"rear", target, rear))
+		and _encounter.place_enemy(&"rear", target, rear)
+		and (_arm != "rank-cover" or _screen(&"cutoff", 349)))
 
 
 func _learn(wanted: int, tick: int) -> bool:
