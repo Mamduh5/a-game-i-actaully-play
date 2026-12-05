@@ -1,5 +1,11 @@
 # C08 Spinning Blade orbit
 
+<a id="c08-shared-sword-counter"></a>
+
+## Shared Sword and Spinning Blade counter
+
+**R93 IN PROGRESS.** Codex owns the O08/O09 shared counter, bonus slash, recipient cue and focused C08 witnesses from `b1a72cd` on `work/r93-c08-sword-blade-counter`. Antigravity/Gemini reviews the qualified activation boundary, authorizing P01 capability, source attribution, life reset and ordinary encounter behavior. Approved orbit and Sword delivery are the prerequisites. M4 remains behind independent review on the separate WP21 and WP23 scopes.
+
 ## Independent disposition (2026-11-30)
 
 **CHANGES REQUIRED** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `9c7a1ffdf00636387a2e0c7089ef0336ad0740cb`.
