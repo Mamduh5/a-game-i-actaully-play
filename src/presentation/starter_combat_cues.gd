@@ -83,6 +83,9 @@ func _draw() -> void:
 				var side := forward.orthogonal() * cue.radius
 				draw_colored_polygon(PackedVector2Array([center + forward * 7.0, center + side,
 					center - forward * 17.0, center - side]), Color("#b9afff"))
+			SketchFamiliar.ECHO_CUE:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				draw_line(center - forward * 10.0, center + forward * 3.0, Color("#b9afff"), 2.0, true)
 			&"W04": _thrust(center, cue)
 			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)

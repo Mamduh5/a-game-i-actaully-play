@@ -260,7 +260,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
 	seat.combat = StarterCombat.create(_tuning, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
-	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
+	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence, seat.combat)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls)
@@ -910,6 +910,7 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
 					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
+		seat.familiar.observe_closed_group(closed)
 		seat.lance.observe_closed_group(closed)
 		seat.orbit.observe(closed)
 		if seat.essence != null:
@@ -1104,7 +1105,9 @@ func view_for(id: StringName) -> View:
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
 		_append_visible(view.lances, pose, [other.lance.position()])
-		for echo_cue: StarterCombat.Cue in other.lance.echo_cues(view.tick):
+		var bolt_echoes := other.lance.echo_cues(view.tick)
+		bolt_echoes.append_array(other.familiar.echo_cues(view.tick))
+		for echo_cue: StarterCombat.Cue in bolt_echoes:
 			if _visible(pose, echo_cue.position):
 				view.cues.append(echo_cue)
 		_append_visible(view.mines, pose, other.mines.positions())

@@ -1231,7 +1231,7 @@ func test_lance_echo_keeps_paid_width_and_starts_a_fresh_piercing_count() -> voi
 		if tick == 2:
 			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
 		assert_true(lance.advance(tick, arena.candidates))
-		for hit: CombatKernel.Hit in _close_lance_groups(arena, lance, tick):
+		for hit: CombatKernel.Hit in _close_echo_groups(arena, lance.observe_closed_group, tick):
 			assert_eq(hit.family, SpectralLance.FAMILY)
 			assert_eq(hit.origin.activation, 1)
 			tempo.observe(hit, HERO, &"W01", 1, tick)
@@ -1274,7 +1274,7 @@ func test_lance_echo_uses_current_cover_and_only_adapts_at_release() -> void:
 					edge.last = RealmSweep.Point.new(65, 35)
 					assert_true(arena.geometry.add_segment(&"screen", 0, edge, StarterHarness.BLOCKER, false))
 			assert_true(lance.advance(tick, arena.candidates))
-			for hit: CombatKernel.Hit in _close_lance_groups(arena, lance, tick):
+			for hit: CombatKernel.Hit in _close_echo_groups(arena, lance.observe_closed_group, tick):
 				if hit.origin.source_slot == WeaponEchoStrike.LANCE_COPY_SLOT:
 					copied.append(hit.target)
 			if not screened:
@@ -1297,7 +1297,7 @@ func _lance_echo_rewards(arena: Arena) -> RunRewardQueue:
 	return RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 
 
-func _close_lance_groups(arena: Arena, lance: SpectralLance, tick: int) -> Array[CombatKernel.Hit]:
+func _close_echo_groups(arena: Arena, observe: Callable, tick: int) -> Array[CombatKernel.Hit]:
 	var now := CombatInstant.at_tick(tick)
 	var due := arena.kernel.next_due()
 	var hits: Array[CombatKernel.Hit] = []
@@ -1306,11 +1306,89 @@ func _close_lance_groups(arena: Arena, lance: SpectralLance, tick: int) -> Array
 		assert_eq(group.result, CombatKernel.Result.CLOSED)
 		if group.result != CombatKernel.Result.CLOSED:
 			break
-		lance.observe_closed_group(group)
+		observe.call(group)
 		hits.append_array(group.hits)
 		due = arena.kernel.next_due()
 	arena.kernel.advance_survival(now)
 	return hits
+
+
+func test_familiar_echo_copies_both_paid_quills_and_counts_their_shared_target_once() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _familiar_echo_rewards(arena)
+	_learn(rewards, 5, SketchFamiliar.FAMILY)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	var familiar := SketchFamiliar.create(arena.kernel, arena.geometry, HERO, rewards,
+		StarterHarness.HOSTILE, StarterHarness.BLOCKER)
+	assert_true(arena.add(&"first", 40, 0, 200))
+	assert_true(arena.add(&"second", 60, 0, 200))
+	var copies: Array[Array] = []
+	var launch: Array[float] = []
+	for tick: int in range(1, 58):
+		if tick == 10:
+			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+			assert_true(arena.move(HERO, 0, 25))
+		assert_true(familiar.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in _close_echo_groups(arena, familiar.observe_closed_group, tick):
+			if hit.origin.source_slot == WeaponEchoStrike.FAMILIAR_COPY_SLOT:
+				assert_eq(hit.origin.activation, 1)
+				copies.append([hit.target, hit.components[0].hp_removed.native_at_scale(2)])
+		var cues := familiar.echo_cues(tick)
+		if launch.is_empty() and not cues.is_empty():
+			assert_eq(cues.size(), 2)
+			for cue: StarterCombat.Cue in cues:
+				launch.append(cue.position.y)
+				assert_eq(cue.radius, 1.0)
+			assert_true(familiar.dart_positions().is_empty())
+	assert_eq(copies, [[&"first", 720], [&"first", 720], [&"second", 720], [&"second", 720]])
+	assert_eq(launch.size(), 2)
+	if launch.size() == 2:
+		assert_almost_eq(launch[0], -launch[1], 0.000001)
+	assert_eq(arena.hp(&"first").native_at_scale(2), 16160)
+	assert_eq(arena.hp(&"second").native_at_scale(2), 16160)
+	assert_true(familiar.echo_cues(57).is_empty())
+
+
+func test_familiar_echo_adapts_from_the_paid_origin_and_keeps_real_cover() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var rewards := _familiar_echo_rewards(arena)
+		_learn(rewards, 1, SketchFamiliar.FAMILY)
+		_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		var familiar := SketchFamiliar.create(arena.kernel, arena.geometry, HERO, rewards,
+			StarterHarness.HOSTILE, StarterHarness.BLOCKER)
+		assert_true(arena.add(&"old", 45, 0, 100))
+		assert_true(arena.add(&"new", -3, 75, 100))
+		var copies: Array[StringName] = []
+		for tick: int in range(1, 56):
+			if tick == 12:
+				assert_true(arena.move(&"old", 90, 55))
+				if screened:
+					var wall := RealmOutline.Edge.new()
+					wall.first = RealmSweep.Point.new(-18, 30)
+					wall.last = RealmSweep.Point.new(60, 30)
+					assert_true(arena.geometry.add_segment(&"screen", 0, wall, StarterHarness.BLOCKER, false))
+			assert_true(familiar.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in _close_echo_groups(arena, familiar.observe_closed_group, tick):
+				if hit.origin.source_slot == WeaponEchoStrike.FAMILIAR_COPY_SLOT:
+					copies.append(hit.target)
+			if not screened:
+				for cue: StarterCombat.Cue in familiar.echo_cues(tick):
+					assert_eq([cue.position.x, cue.heading.x, cue.heading.y], [-3.0, 0.0, 1.0])
+		assert_eq(copies, [] if screened else [&"new"])
+		assert_eq(arena.hp(&"old").native_at_scale(0), 92)
+		assert_eq(arena.hp(&"new").native_at_scale(2), 10000 if screened else 9480)
+
+
+func _familiar_echo_rewards(arena: Arena) -> RunRewardQueue:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = SketchFamiliar.FAMILY
+	slots[1] = StarterCombat.ECHO_STRIKE
+	var ownership: Dictionary[StringName, bool] = {SketchFamiliar.FAMILY: true, StarterCombat.ECHO_STRIKE: true}
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, ownership)
+	return RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 
 
 func _mine_echo_rewards(arena: Arena) -> RunRewardQueue:
