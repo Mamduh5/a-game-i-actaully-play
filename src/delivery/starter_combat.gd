@@ -25,6 +25,7 @@ const ECHO_STRIKE := &"P10"
 const ECHO_SWORD := &"P10.sword"
 const ECHO_BOW := &"P10.bow"
 const ECHO_STAFF := &"P10.staff"
+const ECHO_THRUST := &"P10.thrust"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
 
@@ -337,7 +338,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
-		if _rewards != null and _weapon.id != &"W03" and WeaponEchoStrike.supports(_weapon.id):
+		if _rewards != null and _weapon.id in [&"W01", &"W02"]:
 			var rank := _rewards.rank(ECHO_STRIKE)
 			var flight := ceili(reach / _weapon.travel_per_tick) if _weapon.id == &"W02" else 0
 			if rank > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9 - 2 * flight:
@@ -403,7 +404,7 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 		if echo.rank == 5:
 			var exposed: Array[PlayerTargeting.Candidate] = []
 			for candidate: PlayerTargeting.Candidate in _settled_candidates(candidates):
-				if echo.action.family == &"W02" and candidate.kind != PlayerTargeting.Kind.HOSTILE:
+				if echo.action.family != &"W01" and candidate.kind != PlayerTargeting.Kind.HOSTILE:
 					continue
 				var sight := _blockers_between(echo.center, candidate.position)
 				if not _certified(sight):
@@ -413,8 +414,11 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 			var target := PlayerTargeting.new().attack_target(echo.center, echo.reach, exposed)
 			if not target.is_empty():
 				heading = PlayerControlState.direction(echo.center, _geometry.circle_center(target, 0), heading)
-		var result := (_launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
-			if echo.action.family == &"W02" else _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment))
+		var result: Attempt
+		match echo.action.family:
+			&"W02": result = _launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
+			&"W04", &"W06": result = _thrust(echo.action, tick, echo.center, heading, echo.reach, echo.width, echo)
+			_: result = _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 		if result == Attempt.FAULT:
 			return false
 	_weapon_echoes = remaining
@@ -1372,48 +1376,60 @@ func _beam_cue(beam: Beam) -> Cue:
 
 
 func _thrust(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
-		reach: float, width: float) -> Attempt:
+		reach: float, width: float, echo: WeaponEchoStrike = null) -> Attempt:
 	var single := _weapon.delivery == StarterWeapon.Delivery.DAGGERS
 	var first_eligible := Callable()
 	if single:
-		var side := RealmSweep.Point.new(heading.y, -heading.x)
-		center = _offset(center, side, _weapon.hand_offset if _left_dagger_next else -_weapon.hand_offset)
+		if echo == null:
+			var side := RealmSweep.Point.new(heading.y, -heading.x)
+			center = _offset(center, side, _weapon.hand_offset if _left_dagger_next else -_weapon.hand_offset)
 		first_eligible = func(id: StringName) -> bool: return _living_target(id) != null
-	var path := _weapon_capsule(center, heading, reach, width, first_eligible)
+	var path := _weapon_capsule(center, heading, reach, width, first_eligible, echo != null)
 	if path == null:
 		return Attempt.FAULT
 	var object_hits: Array[RealmGeometry.Contact] = []
-	if not single or path.contacts.is_empty():
+	if echo == null and (not single or path.contacts.is_empty()):
 		var object_hit := _capsule_object_contact(path, CombatAction.Damage.PHYSICAL)
 		if object_hit != null:
 			object_hits.append(object_hit)
 	var edge_hits: Dictionary[StringName, bool] = {}
 	if action.outer_edge:
-		var reference := _weapon_capsule(center, heading, _weapon.reach, _weapon.thrust_width, first_eligible)
+		var base_reach := _weapon.reach if echo == null else echo.edge_reference
+		var base_width := _weapon.thrust_width if echo == null else echo.edge_reference_width
+		var reference := _weapon_capsule(center, heading, base_reach, base_width, first_eligible, echo != null)
 		if reference == null:
 			return Attempt.FAULT
 		edge_hits = _added_coverage(path.contacts, reference.contacts)
-	var result := _instant_delivery(action, tick, path.contacts, "", object_hits, edge_hits)
+	var commitment := "" if echo == null else echo.commitment
+	var result := _instant_delivery(action, tick, path.contacts, commitment, object_hits, edge_hits)
 	if result == Attempt.COMMITTED:
 		var shown_reach := reach
 		if path.blocker != null:
 			shown_reach = lerpf(width, reach, path.blocker.proof.earliest)
-		var cue := _ring(_weapon.id, center, shown_reach, tick, tick + 9)
+		var cue := _ring(_weapon.id if echo == null else ECHO_THRUST, center, shown_reach, tick, tick + 9)
 		cue.heading = heading
 		cue.radius = width * 0.5
 		_effects.append(cue)
-		if single:
+		if echo == null and single:
 			_left_dagger_next = not _left_dagger_next
+		if echo == null and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
+			var rank := _rewards.rank(ECHO_STRIKE)
+			if rank > 0:
+				var copy := WeaponEchoStrike.capture(action, center, heading, reach, rank, tick)
+				copy.width = width
+				copy.edge_reference = _weapon.reach
+				copy.edge_reference_width = _weapon.thrust_width
+				_possible_echoes.append(copy)
 	return result
 
 
 func _weapon_capsule(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float, width: float,
-		first_eligible: Callable = Callable()) -> RealmGeometry.SweepCandidates:
+		first_eligible: Callable = Callable(), only_hostiles: bool = false) -> RealmGeometry.SweepCandidates:
 	var radius := width * 0.5
 	var first := _offset(center, heading, radius)
 	var tip := _offset(center, heading, reach - radius)
 	return _geometry.certify_capsule_snapshot(_geometry.realm_id, first, tip, radius,
-		_targets, _blockers, _actor, first_eligible)
+		_hostiles if only_hostiles else _targets, _blockers, _actor, first_eligible)
 
 
 func _capsule_object_contact(path: RealmGeometry.SweepCandidates, kind: CombatAction.Damage) -> RealmGeometry.Contact:

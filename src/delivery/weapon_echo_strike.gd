@@ -10,7 +10,9 @@ var commitment: String
 var center: RealmSweep.Point
 var heading: RealmSweep.Point
 var reach: float
+var width: float
 var edge_reference: float
+var edge_reference_width: float
 var qualify_through: int
 var due: int
 var rank: int
@@ -44,7 +46,7 @@ static func is_copy(action: CombatAction) -> bool:
 
 
 static func supports(weapon: StringName) -> bool:
-	return weapon in [&"W01", &"W02", &"W03"]
+	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W06"]
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:

@@ -15,6 +15,7 @@ const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "l
 const BOW_RANKS := {"bow-one": 1, "bow-two": 2, "bow-three": 3, "bow-four": 4, "bow-adaptive": 5, "bow-covered": 1, "bow-miss": 1}
 const STAFF_RANKS := {"staff-one": 1, "staff-fidelity": 3, "staff-fixed": 5, "staff-rim": 3,
 	"staff-miss": 1, "staff-covered": 1}
+const THRUST_RANKS := {"spear-two": 3, "spear-covered": 1, "spear-adaptive": 5, "dagger-hand": 1}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -23,7 +24,9 @@ var _mode: String
 var _rank: int
 var _bow: bool
 var _staff: bool
+var _thrust: bool
 var _areas: Array = []
+var _hand_poses: Array = []
 var _capture: String
 var _captured: bool
 var _hits: Array = []
@@ -38,14 +41,16 @@ var _owner_hp_after_strike := -1
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0]))
+	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0])
+			and not THRUST_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
 	_bow = BOW_RANKS.has(_mode)
 	_staff = STAFF_RANKS.has(_mode)
-	_rank = BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, RANKS.get(_mode, 0)))
+	_thrust = THRUST_RANKS.has(_mode)
+	_rank = BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, THRUST_RANKS.get(_mode, RANKS.get(_mode, 0))))
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var members: Array[StringName] = [SEAT]
 	if _mode == "dead":
@@ -82,7 +87,11 @@ func _assemble(floor: WorldExploration) -> bool:
 	if _mode in TEMPO_ARMS:
 		hero = SharedEssence.HERO
 	var weapon := &"W02" if _bow else (&"W03" if _staff else &"W01")
+	if _thrust:
+		weapon = &"W06" if _mode == "dagger-hand" else &"W04"
 	var owned: Dictionary[StringName, bool] = {hero: true}
+	if _thrust:
+		owned[weapon] = true
 	if _mode == "staff-rim":
 		owned[P15] = true
 	build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, owned)
@@ -144,8 +153,13 @@ func _assemble(floor: WorldExploration) -> bool:
 		enemy.sight = 65.0
 		enemy.attack_range = 55.0
 		enemy.windup_ticks = 1
-	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(123 if _bow else 120, 128)):
+	var x := 100 if _mode == "dagger-hand" else (123 if _bow else 120)
+	if _encounter == null or not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(x, 128)):
 		return false
+	if _thrust and _mode != "dagger-hand":
+		var second := RealmSweep.Point.new(70, 190) if _mode == "spear-adaptive" else RealmSweep.Point.new(156, 128)
+		if not _encounter.place_enemy(&"second", enemy, second):
+			return false
 	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
 		return false
 	if _mode in ["staff-fidelity", "staff-fixed"]:
@@ -164,10 +178,10 @@ func _prepared_ranks(powers: RunRewardQueue) -> bool:
 		and (_mode != "staff-rim" or powers.rank(P15) == 5))
 
 
-func _add_wall() -> bool:
+func _add_wall(x: float = 96.0) -> bool:
 	var wall := RealmOutline.Edge.new()
-	wall.first = RealmSweep.Point.new(96, 100)
-	wall.last = RealmSweep.Point.new(96, 165)
+	wall.first = RealmSweep.Point.new(x, 100)
+	wall.last = RealmSweep.Point.new(x, 165)
 	return _floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
 
 
@@ -178,6 +192,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _staff:
 		_observe_staff_tick(tick)
+		return
+	if _thrust:
+		_observe_thrust_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -358,6 +375,56 @@ func _staff_verdict() -> bool:
 	return _hits == [[25, "first"], [49, "first"]] and _samples == [[25, 3760, -1], [49, expected, -1]]
 
 
+func _observe_thrust_tick(tick: int) -> void:
+	if tick == 7:
+		if _mode == "spear-covered" and not _add_wall(137.0):
+			_finish(false, "thrust wall")
+			return
+		if _mode == "spear-adaptive" and not _move(TARGET, 120, 221):
+			_finish(false, "thrust receiver motion")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "thrust closure")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") in [&"W04", &"W06"]:
+			_hits.append([outcome.at, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "thrust recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_THRUST and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_areas.append([cue.position.x, cue.position.y, cue.reach, cue.radius])
+			_headings.append([cue.heading.x, cue.heading.y])
+		elif _mode == "dagger-hand" and cue.id == &"W06" and cue.impact == tick:
+			_hand_poses.append([tick, cue.position.x, cue.position.y])
+	if tick in [1, 25]:
+		_samples.append([tick, _hp(TARGET, 1), -1 if _mode == "dagger-hand" else _hp(&"second", 1)])
+	if tick == 26 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 28:
+		_finish(_thrust_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _thrust_verdict() -> bool:
+	if _cue_ticks != [25] or _areas.size() != 1:
+		return false
+	if _mode == "dagger-hand":
+		return (_hits == [[1, "first"], [25, "first"], [25, "first"]] and _areas == [[70.0, 123.0, 50.0, 6.0]]
+			and _hand_poses == [[1, 70.0, 123.0], [25, 70.0, 133.0]] and _samples[1] == [25, 3775, -1])
+	if _mode == "spear-adaptive":
+		return (_hits == [[1, "first"], [25, "second"]] and _headings == [[0.0, 1.0]]
+			and _samples[1] == [25, 3800, 3870])
+	if _mode == "spear-covered":
+		return (_hits == [[1, "first"], [1, "second"], [25, "first"]] and _areas[0][2] < 125.0
+			and _samples[1] == [25, 3700, 3800])
+	return (_hits == [[1, "first"], [1, "second"], [25, "first"], [25, "second"]]
+		and _areas == [[70.0, 128.0, 125.0, 11.0]] and _samples[1] == [25, 3670, 3670])
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -393,7 +460,9 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["survivor_hp"] = _hp(SURVIVOR)
 	if _mode in TEMPO_ARMS:
 		receipt["bonuses"] = _bonuses
-	if _staff:
+	if _staff or _thrust:
 		receipt["areas"] = _areas
+	if _mode == "dagger-hand":
+		receipt["ordinary_hands"] = _hand_poses
 	print("C08_ECHO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

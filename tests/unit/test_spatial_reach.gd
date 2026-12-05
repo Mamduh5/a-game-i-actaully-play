@@ -676,6 +676,69 @@ func test_staff_echo_requires_a_detonation_debit_and_its_own_payment() -> void:
 		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 4)
 
 
+func test_spear_echo_keeps_its_paid_capsule_and_counters_current_cover() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W04")
+		var rewards := _equip(arena, &"W04", true)
+		_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+		_learn(rewards, 5)
+		assert_true(arena.add(&"first", 50, 0, 100))
+		assert_true(arena.add(&"second", 95, 0, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.geometry.add_circle(&"second", 1, RealmSweep.Point.new(93, 1), 3.0, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"inner", 75, 60, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.add(&"rim", 153, 60, 100, StarterHarness.HOSTILE, false))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterCombat.Attempt.COMMITTED)
+		assert_eq(arena.settle(1).size(), 2)
+		_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		assert_true(arena.move(&"first", 300, 40))
+		assert_true(arena.move(&"second", 300, -20))
+		assert_true(arena.geometry.remove_mutable(&"second", 1))
+		assert_true(arena.move(&"inner", 75, 0))
+		assert_true(arena.move(&"rim", 153, 0))
+		if screened:
+			assert_true(arena.wall(100, -40, 40))
+		var copies: Dictionary[StringName, int] = {}
+		for tick: int in range(1, 27):
+			assert_true(arena.combat.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(tick, 25)
+				assert_eq(hit.origin.source_slot, StarterCombat.ECHO_SLOT)
+				assert_eq(hit.origin.activation, 1)
+				assert_eq(hit.family, &"W04")
+				copies[hit.target] = hit.components[0].hp_removed.native_at_scale(2)
+		assert_eq(copies, {&"inner": 1300} if screened else {&"inner": 1300, &"rim": 1625})
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+
+
+func test_dagger_echo_uses_the_paid_hand_and_one_contact_without_advancing_alternation() -> void:
+	var arena := Arena.new(&"W06")
+	_learn(_equip(arena, &"W06", true), 1, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"initial", 20, 0, 100))
+	assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterCombat.Attempt.COMMITTED)
+	assert_eq(arena.settle(1).size(), 1)
+	assert_false(arena.combat._left_dagger_next)
+	assert_true(arena.move(&"initial", 200, 30))
+	assert_true(arena.add(&"left", 28, -9, 100))
+	assert_true(arena.add(&"farther", 40, -9, 100))
+	assert_true(arena.add(&"right", 26, 9, 100))
+	assert_true(arena.add(&"stock", 13, -5, 100, StarterHarness.OBJECT))
+	var copied: Array[StringName] = []
+	for tick: int in range(1, 27):
+		assert_true(arena.combat.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(tick, 25)
+			assert_eq(hit.origin.source_slot, StarterCombat.ECHO_SLOT)
+			assert_eq(hit.family, &"W06")
+			copied.append(hit.target)
+	assert_eq(copied, [&"left"])
+	assert_eq(arena.hp(&"stock").native_at_scale(0), 100)
+	assert_false(arena.combat._left_dagger_next)
+	var cues := arena.combat.cues().filter(func(cue: StarterCombat.Cue) -> bool: return cue.id == StarterCombat.ECHO_THRUST)
+	assert_eq(cues.size(), 1)
+	if not cues.is_empty():
+		assert_eq([cues[0].position.x, cues[0].position.y, cues[0].reach, cues[0].radius], [0.0, -5.0, 50.0, 6.0])
+
+
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

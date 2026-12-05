@@ -16,10 +16,12 @@ const CUES := [SpinningBlade.ID, &"W01", StarterCombat.ECHO_SWORD, &"W02", &"W03
 	CombatFracture.ID, CombatDeathBloom.ID, CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION,
 	CombatCollisionBurst.ID, CombatTransmutation.ID, CombatTransmutation.MARK,
 	RicochetShard.FAMILY, MomentumCharge.ID, MomentumCharge.METER, CombatConvergence.ID, LivingGuardian.MANUAL,
-	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF]
+	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF,
+	StarterCombat.ECHO_THRUST]
 const DIRECTIONAL := [&"W01", StarterCombat.ECHO_SWORD, &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
-	StarterCombatRules.CONDUCTIVE_RIME, RicochetShard.FAMILY, MomentumCharge.ID, StarterCombat.ECHO_BOW]
+	StarterCombatRules.CONDUCTIVE_RIME, RicochetShard.FAMILY, MomentumCharge.ID, StarterCombat.ECHO_BOW,
+	StarterCombat.ECHO_THRUST]
 const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 	LivingFormation.RESONANCE,
 	StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
@@ -27,7 +29,8 @@ const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, Starter
 	CombatDeathBloom.CONVERGENCE, StarterCombatRules.CATALYTIC_REACTION, CombatCollisionBurst.ID,
 	CombatTransmutation.ID, CombatTransmutation.MARK,
 	RicochetShard.FAMILY, MomentumCharge.ID, MomentumCharge.METER, CombatConvergence.ID, LivingGuardian.MANUAL,
-	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF]
+	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF,
+	StarterCombat.ECHO_THRUST]
 
 
 static func is_optional_cue(id: StringName) -> bool:

@@ -78,6 +78,7 @@ func _draw() -> void:
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
 			StarterCombat.ECHO_STAFF: _circle(center, cue.reach, Color("#b9afff"), true)
 			&"W04": _thrust(center, cue)
+			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)
 			StarterWeapon.HAMMER_FRONT: _hammer_front(center, cue.reach)
 			&"W06": _thrust(center, cue, DAGGERS)
