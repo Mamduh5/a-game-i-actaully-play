@@ -4,7 +4,25 @@
 
 ## Spinning Blade orbit scope
 
-**IN PROGRESS.** Codex owns the P15 orbit radius and blade contact geometry from `806cc4ddefad5c78468e1506a61ff47c415a7278` on `work/r87-c10-spatial-orbit`. Compare Outer Edge at the certified chord-contact instant and preserve paid revolutions, Twin Blades, shared target cadence and Razor Momentum. The underlying Spatial Reach scopes retain separate review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P01](../GDS.md#catalog-p01)
+**REVIEW REQUIRED.** Codex releases `806cc4ddefad5c78468e1506a61ff47c415a7278..4b1e2edfd5c264952eea0195aed214ad1cd6c342` (tree `5692f0b8227de0a33c3fd840d79cac8bc927b1b2`) on `work/r87-c10-spatial-orbit` to Antigravity/Gemini or the assigned non-writer. The preceding Spatial Reach scopes retain separate review gates. [P15](../GDS.md#catalog-p15) · [P01](../GDS.md#catalog-p01)
+
+Each paid revolution snapshots the expanded orbit and blade radii. A new radius starts at the existing phase with no radial sweep between rings. Outer Edge compares both active original chords at the expanded contact's certified instant, including moving or compound bodies and blocker priority. The orbit keeps its angular phase, original activation cadence, the shared per-target interval, Twin Blades and Razor Momentum. Recipient cues carry the actual blade contact radius in the existing field. The candidate GDS records the OWNER-T04 rule.
+
+Pinned Godot 4.7 import, **712/712 GUT across 77 scripts with 37,564 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. The WP07 Decimal oracle matched all **309 vectors, 163 certified contact intervals and 78 order comparisons**. All **19 Windows Dev headless/rendered pairs** matched. The 16 regression pairs reproduced ten previous P01 arms, three Rhythm discovery arms and three deployment controls. The new ranked arms verified radius 46.2 and blade radius 5.5 at rank one, and radius 54.6 and blade radius 6.5 at ranks four and five. The added contact dealt 12 at rank four and 15 at rank five. The paid boundary case verifies one charge each revolution and the exact contact test keeps ordinary damage when the other original blade overlaps a second shape of the same life.
+
+Repeat with `.qa-evidence/R87/verify_spatial_orbit.py`, managed import and Windows Dev dispatcher. Challenge a late start or lost payment on the next revolution, a target leaving the original chord at the exact expanded hit, and a wall tied with an original chord contact. The new P15 arms use solo encounters. Authenticated ranked play, the separate C08 inheritance and Sword counter scopes, career acquisition and Evolutions retain their gates.
+
+| Evidence under `.qa-evidence/R87/4b1e2ed/` | SHA-256 |
+|---|---|
+| `gut.xml` | `fd009651a0c22fa9065815fa086c96e452ddabe8a02e48d6518a710079f66d27` |
+| `dispatch-source.json` | `e6a11f4e8d78cc9ffbc41e77d55606cc01ed80cca06f3fb9d7e7394badaa2ce0` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `sweeps.log` | `cec79f7330031a0103fa3c7f85f0556bf5d538817e59338321d16e9c346f0b73` |
+| `sweeps/native.json` | `b5977e92e5b30ea0da2e6782f031ca9c5138af76357fbfba74d20bbc45f2a296` |
+| `native/orbit-matrix.json` | `71b69c1f3b881256e0cf837ff0090550b42bb5b0805dfc385d88aae8a159b431` |
+| `native/regression-matrix.json` | `0611476cf60565aaac372c26599c0fe361fad9c7ab8a39eebfd5c12c96380877` |
+| `native/orbit-reach-five-rendered/orbit.png` | `49a4aca043ad74785bc8c6f3c5b9210dc3df6f1b35cd990c3d20132eee735461` |
 
 <a id="c10-spatial-tether"></a>
 
