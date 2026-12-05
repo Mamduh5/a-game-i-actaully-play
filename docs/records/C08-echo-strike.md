@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-lance-echo"></a>
+
+## Spectral Lance Echo
+
+**R104 IN PROGRESS.** Codex owns the paid Lance copy, its fixed spear flight and independent Ascending Pierce counter, and the normal-play recipient witnesses. Base `73e4e1572b6208148cc88f74906f516e3be6d397` contains R103 Runic Mine. Antigravity/Gemini reviews copied source identity, compatible initial prediction, paid width, cover and the absence of additional ordinary cooldown or Tempo credit.
+
 <a id="c08-mine-echo"></a>
 
 ## Runic Mine Echo
