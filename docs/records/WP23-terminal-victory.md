@@ -21,3 +21,15 @@ Reproduce with `.qa-evidence/R120/verify_exact.ps1` against the exact commit and
 ## R121 same-tick compatibility
 
 **IN PROGRESS.** Codex owns terminal and discovery composition on `work/r121-terminal-discovery-composition`, starting from exact R119 `54f86d9714b64e2ec8adc7f8d83fb40bf8ca1b36` and the R120 writer candidate above. Both independent gates apply. The authority must keep the one original closed tick and transaction when its combat earns both victory and personal discovery. Antigravity/Gemini reviews.
+
+### Development scratch reconciliation
+
+The initial R120 exported fixture reached the gate without advancing its subordinate clocks and failed with `player_turn`. The original dispatch stamp and writer log remain under `.qa-evidence/R120/9b3c43b/`. The R121 exploratory shell invocation lost its argument list, producing script-class errors in an unconfigured engine process. An ensuing fixture exposed a collision between the prepared Sword root and the synthetic terminal strike. That strike now uses a dedicated source slot. The managed structured-argument run then obtained a cold shared discovery and victory receipt at tick 90602. The four closed jobs held disposable profiles and temporary files. The retained observations explain their failures and recovery.
+
+Storage job closed df96d800c57344bb93dbc3d6f0fb7d26 complete
+
+Storage job closed cde77f12fae9434ca81317f7bb98ec5a complete
+
+Storage job closed b7c662d0b7994fb993ff21ca939f28b9 complete
+
+Storage job closed 65753640c85e48a1a4d0b5d5a0a11142 complete
