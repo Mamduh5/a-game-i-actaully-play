@@ -786,8 +786,6 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 		return
 	_last_observed_group = group.due
 	_observe_offering(group)
-	if _momentum != null:
-		_momentum.observe(group)
 	for index: int in range(_possible_echoes.size() - 1, -1, -1):
 		var echo := _possible_echoes[index]
 		var parent := echo.qualify(group)
