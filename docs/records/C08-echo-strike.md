@@ -1,5 +1,7 @@
 # C08 Echo Strike
 
+Current dispositions for the R102 main-weapon stack and the R103–R106 mine, lance and Familiar contracts are in the [independent combat review](REVIEW-2026-12-05-combat.md#c08-echo-composed-disposition). The [shared slot finding](REVIEW-2026-12-05-combat.md#c08-counter-overlap) holds the combined counter and Mine Echo path.
+
 <a id="c08-ordinary-echo-acquisition"></a>
 
 ## Ordinary Echo Strike acquisition
@@ -46,7 +48,7 @@ In eight fresh runs spanning both exact exports, the ordinary shell issued the P
 
 | Reviewer evidence under `.qa-evidence/review-2026-12-05/` | SHA-256 |
 |---|---|
-| `c08-native/native/ordinary-echo.json` | `89beda23cf805f9032d20e38d06d20e0662de7b70bd7c39d98054e4d18f40ee4` |
+| `c08-native/native/ordinary-echo.json` | `89beda23cf805f9032d20e38d06d20a0662de7b70bd7c39d98054e4d18f40ee4` |
 | `c08-composition-native/native/ordinary-echo.json` | `439edd78edc4868d9993a11680f7e7176aa75c52615dc71043dde039ef8465f8` |
 | `c08-composition-native/native/learn-rendered/sword-echo.png` | `6777ca7760a39abc260dcf9bfb25fa1819f96bdb0958fbd67b4acfddae2d3120` |
 

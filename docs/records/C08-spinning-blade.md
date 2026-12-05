@@ -1,5 +1,7 @@
 # C08 Spinning Blade orbit
 
+The R93 counter passed independent standalone replay. Its bonus slash shares slot 14 with the R103 Mine Echo. Correct and verify source identity before composing them. [Independent disposition](REVIEW-2026-12-05-combat.md#c08-counter-overlap)
+
 <a id="c08-shared-sword-counter"></a>
 
 ## Shared Sword and Spinning Blade counter
