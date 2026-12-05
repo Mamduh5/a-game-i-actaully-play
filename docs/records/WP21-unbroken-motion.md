@@ -31,3 +31,5 @@ The earlier Close Call and low-wide Vault pairs reproduced their exact receipts.
 ## R148 Ordinary starter Unbroken Motion
 
 **IN PROGRESS.** Codex claims the ordinary solo P17 discovery witness from `c7716365bf640572916ced5ec8d4c66182b20a00` on `work/r148-wp21-ordinary-unbroken-motion`. The scope is the live starter weapon and ground-evasion path with durable cold readback. The approved predicate stays in force. Independent reviewer Antigravity/Gemini.
+
+The first native witness `05777563b00ed01dc0e2f348cde44d9c2765d9e5` on the integrated baseline reached a live P17 combat fact and failed the durable-frontier check. The ordinary live solo settlement still awaits R113 review. The unchanged fixture now runs on the exact bounded-proof candidate `d265845ae61d97a3ce425608dc23237c463e0c6b` through `work/r148-wp21-ordinary-unbroken-motion-live`. R113 and R142 retain their reviews. [Live solo discovery](WP21-live-solo-discovery.md) · [Bounded proof](WP21-proof-capacity.md)
