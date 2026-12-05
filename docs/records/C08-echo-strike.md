@@ -1,10 +1,31 @@
-# C08 Echo Strike on Sword attacks
+# C08 Echo Strike
 
 <a id="c08-staff-echo"></a>
 
 ## Staff Echo
 
-**R95 IN PROGRESS.** Codex owns W03's paid sigil reservation, captured area and original-radius comparison, current occupant admission and the recipient cue on `work/r95-c08-staff-echo`. Start from the R89 writer-verified arrangement `c6ecb928b5f852514e6d33f5597aae5e36a7b144`, which provides the shared paid reservation and P15 geometry. Antigravity/Gemini reviews one copy per genuinely damaging detonation, its fixed ground footprint, changed pay and target conditions, and life and realm boundaries. R78 and the P15 candidates retain their review gates.
+**R95 REVIEW REQUIRED.** Codex releases `c6ecb928b5f852514e6d33f5597aae5e36a7b144..22fb15c3c219d0921ab56f401c8118ee7d5a6457` (tree `d9346afc7998c7bd6ca1d2fc9dd2a9e110673271`) on `work/r95-c08-staff-echo` to Antigravity/Gemini or the assigned non-writer. The base is the R89 writer rehearsal. R78 and the P15 candidates retain their independent reviews.
+
+The Staff captures its rank, magical offense, cost and ground radius at placement. The closed hostile debit at detonation reserves one copy, with Resonant Fidelity counting each debited life once. The copy pays the same ordinary cost and samples the current hostiles in the original floor area at its due tick. Adaptive Echo keeps the stationary geometry. The existing paid Echo boundary checks life and visit, and Outer Edge uses the captured reference radius on the copy's own contact. Copied runes, object strikes and a second armed sigil are outside this delivery.
+
+Pinned Godot 4.7 import, **721/721 GUT across 77 scripts with 39,665 assertions**, and the **341-file Windows Player** audit and boot passed. All **30 Windows Dev headless/rendered pairs** matched, including six Staff and the twenty-four earlier Sword and Bow cases. A tick-25 detonation produced a tick-49 copy. The rank-three copy dealt 15.6 after a two-creature parent debit. The ranked rim case dealt 18 on added area and the rank-five fixed-area case hit a new occupant. Missed and screened originals did not reserve copies. Six ordinary Sword, Bow and Staff supply runs and their cold reads matched the independently reviewed C24 baseline and the R78 Bow receipts.
+
+Repeat with `.qa-evidence/R95/verify_staff_echo.py`. Challenge a compressed parent detonation, an original owner life or realm change and a resource loss between detonation and release. The native cases exercise normal solo gameplay and a serialized recipient. Authenticated Staff Echo and other Echo deliveries retain their gates.
+
+| Evidence under `.qa-evidence/R95/22fb15c/` | SHA-256 |
+|---|---|
+| `gut.xml` | `df41f8b76ea7d45c93be63e987b7f9297ce4180a69e99eab6281059c57460107` |
+| `dispatch-source.json` | `0a9fa6143e420838e05d39253e47c55eed6e6a4494148a65fb8b5d39f4cc1905` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/matrix.json` | `3f16c8119198e93203d528c0afe54a1497506118f38679a0812048e6d10328f0` |
+| `native/staff-echo-matrix.json` | `9339931fc91b55a3f397a55365936e00b160f8b6b5f7067fd57fd52380eb79f7` |
+| `native/supply-summary.json` | `a420522c0009b24d23ec8b186b48327bcae30201efbae0d5acaa34c44331d611` |
+| `native/staff-rim-rendered/echo.png` | `ec3337bba961ea8defd9734d394ec04589c84b37ebb31627ed5351c7428248fc` |
+
+The first verification compared the completed supply runs to the older R32 schema, which predates the paid-cast and travel-visible fields. The exact retained receipt matches the independently approved C24 stack byte-for-byte. The corrected comparison uses that baseline without changing the candidate or the runtime evidence.
+
+Storage job closed 1d893b2980184a03aadc15b9827bfb09 complete
 
 <a id="c08-bow-echo"></a>
 
