@@ -58,6 +58,18 @@ class Contact:
 			0: return Order.SAME
 			_: return Order.AFTER
 
+	func order_against_fraction(numerator: float, denominator: float) -> Order:
+		if (outcome != Result.HIT or not is_finite(numerator) or not is_finite(denominator)
+				or denominator <= 0.0 or numerator < 0.0 or numerator > denominator):
+			return Order.UNRESOLVED
+		var time := _root()
+		if time == null:
+			return Order.UNRESOLVED
+		match time.compare(ExactContact.ratio(PackedFloat64Array([numerator, denominator]))):
+			-1: return Order.BEFORE
+			0: return Order.SAME
+			_: return Order.AFTER
+
 	func _root() -> ExactContact.Root:
 		if _exact_root == null:
 			if _path.size() == 10:
@@ -70,18 +82,21 @@ class Contact:
 				_exact_root = ExactContact.ratio(PackedFloat64Array([earliest, 1.0]))
 		return _exact_root
 
-	## Sample a moving circle against a stationary disk at a previously
+	## Sample a moving circle against the reference disk at a previously
 	## certified trigger time, including tangency and simultaneous exits.
 	func disk_overlap(center: RealmSweep.Point, radius: float, start: RealmSweep.Point,
-			finish: RealmSweep.Point, target_radius: float) -> Result:
+			finish: RealmSweep.Point, target_radius: float, center_end: RealmSweep.Point = null) -> Result:
+		if center_end == null:
+			center_end = center
 		if (outcome != Result.HIT or not RealmCircleTime._finite_point(center) or not RealmCircleTime._finite_point(start)
-				or not RealmCircleTime._finite_point(finish) or not is_finite(radius) or radius < 0.0
+				or not RealmCircleTime._finite_point(finish) or not RealmCircleTime._finite_point(center_end)
+				or not is_finite(radius) or radius < 0.0
 				or not is_finite(target_radius) or target_radius < 0.0):
 			return Result.UNRESOLVED
 		var time := _root()
 		if time == null:
 			return Result.UNRESOLVED
-		var path := ExactContact.path(PackedFloat64Array([center.x, center.y, center.x, center.y,
+		var path := ExactContact.path(PackedFloat64Array([center.x, center.y, center_end.x, center_end.y,
 			start.x, start.y, finish.x, finish.y, radius, target_radius]))
 		return Result.HIT if time.evaluate_path(path) <= 0 else Result.MISS
 

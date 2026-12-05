@@ -88,6 +88,8 @@ class ProjectileStep:
 	var targets: int
 	var hostiles: int
 	var blockers: int
+	var advance_distance: float
+	var reference_remaining: float
 	var reached: Dictionary[StringName, int] = {}
 	var exhausts: bool
 	var ended: bool
@@ -99,6 +101,7 @@ class ProjectileContact:
 	var life: int
 	var stop: RealmSweep.Point
 	var caught: bool
+	var added_coverage: bool
 
 
 class MotionInterval:
@@ -750,7 +753,14 @@ func _plan_projectiles(plan: MotionInterval, geometry: RealmGeometry, kernel: Co
 					or step.reached.get(candidate.entity, 0) == actor.life
 					or (step.flight == null and actor.prevents_hit)):
 				continue
-			if not _queue_projectile_contact(plan, step, candidate, actor.life, null, false):
+			var added_coverage := false
+			if (step.action.outer_edge and (candidate.category & step.hostiles) != 0
+					and (step.flight == null or step.flight_step.phase == CombatReturningFlight.Phase.OUTWARD)):
+				match CombatDelivery.travel_range_order(candidate.proof,
+						step.reference_remaining, step.advance_distance, plan._first, plan._last):
+					RealmCircleTime.Order.UNRESOLVED: return false
+					RealmCircleTime.Order.AFTER: added_coverage = true
+			if not _queue_projectile_contact(plan, step, candidate, actor.life, null, false, added_coverage):
 				return false
 			if step.flight == null:
 				obstruction = null
@@ -761,7 +771,7 @@ func _plan_projectiles(plan: MotionInterval, geometry: RealmGeometry, kernel: Co
 
 
 func _queue_projectile_contact(plan: MotionInterval, step: ProjectileStep, contact: RealmGeometry.Contact,
-		life: int, stop: RealmSweep.Point, caught: bool) -> bool:
+		life: int, stop: RealmSweep.Point, caught: bool, added_coverage: bool = false) -> bool:
 	contact.proof = contact.proof.in_tick_interval(plan._first, plan._last)
 	var due := CombatInstant.at_contact(plan._tick, contact.proof)
 	if due == null or due.order_against(due) != RealmCircleTime.Order.SAME:
@@ -781,6 +791,7 @@ func _queue_projectile_contact(plan: MotionInterval, step: ProjectileStep, conta
 	hit.life = life
 	hit.stop = stop
 	hit.caught = caught
+	hit.added_coverage = added_coverage
 	plan.projectiles.append(hit)
 	return true
 
@@ -819,16 +830,17 @@ func settle_projectile_contacts(plan: MotionInterval, due: CombatInstant, group:
 				if step.reached.get(contact.entity, 0) == arrival.life:
 					continue
 				var result := step.flight.admit_interval(step.flight_step, plan._tick, contact, arrival.life,
-					(contact.category & step.hostiles) != 0)
+					(contact.category & step.hostiles) != 0, arrival.added_coverage)
 				if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 					return false
 				step.reached[contact.entity] = arrival.life
 				continue
 			var position := _projectile_point(step, contact.time)
 			if step.delivery.admit(plan._tick, contact, arrival.life, (contact.category & step.hostiles) != 0,
-					0, position) != CombatDelivery.Result.ADMITTED:
+					0, position, null, CombatAction.Stage.PRIMARY, arrival.added_coverage) != CombatDelivery.Result.ADMITTED:
 				return false
-		elif not arrival.caught and accepts_strike(contact, CombatAction.Damage.PHYSICAL):
+		elif (not arrival.caught and not WeaponEchoStrike.is_copy(step.action)
+				and accepts_strike(contact, CombatAction.Damage.PHYSICAL)):
 			var component := step.action.components[0]
 			var amount := QuantityFormula.amplified_damage(component.base, component.categories)
 			if amount == null or amount.sign_value < 0:

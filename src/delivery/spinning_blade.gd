@@ -15,6 +15,11 @@ const MOMENTUM_CAP := 4
 const RETENTION := 60
 const DECAY_INTERVAL := 30
 
+class ReferenceSweep:
+	var start: RealmSweep.Point
+	var finish: RealmSweep.Point
+	var plan: CombatDelivery.SweepPlan
+
 var _owner: StringName
 var _kernel: CombatKernel
 var _geometry: RealmGeometry
@@ -26,7 +31,11 @@ var _delivery: CombatDelivery
 var _life := 0
 var _phase := 0
 var _start_cycle := true
-var _previous: Array[RealmSweep.Point] = []
+var _previous_center: RealmSweep.Point
+var _previous_count: int
+var _reach := REACH
+var _radius := RADIUS
+var _outer_edge: bool
 var _visible: Array[RealmSweep.Point] = []
 var _ready_at: Dictionary[StringName, CombatInstant] = {}
 var _target_lives: Dictionary[StringName, int] = {}
@@ -54,10 +63,15 @@ func positions() -> Array[RealmSweep.Point]:
 	return result
 
 
+func blade_radius() -> float:
+	return _radius
+
+
 func enter_arena(geometry: RealmGeometry) -> void:
 	_geometry = geometry
 	_delivery = null
-	_previous.clear()
+	_previous_center = null
+	_previous_count = 0
 	_visible.clear()
 	_ready_at.clear()
 	_target_lives.clear()
@@ -100,7 +114,11 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 			return false
 		_delivery = null
 		if actor.accepts_new_actions:
-			var action := _combat.spinning_blade_action(actor, tick, rank, prices, peak_damage)
+			var spatial_rank := _rewards.rank(StarterCombatRules.SPATIAL_REACH)
+			_reach = StarterCombatRules.expanded_distance(REACH, spatial_rank)
+			_radius = StarterCombatRules.expanded_distance(RADIUS, spatial_rank)
+			_outer_edge = spatial_rank == 5
+			var action := _combat.spinning_blade_action(actor, tick, rank, prices, peak_damage, _outer_edge)
 			_delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id)
 		_start_cycle = false
 		_prune(CombatInstant.at_tick(tick))
@@ -110,37 +128,49 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 	var momentum := _stacks if rank == 5 else 0
 	var next_phase := _phase + (STEP + momentum) * PHASE_SCALE + STEP * tempo_bonus
 	var count := 2 if rank >= 3 else 1
-	var ends: Array[RealmSweep.Point] = []
 	var ordered: Array[RealmGeometry.Contact] = []
 	_visible.clear()
 	for blade: int in count:
 		var shift := blade * (FULL_TURN >> 1)
-		var start := _previous[blade] if blade < _previous.size() else _point(center, _phase + shift)
-		var finish := _point(center, next_phase + shift)
-		ends.append(finish)
 		if _delivery == null:
 			continue
-		var radial := _geometry.certify_frozen_path(_geometry.realm_id, center, finish, RADIUS, _blockers, _owner)
+		var from := _previous_center if blade < _previous_count else center
+		var start := _point(from, _phase + shift, _reach)
+		var finish := _point(center, next_phase + shift, _reach)
+		var radial := _geometry.certify_frozen_path(_geometry.realm_id, center, finish, _radius, _blockers, _owner)
 		if radial == null or not radial.unresolved.is_empty():
 			return false
 		if radial.contacts.is_empty():
 			_visible.append(finish)
-		var plan := _delivery.plan_sweep(_geometry, start, finish, RADIUS, _hostiles, _blockers)
+		var plan := _delivery.plan_sweep(_geometry, start, finish, _radius, _hostiles, _blockers)
 		if plan == null:
 			return false
 		for contact: RealmGeometry.Contact in plan.contacts:
 			if not CombatDelivery.insert_ordered_contact(ordered, contact):
 				return false
+	var reference: Array[ReferenceSweep] = []
+	if _outer_edge and not ordered.is_empty():
+		for blade: int in count:
+			var shift := blade * (FULL_TURN >> 1)
+			var from := _previous_center if blade < _previous_count else center
+			var chord := ReferenceSweep.new()
+			chord.start = _point(from, _phase + shift, REACH)
+			chord.finish = _point(center, next_phase + shift, REACH)
+			chord.plan = _delivery.plan_sweep(_geometry, chord.start, chord.finish, RADIUS, _hostiles, _blockers)
+			if chord.plan == null:
+				return false
+			reference.append(chord)
 	for contact: RealmGeometry.Contact in ordered:
-		if not _admit(tick, center, contact):
+		if not _admit(tick, center, contact, reference):
 			return false
-	_previous = ends
+	_previous_center = center
+	_previous_count = count
 	_start_cycle = next_phase >= FULL_TURN
 	_phase = next_phase % FULL_TURN
 	return true
 
 
-func _admit(tick: int, center: RealmSweep.Point, contact: RealmGeometry.Contact) -> bool:
+func _admit(tick: int, center: RealmSweep.Point, contact: RealmGeometry.Contact, reference: Array[ReferenceSweep]) -> bool:
 	var target := _kernel.actor_vitals(contact.entity)
 	if target == null or target.realm != _geometry.realm_id or target.hp.sign_value <= 0:
 		return true
@@ -161,12 +191,44 @@ func _admit(tick: int, center: RealmSweep.Point, contact: RealmGeometry.Contact)
 		return false
 	if not sight.contacts.is_empty():
 		return true
+	var added := false
+	if not reference.is_empty():
+		match _reference_contact(center, contact, reference):
+			RealmCircleTime.Result.UNRESOLVED: return false
+			RealmCircleTime.Result.MISS: added = true
 	var next := due.after_ticks(CONTACT_INTERVAL)
-	if next == null or _delivery.admit(tick, contact, target.life, true) != CombatDelivery.Result.ADMITTED:
+	if (next == null or _delivery.admit(tick, contact, target.life, true, 0, null, null,
+			CombatAction.Stage.PRIMARY, added) != CombatDelivery.Result.ADMITTED):
 		return false
 	_ready_at[contact.entity] = next
 	_target_lives[contact.entity] = target.life
 	return true
+
+
+func _reference_contact(center: RealmSweep.Point, actual: RealmGeometry.Contact,
+		reference: Array[ReferenceSweep]) -> RealmCircleTime.Result:
+	for chord: ReferenceSweep in reference:
+		if chord.plan.blocker != null:
+			match actual.proof.order_against(chord.plan.blocker.proof):
+				RealmCircleTime.Order.SAME, RealmCircleTime.Order.AFTER: continue
+				RealmCircleTime.Order.UNRESOLVED: return RealmCircleTime.Result.UNRESOLVED
+		for prior: RealmGeometry.Contact in chord.plan.contacts:
+			if prior.entity != actual.entity:
+				continue
+			var start := _geometry.circle_center(prior.entity, prior.shape)
+			var finish := _geometry.circle_motion_end(prior.entity, prior.shape)
+			var overlap := actual.proof.disk_overlap(chord.start, RADIUS, start, finish if finish != null else start,
+				_geometry.circle_radius(prior.entity, prior.shape), chord.finish)
+			if overlap == RealmCircleTime.Result.MISS:
+				continue
+			if overlap == RealmCircleTime.Result.UNRESOLVED:
+				return overlap
+			var sight := _geometry.certify_frozen_path(_geometry.realm_id, center, start, 0, _blockers, _owner)
+			if sight == null or not sight.unresolved.is_empty():
+				return RealmCircleTime.Result.UNRESOLVED
+			if sight.contacts.is_empty():
+				return RealmCircleTime.Result.HIT
+	return RealmCircleTime.Result.MISS
 
 
 func _prune(now: CombatInstant) -> void:
@@ -185,12 +247,13 @@ func _restart_life() -> bool:
 	_start_cycle = true
 	_stacks = 0
 	_last_hit = -1
-	_previous.clear()
+	_previous_center = null
+	_previous_count = 0
 	_visible.clear()
 	# A new owner life cannot bypass a surviving target life's contact interval.
 	return true
 
 
-static func _point(center: RealmSweep.Point, phase: int) -> RealmSweep.Point:
+static func _point(center: RealmSweep.Point, phase: int, reach: float) -> RealmSweep.Point:
 	var angle := TAU * (float(phase % FULL_TURN) / PHASE_SCALE) / TURN
-	return RealmSweep.Point.new(center.x + REACH * cos(angle), center.y + REACH * sin(angle))
+	return RealmSweep.Point.new(center.x + reach * cos(angle), center.y + reach * sin(angle))

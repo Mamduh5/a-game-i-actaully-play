@@ -4,6 +4,9 @@ extends RefCounted
 ## persist across ordinary refresh. Only a stronger transfer can replace it.
 
 const FAMILY := &"R04.burn"
+const FINAL_RESONANCE := &"P16.final_resonance"
+const RESONANCE_SCALE_TICKS := 180
+const RESONANCE_MAX_TICKS := 360
 
 class Application:
 	var offense: CombatAction.Component
@@ -11,6 +14,7 @@ class Application:
 	var period: int
 	var growth: Quantity
 	var cap: Quantity
+	var final_resonance: bool
 
 	func is_valid() -> bool:
 		return (offense != null and offense.is_valid() and offense.kind == CombatAction.Damage.MAGICAL
@@ -24,6 +28,7 @@ class Application:
 		result.period = period
 		result.growth = growth
 		result.cap = cap
+		result.final_resonance = final_resonance
 		return result
 
 class Tick:
@@ -54,6 +59,8 @@ var _potency_intensity: Quantity
 var _growth: Quantity
 var _maximum: Quantity
 var _revision: int
+var _resonance_source_visit := -1
+var _resonance_target_visit := -1
 
 
 static func ignite(hit: CombatKernel.Hit, now: CombatInstant, potency: Quantity,
@@ -100,7 +107,33 @@ func copy() -> CombatBurn:
 	result._growth = _growth
 	result._maximum = _maximum
 	result._revision = _revision
+	result._resonance_source_visit = _resonance_source_visit
+	result._resonance_target_visit = _resonance_target_visit
 	return result
+
+
+func bind_resonance(source: CombatantState, target: CombatantState) -> void:
+	if (source != null and source.is_alive() and source.life == _source_life and source.realm == target.realm
+			and source.provenance == CombatOrigin.Provenance.SEAT and target.provenance == CombatOrigin.Provenance.SPAWN):
+		_resonance_source_visit = source.realm_visit
+		_resonance_target_visit = target.realm_visit
+
+
+func can_resonate(source: CombatantState, target: CombatantState) -> bool:
+	return (_resonance_source_visit >= 0 and source != null and source.is_alive() and source.life == _source_life
+		and source.realm_visit == _resonance_source_visit and target.realm_visit == _resonance_target_visit
+		and source.realm == target.realm)
+
+
+func resonance_damage(at: CombatInstant) -> Quantity:
+	return scaled_resonance(_tick_amount(_intensity_at(at)), at.completed_ticks_since(_ignition))
+
+
+static func scaled_resonance(pulse: Quantity, age: int) -> Quantity:
+	if age < 0 or pulse == null:
+		return null
+	var elapsed := Quantity.from_count(mini(age, RESONANCE_MAX_TICKS))
+	return Quantity.quantize_ratio(pulse.multiply(elapsed), Quantity.from_count(RESONANCE_SCALE_TICKS))
 
 
 func deadline() -> CombatInstant:

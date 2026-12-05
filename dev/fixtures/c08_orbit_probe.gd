@@ -6,15 +6,18 @@ const TARGET := &"armored"
 const RUN := &"c08-orbit"
 const REALM := WorldTopology.OVERWORLD
 const P01 := SpinningBlade.ID
+const SPATIAL := StarterCombatRules.SPATIAL_REACH
 const SEED := 3207
 const RANKS := {"empty": 1, "moving": 1, "one": 1, "two": 2, "twin": 3, "four": 4, "momentum": 5,
-	"covered": 3, "plain": 0, "tempo": 3}
+	"covered": 3, "plain": 0, "tempo": 3, "reach-one": 1, "reach-four": 3, "reach-five": 3}
+const SPATIAL_RANKS := {"reach-one": 1, "reach-four": 4, "reach-five": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _mode: String
 var _rank: int
+var _spatial_rank: int
 var _capture: String
 var _captured: bool
 var _hits: Array[int] = []
@@ -27,6 +30,8 @@ var _second_phase_ok := true
 var _reached_base_again := false
 var _tempo_angle := 0.0
 var _tempo_samples: Array[Array] = []
+var _spatial_cue: Array[float] = []
+var _spatial_hp: int
 
 
 func _ready() -> void:
@@ -36,6 +41,7 @@ func _ready() -> void:
 		return
 	_mode = args[0]
 	_rank = RANKS[_mode]
+	_spatial_rank = SPATIAL_RANKS.get(_mode, 0)
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	_floor = WorldExploration.create(WorldTopology.generate(SEED), [SEAT])
 	if _floor == null or not _assemble(_floor):
@@ -62,13 +68,19 @@ func _assemble(floor: WorldExploration) -> bool:
 	var tempo_rank := 1 if _mode == "tempo" else 0
 	if tempo_rank > 0:
 		slots[1] = BattleTempo.ID
+	if _spatial_rank > 0:
+		slots[1] = SPATIAL
 	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var unlocked: Dictionary[StringName, bool] = {}
+	if _spatial_rank > 0:
+		unlocked[SPATIAL] = true
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, unlocked)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(20):
-		if build.powers.rank(P01) == _rank and build.powers.rank(BattleTempo.ID) == tempo_rank:
+	for tick: int in range(20 if _spatial_rank == 0 else 64):
+		if (build.powers.rank(P01) == _rank and build.powers.rank(BattleTempo.ID) == tempo_rank
+				and build.powers.rank(SPATIAL) == _spatial_rank):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
 		var pick: StringName
@@ -76,9 +88,12 @@ func _assemble(floor: WorldExploration) -> bool:
 			pick = P01
 		elif build.powers.rank(BattleTempo.ID) < tempo_rank and offer.options.has(BattleTempo.ID):
 			pick = BattleTempo.ID
+		elif build.powers.rank(SPATIAL) < _spatial_rank and offer.options.has(SPATIAL):
+			pick = SPATIAL
 		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
 			return false
-	if build.powers.rank(P01) != _rank or build.powers.rank(BattleTempo.ID) != tempo_rank:
+	if (build.powers.rank(P01) != _rank or build.powers.rank(BattleTempo.ID) != tempo_rank
+			or build.powers.rank(SPATIAL) != _spatial_rank):
 		return false
 	build.start = RealmSweep.Point.new(70, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -106,7 +121,11 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.recovery_ticks = 300
 	if _encounter == null:
 		return false
-	if _mode not in ["empty", "moving"] and not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(112, 128)):
+	var target_x := 112.0
+	if _spatial_rank > 0:
+		enemy.radius = 2.0
+		target_x = 122.0 if _spatial_rank == 1 else 125.0
+	if _mode not in ["empty", "moving"] and not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(target_x, 128)):
 		return false
 	if _mode == "covered":
 		var wall := RealmOutline.Edge.new()
@@ -153,11 +172,15 @@ func _physics_process(_delta: float) -> void:
 		_finish(false, "visible members")
 		return
 	var owner := view.player.at
+	var expected_orbit := 46.2 if _spatial_rank == 1 else (54.6 if _spatial_rank >= 4 else 42.0)
+	var expected_radius := 5.5 if _spatial_rank == 1 else (6.5 if _spatial_rank >= 4 else 5.0)
 	for cue: StarterCombat.Cue in blades:
 		var radial := Vector2(cue.position.x - owner.x, cue.position.y - owner.y)
-		if absf(radial.length() - SpinningBlade.REACH) > 0.001:
+		if absf(radial.length() - expected_orbit) > 0.001 or not is_equal_approx(cue.reach, expected_radius):
 			_finish(false, "owner orbit")
 			return
+		if _spatial_rank > 0 and _spatial_cue.is_empty():
+			_spatial_cue = [snappedf(radial.length(), 0.001), cue.reach]
 	if _mode != "covered" and not blades.is_empty():
 		var offset := Vector2(blades[0].position.x - owner.x, blades[0].position.y - owner.y)
 		var phase := posmod(roundi(offset.angle() * SpinningBlade.TURN / TAU), SpinningBlade.TURN)
@@ -177,8 +200,14 @@ func _physics_process(_delta: float) -> void:
 			return
 	if tick in [1, 8, 13, 30, 60, 61, 90, 154, 240, 349]:
 		_samples.append([tick, owner.x, owner.y, blades.size(), _last_phase, _max_step])
-	if tick == 8 and not _capture.is_empty():
+	if tick == (2 if _spatial_rank > 0 else 8) and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 10 and _spatial_rank > 0:
+		_spatial_hp = _encounter._kernel.actor_vitals(TARGET).hp.native_at_scale(0)
+		var damage := 15 if _spatial_rank == 5 else (12 if _spatial_rank == 4 else 10)
+		_finish(_hits == [1] and _weapon_hits == 1 and _max_step == SpinningBlade.STEP and _second_phase_ok
+			and _spatial_hp == 380 - damage and (_capture.is_empty() or _captured), "complete")
+		return
 	if tick == (350 if _mode in ["momentum", "tempo"] else 95):
 		var pays := _mode not in ["empty", "moving", "plain", "covered"]
 		var ok := (_hits.size() >= 2 if pays else _hits.is_empty()) and _second_phase_ok
@@ -232,5 +261,7 @@ func _finish(passed: bool, stage: String) -> void:
 		"hits": _hits, "weapon_hits": _weapon_hits, "max_step": _max_step, "samples": _samples}
 	if _mode == "tempo":
 		result["tempo_samples"] = _tempo_samples
+	if _spatial_rank > 0:
+		result.merge({"spatial_rank": _spatial_rank, "geometry": _spatial_cue, "hp": _spatial_hp})
 	print("C08_ORBIT ", JSON.stringify(result))
 	get_tree().quit(0 if passed else 1)

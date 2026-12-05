@@ -25,6 +25,8 @@ class Pulse:
 	var instant: CombatDeliverySchedule.Due
 	var blocker: RealmGeometry.Contact
 	var contacts: Array[RealmGeometry.Contact] = []
+	var _compares_edge: bool
+	var _interior: Dictionary[StringName, bool] = {}
 
 var _realm: StringName
 var _kernel: CombatKernel
@@ -85,9 +87,11 @@ func reconnect(index: int, replacement: Endpoint, geometry: RealmGeometry, now: 
 
 ## The fixed-step owner supplies settled geometry. This produces actual
 ## link intersections for a due interval, with one suppression for obstruction.
-func due_through(geometry: RealmGeometry, through: CombatInstant, width: float, targets: int, blockers: int) -> Pulse:
+func due_through(geometry: RealmGeometry, through: CombatInstant, width: float, targets: int, blockers: int,
+		reference_reach: float = 0.0, reference_width: float = 0.0) -> Pulse:
 	if (geometry == null or geometry.realm_id != _realm or targets <= 0 or blockers < 0
-			or not is_finite(width) or width < 0.0):
+			or not is_finite(width) or width < 0.0 or not is_finite(reference_reach) or not is_finite(reference_width)
+			or reference_reach < 0.0 or reference_reach > _reach or reference_width < 0.0 or reference_width > width):
 		return null
 	var event := _clock.due_through(through)
 	if event == null:
@@ -104,19 +108,36 @@ func due_through(geometry: RealmGeometry, through: CombatInstant, width: float, 
 	var last := _position(_ends[1], _kernel, geometry)
 	if not _valid_link(first, last, _reach):
 		return pulse
+	var crossed := sample_segment(geometry, first, last, width, targets, blockers)
+	if crossed == null:
+		return null
+	pulse.blocker = crossed.blocker
+	pulse.contacts = crossed.contacts
+	pulse._compares_edge = reference_reach > 0.0
+	if not pulse.contacts.is_empty() and pulse._compares_edge and _valid_link(first, last, reference_reach):
+		var reference := sample_segment(geometry, first, last, reference_width, targets, blockers)
+		if reference == null:
+			return null
+		for contact: RealmGeometry.Contact in reference.contacts:
+			pulse._interior[contact.entity] = true
+	return pulse
+
+
+static func sample_segment(geometry: RealmGeometry, first: RealmSweep.Point, last: RealmSweep.Point,
+		width: float, targets: int, blockers: int) -> RealmGeometry.SweepCandidates:
 	if blockers > 0:
-		var obstruction := geometry.certify_frozen_path(_realm, first, last, width * 0.5, blockers)
+		var obstruction := geometry.certify_frozen_path(geometry.realm_id, first, last, width * 0.5, blockers)
 		if obstruction == null or not obstruction.unresolved.is_empty():
 			return null
 		if not obstruction.contacts.is_empty():
-			pulse.blocker = obstruction.contacts[0]
-			return pulse
-	var crossed := geometry.certify_frozen_path(_realm, first, last, width * 0.5, targets)
+			var blocked := RealmGeometry.SweepCandidates.new()
+			blocked.blocker = obstruction.contacts[0]
+			return blocked
+	var crossed := geometry.certify_frozen_path(geometry.realm_id, first, last, width * 0.5, targets)
 	if crossed == null or not crossed.unresolved.is_empty():
 		return null
 	crossed.contacts.sort_custom(RealmGeometry._compare_shape_ids)
-	pulse.contacts = crossed.contacts
-	return pulse
+	return crossed
 
 
 func settle(pulse: Pulse) -> bool:
@@ -138,7 +159,8 @@ func admit(pulse: Pulse, contact: RealmGeometry.Contact, target_life: int, hosti
 	timed.shape = contact.shape
 	timed.proof = at.proof_snapshot()
 	timed.time = timed.proof.earliest
-	return _delivery.admit(at.tick, timed, target_life, hostile)
+	var added := hostile and pulse._compares_edge and not pulse._interior.has(contact.entity)
+	return _delivery.admit(at.tick, timed, target_life, hostile, 0, null, null, CombatAction.Stage.PRIMARY, added)
 
 
 func _awaits(pulse: Pulse) -> bool:

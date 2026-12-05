@@ -46,6 +46,7 @@ func observe(hit: CombatKernel.Hit, owner: StringName, weapon: StringName, life:
 	if (rank < 1 or hit == null or hit.origin == null or hit.source != owner or hit.origin.owner != owner
 			or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.source_life != life
 			or hit.parent != 0 or not hit.dealt_hostile_damage()
+			or WeaponEchoStrike.is_copy_origin(hit.family, hit.origin.source_slot)
 			or (hit.family == weapon and hit.origin.source_slot != 0)
 			or (hit.family != weapon and hit.family not in [StarterWeapon.WHIP_RETRACTION, &"P01", &"P02", &"P03", &"P04"])):
 		return

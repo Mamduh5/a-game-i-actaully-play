@@ -9,7 +9,9 @@ const RUN := &"c10-momentum-charge"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const ID := MomentumCharge.ID
-const ARMS := ["rank-one", "rank-two", "idle", "blocked", "forced", "decay", "unlearned"]
+const MILESTONES := {"reserve": 3, "rank-four": 4, "flow": 5}
+const ARMS := ["rank-one", "rank-two", "idle", "blocked", "forced", "decay", "unlearned",
+	"reserve", "rank-four", "flow"]
 
 var _encounter: StarterEncounter
 var _display := StarterEncounterView.new()
@@ -22,6 +24,8 @@ var _first_full: int
 var _wave_at: int
 var _captured_meter := false
 var _captured_wave := false
+var _release_charge: float
+var _later_motion: Array = []
 
 
 func _ready() -> void:
@@ -50,7 +54,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	var build := StarterEncounter.Build.new()
 	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {ID: true})
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), PLAYER)
-	if build.powers == null or (_arm != "unlearned" and not _learn(build.powers, 2 if _arm == "rank-two" else 1)):
+	var rank: int = MILESTONES.get(_arm, 2 if _arm == "rank-two" else 1)
+	if build.powers == null or (_arm != "unlearned" and not _learn(build.powers, rank)):
 		return false
 	build.start = RealmSweep.Point.new(62, 128)
 	build.maximum_hp = Quantity.from_count(100)
@@ -103,8 +108,8 @@ func _physics_process(_delta: float) -> void:
 		_finish(false, "closed-tick")
 		return
 	var view := _encounter.view_for(PLAYER)
-	var packet := RecipientView.pack_encounter(view, _encounter.movement_state(PLAYER, 1, tick + 1),
-		REALM, _encounter.party_statuses(), null)
+	var motion := _encounter.movement_state(PLAYER, 1, tick + 1)
+	var packet := RecipientView.pack_encounter(view, motion, REALM, _encounter.party_statuses(), null)
 	var recipient := RecipientView.read(packet)
 	if recipient == null or recipient.encounter == null:
 		_finish(false, "recipient")
@@ -125,6 +130,11 @@ func _physics_process(_delta: float) -> void:
 		_scopes.append([tick, snappedf(view.player.at.y, 0.001), snappedf(charge, 0.0001)])
 	if tick == 39 and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save.bind("meter.png"), CONNECT_ONE_SHOT)
+	if MILESTONES.has(_arm):
+		if tick == _wave_at:
+			_release_charge = charge
+		if tick in [69, 75]:
+			_later_motion.append([tick, snappedf(view.player.at.x, 0.001), snappedf(motion.speed, 0.001)])
 	if tick == 121:
 		_finish(_verdict() and (_capture.is_empty() or (_captured_meter and (_wave_at == 0 or _captured_wave))), "complete")
 
@@ -133,6 +143,10 @@ func _stage(tick: int) -> bool:
 	if tick == 1 and _arm not in ["idle", "forced"]:
 		var motion := PlayerCommand.new(PlayerCommand.MOVE_TO, 62, 159 if _arm == "decay" else 207)
 		var intent := RunIntent.new(RUN, 1, REALM, PLAYER, tick, 1, motion.action, motion)
+		return _encounter.submit(PLAYER, intent) == RunAuthority.Admission.QUEUED
+	if tick == 70 and MILESTONES.has(_arm):
+		var motion := PlayerCommand.new(PlayerCommand.MOVE_TO, 20, 207)
+		var intent := RunIntent.new(RUN, 1, REALM, PLAYER, tick, 2, motion.action, motion)
 		return _encounter.submit(PLAYER, intent) == RunAuthority.Admission.QUEUED
 	if tick != 2 or _arm != "forced":
 		return true
@@ -168,6 +182,16 @@ func _collect(tick: int) -> bool:
 
 func _verdict() -> bool:
 	var rear_hp: int = _encounter._kernel.actor_vitals(REAR).hp.native_at_scale(0)
+	if MILESTONES.has(_arm):
+		var targets := _wave_hits.map(func(hit: Array) -> StringName: return hit[0])
+		var capacity := 48.0 if _arm == "reserve" else 42.0
+		var boost := 1.10 if _arm == "flow" else 1.0
+		return (targets == [FRONT, REAR] and _first_full > 0 and _first_full < _wave_at
+			and not _sword_hits.is_empty() and _wave_at == _sword_hits[0]
+			and rear_hp == (78 if _arm == "reserve" else 74)
+			and absf(_release_charge - 18.0 / capacity) < 0.0001 and _later_motion.size() == 2
+			and absf(_later_motion[0][2] - 100.0 * boost) < 0.001
+			and absf(_later_motion[1][1] - (62.0 - 10.0 * boost)) < 0.001)
 	if _arm in ["rank-one", "rank-two"]:
 		var targets := _wave_hits.map(func(hit: Array) -> StringName: return hit[0])
 		return (_sword_hits.size() == 2 and targets == [FRONT, REAR] and _first_full > 0
@@ -192,6 +216,10 @@ func _save(name: String) -> void:
 
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
-	print("C10_MOMENTUM_CHARGE ", JSON.stringify({"passed": passed, "arm": _arm, "stage": stage,
-		"full": _first_full, "wave": _wave_at, "samples": _scopes, "wave_hits": _wave_hits, "sword_hits": _sword_hits}))
+	var receipt := {"passed": passed, "arm": _arm, "stage": stage, "full": _first_full,
+		"wave": _wave_at, "samples": _scopes, "wave_hits": _wave_hits, "sword_hits": _sword_hits}
+	if MILESTONES.has(_arm):
+		receipt["release_charge"] = snappedf(_release_charge, 0.0001)
+		receipt["motion"] = _later_motion
+	print("C10_MOMENTUM_CHARGE ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

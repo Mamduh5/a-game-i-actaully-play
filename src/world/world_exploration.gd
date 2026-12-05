@@ -223,9 +223,11 @@ func place_route_solid(id: StringName, center: RealmSweep.Point, radius: float, 
 ## Replace three independently damageable structures on a single route revision.
 ## The old formation stays live until the new geometry and activation both qualify.
 func settle_formation(owner: StringName, tick: int, centers: Array[RealmSweep.Point],
-		occupied: Array[RealmSweep.Point], commit: Callable = Callable(), owner_life: int = 1) -> bool:
+		occupied: Array[RealmSweep.Point], commit: Callable = Callable(), owner_life: int = 1,
+		duration: int = LivingFormation.LIFETIME) -> bool:
 	if (owner not in _seats or owner_life <= 0 or tick <= 0
-			or (not centers.is_empty() and tick > RunAuthority.MAX_TICK - LivingFormation.LIFETIME)):
+			or (not centers.is_empty() and (not LivingFormation.supports_lifetime(duration)
+				or tick > RunAuthority.MAX_TICK - duration))):
 		return false
 	var previous: Array[StringName] = []
 	if _formation_spans.has(owner):
@@ -269,7 +271,7 @@ func settle_formation(owner: StringName, tick: int, centers: Array[RealmSweep.Po
 	if centers.is_empty():
 		_formation_spans.erase(owner)
 	else:
-		_formation_spans[owner] = [tick, tick + LivingFormation.LIFETIME]
+		_formation_spans[owner] = [tick, tick + duration]
 	for id: StringName in previous:
 		_route_solids.erase(id)
 		_durability.erase(id)
@@ -834,7 +836,7 @@ static func restore(saved: Dictionary, seats: Array[StringName],
 		var row: Variant = spans[owner]
 		if (not owner is StringName or owner not in seats or not row is Array or row.size() != 2
 				or not row[0] is int or not row[1] is int or row[0] <= 0 or row[1] <= row[0]
-				or row[1] > RunAuthority.MAX_TICK or row[1] - row[0] != LivingFormation.LIFETIME):
+				or row[1] > RunAuthority.MAX_TICK or not LivingFormation.supports_lifetime(row[1] - row[0])):
 			return null
 		for id: StringName in LivingFormation.ids(owner, row[0]):
 			var remaining: Quantity = reopened._durability.get(id)

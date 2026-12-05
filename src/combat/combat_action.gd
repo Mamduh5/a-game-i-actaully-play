@@ -8,6 +8,9 @@ enum BarrierRule { KEEP, STRONGEST, ACCUMULATE }
 enum Continuation { COMMITTED, LIVE_CONTROLLER }
 enum Stage { PRIMARY, SHOCKWAVE }
 
+const SPATIAL_EDGE_FAMILIES := [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09",
+	&"P01", &"P03", &"P13", &"P14"]
+
 class Shockwave:
 	var base: Quantity
 	var center: RealmSweep.Point
@@ -109,7 +112,9 @@ var source_life: int
 var family: StringName
 var origin: CombatOrigin
 var continuation: Continuation
+var outer_edge: bool
 var components: Array[Component] = []
+var ricochet_damage: Array[Quantity] = []
 var activation_costs: Dictionary[StringName, Quantity] = {}
 var hp_cost: Quantity
 var automatic_hp_cost: bool
@@ -126,6 +131,7 @@ var retraction_distance: float
 var ground_only: bool
 var shockwave: Shockwave
 var lightning_reach: float
+var lightning_reference_reach: float
 var lightning_targets: int
 var lightning_damage: Quantity
 var flashfire_damage: Quantity
@@ -160,6 +166,7 @@ func is_valid() -> bool:
 	if (source.is_empty() or source_life <= 0 or family.is_empty() or origin == null
 			or origin.delivery_part != 0 or not origin.valid_for(origin.committed_at)
 			or continuation not in Continuation.values()
+			or (outer_edge and family not in SPATIAL_EDGE_FAMILIES)
 			or cooldown_ticks < 0 or (cooldown_ticks > 0 and cooldown.is_empty())
 			or (add_status.is_empty() and status_units != 0) or (not add_status.is_empty() and status_units <= 0)
 			or (hp_cost != null and hp_cost.sign_value <= 0) or (automatic_hp_cost and hp_cost == null)
@@ -172,6 +179,8 @@ func is_valid() -> bool:
 			or (push_center != null and (displacement != null or not is_finite(push_center.x) or not is_finite(push_center.y)))
 			or not is_finite(lightning_reach) or lightning_reach < 0.0 or lightning_targets < 0
 			or (lightning_damage == null) != (lightning_reach == 0.0)
+			or not is_finite(lightning_reference_reach) or lightning_reference_reach < 0.0
+			or (lightning_reference_reach > 0.0 and (lightning_damage == null or lightning_reference_reach >= lightning_reach))
 			or (lightning_damage == null) != (lightning_targets == 0)
 			or (lightning_damage != null and lightning_damage.sign_value <= 0)
 			or not is_finite(flashfire_radius) or flashfire_radius < 0.0
@@ -203,6 +212,17 @@ func is_valid() -> bool:
 	for component: Component in components:
 		if component == null or not component.is_valid():
 			return false
+	if not ricochet_damage.is_empty():
+		if (family != RicochetShard.FAMILY or ricochet_damage.size() != RicochetShard.SPLINTER_PHASE
+				or components.size() != 1 or components[0].kind != Damage.PHYSICAL):
+			return false
+		for index: int in ricochet_damage.size():
+			var amount := ricochet_damage[index]
+			if amount == null:
+				if index + 1 != RicochetShard.SPLINTER_PHASE:
+					return false
+			elif amount.sign_value <= 0:
+				return false
 	if (shockwave != null and (family != &"W05" or not ground_only or hp_cost != null
 			or components.size() != 1 or components[0].kind != Damage.PHYSICAL
 			or shockwave.base == null or shockwave.base.sign_value <= 0
@@ -231,6 +251,8 @@ func copy() -> CombatAction:
 	result.family = family
 	result.origin = origin.copy()
 	result.continuation = continuation
+	result.ricochet_damage = ricochet_damage.duplicate()
+	result.outer_edge = outer_edge
 	result.activation_costs = activation_costs.duplicate()
 	result.hp_cost = hp_cost
 	result.automatic_hp_cost = automatic_hp_cost
@@ -240,6 +262,7 @@ func copy() -> CombatAction:
 	result.status_units = status_units
 	result.consume_status = consume_status
 	result.lightning_reach = lightning_reach
+	result.lightning_reference_reach = lightning_reference_reach
 	result.lightning_targets = lightning_targets
 	result.lightning_damage = lightning_damage
 	result.flashfire_damage = flashfire_damage
