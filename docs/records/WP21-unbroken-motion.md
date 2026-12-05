@@ -27,3 +27,7 @@ The earlier Close Call and low-wide Vault pairs reproduced their exact receipts.
 **APPROVED WITH NON-BLOCKING LIMITATIONS**, temporary independent Codex reviewer, 2026-11-30. Tested `43e7a431546bdca4182a3d0477961bda6b88bec0` → `6343ced964a65899b988ba9445a8519c5b22460f`. Only settled ground motion during genuine windups contributes to the fact.
 
 [Independent evidence and scope](R19-independent-review.md#motion)
+
+## R148 Ordinary starter Unbroken Motion
+
+**IN PROGRESS.** Codex claims the ordinary solo P17 discovery witness from $base on work/r148-wp21-ordinary-unbroken-motion. The scope is the live starter weapon and ground-evasion path with durable cold readback. The approved predicate stays in force. Independent reviewer Antigravity/Gemini.
