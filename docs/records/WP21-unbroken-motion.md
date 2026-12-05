@@ -53,3 +53,7 @@ Pinned import, **768/768 GUT across 77 scripts with 44,827 assertions**, the Win
 | `0577756/motion/headless/play.log` | `45c0b7eaf4e88f4ee81305d066595339d4e70609a87ea88c27d3cdd9b7f8243e` |
 
 The two failed verification jobs `b913363db4bb41d7b5f694999965877f` and `84ecab861e7d40328a6f4e07bb77a5f1` retain their isolated native profiles as diagnostic evidence.
+
+## R151 Momentum Charge acquisition and live wave
+
+**IN PROGRESS.** Codex claims the P17 purchase and live charged attack witness on `work/r151-wp21-momentum-acquisition`, from exact R150 `455e4ccf3fa91ee3e0ee4f3b9615e67bc43e5d40` with the development fixtures from R146 and R148. The scope brings ordinary Unbroken Motion through purchase, earned selection and combat. R146, R148 and R150 retain their independent gates. Independent reviewer Antigravity/Gemini.
