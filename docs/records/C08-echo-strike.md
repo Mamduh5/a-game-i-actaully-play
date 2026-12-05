@@ -10,7 +10,30 @@
 
 ## Arcane Focus Echo
 
-**R99 IN PROGRESS.** Codex owns the paid Focus copy, its pulse delivery and presentation, and the contact witnesses. Base `e1a03ba30ed7c16e0963ed26ea140ecc3a8650fb` is the R98 rehearsal. Antigravity/Gemini reviews the qualifying parent pulse, captured costs, live origin with fixed heading, cover, and distinct source identity. The earlier Echo and expanded rank scopes retain their independent gates.
+**R99 REVIEW REQUIRED.** Codex releases `e1a03ba30ed7c16e0963ed26ea140ecc3a8650fb..1a901cb5df9735c56ba7fef69471b3eb5508c46d` (tree `3862a9e2970683113b17b227f4a5956bac618554`) on `work/r99-c08-focus-echo` to Antigravity/Gemini or the assigned non-writer. Earlier Echo and rank scopes retain their gates.
+
+The first paid W09 pulse with a hostile debit reserves one copy. Resonant Fidelity counts that pulse's distinct debited creatures. The copy pays at release and repeats the original four-pulse cadence. Its heading locks once, its origin follows the settled body in the original life and visit, and each pulse resamples cover and Outer Edge. Copied contacts are hostile only. Ordinary runes and object debits stay with the paid parent.
+
+Pinned Godot 4.7 cold import, **748/748 GUT across 77 scripts with 42,504 assertions**, and the **341-file Windows Player** audit and boot passed. All **eight Windows scenario pairs** matched. Three from the new fixture check two-hit Fidelity, closing and reopening cover, and the rank-five heading after caster movement. The three established P15 Focus cases and both C06 controls reproduced their receipts. Both normal Focus supply runs paid once, broke stock on the second pulse and reopened with three currency.
+
+Repeat with `.qa-evidence/R99/verify_focus_echo.py`. Challenge a later qualifying parent pulse and a replacement visit between paid copied pulses, as well as a protected co-first object obstruction with ordinary and copied beams overlapping. The new native cases use solo combat and a serialized recipient. Authenticated Focus Echo and full C08 acceptance remain open.
+
+| Evidence under `.qa-evidence/R99/1a901cb/` | SHA-256 |
+|---|---|
+| `gut.xml` | `de33af317c792df662abb15373febbc53a0917ea795d97d249bab2c644f123c0` |
+| `dispatch-source.json` | `50ed6d72ad415ba2a50fcb721e5e131372e094e8f7d75eb2fb798cdfffdef3d9` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/focus-echo-matrix.json` | `2d47b52b84ca0611467ce494530d89dc9edf766c8612d7bdd2ea88d74fd6305f` |
+| `native/focus-controls.json` | `f79d1aeca0041b52784dcd5bb9d09595a46877740e92900f93ca64ffa001d3a7` |
+| `native/focus-supply.json` | `ae25f01febac2c57988f4936f24282b063ee84dd7c45e449910410c8b8c5ca4a` |
+| `native/echo-focus-adaptive-rendered/echo.png` | `31344325e2e44bc92093395574df6bcf73785ae1491a7a811265738d7d0f2c44` |
+
+The initial GUT suite at `b1850ae` found the realm visit missing from the lightweight actor snapshot. The next run at `03cf904` delivered all expected contacts and found a fixture assertion that assumed travel order for simultaneous hits. The final revision includes the visit field and verifies the canonical order. The two retained `gut.log` files hash to `7194c491492e628979be9f75da125f525c976fd863006fd13f0c38f795a9db1e` and `2b40ec64a92ade6e0b08f74a6be525cfce0d07d90988f8139a8373f09b393922`.
+
+Storage job closed 2bb106dba9194e3490757c73620e4be6 complete
+
+Storage job closed 3110d85e42a84aea88de6411a192815e complete
 
 <a id="c08-thrust-echo"></a>
 
