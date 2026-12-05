@@ -10,7 +10,24 @@
 
 ## Lightning chain scope
 
-**IN PROGRESS.** Codex owns the committed Lightning hop reach and added-coverage comparison from `29a605930d3d5046ab7bc86f2197864339557f91` on `work/r85-c10-spatial-lightning`. Verify ordinary arcs, the eligible secondary hops and compound bodies, without changing the source cast, hop count, or nearest-clear selection. The underlying Spatial Reach scopes retain their independent review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15)
+**REVIEW REQUIRED.** Codex releases `29a605930d3d5046ab7bc86f2197864339557f91..f8a7833e259df4a6b54cde32970c5b468663d37a` (tree `bb7580dc04fba25588768d9f04113b5677937ec0`) on `work/r85-c10-spatial-lightning` to Antigravity/Gemini or the assigned non-writer. The underlying Spatial Reach scopes retain their separate reviews. [P15](../GDS.md#catalog-p15)
+
+Paid weapons snapshot their eligible Lightning hop reach. Lightning, Storm Relay and Conductive Rime choose the nearest clear recipient from their own actual origins. Rank-five Outer Edge checks every reachable shape of the chosen life against the original hop distance, with the same cover. The original hop count and reaction eligibility still apply. The candidate GDS records the OWNER-T04 rule.
+
+Pinned Godot 4.7 import, **707/707 GUT across 77 scripts with 36,160 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. **15 Windows Dev headless/rendered pairs** matched. In four new rank cases the unranked arc missed at 70 units and the rank-one and rank-two arcs reached 70 and 76 units for 10 damage. At rank five an 82-unit arc dealt 12.5 while cover protected the closer enemy. Three original rune receipts and eight related Spatial Reach receipts reproduced exactly. Both authenticated Host and Join assignments reproduced the existing Flashfire and Conductive Rime receipts in both modes. The unit cases prove that a paid Bow hop keeps its rank during flight, the original shape comparison respects cover and the two secondary hops retain their own origins and damage coefficients.
+
+Repeat with `.qa-evidence/R85/verify_spatial_lightning.py`, managed import and the Windows Dev dispatcher. Challenge co-located shapes, a delayed paid hit with a later rank gain, and expanded range across a gap with closer cover. Ranked scenarios used solo fixtures. Authenticated ranked play, career acquisition and the remaining P15 geometry retain their gates.
+
+| Evidence under `.qa-evidence/R85/f8a7833/` | SHA-256 |
+|---|---|
+| `gut.xml` | `ba43b9ba1dbe46516945ad51b39a2f19b85b76547134e395efb608daf8b4da20` |
+| `dispatch-source.json` | `8f24726f8ff0de8e6eb386c69cf6f515d35195f0ca143de3e5654c902a386148` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/arc-matrix.json` | `69c46c6ece93db856196e17656c34539dede0c5eac87be45d92f680940705fdf` |
+| `native/regression-matrix.json` | `4b30ffb5bc4b9004c592e6c39541465779ee3f42b2db7f1572366d622a1b59c0` |
+| `native/peer-regression.json` | `b07ff51510e22f41306c200e164b0cedb65d5e84a82d306048343feb7e7960c1` |
+| `native/fixture-arc-edge-rendered/spatial-reach.png` | `49f5c4996a301ed9c765ad9bad02cbf50d3db6ca782d2fcaa5ac092e63c411dc` |
 
 <a id="c10-spatial-bloom"></a>
 
