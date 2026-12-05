@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-chakram"></a>
+
+## Chakram outbound flight scope
+
+**R91 IN PROGRESS.** Codex owns W07 outbound reach, the original outbound range comparison and the returning-flight delivery and world sweep boundaries on `work/r91-c10-spatial-chakram`. Start from R88 `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410`. Antigravity/Gemini independently reviews the captured reach, original range cutoff, moving-owner return and intervening objects. The prior P15 scopes retain their review gates.
+
 <a id="c10-spatial-bow"></a>
 
 ## Bow projectile scope
