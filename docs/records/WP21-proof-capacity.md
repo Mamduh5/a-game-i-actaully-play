@@ -50,3 +50,7 @@ Pinned import, **783/783 GUT across 81 scripts with 45,140 assertions**, the **3
 | `gut.xml` | `095f72cf5e0f11b8af2736b25390bf7170fcd1092861104c0accbbd2c25a501c` |
 | `player-manifest.txt` | `18994c7b21fd576b52be0a039b5a3bb699376a37379485aceb9fd3af99711318` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## R152 M4 room and proof compatibility
+
+**IN PROGRESS.** Codex claims a compatibility candidate on `work/r152-m4-room-proof-composition`. It combines exact R143 bounded terminal proof `24ae8a3ce8dfde7d168e28fcd13f4eb35edaa5cd`, R149 earned acknowledgement `28740fda8562520d7581bee42e0e625689d650f6` and R151 ordinary acquisition candidate `44f5da936f554fb8e3b3075587c33b83d95a1620` with its R150 view correction. The scope retests the normal play and cooperative settlement consumers in one Windows build. Each exact input retains its independent disposition. Independent reviewer Antigravity/Gemini.
