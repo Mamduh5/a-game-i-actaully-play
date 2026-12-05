@@ -53,4 +53,31 @@ Pinned import, **783/783 GUT across 81 scripts with 45,140 assertions**, the **3
 
 ## R152 M4 room and proof compatibility
 
-**IN PROGRESS.** Codex claims a compatibility candidate on `work/r152-m4-room-proof-composition`. It combines exact R143 bounded terminal proof `24ae8a3ce8dfde7d168e28fcd13f4eb35edaa5cd`, R149 earned acknowledgement `28740fda8562520d7581bee42e0e625689d650f6` and R151 ordinary acquisition candidate `44f5da936f554fb8e3b3075587c33b83d95a1620` with its R150 view correction. The scope retests the normal play and cooperative settlement consumers in one Windows build. Each exact input retains its independent disposition. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `44f5da936f554fb8e3b3075587c33b83d95a1620..b34b165946378a121a842b8c62349cc40a3619e4` (tree `96302def1d19f17b00abd51a6c806fbf432ed71c`) on `work/r152-m4-room-proof-composition` to Antigravity/Gemini. Merge `1c4d4998d2424e66c8300d1b74562c370e25b552` combined exact R151 `44f5da9`, R143 `24ae8a3` and R149 `28740fd` without conflicts. The two follow-up commits update the long-replay pilot for the new starter population and count only the eliminations that earned currency. The underlying package candidates retain their independent gates.
+
+The same Windows Dev build passed these consumers.
+
+- An ordinary solo run recorded 1,179,776 bytes of accepted inputs by tick 5,777 and settled Spear discovery at tick 5,840 in 34,264 bytes. Cold replay returned the original Lance fact and the unchanged 51-common wallet. An Equipment purchase debited 24, equipped the Spear in a new run and reopened with 27.
+- All seven controlled terminal cases repeated the exact R143 receipt digest. The same-tick discovery and victory controls exercised failure immediately before and after the combined commit and orderly close. The defeat retained its ordinary award and no victory entitlement.
+- All 202 original cache-clue snapshots decoded, and all 202 unknown-cue controls still failed decode. An ordinary guest-controlled room advanced through 77 distinct visible-clue samples from ticks 330 through 1,098. That trace qualifies continuity through the encounter. Its discovery pilot missed the accomplishment. Separate live room runs earned signed Unified Offensive on the Razorfang at ticks 265 and 271 in the host and guest assignments. The guest's application and issuer acknowledgement reopened exactly. The first continuity pass reached the clue as guest and used six different host-led approaches that never showed the clue to that recipient. The scoped rerun paired the guest continuity witness with a full separate signed-award matrix.
+- The original two pending currency acknowledgements reconciled with 21 common in each wallet and their exact previous application digests. The receipt is byte-identical to R149. Ordinary headless Unbroken Motion, cold ownership, earned Rank 1 Momentum Charge and the paid wave also repeated on this composition.
+
+Pinned import, **798/798 GUT across 82 scripts with 46,556 assertions**, **367-file Windows Player** exclusion audit and isolated boot passed. Full instructions are in `.qa-evidence/R152/verify_exact.ps1`. Pass the exact checkout and fresh output under `-Role reviewer`. The script, guest continuity driver and award driver SHA-256 values are `c5e20b2a49e1d477f912c94c37f92255f854e74cca59943a92d13e013ca93ad0`, `0806a7dc0ee6734db6681806fcf053fd7ef860b7b320ab02bde518f2d8761ec6` and `34974c9c3d1490bd5d6ac7e90e263cbc6d4f0fa81db59de92660a1c4f7f3a878`. Independently challenge a long followed-up solo proof, guest clue disclosure while movement continues, and a lost acknowledgement after the recipient already applied. Authored Creator play, WP24 resumption and WP33 award recovery retain their gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R152/` | SHA-256 |
+|---|---|
+| `b34b165/dispatch-source.json` | `1a1a24befd84350a5a2bf5053db01788f237f62df14210eab8f954be5ab9964b` |
+| `b34b165/long-discovery.json` | `277f6415b028d937f7c6c5c3e7b69177270296eddad335996b9c6ca4e0c749be` |
+| `b34b165/terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
+| `b34b165/composition-view-continuity.json` | `09082157900571082ca156d91c651512d3310e93a6f8823f2a7ace5740ee6c62` |
+| `b34b165/composition-replay-views.log` | `201480c5aa490e7eafe5066194963f156f724d77d1c7895abd1ba332b6f3c57b` |
+| `b34b165/unified-offensive-room.json` | `3bfa575663213d4eb8576c4109cc03f624bce7d442c10f5b90f01512e3ffa8d7` |
+| `b34b165/earned-reconnect.json` | `a834d3073141e3b4192117b59eb2b8cfcd86fdec31cc05ebcaf04abbd442b781` |
+| `b34b165/momentum-acquisition.json` | `e2d8962c00fada947a2205e41de42219a9aabf019f6ab74c503f5dadb99bc0a0` |
+| `b34b165/gut.xml` | `c7a6cd2c0ae2cfdfda10bc6ab070c68b5c24c0415b641130a684e1ad4f24ff93` |
+| `b34b165/player-manifest.txt` | `f6fedb60dd40f5f2d4c79d36347a8b1ec5599fd00cce8eb10add5b98c271005b` |
+| `b34b165/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `1c4d499/long-prefix/live.log` | `64535ae9850317145d223633e3b7353f8026d342ee94a0db3f5861b60521c1fa` |
+| `f8ec9ea/long-prefix/live.log` | `12c5a438f00031ef41099c665b9a6cf01196bc5d71dac60b5d0e2e44438fd387` |
+
+The earlier attempts retain their profiles and diagnostics in jobs `608f2cf9486a465592873530d89491d1`, `9176145075b549d2bf8a214afdd4756c` and `71e27a3987784a65aaa760fe222f7ea8`.
