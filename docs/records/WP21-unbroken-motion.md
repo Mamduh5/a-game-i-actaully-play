@@ -30,6 +30,26 @@ The earlier Close Call and low-wide Vault pairs reproduced their exact receipts.
 
 ## R148 Ordinary starter Unbroken Motion
 
-**IN PROGRESS.** Codex claims the ordinary solo P17 discovery witness from `c7716365bf640572916ced5ec8d4c66182b20a00` on `work/r148-wp21-ordinary-unbroken-motion`. The scope is the live starter weapon and ground-evasion path with durable cold readback. The approved predicate stays in force. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `d265845ae61d97a3ce425608dc23237c463e0c6b..710c720fa03e250ede1fa4c9b09b84b5b0790051` (tree `ae11f2fef456ec5722d42f5276a74c379604605a`) on `work/r148-wp21-ordinary-unbroken-motion-live` to Antigravity/Gemini. The candidate adds a development witness. R113 and R142 retain their independent gates. [Live solo discovery](WP21-live-solo-discovery.md) · [Bounded proof](WP21-proof-capacity.md)
 
-The first native witness `05777563b00ed01dc0e2f348cde44d9c2765d9e5` on the integrated baseline reached a live P17 combat fact and failed the durable-frontier check. The ordinary live solo settlement still awaits R113 review. The unchanged fixture now runs on the exact bounded-proof candidate `d265845ae61d97a3ce425608dc23237c463e0c6b` through `work/r148-wp21-ordinary-unbroken-motion-live`. R113 and R142 retain their reviews. [Live solo discovery](WP21-live-solo-discovery.md) · [Bounded proof](WP21-proof-capacity.md)
+Two fresh native profiles played the ordinary opening with the starter Sword. Their original Sword activations hit at ticks 1 and 181. The pilot used ordinary movement to clear both attack areas. The first enemy's held strike released at 33. The second released at 105. Each credited 48,109 ground quanta for a total of 96,218, above the required 49,152. The resulting fact closed at the inclusive 180-tick boundary. Both stores reopened Discovered with the exact fact after a read-only cold replay. Settlement cleared the session markers.
+
+The integrated baseline witness `05777563b00ed01dc0e2f348cde44d9c2765d9e5` reached the P17 combat fact and failed the durable frontier check. The exact composed runtime passed. The initial composed verifier expected both evasions from the second enemy. The receipt showed one from each authored starter, which the approved predicate permits. A corrected verifier retested both display modes. P17 purchase and native signed delivery remain open.
+
+Pinned import, **768/768 GUT across 77 scripts with 44,827 assertions**, the Windows Player exclusion audit and isolated boot passed. Reproduce with `.qa-evidence/R148/verify_exact.ps1` from the exact checkout and fresh output under `-Role reviewer`. Script and driver SHA-256 are `0a3d5f7f851b5ab7510e2c3bfe92bf606afaf20a1dabbe41029c9d12626fe0a0` and `be5077ea358e6cacd86ba5e9b85362566a4c9f9fa88d6c281ddf9306b2ce910e`. Challenge the inclusive window and movement after a held warning. Compare the original and cold receipts and verify the cold reader leaves the ledger unchanged.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R148/` | SHA-256 |
+|---|---|
+| `710c720/dispatch-source.json` | `a611329756c941aa11b6488fe471e7e9fdbcea51c422e74590b51a87b8e3a704` |
+| `710c720/ordinary-unbroken-motion.json` | `d9690e02fd400ab06e8715b58c9c526b18f41ce1e60d538e144e9dc3ec2e28b8` |
+| `710c720/gut.xml` | `5e1deac9adb01dc5f0874ad74b40176a2902bf8cadce203eb37479c6567c9607` |
+| `710c720/player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `710c720/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `710c720/motion/rendered/evasion-33.png` | `fb517b4242a3b898962157cac2b8287e039add56135c30af3675292ff98a47df` |
+| `710c720/motion/rendered/evasion-105.png` | `9a1b797743413a15f5d12fb5a2665a50f809acb35f656cae3353787db5a62c57` |
+| `710c720/motion/rendered/unbroken-motion.png` | `78545318d2f68c3a04d11396bde01bf88d100188f6494f3eee7730566a713768` |
+| `710c720/motion/rendered/cold.log` | `4e8677b4a67556470f11167f955a8c34c3bbe1594bcf8cb44acee9a01710851b` |
+| `710c720/initial-motion/headless/play.log` | `19a6a57c48234ccbfc12551b2f1be83a22968c872e7afac9809ace37ee16f48f` |
+| `0577756/motion/headless/play.log` | `45c0b7eaf4e88f4ee81305d066595339d4e70609a87ea88c27d3cdd9b7f8243e` |
+
+The two failed verification jobs `b913363db4bb41d7b5f694999965877f` and `84ecab861e7d40328a6f4e07bb77a5f1` retain their isolated native profiles as diagnostic evidence.
