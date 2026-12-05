@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-familiar-echo"></a>
+
+## Sketch Familiar Echo
+
+**R105 IN PROGRESS.** Codex owns the copied Ink Dart volley, its captured origin and penetration allowances, and the ordinary encounter and recipient witnesses. Base `43b8adaa7e051065ae6522a0ceae3f9c28094b72` includes R104 Spectral Lance. Antigravity/Gemini reviews Twin Quill capture, Fidelity deduplication, compatible aim and the shared source and cooldown boundaries.
+
 <a id="c08-lance-echo"></a>
 
 ## Spectral Lance Echo
