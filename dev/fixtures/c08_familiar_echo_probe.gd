@@ -50,8 +50,8 @@ func _populate(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 2.0
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
-	var other := RealmSweep.Point.new(59, 238) if _arm == "adaptive" else RealmSweep.Point.new(151, 128)
-	return (_encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(129, 128))
+	var other := RealmSweep.Point.new(59, 238) if _arm == "adaptive" else RealmSweep.Point.new(171, 128)
+	return (_encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(145, 128))
 		and _encounter.place_enemy(SECOND, enemy, other))
 
 
