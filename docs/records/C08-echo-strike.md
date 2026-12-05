@@ -4,7 +4,24 @@
 
 ## Chakram Echo
 
-**R102 IN PROGRESS.** Codex owns the paid returning copy, flight admission under the active blade limit, live obstruction and return behavior, and native evidence. Base `ebad39a4ce58c8686751e6b261a8695048615863` includes R101 Warhammer. Antigravity/Gemini reviews parent occurrence, per-pass contact and Outer Edge, original life and visit, and C24 interception without extra object debit.
+**R102 REVIEW REQUIRED.** Codex releases `ebad39a4ce58c8686751e6b261a8695048615863..99dde7adb5d12591e9d6ac8c0469faf7a1d26db2` (tree `58f3154b0698c0d941e75b39b67df6ac3ce695f1`) on `work/r102-c08-chakram-echo` to Antigravity/Gemini or the assigned non-writer. The earlier scopes retain their separate review gates.
+
+The first settled hostile debit from either pass reserves one copy. It pays at release if the existing active blade limit has room. The copy launches from the captured origin, can choose one new initial heading at rank five, and steers back to the settled owner in the original life and visit. Each pass admits one contact per life. Outer Edge applies to the copied outward cutoff. The C24 interval still owns live obstruction contacts and the original blade retains the object debit.
+
+Pinned Godot 4.7 cold import, **755/755 GUT across 77 scripts with 43,349 assertions**, and the **341-file Windows Player** audit and boot passed. **55 Windows scenario pairs** matched. The three new cases prove both passes, a late screen and rank-five re-aim. Nine ordinary Chakram and P15 controls matched, as did 43 prior Echo and related controls across the other eight weapons. Eight ordinary supply runs cold-reopened with exactly three currency. The exact export exercises all nine main-weapon copies through ordinary combat with a serialized recipient.
+
+Repeat with `.qa-evidence/R102/verify_chakram_echo.py`. Challenge a moving co-first blocker during a copied outward interval, a returning blade at the last active slot and a source visit change before return. The new native cases are solo with a serialized recipient. Authenticated Echo, independent-power copies, compatible inheritance and package closure retain their gates.
+
+| Evidence under `.qa-evidence/R102/99dde7a/` | SHA-256 |
+|---|---|
+| `gut.xml` | `a57b9f57bd6f8731aa16e58d01e7463af2e894579d164c0120cb309225fa8d22` |
+| `dispatch-source.json` | `7c1d4613defd3df7f08d59dc90582039815fb102ddc01c43894c2c15439427e4` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/chakram-echo-matrix.json` | `c63a3589ef958aae1be1d9150e98ad443b485db9eb728cb5989dbf168b98404a` |
+| `native/chakram-matrix.json` | `46da4d3372980b1f5618204a11b5803d7dbf3a90e7f591498a9dd4b377f2e242` |
+| `native/chakram-supply.json` | `4c724385665f8f901c5aed310e75ed011105ddd6dceb4e4550df3324b7556bc7` |
+| `native/echo-chakram-adaptive-rendered/echo.png` | `84e5af7c90e5b49027e8311e04c113111cc717fb729e4b1e442dd9e28e37c279` |
 
 <a id="c08-hammer-echo"></a>
 
