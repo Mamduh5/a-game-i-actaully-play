@@ -375,10 +375,10 @@ func test_focus_echo_uses_the_first_debit_and_pays_once_for_four_pulses() -> voi
 				if cue.id == StarterCombat.ECHO_BEAM:
 					assert_eq([cue.position.x, cue.heading.x, cue.reach, cue.radius], [10.0, 1.0, 300.0, 12.0])
 	assert_eq(copied, [
-		[25, &"one", 390], [25, &"two", 390], [25, &"late", 390],
+		[25, &"late", 390], [25, &"one", 390], [25, &"two", 390],
 		[40, &"one", 390], [40, &"two", 390],
-		[55, &"one", 390], [55, &"two", 390], [55, &"late", 390],
-		[70, &"one", 390], [70, &"two", 390], [70, &"late", 390],
+		[55, &"late", 390], [55, &"one", 390], [55, &"two", 390],
+		[70, &"late", 390], [70, &"one", 390], [70, &"two", 390],
 	])
 	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
 	assert_true(arena.combat.cues().is_empty())
