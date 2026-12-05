@@ -226,32 +226,77 @@ func test_both_projectiles_spend_one_contact_budget_in_contact_order() -> void:
 	assert_null(shard.splinter_position())
 
 
+func test_spatial_range_uses_the_paid_rank_and_exact_original_distance() -> void:
+	const P15 := StarterCombatRules.SPATIAL_REACH
+	for arm: Array in [[0, 290.0, 10000], [1, 290.0, 9000], [1, 310.0, 10000],
+			[5, 265.0, 9000], [5, 265.0000001, 8750], [5, 341.0, 8750], [5, 341.0000001, 10000]]:
+		var arena := Arena.new(&"W01")
+		var rewards := _reward_queue(arena, true)
+		_learn(rewards, 1)
+		_learn(rewards, arm[0], P15)
+		var shard := RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
+		assert_true(arena.add(&"aim", 60, 0, 100))
+		assert_true(arena.add(&"tip", arm[1], 0, 100, Harness.HOSTILE, false))
+		for tick: int in range(1, 29):
+			assert_true(shard.advance(tick, arena.candidates))
+			if tick == 1:
+				_learn(rewards, 5, P15)
+			arena.settle(tick)
+		assert_eq(arena.hp(&"tip").native_at_scale(2), arm[2])
+		assert_null(shard.position())
+
+
+func test_splinter_uses_only_the_path_budget_left_at_the_real_rebound() -> void:
+	for arm: Array in [[0, true, 10000], [4, true, 9300], [5, true, 9125], [5, false, 10000]]:
+		var arena := Arena.new(&"W01")
+		var rewards := _reward_queue(arena, true)
+		_learn(rewards, 5)
+		_learn(rewards, arm[0], StarterCombatRules.SPATIAL_REACH)
+		var shard := RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
+		assert_true(arena.add(&"aim", 60, 0, 100))
+		var angle := RicochetShard.SPLINTER_ANGLE
+		assert_true(arena.add(&"offset", 248.0 - 25.0 * cos(angle), -25.0 * sin(angle), 100, Harness.HOSTILE, false))
+		assert_true(_edge(arena, &"wall", 250, -90, 250, 90, arm[1]))
+		for tick: int in range(1, 29):
+			assert_true(shard.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.target == &"offset":
+					assert_eq(hit.family, RicochetShard.SPLINTER)
+					assert_eq(hit.origin.activation, 1)
+		assert_eq(arena.hp(&"offset").native_at_scale(2), arm[2])
+		assert_null(shard.splinter_position())
+
+
 func _make(arena: Arena, rank: int) -> RicochetShard:
 	var rewards := _reward_queue(arena)
 	_learn(rewards, rank)
 	return RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
 
 
-func _reward_queue(arena: Arena) -> RunRewardQueue:
+func _reward_queue(arena: Arena, with_spatial: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = ID
 	assert_null(RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {}))
-	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {ID: true})
+	var owned: Dictionary[StringName, bool] = {ID: true}
+	if with_spatial:
+		slots[1] = StarterCombatRules.SPATIAL_REACH
+		owned[StarterCombatRules.SPATIAL_REACH] = true
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, owned)
 	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 	assert_eq(rewards.rank(ID), 0)
 	return rewards
 
 
-func _learn(rewards: RunRewardQueue, rank: int) -> void:
-	for tick: int in range(20):
-		if rewards.rank(ID) == rank:
+func _learn(rewards: RunRewardQueue, rank: int, power: StringName = ID) -> void:
+	for tick: int in range(64):
+		if rewards.rank(power) == rank:
 			break
 		var offer := rewards.read_offer(rewards.earn(tick))
-		if offer.options.has(ID):
-			assert_eq(rewards.select(offer.ordinal, ID), RunRewardQueue.Selection.APPLIED)
-	assert_eq(rewards.rank(ID), rank)
+		if offer.options.has(power):
+			assert_eq(rewards.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
+	assert_eq(rewards.rank(power), rank)
 
 
 static func _edge(arena: Arena, id: StringName, ax: float, ay: float, bx: float, by: float, fixed: bool = true) -> bool:
