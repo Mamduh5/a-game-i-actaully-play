@@ -30,4 +30,4 @@ The earlier Close Call and low-wide Vault pairs reproduced their exact receipts.
 
 ## R148 Ordinary starter Unbroken Motion
 
-**IN PROGRESS.** Codex claims the ordinary solo P17 discovery witness from $base on work/r148-wp21-ordinary-unbroken-motion. The scope is the live starter weapon and ground-evasion path with durable cold readback. The approved predicate stays in force. Independent reviewer Antigravity/Gemini.
+**IN PROGRESS.** Codex claims the ordinary solo P17 discovery witness from `c7716365bf640572916ced5ec8d4c66182b20a00` on `work/r148-wp21-ordinary-unbroken-motion`. The scope is the live starter weapon and ground-evasion path with durable cold readback. The approved predicate stays in force. Independent reviewer Antigravity/Gemini.
