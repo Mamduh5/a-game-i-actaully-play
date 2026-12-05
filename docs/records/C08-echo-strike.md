@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-mine-echo"></a>
+
+## Runic Mine Echo
+
+**R103 IN PROGRESS.** Codex owns P03's paid blast copy, its distinct Twin Runes occurrences, settled Pressure Charge and current-area witnesses. Base `99dde7adb5d12591e9d6ac8c0469faf7a1d26db2` contains R102's nine main-weapon rehearsal. Antigravity/Gemini reviews the placement rank, opening provenance, deduplication, fixed footprint and cadence exclusions. Earlier scopes retain their separate gates.
+
 <a id="c08-chakram-echo"></a>
 
 ## Chakram Echo
