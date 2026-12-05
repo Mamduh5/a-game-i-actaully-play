@@ -4,7 +4,30 @@
 
 ## Chain Whip Echo
 
-**R100 IN PROGRESS.** Codex owns the paid Chain Whip sweep, its innate retraction and the normal-play contact and presentation witnesses. Base `1a901cb5df9735c56ba7fef69471b3eb5508c46d` includes R99 Focus. Antigravity/Gemini reviews the distinct parent occurrence, current sector and cover, settled retraction and object, rune and cooldown controls. Earlier scopes retain their independent gates.
+**R100 REVIEW REQUIRED.** Codex releases `1a901cb5df9735c56ba7fef69471b3eb5508c46d..049830096e513f7c7ff182520110f372456a8dd4` (tree `a33410356699ae9ce5d400799ce3694a91d4ef6d`) on `work/r100-c08-whip-echo` to Antigravity/Gemini or the assigned non-writer. Earlier scopes retain their separate review gates.
+
+A paid W08 sweep with a settled hostile debit reserves one copy from the original sector and pose. Rank five may re-aim from that pose. The copy pays its captured ordinary cost and runs one hostile strike per reached life. The copied innate pull uses the settled owner body on the following causal wave, subject to current cover, resistance and mass. It adds no direct damage. The copy checks Outer Edge at its own contact. Rune effects and object strike debits remain with the parent.
+
+Pinned Godot 4.7 cold import, **750/750 GUT across 77 scripts with 42,689 assertions**, and the **341-file Windows Player** audit and boot passed. All **34 Windows scenario pairs** matched. Three new Whip cases covered two-target retraction, late cover and a changed rank-five target. Four ordinary Whip cases reproduced the clear, Force, screened and P15 receipts. The 24 prior Sword/Bow Echo cases and three Focus Echo cases reproduced their earlier receipts. Twelve ordinary Sword, Bow, Staff, Spear, Daggers and Whip supply runs cold-reopened with exactly three currency.
+
+Repeat with `.qa-evidence/R100/verify_whip_echo.py`. Challenge current cover that blocks only the pull, a compound resistant target, and an ineligible object nearer than the adaptive hostile. The new native arms use solo play and a serialized recipient. Authenticated Echo and the remaining C08 acceptance gates stay open.
+
+| Evidence under `.qa-evidence/R100/0498300/` | SHA-256 |
+|---|---|
+| `gut.xml` | `60dd17c52352e3d166cf27bd4a4fc3d7c598b8c1b4777f45d7e252176bf31848` |
+| `dispatch-source.json` | `8cc8482b39b3476cd9d1d1409af9ca8a7ed3fd61b6df84d0ed4d97bd7a071e5f` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/whip-echo-matrix.json` | `43734c96b80dac8bbd025bf2444d2f0711ef24b15c7106cb2adf451033dbb645` |
+| `native/whip-controls.json` | `e02493d4fb851de205d7949a858c194d6b4ab8155cb23f2438db64049d7ae881` |
+| `native/melee-supply.json` | `26990d4e11edbfa75705651d60afbb11695f66a9edf91d64ae323589d89e02dc` |
+| `native/c08_echo_probe-whip-adaptive-rendered/echo.png` | `4e2685ddd7d3a3319b65dac5f31fc48795d6dbdbecfd46d6d55a4d24e0660430` |
+
+The first native verdict at `9b54bbd` compared floating-point pull coordinates to integer expectations. The follow-up at `1b6855a` exposed that the adaptive fixture had placed the intended replacement closer before the original swing. The final fixture compares native coordinate types and moves the replacement within priority after the initial strike. The two retained failed `runtime.log` files hash to `4ffc06e43f1110625e7c264e229379d1dbcc2a37729ac44511e9330ac29b8afb` and `b6f73b21f08d5d4fb4d818ff4eea937ee0d9aa04a823a1111d201cd688121ae4`.
+
+Storage job closed 7b79e7686d1945059c44009d847c907a complete
+
+Storage job closed 62694bd449e9497b906f901e6e21b31d complete
 
 <a id="c08-focus-echo"></a>
 
