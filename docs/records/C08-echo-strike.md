@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-thrust-echo"></a>
+
+## Spear and Twin Daggers Echo
+
+**R96 IN PROGRESS.** Codex owns the W04 and W06 paid-copy consumers, the captured capsule and hand pose, the recipient cue and the live contact and payment witnesses on `work/r96-c08-thrust-echo`. The base is the R95 candidate `22fb15c3c219d0921ab56f401c8118ee7d5a6457`. Antigravity/Gemini independently reviews the distinct Spear and Dagger contact limits, adaptive re-aim, Outer Edge on the copy and the unchanged Dagger alternation and ordinary object behavior. Earlier Echo and P15 scopes retain their individual review gates.
+
 <a id="c08-staff-echo"></a>
 
 ## Staff Echo
