@@ -8,7 +8,7 @@ enum BarrierRule { KEEP, STRONGEST, ACCUMULATE }
 enum Continuation { COMMITTED, LIVE_CONTROLLER }
 enum Stage { PRIMARY, SHOCKWAVE }
 
-const SPATIAL_EDGE_FAMILIES := [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W08", &"W09", &"P01", &"P03", &"P14"]
+const SPATIAL_EDGE_FAMILIES := [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09", &"P01", &"P03", &"P14"]
 
 class Shockwave:
 	var base: Quantity

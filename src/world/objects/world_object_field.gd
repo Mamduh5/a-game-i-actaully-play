@@ -754,8 +754,9 @@ func _plan_projectiles(plan: MotionInterval, geometry: RealmGeometry, kernel: Co
 					or (step.flight == null and actor.prevents_hit)):
 				continue
 			var added_coverage := false
-			if step.flight == null and step.action.outer_edge and (candidate.category & step.hostiles) != 0:
-				match CombatDelivery.arrow_range_order(candidate.proof,
+			if (step.action.outer_edge and (candidate.category & step.hostiles) != 0
+					and (step.flight == null or step.flight_step.phase == CombatReturningFlight.Phase.OUTWARD)):
+				match CombatDelivery.travel_range_order(candidate.proof,
 						step.reference_remaining, step.advance_distance, plan._first, plan._last):
 					RealmCircleTime.Order.UNRESOLVED: return false
 					RealmCircleTime.Order.AFTER: added_coverage = true
@@ -829,7 +830,7 @@ func settle_projectile_contacts(plan: MotionInterval, due: CombatInstant, group:
 				if step.reached.get(contact.entity, 0) == arrival.life:
 					continue
 				var result := step.flight.admit_interval(step.flight_step, plan._tick, contact, arrival.life,
-					(contact.category & step.hostiles) != 0)
+					(contact.category & step.hostiles) != 0, arrival.added_coverage)
 				if result not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 					return false
 				step.reached[contact.entity] = arrival.life

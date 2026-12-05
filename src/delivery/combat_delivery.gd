@@ -133,8 +133,8 @@ func plan_snapshot(geometry: RealmGeometry, center: RealmSweep.Point, radius: fl
 
 
 ## Compare lawful contact with the original travel deadline. The delivered
-## proof can belong to a suffix of the overall arrow step on this tick.
-static func arrow_range_order(proof: RealmCircleTime.Contact, remaining: float, advance_distance: float,
+## proof can belong to a suffix of the overall projectile step on this tick.
+static func travel_range_order(proof: RealmCircleTime.Contact, remaining: float, advance_distance: float,
 		first: float = 0.0, last: float = 1.0) -> RealmCircleTime.Order:
 	if remaining <= 0.0:
 		return RealmCircleTime.Order.AFTER

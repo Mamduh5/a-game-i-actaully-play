@@ -576,9 +576,33 @@ func test_bow_outer_edge_compares_the_exact_original_cutoff_inside_a_step() -> v
 
 func test_bow_outer_edge_accounts_for_a_replanned_suffix() -> void:
 	var local := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
-	assert_eq(CombatDelivery.arrow_range_order(local, 6.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.AFTER)
-	assert_eq(CombatDelivery.arrow_range_order(local, 7.5, 10.0, 0.5, 1.0), RealmCircleTime.Order.SAME)
-	assert_eq(CombatDelivery.arrow_range_order(local, 8.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.BEFORE)
+	assert_eq(CombatDelivery.travel_range_order(local, 6.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.AFTER)
+	assert_eq(CombatDelivery.travel_range_order(local, 7.5, 10.0, 0.5, 1.0), RealmCircleTime.Order.SAME)
+	assert_eq(CombatDelivery.travel_range_order(local, 8.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.BEFORE)
+
+
+func test_chakram_applies_outer_edge_only_beyond_the_paid_outbound_cutoff() -> void:
+	for arm: Array in [[0, 300.0, false, []], [1, 300.0, false, [12, 12]], [1, 320.0, false, []],
+			[5, 274.0, false, [12, 12]], [5, 274.0000001, false, [15, 12]], [5, 310.0, true, []]]:
+		var arena := Arena.new(&"W07")
+		var rewards := _equip(arena, &"W07")
+		_learn(rewards, arm[0])
+		arena.combat._weapon = arena.combat._weapon.duplicate() as StarterWeapon
+		arena.combat._weapon.reach = 265.0
+		assert_true(arena.add(&"target", 100, 0, 100))
+		if arm[2]:
+			assert_true(arena.wall(307.0, -20.0, 20.0))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterHarness.Committed)
+		_learn(rewards, 5)
+		assert_true(arena.move(&"target", arm[1], 0))
+		var amounts: Array[int] = []
+		for tick: int in range(1, 87):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.origin.activation, 1)
+				amounts.append(hit.components[0].hp_removed.native_at_scale(0))
+		assert_eq(amounts, arm[3])
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 8)
 
 
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:

@@ -40,6 +40,8 @@ class Chakram:
 	var flight: CombatReturningFlight
 	var object_action: CombatAction
 	var source_life: int
+	var reach: float
+	var outer_edge: bool
 
 class Sigil:
 	var placed: int
@@ -208,7 +210,7 @@ func weapon_target_reach() -> float:
 		return _weapon.reach - _weapon.area_radius + StarterCombatRules.expanded_distance(_weapon.area_radius, rank)
 	if _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.THRUST,
 			StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.WHIP, StarterWeapon.Delivery.BEAM,
-			StarterWeapon.Delivery.ARROW]:
+			StarterWeapon.Delivery.ARROW, StarterWeapon.Delivery.CHAKRAM]:
 		return StarterCombatRules.expanded_distance(_weapon.reach, rank)
 	return _weapon.reach
 
@@ -331,7 +333,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading, reach, width)
-		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading)
+		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading, reach)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
 		if _weapon.id == &"W01" and _rewards != null and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 9:
@@ -912,7 +914,7 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 			var hostile := (contact.category & _hostiles) != 0
 			var added := false
 			if hostile and arrow.outer_edge:
-				match CombatDelivery.arrow_range_order(contact.proof, arrow.reference_remaining, step):
+				match CombatDelivery.travel_range_order(contact.proof, arrow.reference_remaining, step):
 					RealmCircleTime.Order.UNRESOLVED: return false
 					RealmCircleTime.Order.AFTER: added = true
 			if arrow.delivery.admit(tick, contact, actor.life, hostile, 0, at, null,
@@ -1186,8 +1188,8 @@ func _offer_arrow_step(arrow: Arrow, tick: int, finish: RealmSweep.Point, distan
 	return true
 
 
-func _launch_chakram(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
-	var end := _offset(center, heading, _weapon.reach)
+func _launch_chakram(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point, reach: float) -> Attempt:
+	var end := _offset(center, heading, reach)
 	var flight := CombatReturningFlight.create(_kernel, action, _geometry.realm_id, center, end,
 		_weapon.blade_steps, deg_to_rad(_weapon.return_turn_degrees))
 	if flight == null:
@@ -1195,6 +1197,8 @@ func _launch_chakram(action: CombatAction, center: RealmSweep.Point, heading: Re
 	var blade := Chakram.new()
 	blade.flight = flight
 	blade.source_life = action.source_life
+	blade.reach = reach
+	blade.outer_edge = action.outer_edge
 	if _objects != null:
 		blade.object_action = action.copy()
 	_chakrams.append(blade)
@@ -1229,7 +1233,15 @@ func _advance_chakrams(tick: int) -> bool:
 			var target := _living_target(contact.entity)
 			if target == null:
 				continue
-			var admitted := flight.admit(step, tick, contact, target.life, (contact.category & _hostiles) != 0)
+			var hostile := (contact.category & _hostiles) != 0
+			var added_coverage := false
+			if hostile and blade.outer_edge and step.phase == CombatReturningFlight.Phase.OUTWARD:
+				var traveled := flight.completed_steps * _weapon.travel_per_tick
+				match CombatDelivery.travel_range_order(contact.proof, _weapon.reach - traveled,
+						minf(_weapon.travel_per_tick, blade.reach - traveled)):
+					RealmCircleTime.Order.UNRESOLVED: return false
+					RealmCircleTime.Order.AFTER: added_coverage = true
+			var admitted := flight.admit(step, tick, contact, target.life, hostile, added_coverage)
 			if admitted not in [CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
 				return false
 		if not flight.settle(step):
@@ -1252,6 +1264,10 @@ func _offer_chakram_step(blade: Chakram, tick: int, anchor: RealmSweep.Point, ca
 	step.flight = blade.flight
 	step.flight_step = leg
 	step.radius = _weapon.blade_radius
+	if blade.outer_edge and leg.phase == CombatReturningFlight.Phase.OUTWARD:
+		var traveled := blade.flight.completed_steps * _weapon.travel_per_tick
+		step.reference_remaining = _weapon.reach - traveled
+		step.advance_distance = minf(_weapon.travel_per_tick, blade.reach - traveled)
 	step.targets = _targets
 	step.hostiles = _hostiles
 	step.blockers = _blockers
