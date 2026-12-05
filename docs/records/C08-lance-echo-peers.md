@@ -1,0 +1,3 @@
+# C08 authenticated Spectral Lance Echo
+
+**R122 IN PROGRESS.** Codex owns the Windows peer witness for the integrated Spectral Lance Echo from `0d6c20f566dd59bb418115055c2caac1a0888a37` on `work/r122-c08-lance-echo-peers`. Antigravity/Gemini independently reviews. Use the prepared Echo and Spear delivery through both authenticated caster assignments, then add cover after the original contacts and before the copy. Compare the authority and guest observations in both headless and rendered runs. This advances the broader C08 authenticated coverage while the R111 counter review keeps its own gate. [C08](../IMPLEMENTATION_PLAN.md#c08) · [Echo Strike](../GDS.md#catalog-p10)
