@@ -1076,7 +1076,7 @@ func view_for(id: StringName) -> View:
 				var cue := StarterCombat.Cue.new()
 				cue.id = SpinningBlade.ID
 				cue.position = at
-				cue.reach = SpinningBlade.RADIUS
+				cue.reach = other.orbit.blade_radius()
 				cue.impact = next_tick() - 1
 				cue.ends = next_tick() - 1
 				view.cues.append(cue)

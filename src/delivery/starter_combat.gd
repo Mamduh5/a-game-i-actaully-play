@@ -345,11 +345,12 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 
 
 func spinning_blade_action(source: CombatantState, tick: int, rank: int,
-		prices: Dictionary[StringName, Quantity], peak_damage: Quantity = null) -> CombatAction:
+		prices: Dictionary[StringName, Quantity], peak_damage: Quantity = null, outer_edge: bool = false) -> CombatAction:
 	var damage := 10 + (2 if rank >= 2 else 0) + (2 if rank >= 4 else 0)
 	var action := _action(source, tick, SpinningBlade.SLOT, SpinningBlade.ID, damage, 0, CombatAction.Damage.PHYSICAL)
 	action.cooldown = &""
 	action.activation_costs = prices
+	action.outer_edge = outer_edge
 	BattleTempo.snapshot_peak_damage(action.components[0], peak_damage)
 	_apply_contact_statuses(action, action.components[0].categories)
 	return action

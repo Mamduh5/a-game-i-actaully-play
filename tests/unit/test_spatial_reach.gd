@@ -418,7 +418,7 @@ func test_tether_keeps_its_paid_link_length_across_later_ranks_and_expiry() -> v
 	var cases := [[0, 104, false], [1, 109, true], [1, 116, false], [2, 118, true], [4, 129, true], [5, 129, true]]
 	for case: Array in cases:
 		var arena := Arena.new(&"W01")
-		var rewards := _tether_rewards(arena, 1, case[0])
+		var rewards := _spatial_power_rewards(arena, ArcaneTether.FAMILY, 1, case[0])
 		assert_true(arena.add(&"first", 30, 0, 500))
 		assert_true(arena.add(&"last", 30 + case[1], 0, 500))
 		var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
@@ -439,7 +439,7 @@ func test_tether_keeps_its_paid_link_length_across_later_ranks_and_expiry() -> v
 func test_tether_adaptive_coverage_preserves_first_endpoint_and_checks_clear_known_contacts() -> void:
 	for arm: int in range(4):
 		var arena := Arena.new(&"W01")
-		var rewards := _tether_rewards(arena, 1, 2 if arm == 0 else 3)
+		var rewards := _spatial_power_rewards(arena, ArcaneTether.FAMILY, 1, 2 if arm == 0 else 3)
 		assert_true(arena.add(&"first", 30, 0, 100))
 		assert_true(arena.add(&"nearest", 57, -17, 100))
 		assert_true(arena.add(&"second", 90, 0, 100))
@@ -460,7 +460,7 @@ func test_tether_adaptive_coverage_preserves_first_endpoint_and_checks_clear_kno
 
 func test_tether_compares_live_width_and_length_and_keeps_resonant_cadence() -> void:
 	var arena := Arena.new(&"W01")
-	var rewards := _tether_rewards(arena, 5, 5)
+	var rewards := _spatial_power_rewards(arena, ArcaneTether.FAMILY, 5, 5)
 	assert_true(arena.add(&"first", 30, 0, 500))
 	assert_true(arena.add(&"last", 100, 0, 500))
 	assert_true(arena.add(&"side", 56, 10, 500, StarterHarness.HOSTILE, false))
@@ -488,16 +488,62 @@ func test_tether_compares_live_width_and_length_and_keeps_resonant_cadence() -> 
 	assert_eq(damage.get(&"side"), [[16, 20], [31, 25], [61, 20]])
 
 
-func _tether_rewards(arena: Arena, tether_rank: int, spatial_rank: int) -> RunRewardQueue:
+func test_orbit_expansion_starts_at_the_next_paid_revolution_without_a_radial_sweep() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _spatial_power_rewards(arena, SpinningBlade.ID, 1, 0)
+	var orbit := SpinningBlade.new(HERO, arena.kernel, arena.geometry, rewards, arena.combat, 1, 2)
+	assert_true(arena.add(&"old_ring", 44, 0, 100))
+	assert_true(arena.add(&"edge", 55, 0, 100))
+	assert_true(arena.add(&"gap", 201, 0, 100))
+	var contacts: Array[Array] = []
+	for tick: int in range(1, 62):
+		if tick == 2:
+			_learn(rewards, 5)
+			assert_true(arena.move(&"old_ring", 200, 0))
+		if tick == 61:
+			assert_true(arena.move(&"gap", 44, 0))
+		assert_true(orbit.advance(tick, {StarterHarness.MANA: Quantity.from_count(2)}))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			contacts.append([tick, hit.target, hit.origin.activation, hit.components[0].incoming.native_at_scale(2)])
+		var point := orbit.positions()[0]
+		assert_almost_eq(sqrt(point.x ** 2 + point.y ** 2), 42.0 if tick < 61 else 54.6, 0.000001)
+		assert_eq(orbit.blade_radius(), 5.0 if tick < 61 else 6.5)
+	assert_eq(contacts, [[1, &"old_ring", 1, 1000], [61, &"edge", 61, 1250]])
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+
+
+func test_orbit_outer_edge_compares_the_whole_life_at_the_actual_moving_contact() -> void:
+	for spatial: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		var rewards := _spatial_power_rewards(arena, SpinningBlade.ID, 3, spatial)
+		var orbit := SpinningBlade.new(HERO, arena.kernel, arena.geometry, rewards, arena.combat, 1, 2)
+		assert_true(arena.add(&"moving", 61, 0, 100))
+		assert_true(arena.geometry.stage_circle_motion(&"moving", 0, RealmSweep.Point.new(44, 0)))
+		assert_true(arena.add(&"compound", 55, 0, 100))
+		assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(-42, 1), 3, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"covered", -56, -3, 100))
+		assert_true(arena.wall(-48, -6, 0))
+		assert_true(orbit.advance(1))
+		var hits := arena.settle(1)
+		assert_eq(hits.size(), 2)
+		assert_eq(arena.hp(&"compound").native_at_scale(0), 88)
+		assert_eq(arena.hp(&"moving").native_at_scale(0), 85 if spatial == 5 else 88)
+		assert_eq(arena.hp(&"covered").native_at_scale(0), 100)
+		for hit: CombatKernel.Hit in hits:
+			assert_eq(hit.origin.source_slot, SpinningBlade.SLOT)
+			assert_eq(hit.origin.activation, 1)
+
+
+func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
-	slots[0] = ArcaneTether.FAMILY
+	slots[0] = power
 	slots[1] = P15
 	var prepared := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots,
-		{P15: true, ArcaneTether.FAMILY: true})
+		{P15: true, power: true})
 	var rewards := RunRewardQueue.begin(prepared, RunRandom.new(3207), HERO)
-	_learn(rewards, tether_rank, ArcaneTether.FAMILY)
+	_learn(rewards, power_rank, power)
 	_learn(rewards, spatial_rank)
 	return rewards
 
