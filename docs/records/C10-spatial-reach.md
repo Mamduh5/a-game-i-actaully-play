@@ -4,7 +4,25 @@
 
 ## Bow projectile scope
 
-**IN PROGRESS.** Codex owns Bow Spatial Reach from `4b1e2edfd5c264952eea0195aed214ad1cd6c342` on `work/r88-c10-spatial-bow`. Expand its authored travel range and retain its precise line. Verify exact original travel cutoff, normal creature and object paths, and the interaction with the separate Bow Echo candidate on a rehearsal. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [Bow](../GDS.md#catalog-w02)
+**REVIEW REQUIRED.** Codex releases `4b1e2edfd5c264952eea0195aed214ad1cd6c342..3ee8a8bbebaeed3d65d5f36e88ae361d936b1410` (tree `0afefb5f5662dbc3dfe2d1b74462ed12d46f4181`) on `work/r88-c10-spatial-bow` to Antigravity/Gemini or the assigned non-writer. Earlier P15 candidates retain their reviews. [P15](../GDS.md#catalog-p15) · [Bow](../GDS.md#catalog-w02)
+
+Ranks one, two and four extend paid travel from 450 to 495, 540 and 585 units. Targeting and Sharpsight use the same bound. The Bow keeps its precise collision line, speed, one contact and visibility checks. At rank five a hostile hit receives Outer Edge only after the original travel cutoff. The contact proof preserves exact equality when that cutoff falls inside a step or the world owner replans part of the step. Object strikes use their original damage. The candidate GDS records the OWNER-T04 rule.
+
+Pinned Godot 4.7 import, **715/715 GUT across 77 scripts and 38,227 assertions**, the **341-file Windows Player** audit and boot and the **309-vector WP07 oracle** passed. All **nine Windows Dev headless/rendered pairs** matched, including the five new Bow arms. One native arrow struck at tick 49 for 24 at rank one and 30 at rank five. The base and late-rank cases never reached that receiver. The rank-five interior hit dealt 24. The four Spatial Reach controls and both ordinary Bow supply runs reproduced prior evidence. The supply reopened with exactly three currency. The unit checks include a contact at the exact cutoff, a just-later contact, an obstruction tie and the fractional comparator on a replanned suffix.
+
+Repeat with `.qa-evidence/R88/verify_spatial_bow.py`, the managed import and Windows Dev dispatcher. Challenge a moved blocker at the old limit, a trajectory with a non-integral final step, and the retained Sharpsight target. New ranked arms use solo fixtures. The paid Echo interaction has its own rehearsal record below. Authenticated ranked play and other projectile consumers retain their gates.
+
+| Evidence under `.qa-evidence/R88/3ee8a8b/` | SHA-256 |
+|---|---|
+| `gut.xml` | `c7d215edd32d7502d08df973f6dd19e605253f41dbb51c746cb24d804fb90518` |
+| `dispatch-source.json` | `a1225b91187aef0a6abdff00fbfe05573d0271bddc4cd1e24f99b659002fff4f` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `sweeps.log` | `cec79f7330031a0103fa3c7f85f0556bf5d538817e59338321d16e9c346f0b73` |
+| `native/bow-matrix.json` | `38a4e45e1c574eed2353feb46b2f06b8a4acae35b0003b2802c53004fba4a632` |
+| `native/regression-matrix.json` | `6dc7fb1868488aea02e4a923889e9314a7cbd5a6238e9b8f0257465dded231e6` |
+| `native/bow-supply.json` | `6fbeb48ffd707ffc9d008690ce830a7132591ee1b81167529c62c50f66852e66` |
+| `native/fixture-bow-edge-rendered/bow-flight.png` | `9d68f64f402491b88b3f97d28de4cda08ec3344a4200e64380b02fa46bba9d78` |
 
 <a id="c10-spatial-bow-echo"></a>
 
