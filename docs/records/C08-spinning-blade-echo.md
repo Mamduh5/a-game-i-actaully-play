@@ -24,4 +24,19 @@ Storage job closed eb0bde63897246fba95a1b5e517183db complete
 
 ## R125 shared counter composition
 
-**IN PROGRESS.** Codex owns the integration rehearsal of R124 `566f7e8b7ec0b85813bb76051d0446cf1c1ba8a4` and R111 `8feb4d079389e3fb5ca0c267fdcf740f441535f7` on `work/r125-c08-blade-composition`. Antigravity/Gemini independently reviews each source checkpoint and the composition. Resolve the shared payment and targeting call sites, preserve the recipient cues, and repeat both original native matrices with an overlapping paid revolution, bonus and Echo control.
+**REVIEW REQUIRED.** Codex releases `970d7482233bd512a69426e13bb81a9f4358b107` (tree `47fd700d2e8cceed9269974ed42dfa691440d3a1`) on `work/r125-c08-blade-composition` to Antigravity/Gemini. The exact parents are R124 `566f7e8b7ec0b85813bb76051d0446cf1c1ba8a4` and R111 `8feb4d079389e3fb5ca0c267fdcf740f441535f7`. Each parent retains its independent gate. The shared positive payment boundary feeds both the original revolution counter and the Echo capture. The composition retains the normal target selection and both cue identities.
+
+Pinned import, **771/771 GUT with 45,820 assertions**, the **343-file Windows Player exclusion audit** and clean boot passed. The added test settles the original Blade and the bonus slash at activation 61 and the copied Blade at tick 85. Each uses contact part one and its own occurrence key. The test observes 10, 10 and 5 physical damage respectively, with both revolutions and both attempted copies charged. The R124 Blade Echo and R111 counter/Mine Echo matrices were byte-identical to their standalone receipts. Three Spatial Reach orbit cases and three original Mine Echo cases also repeated in headless and rendered modes, for 12 matched pairs across the four matrices.
+
+Reproduce with `.qa-evidence/R125/verify_exact.ps1` against the exact composed commit, using the reviewer role and a new output path. Challenge a bonus at the same tick as a successful copied debit and the deterministic target choice when a newly entered body changes cover. The other P10 source deliveries and remaining C08 package requirements retain their gates.
+
+| File under `.qa-evidence/R125/970d748/` | SHA-256 |
+|---|---|
+| `gut.xml` | `02d03ac061a56a217602c46aa489f06b87829644f3fd9ac4ed836714b0cf6c8c` |
+| `dispatch-source.json` | `46d2a9f0f3728bf22c7b86617a97cc33161fad681bb706285b03b09e6db0b019` |
+| `blade-echo-peer-matrix.json` | `c2bd2268a9328647c70e21d330ae5b63c25a52d91f45c0d7e1a869180461d402` |
+| `native/counter-mine-peer-matrix.json` | `ce743d961b62a253d80c67212df8dc9b3ffe3311ef6a2131837a33e1655e8f78` |
+| `native/spatial-orbit-controls.json` | `10a7f3f6cfcb9c84910090a424ce30ed0ba40af855f1f89559feeb2c9e4ddc87` |
+| `native/mine-echo-matrix.json` | `047cbe8400b9483464a0c4624761e845072e91c3420c26b82f231dfbb4ae941e` |
+| `player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
