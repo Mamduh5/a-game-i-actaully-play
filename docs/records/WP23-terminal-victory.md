@@ -20,7 +20,20 @@ Reproduce with `.qa-evidence/R120/verify_exact.ps1` against the exact commit and
 
 ## R121 same-tick compatibility
 
-**IN PROGRESS.** Codex owns terminal and discovery composition on `work/r121-terminal-discovery-composition`, starting from exact R119 `54f86d9714b64e2ec8adc7f8d83fb40bf8ca1b36` and the R120 writer candidate above. Both independent gates apply. The authority must keep the one original closed tick and transaction when its combat earns both victory and personal discovery. Antigravity/Gemini reviews.
+**REVIEW REQUIRED.** Codex releases `54f86d9714b64e2ec8adc7f8d83fb40bf8ca1b36..abba9aa4a0044b823a54201d7f294fd1eadaca25` (tree `e34aecae07297c68274f5b4cf4846e9abb8d360a`) on `work/r121-terminal-discovery-composition` to Antigravity/Gemini. Exact R119 and R120 retain independent gates. The authority uses one transaction and one frontier when victory and a personal discovery settle on the same closed tick. The frontier retains both proofs. If the activity marker needs retry after award confirmation, the authority retains the unpublished tick and closes the marker against the same confirmed award.
+
+Pinned import, **780/780 GUT with 44,826 assertions**, the 359-file Windows Player exclusion audit and clean boot passed. The native Windows Dev composition repeated R120's four arms and the R119 normal co-op exit, both original signed discovery routes, and solo cold Spear purchase and equipment. Three additional native arms enrolled the prepared Spectral Lance, let its swept contacts reach both aligned bodies and resolved the Creator and host's mutual lethal attacks on that same closed tick, epoch 2 at 90602. The pre-commit kill preserved 7 ordinary common and neither new entitlement. The post-commit kill and clean completion cold-reopened the same victory and Piercing Mastery receipt, local payout and original guest outbox as one decision. The hosted fixture controls initial arena placements and the lethal attacks. The solo adapter and ordinary solo proof route passed GUT and regression, and a native solo victory with a simultaneous discovery remains due with authored content.
+
+Reproduce with `.qa-evidence/R121/verify_exact.ps1` against the exact commit and a new output path under the reviewer role. Challenge a marker write refusal after combined issuance, a changed frontier under the same terminal ID and the previously discovered solo account control. Authored Creator gameplay, first-victory challenge content, and the host-recovery and M4 exits retain their planned gates.
+
+| File under `.qa-evidence/R121/abba9aa/` | SHA-256 |
+|---|---|
+| `gut.xml` | `3c5c4e0e4b01b5afe91b673406cbd51db64040006645717d0b060f69f594b0ca` |
+| `terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
+| `composition.json` | `08fcbaa1e06df50ae20ddf69dfd5d01565d4a3a6a301bd4e5cdf9e104654b3c1` |
+| `dispatch-source.json` | `8f49ae17c85c94d6653e5409330355421a095ea311d923fab8070ce8fdf3f55d` |
+| `player-manifest.txt` | `18994c7b21fd576b52be0a039b5a3bb699376a37379485aceb9fd3af99711318` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 
 ### Development scratch reconciliation
 
