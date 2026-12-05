@@ -214,7 +214,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	if (not _tuning.prepare_hero(actor, build.preparation) or not _kernel.add_actor(actor)
 			or not _kernel.bind_vital_exchange(id, build.powers, _tuning)
 			or not _kernel.bind_fracture(id, build.powers)
-			or not _kernel.bind_convergence(id, build.powers, prep.weapon)
+			or not _kernel.bind_convergence(id, build.powers, prep.weapon, WorldActivity.ACTORS)
 			or not _kernel.bind_collision_burst(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_death_bloom(id, build.powers, WorldActivity.ACTORS)
 			or not _kernel.bind_reprisal(id, build.powers, _tuning, WorldActivity.ACTORS)
@@ -236,7 +236,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 			if not _kernel.bind_formation_impacts(id):
 				return false
 			seat.manual = LivingFormation.ID
-			seat.formation = LivingFormation.new(id, _floor)
+			seat.formation = LivingFormation.new(id, _floor, build.powers)
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST
@@ -260,9 +260,9 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
 	seat.combat = StarterCombat.create(_tuning, build.preparation.catalog, build.preparation,
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
-	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
+	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence, seat.combat)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
-	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.piercing_mastery = PiercingMastery.new(id)
@@ -910,6 +910,8 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
 					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
+		seat.familiar.observe_closed_group(closed)
+		seat.lance.observe_closed_group(closed)
 		seat.orbit.observe(closed)
 		if seat.essence != null:
 			seat.essence.observe(closed)
@@ -1076,7 +1078,7 @@ func view_for(id: StringName) -> View:
 				var cue := StarterCombat.Cue.new()
 				cue.id = SpinningBlade.ID
 				cue.position = at
-				cue.reach = SpinningBlade.RADIUS
+				cue.reach = other.orbit.blade_radius()
 				cue.impact = next_tick() - 1
 				cue.ends = next_tick() - 1
 				view.cues.append(cue)
@@ -1090,9 +1092,24 @@ func view_for(id: StringName) -> View:
 			cue.impact = view.tick
 			cue.ends = view.tick
 			view.cues.append(cue)
+		var splinter := other.shard.splinter_position()
+		if _visible(pose, splinter):
+			var cue := StarterCombat.Cue.new()
+			cue.id = RicochetShard.SPLINTER
+			cue.position = splinter
+			cue.heading = other.shard.splinter_heading()
+			cue.reach = RicochetShard.RADIUS
+			cue.impact = view.tick
+			cue.ends = view.tick
+			view.cues.append(cue)
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
 		_append_visible(view.lances, pose, [other.lance.position()])
+		var bolt_echoes := other.lance.echo_cues(view.tick)
+		bolt_echoes.append_array(other.familiar.echo_cues(view.tick))
+		for echo_cue: StarterCombat.Cue in bolt_echoes:
+			if _visible(pose, echo_cue.position):
+				view.cues.append(echo_cue)
 		_append_visible(view.mines, pose, other.mines.positions())
 		var link := other.tether.visible_segment()
 		if link.size() == 2 and _visible(pose, link[0]) and _visible(pose, link[1]):

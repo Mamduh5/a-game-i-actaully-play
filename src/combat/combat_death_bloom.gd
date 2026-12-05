@@ -20,6 +20,7 @@ var _rewards: RunRewardQueue
 var _first: Quantity
 var _second: Quantity
 var _active_rank: int
+var _active_spatial_rank: int
 
 
 static func create(owner_actor: StringName, rewards: RunRewardQueue, hostile_mask: int) -> CombatDeathBloom:
@@ -36,8 +37,13 @@ func sample_rank(living: bool) -> int:
 	return _rewards.rank(ID) if living else _active_rank
 
 
-func record_closed_rank(rank: int) -> void:
+func sample_spatial_rank(living: bool) -> int:
+	return _rewards.rank(StarterCombatRules.SPATIAL_REACH) if living else _active_spatial_rank
+
+
+func record_closed_rank(rank: int, spatial_rank: int) -> void:
 	_active_rank = rank
+	_active_spatial_rank = spatial_rank
 
 
 func damage_at(rank: int, step: int) -> Quantity:

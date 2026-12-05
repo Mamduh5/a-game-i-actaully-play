@@ -31,16 +31,20 @@ var _turn_limit: float
 var phase: Phase:
 	get: return _phase
 
+var completed_steps: int:
+	get: return _ordinal
+
 
 static func create(kernel: CombatKernel, action: CombatAction, realm: StringName,
 		launch: RealmSweep.Point, outward_end: RealmSweep.Point, max_steps: int,
-		turn_limit: float = 0.0) -> CombatReturningFlight:
+		turn_limit: float = 0.0, echo_commitment: String = "", release_tick: int = 0) -> CombatReturningFlight:
 	if (not _finite(launch) or not _finite(outward_end) or max_steps <= 0
 			or not is_finite(turn_limit) or turn_limit < 0.0 or turn_limit > PI):
 		return null
 	if launch.x == outward_end.x and launch.y == outward_end.y:
 		return null
-	var delivery := CombatDelivery.activate(kernel, action, realm, 0, true)
+	var delivery := (CombatDelivery.activate(kernel, action, realm, 0, true) if echo_commitment.is_empty()
+		else CombatDelivery.release_weapon_echo(kernel, echo_commitment, action.source, realm, release_tick))
 	if delivery == null:
 		return null
 	var flight := CombatReturningFlight.new()
@@ -135,11 +139,12 @@ func _clip_catch(step: Step, desired: RealmSweep.Point, anchor: RealmSweep.Point
 	return true
 
 
-func admit(step: Step, start_tick: int, contact: RealmGeometry.Contact, life: int, hostile: bool) -> CombatDelivery.Result:
+func admit(step: Step, start_tick: int, contact: RealmGeometry.Contact, life: int,
+		hostile: bool, added_coverage: bool = false) -> CombatDelivery.Result:
 	if not _awaits(step) or contact not in step.sweep.contacts:
 		return CombatDelivery.Result.INVALID
 	return _delivery.admit(start_tick, contact, life, hostile, int(step.phase), null,
-		step.heading if _turn_limit > 0.0 else null)
+		step.heading if _turn_limit > 0.0 else null, CombatAction.Stage.PRIMARY, added_coverage)
 
 
 func settle(step: Step) -> bool:
@@ -154,10 +159,12 @@ func plan_interval(step: Step, geometry: RealmGeometry, start: RealmSweep.Point,
 		if _owns_step(step) else null)
 
 
-func admit_interval(step: Step, tick: int, contact: RealmGeometry.Contact, life: int, hostile: bool) -> CombatDelivery.Result:
+func admit_interval(step: Step, tick: int, contact: RealmGeometry.Contact, life: int,
+		hostile: bool, added_coverage: bool = false) -> CombatDelivery.Result:
 	if not _owns_step(step):
 		return CombatDelivery.Result.INVALID
-	return _delivery.admit(tick, contact, life, hostile, int(step.phase), null, step.heading)
+	return _delivery.admit(tick, contact, life, hostile, int(step.phase), null, step.heading,
+		CombatAction.Stage.PRIMARY, added_coverage)
 
 
 func settle_interval(step: Step, finish: RealmSweep.Point, blocked: bool, caught: bool) -> bool:

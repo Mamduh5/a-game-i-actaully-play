@@ -13,6 +13,7 @@ const VITAL_EXCHANGE := &"P07"
 const REPRISAL_PULSE := &"P12"
 const LINGERING_ESSENCE := &"P16"
 const SPATIAL_REACH := &"P15"
+const OUTER_EDGE_PERCENT := 125
 
 @export var fracture_reach: float = 180.0
 @export var fracture_radius: float = 48.0
@@ -217,13 +218,15 @@ func chill_application(lingering_rank: int = 0) -> CombatChillLedger.Application
 static func lingering_duration(authored: int, rank: int) -> int:
 	if rank <= 0 or authored <= 0 or authored > RunAuthority.MAX_TICK:
 		return authored
+	var quarters := 3 if rank >= 4 else mini(rank, 2)
 	@warning_ignore("integer_division")
-	var added: int = authored / (4 if rank == 1 else 2)
+	var added: int = authored / 4 * quarters + (authored % 4) * quarters / 4
 	return authored + mini(added, RunAuthority.MAX_TICK - authored)
 
 
 static func expanded_distance(authored: float, rank: int) -> float:
-	return authored * (10 + mini(rank, 2)) / 10.0 if rank > 0 else authored
+	var steps := 3 if rank >= 4 else clampi(rank, 0, 2)
+	return authored * (10 + steps) / 10.0 if steps > 0 else authored
 
 
 func vital_exchange(rank: int) -> CombatAction.DamageRecovery:

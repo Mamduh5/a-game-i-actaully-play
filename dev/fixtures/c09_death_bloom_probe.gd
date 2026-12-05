@@ -5,11 +5,17 @@ const SEAT := &"player"
 const RUN := &"c09-death-bloom"
 const REALM := WorldTopology.OVERWORLD
 const P09 := CombatDeathBloom.ID
+const SPATIAL := StarterCombatRules.SPATIAL_REACH
 const SEED := 3207
-const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1, "fixed": 2, "expanding": 3, "four": 4}
-const CONVERGENCE_ARMS := {"overlap": 5, "screen": 5, "rank-four": 4, "triple": 5, "convergent-kill": 5}
+const ARMS := {"plain": 0, "one": 1, "two": 2, "covered": 1, "fixed": 2, "expanding": 3, "four": 4,
+	"reach-one": 1, "reach-edge": 1}
+const CONVERGENCE_ARMS := {"overlap": 5, "screen": 5, "rank-four": 4, "triple": 5, "convergent-kill": 5,
+	"reach-overlap": 5, "reach-overlap-four": 5}
+const SPATIAL_RANKS := {"reach-one": 1, "reach-edge": 5, "reach-overlap": 5, "reach-overlap-four": 4}
 const SCREEN_TOP := Vector2(144, 106)
 const SCREEN_BOTTOM := Vector2(144, 123)
+const SPATIAL_SCREEN_TOP := Vector2(140, 112)
+const SPATIAL_SCREEN_BOTTOM := Vector2(140, 134)
 const SPACED_POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(201, 96), Vector2(201, 146),
 	Vector2(201, 200), Vector2(143, 200), Vector2(85, 200)]
 const POSES := [Vector2(120, 96), Vector2(155, 96), Vector2(190, 96), Vector2(225, 96),
@@ -20,6 +26,7 @@ var _replica := GuestReplica.new()
 var _display := StarterEncounterView.new()
 var _arm: String
 var _rank: int
+var _spatial_rank: int
 var _poses: Array
 var _capture: String
 var _captured: bool
@@ -39,10 +46,16 @@ func _ready() -> void:
 	_arm = args[0]
 	_convergence = CONVERGENCE_ARMS.has(_arm)
 	_rank = CONVERGENCE_ARMS[_arm] if _convergence else ARMS[_arm]
+	_spatial_rank = SPATIAL_RANKS.get(_arm, 0)
 	if _convergence:
 		_poses = [Vector2(130, 110), Vector2(130, 146), Vector2(157, 128), Vector2(167, 128)]
 		if _arm == "triple":
 			_poses.append(Vector2(130, 128))
+		elif _spatial_rank > 0:
+			_poses[2] = Vector2(173, 128)
+			_poses[3] = Vector2(182, 128)
+	elif _spatial_rank > 0:
+		_poses = [Vector2(120, 96), Vector2(158, 96), Vector2(166, 106), Vector2(174, 96), Vector2(156, 128)]
 	else:
 		_poses = SPACED_POSES if _arm in ["fixed", "expanding", "four"] else POSES
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
@@ -54,11 +67,12 @@ func _ready() -> void:
 	_display.scale = Vector2(2.0, 2.0)
 	add_child(_display)
 	_display.prepare([Vector2i.ZERO], floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
-	if _arm == "screen":
+	if _arm in ["screen", "reach-one", "reach-edge"]:
 		var screen := Line2D.new()
 		screen.width = 2.0
 		screen.default_color = Color("#8da99f")
-		screen.points = PackedVector2Array([SCREEN_TOP, SCREEN_BOTTOM])
+		screen.points = PackedVector2Array([SCREEN_TOP, SCREEN_BOTTOM] if _convergence else
+			[SPATIAL_SCREEN_TOP, SPATIAL_SCREEN_BOTTOM])
 		_display.add_child(screen)
 	var title := Label.new()
 	title.position = Vector2(370, 38)
@@ -74,10 +88,15 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = P09
+	var unlocked: Dictionary[StringName, bool] = {}
+	if _spatial_rank > 0:
+		slots[1] = SPATIAL
+		unlocked[SPATIAL] = true
 	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
+	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, unlocked)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
-	if build.powers == null or not _select_rank(build.powers):
+	if (build.powers == null or not _select_rank(build.powers, P09, _rank, 20 if _spatial_rank == 0 else 64)
+			or not _select_rank(build.powers, SPATIAL, _spatial_rank, 64)):
 		return false
 	build.start = RealmSweep.Point.new(70, 128) if _convergence else RealmSweep.Point.new(56, 96)
 	build.maximum_hp = Quantity.from_count(100)
@@ -112,26 +131,31 @@ func _assemble(floor: WorldExploration) -> bool:
 			if index in [2, 3]:
 				hp = 40 if index == 2 and _arm == "convergent-kill" else 100
 			enemy.hp = Quantity.from_count(hp)
+		elif _spatial_rank > 0 and index > 0:
+			enemy.hp = Quantity.from_count(100)
 		if not _encounter.place_enemy(_creature(index), enemy, RealmSweep.Point.new(point.x, point.y)):
 			return false
-	if _arm in ["covered", "screen"]:
+	if _arm in ["covered", "screen", "reach-one", "reach-edge"]:
 		var wall := RealmOutline.Edge.new()
 		wall.first = RealmSweep.Point.new(SCREEN_TOP.x, SCREEN_TOP.y) if _convergence else RealmSweep.Point.new(137, 66)
 		wall.last = RealmSweep.Point.new(SCREEN_BOTTOM.x, SCREEN_BOTTOM.y) if _convergence else RealmSweep.Point.new(137, 134)
+		if _spatial_rank > 0:
+			wall.first = RealmSweep.Point.new(SPATIAL_SCREEN_TOP.x, SPATIAL_SCREEN_TOP.y)
+			wall.last = RealmSweep.Point.new(SPATIAL_SCREEN_BOTTOM.x, SPATIAL_SCREEN_BOTTOM.y)
 		return floor.geometry().add_segment(&"bloom_cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
 	return true
 
 
-func _select_rank(rewards: RunRewardQueue) -> bool:
-	for tick: int in 20:
-		if rewards.rank(P09) == _rank:
+func _select_rank(rewards: RunRewardQueue, power: StringName, rank: int, attempts: int) -> bool:
+	for tick: int in attempts:
+		if rewards.rank(power) == rank:
 			return true
 		var offer := rewards.read_offer(rewards.earn(tick))
 		if offer == null:
 			return false
-		if offer.options.has(P09) and rewards.select(offer.ordinal, P09) != RunRewardQueue.Selection.APPLIED:
+		if offer.options.has(power) and rewards.select(offer.ordinal, power) != RunRewardQueue.Selection.APPLIED:
 			return false
-	return rewards.rank(P09) == _rank
+	return rewards.rank(power) == rank
 
 
 func _physics_process(_delta: float) -> void:
@@ -153,7 +177,9 @@ func _physics_process(_delta: float) -> void:
 				_centers.append([cue.position.x, cue.position.y, cue.reach])
 			elif cue.id == CombatDeathBloom.CONVERGENCE:
 				_overlap_cues.append([cue.position.x, cue.position.y, cue.reach])
-		if not (_check_convergence(view) if _convergence else _check_first_group(view)):
+		var passed := _check_convergence(view) if _convergence else (
+			_check_spatial_bloom() if _spatial_rank > 0 else _check_first_group(view))
+		if not passed:
 			_finish(false, "cascade")
 			return
 	if tick == 2 and not _capture.is_empty():
@@ -185,11 +211,24 @@ func _check_convergence(view: StarterEncounter.View) -> bool:
 			kills.append([1, P09, &"lane_2"])
 			centers.append([157.0, 128.0, 46.0])
 			expected = {"lane_3": 48}
+		"reach-overlap", "reach-overlap-four":
+			centers = [[130.0, 110.0, 52.0], [130.0, 146.0, 52.0]]
+			cues = [[173.0, 128.0, 5.0]]
+			expected = {"lane_2": 52, "lane_3": 60} if _spatial_rank == 5 else {"lane_2": 60, "lane_3": 68}
 	var health := {}
 	for id: StringName in _remaining:
 		if _remaining[id] > 0:
 			health[String(id)] = _remaining[id]
 	return health == expected and _eliminations == kills and _centers == centers and _overlap_cues == cues
+
+
+func _check_spatial_bloom() -> bool:
+	for index: int in range(1, _poses.size()):
+		var id := _creature(index)
+		_remaining[id] = _encounter._kernel.actor_vitals(id).hp.native_at_scale(0)
+	var edge := _spatial_rank == 5
+	return (_eliminations == [[1, &"W01", &"lane_0"]] and _centers == [[120.0, 96.0, 52.0 if edge else 44.0]]
+		and _remaining == {&"lane_1": 88, &"lane_2": 85 if edge else 88, &"lane_3": 85 if edge else 100, &"lane_4": 100})
 
 
 func _check_first_group(view: StarterEncounter.View) -> bool:
@@ -241,6 +280,9 @@ func _finish(passed: bool, stage: String) -> void:
 		"eliminations": _eliminations, "centers": _centers}
 	if _convergence:
 		receipt["overlap"] = _overlap_cues
+		receipt["remaining"] = _remaining
+	if _spatial_rank > 0:
+		receipt["spatial_rank"] = _spatial_rank
 		receipt["remaining"] = _remaining
 	print("C09_DEATH_BLOOM ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

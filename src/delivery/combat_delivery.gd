@@ -41,10 +41,12 @@ static func _commit_delivery(kernel: CombatKernel, action: CombatAction, realm: 
 	return _from_commitment(kernel, kernel.commit(action), action.source, realm, target_interval, once_per_target)
 
 
-static func release_sword_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
-		tick: int) -> CombatDelivery:
-	var key := kernel.release_sword_echo(commitment, actor, realm, tick)
-	return _from_commitment(kernel, key, actor, realm, 0, true)
+static func release_weapon_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
+		tick: int, target_interval: int = 0, wave_center: RealmSweep.Point = null) -> CombatDelivery:
+	if target_interval < 0:
+		return null
+	var key := kernel.release_weapon_echo(commitment, actor, realm, tick, wave_center)
+	return _from_commitment(kernel, key, actor, realm, target_interval, target_interval == 0)
 
 
 static func _from_commitment(kernel: CombatKernel, key: String, source: StringName, realm: StringName,
@@ -132,9 +134,22 @@ func plan_snapshot(geometry: RealmGeometry, center: RealmSweep.Point, radius: fl
 	return path if path != null and path.unresolved.is_empty() else null
 
 
+## Compare lawful contact with the original travel deadline. The delivered
+## proof can belong to a suffix of the overall projectile step on this tick.
+static func travel_range_order(proof: RealmCircleTime.Contact, remaining: float, advance_distance: float,
+		first: float = 0.0, last: float = 1.0) -> RealmCircleTime.Order:
+	if remaining <= 0.0:
+		return RealmCircleTime.Order.AFTER
+	if remaining > advance_distance:
+		return RealmCircleTime.Order.BEFORE
+	var clock := proof if first == 0.0 and last == 1.0 else proof.in_tick_interval(first, last)
+	return clock.order_against_fraction(remaining, advance_distance) if clock != null else RealmCircleTime.Order.UNRESOLVED
+
+
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
 		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null,
-		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY) -> Result:
+		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY, added_coverage: bool = false,
+		ricochet_phase: int = 0) -> Result:
 	if _commitment.is_empty():
 		return Result.CLOSED
 	if contact == null or contact.entity.is_empty() or target_life <= 0 or phase < 0 or _next_part == Quantity.INT_MAX:
@@ -160,7 +175,7 @@ func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, ho
 				RealmCircleTime.Order.AFTER: return Result.CADENCE
 				RealmCircleTime.Order.UNRESOLVED: return Result.UNRESOLVED
 	match _kernel.admit_contact(_commitment, _next_part, _realm, start_tick, contact, target_life,
-			hostile, position, travel_heading, stage):
+			hostile, position, travel_heading, stage, added_coverage, ricochet_phase):
 		CombatRootQueue.Result.ACCEPTED:
 			_next_part += 1
 			_last_contact[key] = due
@@ -179,8 +194,9 @@ func finish() -> bool:
 
 
 func bind_mine(charge: CombatMineCharge, center: RealmSweep.Point, trigger_radius: float, blast_radius: float,
-		targets: int) -> bool:
-	return _kernel.bind_mine(_commitment, charge, center, trigger_radius, blast_radius, targets)
+		targets: int, reference_radius: float = 0.0, echo_rank: int = 0) -> bool:
+	return _kernel.bind_mine(_commitment, charge, center, trigger_radius, blast_radius, targets, reference_radius,
+		echo_rank)
 
 
 func offer_mine_entry(tick: int, contact: RealmGeometry.Contact) -> bool:

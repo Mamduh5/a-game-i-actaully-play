@@ -5,6 +5,7 @@ const Arena := StarterHarness.Arena
 const PowerRanks := preload("res://tests/unit/test_sketch_familiar.gd")
 const HERO := &"hero"
 const P09 := CombatDeathBloom.ID
+const SPATIAL := StarterCombatRules.SPATIAL_REACH
 
 
 func test_cascade_survives_beyond_the_damage_cap_and_independent_roots_restart() -> void:
@@ -188,6 +189,127 @@ func test_convergence_elimination_continues_the_original_cascade() -> void:
 		assert_eq(decisive[0].bloom_radius, 46.0)
 		assert_eq(decisive[0].source_life, 1)
 		assert_eq(result.hits.back().parent, decisive[0].event)
+
+
+func test_spatial_bloom_uses_covered_and_open_body_shapes_for_outer_edge() -> void:
+	for rank: int in [0, 1, 2, 4, 5]:
+		var arena := Arena.new(&"W01")
+		var rewards := _spatial_bloom_rewards(arena, 1, rank)
+		assert_true(arena.kernel.bind_death_bloom(HERO, rewards, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"root", 20, 0, 8))
+		assert_true(arena.add(&"inside", 52, 0, 100))
+		assert_true(arena.add(&"rank_one", 65, 0, 100))
+		assert_true(arena.add(&"rank_two", 70, 0, 100))
+		assert_true(arena.add(&"rank_four", 74, 0, 100))
+		assert_true(arena.add(&"compound", 74, -2, 100))
+		assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(47, -10), 3, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"covered", 54, 39, 100))
+		assert_true(arena.add(&"partly_covered", 62, -22, 100))
+		assert_true(arena.geometry.add_circle(&"partly_covered", 1, RealmSweep.Point.new(46, 16),
+			3, StarterHarness.HOSTILE))
+		assert_true(arena.wall(40, 6, 60))
+		assert_true(arena.swing_from(HERO, &"root", 8, 1))
+		var hits := arena.settle(1)
+		assert_eq(hits[0].bloom_radius, {0: 40.0, 1: 44.0, 2: 48.0, 4: 52.0, 5: 52.0}[rank])
+		var outer_hp := 85 if rank == 5 else 88
+		assert_eq(arena.hp(&"inside").native_at_scale(0), 88)
+		assert_eq(arena.hp(&"rank_one").native_at_scale(0), outer_hp if rank >= 1 else 100)
+		assert_eq(arena.hp(&"rank_two").native_at_scale(0), outer_hp if rank >= 2 else 100)
+		assert_eq(arena.hp(&"rank_four").native_at_scale(0), outer_hp if rank >= 4 else 100)
+		assert_eq(arena.hp(&"compound").native_at_scale(0), 88)
+		assert_eq(arena.hp(&"covered").native_at_scale(0), 100)
+		assert_eq(arena.hp(&"partly_covered").native_at_scale(0), outer_hp if rank >= 2 else 100)
+
+
+func test_spatial_bloom_preserves_the_open_group_and_updates_for_an_independent_root() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _spatial_bloom_rewards(arena, 4, 2)
+	assert_true(arena.kernel.bind_death_bloom(HERO, rewards, StarterHarness.HOSTILE))
+	assert_true(arena.add(&"first", 20, 0, 8))
+	assert_true(arena.add(&"second", 66, 0, 8))
+	assert_true(arena.add(&"third", 120, 0, 8))
+	assert_true(arena.add(&"independent", 220, 0, 8))
+	assert_true(arena.add(&"edge", 274, 0, 100))
+	assert_true(arena.swing_from(HERO, &"first", 8, 1))
+	var group := arena.kernel.resolve_next(CombatInstant.at_tick(1), 1)
+	assert_eq(group.result, CombatKernel.Result.YIELDED)
+	_learn_rank(rewards, SPATIAL, 5)
+	group = arena.kernel.resolve_next(CombatInstant.at_tick(1), 64)
+	assert_eq(group.result, CombatKernel.Result.CLOSED)
+	assert_eq(group.eliminations.size(), 3)
+	var expected := [48.0, 55.2, 62.4]
+	for index: int in group.hits.size():
+		assert_almost_eq(group.hits[index].bloom_radius, expected[index], 0.000001)
+	assert_true(arena.swing_from(HERO, &"independent", 8, 2))
+	var fresh := arena.settle(2)
+	assert_eq(fresh.size(), 2)
+	assert_eq(fresh[0].bloom_radius, 52.0)
+	assert_eq(arena.hp(&"edge").native_at_scale(0), 80)
+
+
+func test_downed_bloom_owner_uses_the_last_published_spatial_rank() -> void:
+	var arena := Arena.new(&"W01", &"H01", false, &"R01")
+	var rewards := _spatial_bloom_rewards(arena, 1, 2)
+	assert_true(arena.kernel.bind_death_bloom(HERO, rewards, StarterHarness.HOSTILE))
+	assert_true(arena.add(&"bleeding", 55, 0, 22))
+	assert_true(arena.add(&"within", 104, 0, 100))
+	assert_true(arena.add(&"beyond", 109, 0, 100))
+	assert_true(arena.add(&"killer", 0, 95, 100))
+	assert_true(arena.add(&"survivor", 0, -95, 100, StarterHarness.FRIEND))
+	assert_eq(arena.attack(1), StarterCombat.Attempt.COMMITTED)
+	assert_eq(arena.settle(1).size(), 1)
+	assert_true(arena.swing_from(&"killer", HERO, 1_000, 2))
+	assert_eq(arena.settle(2).size(), 1)
+	assert_eq(arena.hp(HERO).sign_value, 0)
+	_learn_rank(rewards, SPATIAL, 5)
+	var hits := arena.settle(61)
+	assert_eq(hits.size(), 2)
+	assert_eq(hits[0].bloom_radius, 48.0)
+	assert_eq(arena.hp(&"within").native_at_scale(0), 88)
+	assert_eq(arena.hp(&"beyond").native_at_scale(0), 100)
+
+
+func test_spatial_bloom_convergence_uses_expanded_centers_and_keeps_extra_posting_damage() -> void:
+	for rank: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.kernel.bind_death_bloom(HERO, _spatial_bloom_rewards(arena, 5, rank), StarterHarness.HOSTILE))
+		assert_true(arena.add(&"a", 30, -24, 8))
+		assert_true(arena.add(&"b", 30, 24, 8))
+		assert_true(arena.add(&"shared", 72, 0, 100))
+		assert_true(arena.add(&"fringe", 78, 0, 100))
+		assert_true(_swing(arena, HERO, &"a", 1, 0))
+		assert_true(_swing(arena, HERO, &"b", 1, 1))
+		var hits := arena.settle(1)
+		var extra := hits.filter(func(hit: CombatKernel.Hit) -> bool: return hit.reaction == CombatDeathBloom.CONVERGENCE)
+		assert_eq(extra.size(), 1)
+		if extra.size() == 1:
+			assert_eq(extra[0].target, &"shared")
+			assert_eq(extra[0].components[0].incoming.native_at_scale(0), 8)
+		assert_eq(arena.hp(&"shared").native_at_scale(0), 52 if rank == 5 else 60)
+		assert_eq(arena.hp(&"fringe").native_at_scale(0), 60 if rank == 5 else 68)
+
+
+func _spatial_bloom_rewards(arena: Arena, bloom_rank: int, spatial_rank: int) -> RunRewardQueue:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = P09
+	slots[1] = SPATIAL
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {SPATIAL: true})
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(3207), HERO)
+	_learn_rank(rewards, P09, bloom_rank)
+	_learn_rank(rewards, SPATIAL, spatial_rank)
+	return rewards
+
+
+func _learn_rank(rewards: RunRewardQueue, power: StringName, rank: int) -> void:
+	for tick: int in range(64):
+		if rewards.rank(power) == rank:
+			return
+		var offer := rewards.read_offer(rewards.earn(tick))
+		if offer.options.has(power):
+			assert_eq(rewards.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
+	assert_eq(rewards.rank(power), rank)
 
 
 static func _swing(arena: Arena, seat: StringName, target: StringName, tick: int, slot: int) -> bool:

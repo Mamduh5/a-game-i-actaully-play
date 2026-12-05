@@ -55,11 +55,12 @@ func _draw() -> void:
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
-			RicochetShard.FAMILY:
+			RicochetShard.FAMILY, RicochetShard.SPLINTER:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				var side := axis.orthogonal() * cue.reach
-				draw_colored_polygon(PackedVector2Array([center + axis * 6.0, center + side,
-					center - axis * 4.0, center - side]), Color("#c3daee"))
+				var size := 0.75 if cue.id == RicochetShard.SPLINTER else 1.0
+				draw_colored_polygon(PackedVector2Array([center + axis * 6.0 * size, center + side,
+					center - axis * 4.0 * size, center - side]), Color("#c3daee"))
 			MomentumCharge.ID:
 				var forward := Vector2(cue.heading.x, cue.heading.y)
 				var angle := forward.angle()
@@ -67,23 +68,37 @@ func _draw() -> void:
 			MomentumCharge.METER:
 				draw_arc(center, cue.reach, -PI / 2.0, -PI / 2.0 + TAU * cue.radius, 40, Color("#b2d9ff"), 2.0, true)
 			&"W01": _fan(center, cue)
-			StarterCombat.ECHO_SWORD: _fan(center, cue, Color("#b9afff"))
-			&"W02":
+			StarterCombat.ECHO_SWORD, StarterCombat.ECHO_WHIP: _fan(center, cue, Color("#b9afff"))
+			&"W02", StarterCombat.ECHO_BOW:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
-				draw_line(center - axis * 17.0, center, ARROW, 2.0, true)
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_BOW else ARROW
+				draw_line(center - axis * 17.0, center, ink, 2.0, true)
 				draw_colored_polygon(PackedVector2Array([center + axis * 4.0,
 					center - axis * 5.0 + axis.orthogonal() * 4.0,
-					center - axis * 5.0 - axis.orthogonal() * 4.0]), ARROW)
+					center - axis * 5.0 - axis.orthogonal() * 4.0]), ink)
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
+			StarterCombat.ECHO_STAFF, StarterCombat.ECHO_MINE: _circle(center, cue.reach, Color("#b9afff"), true)
+			SpectralLance.ECHO_CUE:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				var side := forward.orthogonal() * cue.radius
+				draw_colored_polygon(PackedVector2Array([center + forward * 7.0, center + side,
+					center - forward * 17.0, center - side]), Color("#b9afff"))
+			SketchFamiliar.ECHO_CUE:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				draw_line(center - forward * 10.0, center + forward * 3.0, Color("#b9afff"), 2.0, true)
 			&"W04": _thrust(center, cue)
+			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)
 			StarterWeapon.HAMMER_FRONT: _hammer_front(center, cue.reach)
+			StarterCombat.ECHO_HAMMER: _circle(center, cue.reach, Color("#b9afff"), true)
+			StarterCombat.ECHO_HAMMER_FRONT: _hammer_front(center, cue.reach, Color("#b9afff"))
 			&"W06": _thrust(center, cue, DAGGERS)
-			&"W07":
+			&"W07", StarterCombat.ECHO_CHAKRAM:
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_CHAKRAM else CHAKRAM
 				var angle := float(_tick % 28) * TAU / 28.0
-				draw_arc(center, cue.radius, 0.0, TAU, 24, CHAKRAM, 1.75, true)
+				draw_arc(center, cue.radius, 0.0, TAU, 24, ink, 1.75, true)
 				draw_line(center - Vector2.from_angle(angle) * cue.radius,
-					center + Vector2.from_angle(angle) * cue.radius, CHAKRAM, 1.5, true)
+					center + Vector2.from_angle(angle) * cue.radius, ink, 1.5, true)
 			&"W08": _fan(center, cue, WHIP)
 			StarterWeapon.WHIP_RETRACTION:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
@@ -91,11 +106,12 @@ func _draw() -> void:
 				draw_line(center, end, WHIP, 2.5, true)
 				draw_line(end - axis.rotated(0.55) * 6.0, end, WHIP, 2.5, true)
 				draw_line(end - axis.rotated(-0.55) * 6.0, end, WHIP, 2.5, true)
-			&"W09":
-				_thrust(center, cue, FOCUS)
+			&"W09", StarterCombat.ECHO_BEAM:
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_BEAM else FOCUS
+				_thrust(center, cue, ink)
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var width := 4.0 if _tick - cue.impact <= 2 else 1.5
-				draw_line(center, end, FOCUS, width, true)
+				draw_line(center, end, ink, width, true)
 			LivingFormation.ID:
 				draw_circle(center, cue.reach, Color("#687d85"))
 				draw_arc(center, cue.reach, 0.0, TAU, 20, Color("#d5cf99"), 1.5, true)
@@ -110,6 +126,7 @@ func _draw() -> void:
 				for index: int in 3:
 					var ember := center + Vector2((index - 1) * 5.0, -cue.reach - 18.0 - 3.0 * int(index == 1))
 					draw_line(ember + Vector2(-1.0, 2.0), ember + Vector2(1.0, -3.0), ink, 2.0, true)
+			CombatBurn.FINAL_RESONANCE: _circle(center, cue.reach + 10.0, Color("#ffd091"), false)
 			StarterCombatRules.THERMAL_SHOCK:
 				var radius := cue.reach + 5.0
 				draw_arc(center, radius, -PI / 2.0, PI / 2.0, 20, Color("#ffac71"), 2.0, true)
@@ -121,6 +138,7 @@ func _draw() -> void:
 				var at := center + Vector2(0.0, -cue.reach - 10.0)
 				draw_polyline(PackedVector2Array([at + Vector2(-4, -3), at, at + Vector2(4, -3)]), ink, 2.0, true)
 			CombatConvergence.ID: _circle(center, cue.reach + 9.0, Color("#e0b3ff"), false)
+			CombatConvergence.SHOCK: _circle(center, cue.reach, Color("#e0b3ff"), true)
 			StarterCombatRules.GLACIAL_IMPACT:
 				for index: int in 3:
 					var shard := Vector2.from_angle(-PI * (index + 1) / 4.0)
@@ -164,7 +182,7 @@ func _draw() -> void:
 				draw_arc(end, 6.0, 0, TAU, 20, ice, 2.0, true)
 
 
-func _hammer_front(center: Vector2, radius: float) -> void:
+func _hammer_front(center: Vector2, radius: float, ink: Color = HAMMER) -> void:
 	const SEGMENTS := 96
 	const STEP := TAU / SEGMENTS
 	var lines := PackedVector2Array()
@@ -180,7 +198,7 @@ func _hammer_front(center: Vector2, radius: float) -> void:
 			lines.append(center + Vector2.from_angle(arc) * radius)
 			lines.append(center + Vector2.from_angle(arc + STEP) * radius)
 	if not lines.is_empty():
-		draw_multiline(lines, HAMMER, 2.5, true)
+		draw_multiline(lines, ink, 2.5, true)
 
 
 func _fan(center: Vector2, cue: StarterCombat.Cue, ink: Color = SWORD) -> void:

@@ -15,7 +15,9 @@ from verify_wp25_native_passage import passage_facts
 
 BASE_ARMS = ("pair", "flame")
 DURATION_ARMS = ("pair-one", "pair-two", "flame-two")
-FIELD_ENDS = {"pair": 151, "flame": 151, "pair-one": 173, "pair-two": 196, "flame-two": 196}
+RESONANCE_ARMS = ("pair-four", "pair-five")
+FIELD_ENDS = {"pair": 151, "flame": 151, "pair-one": 173, "pair-two": 196, "flame-two": 196,
+              "pair-four": 218, "pair-five": 218}
 
 
 def exercise(exe, output, arm, caster, rendered):
@@ -57,19 +59,28 @@ def exercise(exe, output, arm, caster, rendered):
     captures = [output / f"bloodfire-{tick}.png" for tick in (91, 152)]
     paired = arm.startswith("pair")
     ends = FIELD_ENDS[arm]
+    rank_five = arm == "pair-five"
     pulses = list(range(91, ends + 1, 30)) if paired else []
     ticks = [0, 1, 61, 90, 91, 121, 151, 152, 156]
-    if arm in DURATION_ARMS:
-        ticks = sorted(set(ticks + [ends - 1, ends, ends + 1] + ([181] if ends == 196 else [])))
+    if arm in DURATION_ARMS + RESONANCE_ARMS:
+        late_pulses = [181, 211] if ends == 218 else ([181] if ends == 196 else [])
+        ticks = sorted(set(ticks + [ends - 1, ends, ends + 1] + late_pulses))
     samples = [[tick, 100 - 5 * sum(pulse <= tick for pulse in pulses),
                 [[120, 128, 28, 61, ends]] if paired and 61 <= tick < ends else []]
                for tick in ticks]
+    if rank_five:
+        captures.append(output / f"bloodfire-{ends}.png")
+        for sample in samples:
+            ringing = sample[0] >= ends
+            sample[1] = sample[1] * 1000000 - (4361111 if ringing else 0)
+            sample.append([[146, 128, 8, ends, ends + 10]] if ringing else [])
     passed = (
         exits == [0, 0]
         and all(facts["passed"] and facts["arm"] == arm and facts["caster"] == caster
                 for facts in (authority, recipient))
         and authority["role"] == "host" and recipient["role"] == "guest"
         and authority["strikes"] == [1, 61] and authority["kills"] == [61] and authority["pulses"] == pulses
+        and authority.get("resonance", []) == ([ends] if rank_five else [])
         and recipient["acknowledged"] == ([1, 61, 62] if caster == "guest" else [1])
         and authority["samples"] == recipient["samples"] == samples
         and host_session["passed"] and host_session["admitted"] == host_session["departures"] == 1
@@ -91,8 +102,9 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--caster", choices=("host", "guest"))
-    parser.add_argument("--arm", choices=BASE_ARMS + DURATION_ARMS)
+    parser.add_argument("--arm", choices=BASE_ARMS + DURATION_ARMS + RESONANCE_ARMS)
     parser.add_argument("--lingering", action="store_true", help="Include the three P16 duration arms.")
+    parser.add_argument("--resonance", action="store_true", help="Include the P16 rank-four and rank-five arms.")
     parser.add_argument("--rendered", action="store_true")
     options = parser.parse_args()
     if bool(options.caster) != bool(options.arm) or (options.rendered and not options.arm):
@@ -105,6 +117,8 @@ def main():
     output.mkdir(parents=True)
     matrix = {}
     arms = BASE_ARMS + DURATION_ARMS if options.lingering else BASE_ARMS
+    if options.resonance:
+        arms += RESONANCE_ARMS
     for caster in ("host", "guest"):
         for arm in arms:
             label = f"{caster}-{arm}"

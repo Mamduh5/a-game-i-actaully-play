@@ -4,7 +4,9 @@ extends Node2D
 const SEAT := &"player"
 const REALM := WorldTopology.OVERWORLD
 const RUN := &"c05-formation"
-const ARMS := ["formation", "occupied", "occluded", "far", "rescue", "recast", "resonance"]
+const ARMS := ["formation", "occupied", "occluded", "far", "rescue", "recast", "resonance",
+	"rank-1", "rank-2", "rank-3", "rank-4", "rank-5", "rank-late"]
+const P16 := StarterCombatRules.LINGERING_ESSENCE
 
 var _arm: String
 var _capture: String
@@ -19,6 +21,10 @@ var _samples: Array = []
 var _sequence: int
 var _pulse_tick: int
 var _pulse_targets: Array[StringName] = []
+var _ranks: RunRewardQueue
+var _ranked := false
+var _expiry := 181
+var _restored := false
 
 
 func _ready() -> void:
@@ -27,6 +33,9 @@ func _ready() -> void:
 		_finish(false, "arguments")
 		return
 	_arm = args[0]
+	_ranked = _arm.begins_with("rank-")
+	if _ranked:
+		_expiry = 1 + [180, 225, 270, 270, 315, 315][_arm.trim_prefix("rank-").to_int()]
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	_floor = WorldExploration.create(WorldTopology.generate(3207), [SEAT])
 	if _floor == null or not _assemble():
@@ -47,9 +56,16 @@ func _assemble() -> bool:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
+	var owned: Dictionary[StringName, bool] = {LivingFormation.HERO: true}
+	if _ranked:
+		slots[0] = P16
+		owned[P16] = true
 	var build := StarterEncounter.Build.new()
-	build.preparation = RunPreparation.select(catalog, LivingFormation.HERO, &"W01", [&"", &""], slots, {LivingFormation.HERO: true})
+	build.preparation = RunPreparation.select(catalog, LivingFormation.HERO, &"W01", [&"", &""], slots, owned)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(3207), SEAT)
+	_ranks = build.powers
+	if _ranked and not _learn(_arm.trim_prefix("rank-").to_int(), 0):
+		return false
 	build.start = RealmSweep.Point.new(62, 153)
 	build.maximum_hp = Quantity.from_count(100)
 	var setup := RunSetup.new()
@@ -75,6 +91,18 @@ func _assemble() -> bool:
 		edge.last = RealmSweep.Point.new(110, 180)
 		return _floor.geometry().add_segment(&"screen", 0, edge, WorldExploration.SEALED_BLOCKER, true)
 	return true
+
+
+func _learn(wanted: int, tick: int) -> bool:
+	for attempt: int in 32:
+		if _ranks.rank(P16) == wanted:
+			return true
+		var offer := _ranks.read_offer(_ranks.earn(tick))
+		if offer == null:
+			return false
+		if offer.options.has(P16) and _ranks.select(offer.ordinal, P16) != RunRewardQueue.Selection.APPLIED:
+			return false
+	return _ranks.rank(P16) == wanted
 
 
 func _place_resonance_attackers() -> bool:
@@ -121,6 +149,9 @@ func _physics_process(_delta: float) -> void:
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "closure")
 		return
+	if _arm == "rank-late" and tick == 2 and not _learn(5, tick):
+		_finish(false, "late rank")
+		return
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
 		if outcome.has("manual"):
 			_inputs.append([tick, outcome.manual])
@@ -136,17 +167,31 @@ func _physics_process(_delta: float) -> void:
 		for id: StringName in LivingFormation.ids(SEAT, span[0]):
 			if _floor.geometry().circle_center(id, 0) != null:
 				solids += 1
-	if tick in [1, 2, 8, 120, 121, 122, 180, 181, 301, 302]:
+	if tick in [1, 2, 8, 120, 121, 122, 180, 181, 301, 302] or (_ranked and tick in [_expiry - 1, _expiry]):
 		_samples.append([tick, solids, visible.size(), view.manual_ready])
 	_label.text = "Living Formation  /  %d standing" % solids
-	var active := _arm in ["formation", "recast"]
-	var expected := 3 if active and tick < (302 if _arm == "recast" else 181) else 0
+	var active := _ranked or _arm in ["formation", "recast"]
+	var expected := 3 if active and tick < (302 if _arm == "recast" else _expiry) else 0
 	if solids != expected or (expected == 0 and not visible.is_empty()) or (expected == 3 and visible.is_empty()):
 		_finish(false, "lifetime or cue")
 		return
-	if tick == 8 and not _capture.is_empty():
+	if _ranked and expected > 0 and (span != [1, _expiry]
+			or visible.any(func(cue: StarterCombat.Cue) -> bool: return cue.ends != _expiry)):
+		_finish(false, "paid expiry")
+		return
+	if _ranked and tick == _expiry - 1:
+		var saved := _floor.checkpoint()
+		var restored := WorldExploration.restore(saved, [SEAT])
+		_restored = (restored != null and restored.checkpoint() == saved and restored.expire_formations(_expiry - 1)
+			and restored.formation_span(SEAT) == span and restored.expire_formations(_expiry)
+			and restored.formation_span(SEAT).is_empty())
+		if not _restored:
+			_finish(false, "restore")
+			return
+	var capture_tick := 181 if _ranked and _expiry > 181 else 8
+	if tick == capture_tick and not _capture.is_empty():
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
-	if tick == (302 if _arm == "recast" else (181 if active else 12)):
+	if tick == (302 if _arm == "recast" else (_expiry if active else 12)):
 		var expected_inputs: Array = [[1, active]]
 		if _arm == "recast":
 			expected_inputs.append_array([[2, false], [121, false], [122, true]])
@@ -218,6 +263,8 @@ func _finish(passed: bool, stage: String) -> void:
 			"targets": _pulse_targets, "commands": _sequence}))
 		get_tree().quit(0 if passed else 1)
 		return
-	print("C05_FORMATION ", JSON.stringify({"passed": passed, "stage": stage, "arm": _arm,
-		"inputs": _inputs, "samples": _samples}))
+	var receipt := {"passed": passed, "stage": stage, "arm": _arm, "inputs": _inputs, "samples": _samples}
+	if _ranked:
+		receipt.merge({"rank": _ranks.rank(P16) if _ranks != null else -1, "expiry": _expiry, "restored": _restored})
+	print("C05_FORMATION ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)
