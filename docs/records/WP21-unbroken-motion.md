@@ -34,7 +34,7 @@ The earlier Close Call and low-wide Vault pairs reproduced their exact receipts.
 
 Two fresh native profiles played the ordinary opening with the starter Sword. Their original Sword activations hit at ticks 1 and 181. The pilot used ordinary movement to clear both attack areas. The first enemy's held strike released at 33. The second released at 105. Each credited 48,109 ground quanta for a total of 96,218, above the required 49,152. The resulting fact closed at the inclusive 180-tick boundary. Both stores reopened Discovered with the exact fact after a read-only cold replay. Settlement cleared the session markers.
 
-The integrated baseline witness `05777563b00ed01dc0e2f348cde44d9c2765d9e5` reached the P17 combat fact and failed the durable frontier check. The exact composed runtime passed. The initial composed verifier expected both evasions from the second enemy. The receipt showed one from each authored starter, which the approved predicate permits. A corrected verifier retested both display modes. P17 purchase and native signed delivery remain open.
+The integrated baseline witness `05777563b00ed01dc0e2f348cde44d9c2765d9e5` reached the P17 combat fact and failed the durable frontier check. The exact composed runtime passed. The initial composed verifier expected both evasions from the second enemy. The receipt showed one from each authored starter, which the approved predicate permits. A corrected verifier retested both display modes. R151 covers P17 purchase and native solo use. Signed delivery remains open.
 
 Pinned import, **768/768 GUT across 77 scripts with 44,827 assertions**, the Windows Player exclusion audit and isolated boot passed. Reproduce with `.qa-evidence/R148/verify_exact.ps1` from the exact checkout and fresh output under `-Role reviewer`. Script and driver SHA-256 are `0a3d5f7f851b5ab7510e2c3bfe92bf606afaf20a1dabbe41029c9d12626fe0a0` and `be5077ea358e6cacd86ba5e9b85362566a4c9f9fa88d6c281ddf9306b2ce910e`. Challenge the inclusive window and movement after a held warning. Compare the original and cold receipts and verify the cold reader leaves the ledger unchanged.
 
@@ -56,4 +56,25 @@ The two failed verification jobs `b913363db4bb41d7b5f694999965877f` and `84ecab8
 
 ## R151 Momentum Charge acquisition and live wave
 
-**IN PROGRESS.** Codex claims the P17 purchase and live charged attack witness on `work/r151-wp21-momentum-acquisition`, from exact R150 `455e4ccf3fa91ee3e0ee4f3b9615e67bc43e5d40` with the development fixtures from R146 and R148. The scope brings ordinary Unbroken Motion through purchase, earned selection and combat. R146, R148 and R150 retain their independent gates. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `455e4ccf3fa91ee3e0ee4f3b9615e67bc43e5d40..44f5da936f554fb8e3b3075587c33b83d95a1620` (tree `b7c802f2f8a22f7571fedbffee97e424b84c1127`) on `work/r151-wp21-momentum-acquisition` to Antigravity/Gemini. The candidate combines the R146 and R148 development fixtures with a shared purchase witness and a paid P17 combat arm. The independent R146, R148 and R150 dispositions remain open.
+
+Fresh native headless and rendered profiles earned Unbroken Motion, cold-replayed the same personal fact, and opened Equipment with three common. The short wallet refused the 30-common price, and initial eligibility stayed outside Candidate powers. Nine ordinary first defeats earned the rest. One purchase advanced the ledger by one generation and left zero common. A second attempt to buy stayed disabled. The next process saw the owned access and exact paid ledger, nominated the power, and chose an earned Rank 1 card.
+
+In both display modes normal settled ground travel filled the meter by the tick-81 observation. The Sword activation spent it and emitted the directional wave at 121. The wave damaged the ordinary rear enemy at 123 headless and 124 rendered. The low meter afterward included the next few ground steps. The rendered capture shows the blue wave ahead of the Sword arc. The first rendered diagnostic captured across a physics boundary and missed the closed-event join. A later capture landed after the return to preparation. The final run reads the closed events first and records the combat frame before leaving. The existing headless P18 path repeated its purchase and convergence hit through the shared fixture.
+
+Pinned import, **796/796 GUT across 82 scripts with 46,249 assertions**, **367-file Windows Player** exclusion audit and isolated boot passed. Reproduce with `.qa-evidence/R151/verify_exact.ps1` and a fresh exact checkout/output under `-Role reviewer`. Script and driver SHA-256 are `05edb09a8c1fa4dff57c4c1754cd07d309871448c3cf62d23d6cfe7c32d374c8` and `4a5df7bc013ff5efc024f1a94118f0c7ffcce8cfb3b32b3ae130eefc06254c09`. The authored run draws legitimate random offers. Challenge a still-discovered profile, the spent meter and a later run at rank zero before selection. Signed P17 acquisition and the C47 career qualification retain their gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R151/` | SHA-256 |
+|---|---|
+| `44f5da9/dispatch-source.json` | `54b6805c5b58a6b203f6dc1a70102f3b7d3acd7c2220e0e539a91834353be87c` |
+| `44f5da9/momentum-acquisition.json` | `abc60122599e1d8ba19ca52e2ff2c451372d2fed61a21bbb848dc43a09aa7682` |
+| `44f5da9/p18-acquisition.json` | `558fc0d84b0495f8674fd89f2678cab454642dfef627079f9bf3dc60db34edea` |
+| `44f5da9/gut.xml` | `a7a6789259bdeeba257045b5d2ffd9c8a3e0fe7d8511fd71f191e58e000d18c8` |
+| `44f5da9/player-manifest.txt` | `f6fedb60dd40f5f2d4c79d36347a8b1ec5599fd00cce8eb10add5b98c271005b` |
+| `44f5da9/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `44f5da9/momentum/rendered/meter.png` | `4955ca5424ba15acd00477ee8fbe616bc8c749e84aa16da8d6ec2110963265eb` |
+| `44f5da9/momentum/rendered/wave.png` | `654f222eff718a5e8eedf298e8e25e7ac9ca2a9c38cd3e7f8b0a16c820e06293` |
+| `44f5da9/momentum/rendered/reward.png` | `b5a7b56eff47c5107288809bf76b12544339556caf6401cc9e3685d870d04b1e` |
+| `5b56f0a/momentum/rendered/learn.log` | `94aa6636b59edf2380015bce7ddd6a6084fce6932bbefc2d45b6173a8b2426b8` |
+
+Failed verification job `67e55e18b3f543959a03aa16ffced97e` retains its native profiles.
