@@ -55,7 +55,7 @@ static func is_copy(action: CombatAction) -> bool:
 
 
 static func supports(weapon: StringName) -> bool:
-	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W08", &"W09"]
+	return weapon in [&"W01", &"W02", &"W03", &"W04", &"W05", &"W06", &"W07", &"W08", &"W09"]
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:

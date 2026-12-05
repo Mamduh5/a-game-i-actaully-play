@@ -29,6 +29,7 @@ const ECHO_THRUST := &"P10.thrust"
 const ECHO_WHIP := &"P10.whip"
 const ECHO_HAMMER := &"P10.hammer"
 const ECHO_HAMMER_FRONT := &"P10.hammer_front"
+const ECHO_CHAKRAM := &"P10.chakram"
 const ECHO_BEAM := &"P10.beam"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
@@ -47,7 +48,9 @@ class Arrow:
 class Chakram:
 	var flight: CombatReturningFlight
 	var object_action: CombatAction
+	var is_echo: bool
 	var source_life: int
+	var source_visit: int
 	var reach: float
 	var outer_edge: bool
 
@@ -257,8 +260,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		return Attempt.FAULT
 	if _weapon_recovery != null or not source.cooldown_ready(WEAPON_COOLDOWN, CombatInstant.at_tick(tick)):
 		return Attempt.REJECTED
-	if (_weapon.delivery == StarterWeapon.Delivery.CHAKRAM and _chakrams.filter(func(blade: Chakram) -> bool:
-			return blade.flight.phase != CombatReturningFlight.Phase.FINISHED).size() >= _weapon.blade_limit):
+	if _weapon.delivery == StarterWeapon.Delivery.CHAKRAM and not _chakram_slot_open():
 		return Attempt.REJECTED
 	var reach := weapon_target_reach()
 	var settled := _settled_candidates(candidates)
@@ -346,7 +348,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, start, heading, reach, width)
-		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading, reach)
+		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
 		if _rewards != null and _weapon.id in [&"W01", &"W02", &"W08"]:
@@ -439,6 +441,7 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 			&"W02": result = _launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 			&"W04", &"W06": result = _thrust(echo.action, tick, echo.center, heading, echo.reach, echo.width, echo)
 			&"W05": result = _release_hammer_echo(echo, tick, aim, heading, actor.realm_visit)
+			&"W07": result = _launch_chakram(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 			&"W09": result = _begin_beam(echo.action, tick, aim_origin, heading, echo.reach, echo.width, echo)
 			_: result = _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 		if result == Attempt.FAULT:
@@ -1053,7 +1056,8 @@ func cues() -> Array[Cue]:
 	for blade: Chakram in _chakrams:
 		if blade.flight.phase == CombatReturningFlight.Phase.FINISHED:
 			continue
-		var cue := _ring(&"W07", blade.flight.position(), 0.0, _last_tick, _last_tick + 1)
+		var cue := _ring(ECHO_CHAKRAM if blade.is_echo else &"W07", blade.flight.position(), 0.0,
+			_last_tick, _last_tick + 1)
 		cue.heading = blade.flight.heading()
 		cue.radius = _weapon.blade_radius
 		visible.append(cue)
@@ -1256,20 +1260,38 @@ func _offer_arrow_step(arrow: Arrow, tick: int, finish: RealmSweep.Point, distan
 	return true
 
 
-func _launch_chakram(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point, reach: float) -> Attempt:
+func _chakram_slot_open() -> bool:
+	return _chakrams.filter(func(blade: Chakram) -> bool:
+		return blade.flight.phase != CombatReturningFlight.Phase.FINISHED).size() < _weapon.blade_limit
+
+
+func _launch_chakram(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
+		reach: float, echo_commitment: String = "") -> Attempt:
+	var copied := not echo_commitment.is_empty()
+	if copied and not _chakram_slot_open():
+		_kernel.discard_weapon_echo(echo_commitment)
+		return Attempt.REJECTED
 	var end := _offset(center, heading, reach)
 	var flight := CombatReturningFlight.create(_kernel, action, _geometry.realm_id, center, end,
-		_weapon.blade_steps, deg_to_rad(_weapon.return_turn_degrees))
+		_weapon.blade_steps, deg_to_rad(_weapon.return_turn_degrees), echo_commitment, tick)
 	if flight == null:
 		return Attempt.REJECTED
 	var blade := Chakram.new()
 	blade.flight = flight
+	blade.is_echo = copied
 	blade.source_life = action.source_life
+	if copied:
+		blade.source_visit = _kernel.actor_vitals(_actor).realm_visit
 	blade.reach = reach
 	blade.outer_edge = action.outer_edge
 	if _objects != null:
 		blade.object_action = action.copy()
 	_chakrams.append(blade)
+	if not copied and _rewards != null:
+		var rank := _rewards.rank(ECHO_STRIKE)
+		if rank > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 2 * _weapon.blade_steps:
+			_possible_echoes.append(WeaponEchoStrike.capture(action, center, heading, reach, rank,
+				tick + _weapon.blade_steps - 1))
 	return Attempt.COMMITTED
 
 
@@ -1284,7 +1306,8 @@ func _advance_chakrams(tick: int) -> bool:
 		if flight.phase == CombatReturningFlight.Phase.FINISHED:
 			continue
 		var anchor := local if source != null and source.realm == _geometry.realm_id and source.life == blade.source_life else null
-		if anchor == null and flight.phase == CombatReturningFlight.Phase.RETURNING:
+		if ((anchor == null and flight.phase == CombatReturningFlight.Phase.RETURNING)
+				or (blade.is_echo and (anchor == null or source.realm_visit != blade.source_visit))):
 			if not flight.cancel():
 				return false
 			continue
@@ -1294,7 +1317,8 @@ func _advance_chakrams(tick: int) -> bool:
 				return false
 			surviving.append(blade)
 			continue
-		var step := flight.plan(_geometry, anchor, _weapon.travel_per_tick, _weapon.blade_radius, _targets, _blockers, catch_radius)
+		var targets := _hostiles if blade.is_echo else _targets
+		var step := flight.plan(_geometry, anchor, _weapon.travel_per_tick, _weapon.blade_radius, targets, _blockers, catch_radius)
 		if step == null:
 			return false
 		for contact: RealmGeometry.Contact in step.sweep.contacts:
@@ -1336,7 +1360,7 @@ func _offer_chakram_step(blade: Chakram, tick: int, anchor: RealmSweep.Point, ca
 		var traveled := blade.flight.completed_steps * _weapon.travel_per_tick
 		step.reference_remaining = _weapon.reach - traveled
 		step.advance_distance = minf(_weapon.travel_per_tick, blade.reach - traveled)
-	step.targets = _targets
+	step.targets = _hostiles if blade.is_echo else _targets
 	step.hostiles = _hostiles
 	step.blockers = _blockers
 	return _objects.offer_projectile(step)

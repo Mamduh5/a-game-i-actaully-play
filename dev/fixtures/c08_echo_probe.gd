@@ -19,6 +19,7 @@ const THRUST_RANKS := {"spear-two": 3, "spear-covered": 1, "spear-adaptive": 5, 
 const FOCUS_RANKS := {"focus-two": 3, "focus-cover": 1, "focus-adaptive": 5}
 const WHIP_RANKS := {"whip-two": 3, "whip-cover": 1, "whip-adaptive": 5}
 const HAMMER_RANKS := {"hammer-two": 3, "hammer-cover": 1, "hammer-adaptive": 5}
+const CHAKRAM_RANKS := {"chakram-pass": 3, "chakram-screen": 1, "chakram-adaptive": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -31,6 +32,8 @@ var _thrust: bool
 var _focus: bool
 var _whip: bool
 var _hammer: bool
+var _chakram: bool
+var _flight_trace: Array[Array] = []
 var _fronts: Array[Array] = []
 var _pulls: Array[Array] = []
 var _areas: Array = []
@@ -51,7 +54,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0])
 			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]) and not WHIP_RANKS.has(args[0])
-			and not HAMMER_RANKS.has(args[0]))
+			and not HAMMER_RANKS.has(args[0]) and not CHAKRAM_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
@@ -62,7 +65,8 @@ func _ready() -> void:
 	_focus = FOCUS_RANKS.has(_mode)
 	_whip = WHIP_RANKS.has(_mode)
 	_hammer = HAMMER_RANKS.has(_mode)
-	for ranks: Dictionary in [RANKS, BOW_RANKS, STAFF_RANKS, THRUST_RANKS, FOCUS_RANKS, WHIP_RANKS, HAMMER_RANKS]:
+	_chakram = CHAKRAM_RANKS.has(_mode)
+	for ranks: Dictionary in [RANKS, BOW_RANKS, STAFF_RANKS, THRUST_RANKS, FOCUS_RANKS, WHIP_RANKS, HAMMER_RANKS, CHAKRAM_RANKS]:
 		if ranks.has(_mode):
 			_rank = ranks[_mode]
 			break
@@ -110,8 +114,10 @@ func _assemble(floor: WorldExploration) -> bool:
 		weapon = &"W08"
 	if _hammer:
 		weapon = &"W05"
+	if _chakram:
+		weapon = &"W07"
 	var owned: Dictionary[StringName, bool] = {hero: true}
-	if _thrust or _focus or _whip or _hammer:
+	if _thrust or _focus or _whip or _hammer or _chakram:
 		owned[weapon] = true
 	if _mode == "staff-rim":
 		owned[P15] = true
@@ -119,7 +125,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(64 if _mode == "staff-rim" or _focus or _whip or _hammer else 20):
+	for tick: int in range(64 if _mode == "staff-rim" or _focus or _whip or _hammer or _chakram else 20):
 		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
@@ -185,6 +191,20 @@ func _assemble(floor: WorldExploration) -> bool:
 			return false
 	if _mode in ["hammer-two", "hammer-cover"] and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(176, 128)):
 		return false
+	if _chakram:
+		var screen := RealmOutline.Edge.new()
+		screen.first = RealmSweep.Point.new(150, 100)
+		screen.last = RealmSweep.Point.new(150, 165)
+		if not _floor.geometry().add_segment(&"outward-turn", 0, screen, WorldExploration.SEALED_BLOCKER, true):
+			return false
+		if _mode == "chakram-adaptive":
+			if not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(70, 184)):
+				return false
+			var northern := RealmOutline.Edge.new()
+			northern.first = RealmSweep.Point.new(42, 220)
+			northern.last = RealmSweep.Point.new(100, 220)
+			if not _floor.geometry().add_segment(&"adaptive-turn", 0, northern, WorldExploration.SEALED_BLOCKER, true):
+				return false
 	if _mode in ["focus-two", "focus-adaptive"]:
 		var second := RealmSweep.Point.new(156, 128) if _mode == "focus-two" else RealmSweep.Point.new(70, 190)
 		if not _encounter.place_enemy(&"second", enemy, second):
@@ -237,6 +257,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _hammer:
 		_observe_hammer_tick(tick)
+		return
+	if _chakram:
+		_observe_chakram_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -645,6 +668,51 @@ func _hammer_verdict(due: int) -> bool:
 	return _fronts == expected
 
 
+func _observe_chakram_tick(tick: int) -> void:
+	if tick == 22:
+		if _mode == "chakram-screen" and not _add_wall(98):
+			_finish(false, "chakram late screen")
+			return
+		if _mode == "chakram-adaptive" and not _move(TARGET, 135, 128):
+			_finish(false, "chakram original target moved")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "chakram advance")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W07":
+			_hits.append([outcome.at, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "chakram recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_CHAKRAM:
+			_flight_trace.append([tick, cue.position.x, cue.position.y, cue.heading.x, cue.heading.y])
+	if not _flight_trace.is_empty() and tick == _flight_trace[0][0] + 1 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick in [23, 63]:
+		_samples.append([tick, _hp(TARGET, 2), _hp(&"second", 2) if _mode == "chakram-adaptive" else -1])
+	if tick == 63:
+		_finish(_chakram_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _chakram_verdict() -> bool:
+	if _flight_trace.is_empty() or _hits.is_empty() or _flight_trace[0][0] != _hits[0][0] + 24:
+		return false
+	var axis := 4 if _mode == "chakram-adaptive" else 3
+	if not (_flight_trace[0][axis] == 1.0 and _flight_trace.any(func(row: Array) -> bool: return row[axis] == -1.0)):
+		return false
+	if _flight_trace.back()[0] >= 63:
+		return false
+	match _mode:
+		"chakram-pass": return _samples.back() == [63, 36160, -1] and _hits.size() == 4
+		"chakram-screen": return _samples.back() == [63, 37600, -1] and _hits.size() == 2
+		"chakram-adaptive": return _samples.back() == [63, 37600, 38440] and _hits.size() == 4
+	return false
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -686,6 +754,8 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["pulls"] = _pulls
 	if _hammer:
 		receipt["fronts"] = _fronts
+	if _chakram:
+		receipt["flight"] = _flight_trace
 	if _mode == "dagger-hand":
 		receipt["ordinary_hands"] = _hand_poses
 	print("C08_ECHO ", JSON.stringify(receipt))

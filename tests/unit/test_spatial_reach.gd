@@ -849,6 +849,76 @@ func test_chakram_applies_outer_edge_only_beyond_the_paid_outbound_cutoff() -> v
 		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 8)
 
 
+func test_chakram_echo_turns_at_cover_and_hits_once_on_each_pass() -> void:
+	var arena := Arena.new(&"W07", &"H01", false, &"", &"", {&"W07": true})
+	var rewards := _equip(arena, &"W07", true)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"target", 60, 0, 100))
+	assert_true(arena.wall(120, -20, 20))
+	assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterHarness.Committed)
+	var copied: Array[int] = []
+	var headings: Array[int] = []
+	var furthest := 0.0
+	var last := 0.0
+	for tick: int in range(1, 80):
+		if tick == 35:
+			assert_true(arena.move(HERO, 20, 0))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+				copied.append(hit.components[0].hp_removed.native_at_scale(2))
+				assert_eq(hit.target, &"target")
+				assert_eq(hit.origin.activation, 1)
+		for cue: StarterCombat.Cue in arena.combat.cues():
+			if cue.id == StarterCombat.ECHO_CHAKRAM:
+				last = cue.position.x
+				furthest = maxf(furthest, last)
+				headings.append(signi(int(cue.heading.x)))
+	assert_eq(copied, [720, 720])
+	assert_true(1 in headings and -1 in headings)
+	assert_almost_eq(furthest, 114.0, 0.000001)
+	assert_true(last >= 20.0 and last < 44.0)
+	assert_eq(arena.hp(&"target").native_at_scale(2), 6160)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+	assert_true(arena.combat.cues().is_empty())
+
+
+func test_chakram_echo_declines_without_payment_when_the_blade_limit_is_full() -> void:
+	var arena := Arena.new(&"W07", &"H01", false, &"", &"", {&"W07": true})
+	_learn(_equip(arena, &"W07", true), 1, StarterCombat.ECHO_STRIKE)
+	arena.combat._weapon = arena.combat._weapon.duplicate() as StarterWeapon
+	arena.combat._weapon.blade_limit = 1
+	assert_true(arena.add(&"target", 60, 0, 100))
+	assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterHarness.Committed)
+	for tick: int in range(1, 120):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.origin.source_slot, 0)
+		for cue: StarterCombat.Cue in arena.combat.cues():
+			assert_eq(cue.id, &"W07")
+	assert_eq(arena.hp(&"target").native_at_scale(0), 76)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 8)
+	assert_true(arena.kernel._weapon_echo_payments.is_empty())
+
+
+func test_chakram_echo_checks_its_own_outward_edge_and_uses_normal_return_damage() -> void:
+	var arena := Arena.new(&"W07", &"H01", false, &"", &"", {&"W07": true})
+	var rewards := _equip(arena, &"W07", true)
+	_learn(rewards, 5)
+	_learn(rewards, 1, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"inner", 61, 0, 100))
+	assert_true(arena.add(&"edge", 314, 0, 100, StarterHarness.HOSTILE, false))
+	assert_eq(arena.attack(1), StarterHarness.Committed)
+	var amounts: Array[int] = []
+	for tick: int in range(1, 123):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.origin.source_slot == StarterCombat.ECHO_SLOT and hit.target == &"edge":
+				amounts.append(hit.components[0].hp_removed.native_at_scale(2))
+	assert_eq(amounts, [750, 600])
+	assert_eq(arena.hp(&"edge").native_at_scale(2), 5950)
+
+
 func test_chakram_adaptive_heading_keeps_the_priority_and_requires_known_open_coverage() -> void:
 	for arm: Array in [[2, true, false, 0.0], [3, false, false, 0.0], [3, true, true, 0.0], [3, true, false, 15.0]]:
 		var arena := Arena.new(&"W07")

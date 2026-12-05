@@ -37,13 +37,14 @@ var completed_steps: int:
 
 static func create(kernel: CombatKernel, action: CombatAction, realm: StringName,
 		launch: RealmSweep.Point, outward_end: RealmSweep.Point, max_steps: int,
-		turn_limit: float = 0.0) -> CombatReturningFlight:
+		turn_limit: float = 0.0, echo_commitment: String = "", release_tick: int = 0) -> CombatReturningFlight:
 	if (not _finite(launch) or not _finite(outward_end) or max_steps <= 0
 			or not is_finite(turn_limit) or turn_limit < 0.0 or turn_limit > PI):
 		return null
 	if launch.x == outward_end.x and launch.y == outward_end.y:
 		return null
-	var delivery := CombatDelivery.activate(kernel, action, realm, 0, true)
+	var delivery := (CombatDelivery.activate(kernel, action, realm, 0, true) if echo_commitment.is_empty()
+		else CombatDelivery.release_weapon_echo(kernel, echo_commitment, action.source, realm, release_tick))
 	if delivery == null:
 		return null
 	var flight := CombatReturningFlight.new()

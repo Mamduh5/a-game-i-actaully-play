@@ -85,11 +85,12 @@ func _draw() -> void:
 			StarterCombat.ECHO_HAMMER: _circle(center, cue.reach, Color("#b9afff"), true)
 			StarterCombat.ECHO_HAMMER_FRONT: _hammer_front(center, cue.reach, Color("#b9afff"))
 			&"W06": _thrust(center, cue, DAGGERS)
-			&"W07":
+			&"W07", StarterCombat.ECHO_CHAKRAM:
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_CHAKRAM else CHAKRAM
 				var angle := float(_tick % 28) * TAU / 28.0
-				draw_arc(center, cue.radius, 0.0, TAU, 24, CHAKRAM, 1.75, true)
+				draw_arc(center, cue.radius, 0.0, TAU, 24, ink, 1.75, true)
 				draw_line(center - Vector2.from_angle(angle) * cue.radius,
-					center + Vector2.from_angle(angle) * cue.radius, CHAKRAM, 1.5, true)
+					center + Vector2.from_angle(angle) * cue.radius, ink, 1.5, true)
 			&"W08": _fan(center, cue, WHIP)
 			StarterWeapon.WHIP_RETRACTION:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
