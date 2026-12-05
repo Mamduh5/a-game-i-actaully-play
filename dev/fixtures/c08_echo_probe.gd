@@ -181,7 +181,7 @@ func _assemble(floor: WorldExploration) -> bool:
 		if not _encounter.place_enemy(&"second", enemy, second):
 			return false
 	if _whip:
-		var second := RealmSweep.Point.new(70, 206) if _mode == "whip-adaptive" else RealmSweep.Point.new(184, 128)
+		var second := RealmSweep.Point.new(70, 218) if _mode == "whip-adaptive" else RealmSweep.Point.new(184, 128)
 		if not _encounter.place_enemy(&"second", enemy, second):
 			return false
 	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
@@ -528,7 +528,7 @@ func _observe_whip_tick(tick: int) -> void:
 		if _mode == "whip-cover" and not _add_wall(146):
 			_finish(false, "whip cover")
 			return
-		if _mode == "whip-adaptive" and not _move(TARGET, 160, 128):
+		if _mode == "whip-adaptive" and (not _move(TARGET, 160, 128) or not _move(&"second", 70, 206)):
 			_finish(false, "whip re-aim motion")
 			return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
