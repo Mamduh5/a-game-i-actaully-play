@@ -40,3 +40,7 @@ The earlier candidate had a parse error in its new test and placed the supposed 
 Storage job closed 206c5b9691b74bbca9469a92ba22db9f complete
 
 Storage job closed d4a4ad4653b64d64a0a5ae41d6dc2ee1 complete
+
+## R132 live terrain revision evidence
+
+The [Living Formation lifetime witness](C10-formation-lifetime-peers.md) observed a guest placement on tick 2 changing the host's obstacle revision. Its first run stopped at the stale movement baseline. The corrected Dev fixture sends reliable scope replacements on placement and expiry, suspends prediction while the circular members are active, and verifies an acknowledged movement after expiry. Its movement baselines carry known static edges. Live circular obstacle disclosure and its integration into the normal shared room remain due under WP23.
