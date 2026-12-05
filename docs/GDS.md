@@ -1225,6 +1225,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 
 **C10 provisional Spinning Blade geometry under OWNER-T04 and O08.** Each paid revolution captures the common Spatial Reach curve for both the orbit radius and the blade contact radius. A new radius starts at the existing phase on the new ring. The untargeted complete orbit has no initial aim to adapt. Keep Twin Blades, angular phase, shared per-life contact interval and Razor Momentum. Rank-five Outer Edge compares every active blade's original chord and radius at the expanded hit's own exact time, with the same owner translation, target motion and cover. Tune the two dimensions in `SpinningBlade` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
 
+**C10 provisional Bow travel under OWNER-T04.** Snapshot the common Spatial Reach curve on the Bow's 450-unit travel and targeting limit. Keep its authored precise collision line, speed, visibility and single-contact rule. The longer travel also supplies the cap for eligible Sharpsight prediction. Adaptive Coverage has no additional target to optimize on a one-contact arrow. At rank five a hostile creature hit earns Outer Edge only after the exact original travel cutoff. A contact at that cutoff and a valid object strike use ordinary damage. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e15a"></a>
 **E15A - Kinetic Expansion. Recipe: Spatial Reach 5 + Momentum Charge.** An eligible attack releasing full Momentum Charge receives additional compatible spatial amplification; its charged shockwave also benefits. This is a movement-earned expanded activation, not universal constant extra damage.
 

@@ -534,6 +534,53 @@ func test_orbit_outer_edge_compares_the_whole_life_at_the_actual_moving_contact(
 			assert_eq(hit.origin.activation, 1)
 
 
+func test_bow_spatial_reach_keeps_the_paid_range_when_passive_rank_changes_in_flight() -> void:
+	for arm: Array in [[0, 450.0, 490.0, 100], [1, 495.0, 490.0, 76], [2, 540.0, 537.0, 76],
+			[4, 585.0, 578.0, 76], [5, 585.0, 578.0, 70], [5, 585.0, 400.0, 76]]:
+		var arena := Arena.new(&"W02")
+		var rewards := _equip(arena, &"W02")
+		_learn(rewards, arm[0])
+		assert_true(arena.add(&"target", 400, 0, 100))
+		assert_true(arena.add(&"off_ray", 90, 3.5, 100, StarterHarness.HOSTILE, false))
+		assert_eq(arena.combat.weapon_target_reach(), arm[1])
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterHarness.Committed)
+		_learn(rewards, 5)
+		assert_true(arena.move(&"target", arm[2], 0))
+		var hits: Array[StringName] = []
+		for tick: int in range(1, 60):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				hits.append(hit.target)
+				assert_eq(hit.origin.activation, 1)
+		assert_eq(hits, [] if arm[3] == 100 else [&"target"])
+		assert_eq(arena.hp(&"target").native_at_scale(0), arm[3])
+		assert_eq(arena.hp(&"off_ray").native_at_scale(0), 100)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 8)
+
+
+func test_bow_outer_edge_compares_the_exact_original_cutoff_inside_a_step() -> void:
+	for arm: Array in [[458.0, false, 76], [458.0000001, false, 70], [480.0, true, 100]]:
+		var arena := Arena.new(&"W02")
+		_learn(_equip(arena, &"W02"), 5)
+		arena.combat._weapon = arena.combat._weapon.duplicate() as StarterWeapon
+		arena.combat._weapon.reach = 455.0
+		assert_true(arena.add(&"target", arm[0], 0, 100))
+		if arm[1]:
+			assert_true(arena.wall(477.0, -4.0, 4.0))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		for tick: int in range(1, 54):
+			assert_true(arena.combat.advance(tick))
+			arena.settle(tick)
+		assert_eq(arena.hp(&"target").native_at_scale(0), arm[2])
+
+
+func test_bow_outer_edge_accounts_for_a_replanned_suffix() -> void:
+	var local := RealmCircleTime.Contact.new(RealmCircleTime.Result.HIT, 0.5, 0.5)
+	assert_eq(CombatDelivery.arrow_range_order(local, 6.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.AFTER)
+	assert_eq(CombatDelivery.arrow_range_order(local, 7.5, 10.0, 0.5, 1.0), RealmCircleTime.Order.SAME)
+	assert_eq(CombatDelivery.arrow_range_order(local, 8.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.BEFORE)
+
+
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

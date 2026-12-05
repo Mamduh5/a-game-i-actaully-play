@@ -12,7 +12,9 @@ const WEAPON_ARMS := {"spear-adaptive": [&"W04", 3], "spear-edge": [&"W04", 5],
 	"daggers-edge": [&"W06", 5], "whip-edge": [&"W08", 5],
 	"hammer-adaptive": [&"W05", 3], "hammer-edge": [&"W05", 5],
 	"focus-adaptive": [&"W09", 3], "focus-edge": [&"W09", 5], "focus-snapshot": [&"W09", 2],
-	"arc-base": [&"W01", 0], "arc-one": [&"W01", 1], "arc-two": [&"W01", 2], "arc-edge": [&"W01", 5]}
+	"arc-base": [&"W01", 0], "arc-one": [&"W01", 1], "arc-two": [&"W01", 2], "arc-edge": [&"W01", 5],
+	"bow-base": [&"W02", 0], "bow-range": [&"W02", 1], "bow-edge": [&"W02", 5],
+	"bow-snapshot": [&"W02", 0], "bow-short": [&"W02", 5]}
 
 var _encounter: StarterEncounter
 var _powers: RunRewardQueue
@@ -25,6 +27,7 @@ var _weapon_arm: bool
 var _hammer: bool
 var _focus: bool
 var _arc: bool
+var _bow: bool
 var _capture: String
 var _saved := false
 var _geometry_sample: Array = []
@@ -45,6 +48,8 @@ var _focus_tip_hp: int
 var _focus_samples: Array[Array] = []
 var _focus_paid: Array[int] = []
 var _arcs: Array[Array] = []
+var _bow_paid: Array[int] = []
+var _bow_late_visible := false
 
 
 func _ready() -> void:
@@ -60,6 +65,7 @@ func _ready() -> void:
 	_hammer = _mode.begins_with("hammer-")
 	_focus = _mode.begins_with("focus-")
 	_arc = _mode.begins_with("arc-")
+	_bow = _mode.begins_with("bow-")
 	_weapon = &"W03" if _staff else &"W01"
 	if _weapon_arm:
 		_weapon = WEAPON_ARMS[_mode][0]
@@ -77,6 +83,11 @@ func _ready() -> void:
 		_display.position = Vector2(30, 22)
 		_display.scale = Vector2(1.8, 1.8)
 		cells.append(Vector2i.RIGHT)
+	if _bow:
+		_display.position = Vector2(34, 32)
+		_display.scale = Vector2(1.35, 1.35)
+		cells.append(Vector2i.RIGHT)
+		cells.append(Vector2i(2, 0))
 	_display.prepare(cells, floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
 
 
@@ -148,6 +159,8 @@ func _prepare(floor: WorldExploration) -> bool:
 
 
 func _place_weapon_targets(enemy: WorldEnemy.Rules) -> bool:
+	if _bow:
+		return _encounter.place_enemy(&"center", enemy, RealmSweep.Point.new(400, 128))
 	var center := RealmSweep.Point.new(107, 128)
 	var edge := RealmSweep.Point.new(213, 128)
 	match _mode:
@@ -214,12 +227,23 @@ func _physics_process(_delta: float) -> void:
 				_mode in ["staff-adaptive", "focus-snapshot"] and not _learn(5, tick)):
 			_finish(false, "choice")
 			return
+		if _mode == "bow-snapshot" and not _learn(5, tick):
+			_finish(false, "Bow choice")
+			return
+		if _bow and _mode != "bow-short":
+			var target := RealmSweep.Point.new(550, 128)
+			var motion := _encounter._floor.geometry().displace_circle(&"center", 0, target, WorldExploration.BLOCKER)
+			if motion == null or motion.finish.x != target.x or motion.finish.y != target.y:
+				_finish(false, "Bow receiver")
+				return
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "closed-tick")
 		return
 	for outcome: Dictionary in _encounter.closed_result()["outcomes"]:
 		if _focus and outcome.get("weapon") == &"W09":
 			_focus_paid.append(tick)
+		if _bow and outcome.get("weapon") == &"W02":
+			_bow_paid.append(tick)
 		if outcome.get("damage", false):
 			_hits.append(outcome.target)
 			_impact_tick = outcome.at
@@ -233,6 +257,12 @@ func _physics_process(_delta: float) -> void:
 			return
 		view = scope.encounter
 	_display.display(view)
+	if _bow and tick == 35:
+		for cue: StarterCombat.Cue in view.cues:
+			if cue.id == &"W02" and cue.position.x > 380.0 and cue.heading.x == 1.0:
+				_bow_late_visible = true
+		if not _capture.is_empty():
+			RenderingServer.frame_post_draw.connect(_save_bow, CONNECT_ONE_SHOT)
 	if _focus and tick in [1, 16, 31, 46]:
 		for cue: StarterCombat.Cue in view.cues:
 			if cue.id == &"W09":
@@ -264,14 +294,17 @@ func _physics_process(_delta: float) -> void:
 	var final_tick := 19 if _mode == "hammer-adaptive" else (36 if _hammer else 26)
 	if _focus:
 		final_tick = 61
+	if _bow:
+		final_tick = 59
 	if tick == final_tick:
 		if HIGH_RANKS.has(_mode):
 			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(0)
 			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(0)
 		if _weapon_arm:
 			_center_hp = _encounter._kernel.actor_vitals(&"center").hp.native_at_scale(2)
-			_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(2)
-			_edge_x = _encounter._floor.geometry().circle_center(&"edge", 0).x
+			if not _bow:
+				_edge_hp = _encounter._kernel.actor_vitals(&"edge").hp.native_at_scale(2)
+				_edge_x = _encounter._floor.geometry().circle_center(&"edge", 0).x
 			if _mode == "daggers-edge":
 				_right_hp = _encounter._kernel.actor_vitals(&"right").hp.native_at_scale(2)
 			if _mode == "arc-edge":
@@ -317,6 +350,10 @@ func _verdict() -> bool:
 				return _focus_verdict()
 			"arc-base", "arc-one", "arc-two", "arc-edge":
 				return _arc_verdict()
+			"bow-base", "bow-range", "bow-edge", "bow-snapshot", "bow-short":
+				var expected := 7000 if _mode == "bow-edge" else (7600 if _mode in ["bow-range", "bow-short"] else 10000)
+				return (_center_hp == expected and _hits == ([] if expected == 10000 else [&"center"])
+					and _bow_paid == [1] and _cue_radius == 0.0 and _bow_late_visible == (_mode != "bow-short"))
 	if HIGH_RANKS.has(_mode):
 		if _hits != [&"center", &"edge"] or _aim.is_empty() or _geometry_sample.is_empty():
 			return false
@@ -383,6 +420,10 @@ func _save_focus() -> void:
 	_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("focus-translated.png")) == OK and _saved
 
 
+func _save_bow() -> void:
+	_saved = get_viewport().get_texture().get_image().save_png(_capture.path_join("bow-flight.png")) == OK and _saved
+
+
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
 	var receipt := {"passed": passed, "arm": _mode, "stage": stage,
@@ -398,5 +439,7 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt.merge({"beam_samples": _focus_samples, "paid": _focus_paid, "tip_hp": _focus_tip_hp})
 	if _arc:
 		receipt["arcs"] = _arcs
+	if _bow:
+		receipt.merge({"paid": _bow_paid, "late_visible": _bow_late_visible})
 	print("C10_SPATIAL_REACH ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

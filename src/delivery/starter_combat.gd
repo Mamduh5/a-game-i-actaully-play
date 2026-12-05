@@ -33,6 +33,8 @@ class Arrow:
 	var position: RealmSweep.Point
 	var heading: RealmSweep.Point
 	var remaining: float
+	var outer_edge: bool
+	var reference_remaining: float
 
 class Chakram:
 	var flight: CombatReturningFlight
@@ -205,7 +207,8 @@ func weapon_target_reach() -> float:
 	if _weapon.delivery == StarterWeapon.Delivery.HAMMER:
 		return _weapon.reach - _weapon.area_radius + StarterCombatRules.expanded_distance(_weapon.area_radius, rank)
 	if _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.THRUST,
-			StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.WHIP, StarterWeapon.Delivery.BEAM]:
+			StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.WHIP, StarterWeapon.Delivery.BEAM,
+			StarterWeapon.Delivery.ARROW]:
 		return StarterCombatRules.expanded_distance(_weapon.reach, rank)
 	return _weapon.reach
 
@@ -249,7 +252,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		return Attempt.NO_TARGET
 	var aim := _geometry.circle_center(id, 0)
 	if _weapon.delivery == StarterWeapon.Delivery.ARROW and _rewards != null:
-		aim = Sharpsight.aim(start, aim, id, candidates, _weapon.travel_per_tick, _weapon.reach,
+		aim = Sharpsight.aim(start, aim, id, candidates, _weapon.travel_per_tick, reach,
 			_rewards.rank(Sharpsight.ID))
 	var heading := PlayerControlState.direction(start, aim, RealmSweep.Point.new(1.0, 0.0))
 	var spatial_rank := _spatial_reach_rank()
@@ -324,7 +327,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	var result: Attempt
 	match _weapon.delivery:
 		StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.WHIP: result = _cleave(action, tick, start, heading, reach)
-		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading)
+		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, start, heading, reach)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, width)
 		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading, reach, width)
@@ -906,11 +909,19 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 			if actor == null:
 				continue
 			var at := _offset(arrow.position, arrow.heading, step * contact.time)
-			if arrow.delivery.admit(tick, contact, actor.life, (contact.category & _hostiles) != 0, 0, at) != CombatDelivery.Result.ADMITTED:
+			var hostile := (contact.category & _hostiles) != 0
+			var added := false
+			if hostile and arrow.outer_edge:
+				match CombatDelivery.arrow_range_order(contact.proof, arrow.reference_remaining, step):
+					RealmCircleTime.Order.UNRESOLVED: return false
+					RealmCircleTime.Order.AFTER: added = true
+			if arrow.delivery.admit(tick, contact, actor.life, hostile, 0, at, null,
+					CombatAction.Stage.PRIMARY, added) != CombatDelivery.Result.ADMITTED:
 				return false
 			hit = true
 			break
 		arrow.remaining -= step
+		arrow.reference_remaining = maxf(0.0, arrow.reference_remaining - step)
 		arrow.position = finish
 		if hit or plan.blocker != null or arrow.remaining <= 0.0:
 			if not arrow.delivery.finish():
@@ -1136,7 +1147,7 @@ func _added_coverage(expanded: Array[RealmGeometry.Contact], reference: Array[Re
 	return outer
 
 
-func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point) -> Attempt:
+func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: RealmSweep.Point, reach: float) -> Attempt:
 	var delivery := CombatDelivery.activate(_kernel, action, _geometry.realm_id)
 	if delivery == null:
 		return Attempt.REJECTED
@@ -1146,7 +1157,9 @@ func _launch_arrow(action: CombatAction, center: RealmSweep.Point, heading: Real
 		arrow.object_action = action.copy()
 	arrow.position = center
 	arrow.heading = heading
-	arrow.remaining = _weapon.reach
+	arrow.remaining = reach
+	arrow.outer_edge = action.outer_edge
+	arrow.reference_remaining = _weapon.reach if arrow.outer_edge else 0.0
 	_arrows.append(arrow)
 	return Attempt.COMMITTED
 
@@ -1161,12 +1174,15 @@ func _offer_arrow_step(arrow: Arrow, tick: int, finish: RealmSweep.Point, distan
 	step.targets = _targets
 	step.hostiles = _hostiles
 	step.blockers = _blockers
+	step.advance_distance = distance
+	step.reference_remaining = arrow.reference_remaining
 	step.exhausts = arrow.remaining <= distance
 	if not _objects.offer_projectile(step):
 		return false
 	arrow.world_step = step
 	arrow.position = finish
 	arrow.remaining -= distance
+	arrow.reference_remaining = maxf(0.0, arrow.reference_remaining - distance)
 	return true
 
 

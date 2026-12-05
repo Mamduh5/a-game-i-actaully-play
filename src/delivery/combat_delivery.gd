@@ -132,6 +132,18 @@ func plan_snapshot(geometry: RealmGeometry, center: RealmSweep.Point, radius: fl
 	return path if path != null and path.unresolved.is_empty() else null
 
 
+## Compare lawful contact with the original travel deadline. The delivered
+## proof can belong to a suffix of the overall arrow step on this tick.
+static func arrow_range_order(proof: RealmCircleTime.Contact, remaining: float, advance_distance: float,
+		first: float = 0.0, last: float = 1.0) -> RealmCircleTime.Order:
+	if remaining <= 0.0:
+		return RealmCircleTime.Order.AFTER
+	if remaining > advance_distance:
+		return RealmCircleTime.Order.BEFORE
+	var clock := proof if first == 0.0 and last == 1.0 else proof.in_tick_interval(first, last)
+	return clock.order_against_fraction(remaining, advance_distance) if clock != null else RealmCircleTime.Order.UNRESOLVED
+
+
 func admit(start_tick: int, contact: RealmGeometry.Contact, target_life: int, hostile: bool,
 		phase: int = 0, position: RealmSweep.Point = null, travel_heading: RealmSweep.Point = null,
 		stage: CombatAction.Stage = CombatAction.Stage.PRIMARY, added_coverage: bool = false) -> Result:
