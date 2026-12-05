@@ -1,10 +1,33 @@
 # C08 Echo Strike
 
+<a id="c08-ordinary-echo-acquisition"></a>
+
+## Ordinary Echo Strike acquisition
+
+**R107 IN PROGRESS.** Codex owns the Windows Dev witness for preparing Echo Strike, earning and selecting its offer through normal solo play, and seeing the next ordinary Sword attack produce a paid copy. The base is the R106 candidate `5e49c5e6faf8ce631087f6c01b7330871718c22e`. Antigravity/Gemini independently reviews the witness and the limits of its coverage. The gameplay candidates keep their separate gates.
+
 <a id="c08-familiar-echo-peers"></a>
 
 ## Authenticated Sketch Familiar Echo
 
-**R106 IN PROGRESS.** Codex owns a development witness of the paid Familiar volley and its recipient-visible copy in both authenticated caster assignments. The witness starts from R105 at `e97a2df65346883036451809c1097656d42708c4`. Antigravity/Gemini reviews the exact fixture and native receipt. The underlying gameplay review and broader Echo peer requirements remain open.
+**R106 REVIEW REQUIRED.** Codex releases `e4dc0aa2..5e49c5e6faf8ce631087f6c01b7330871718c22e` (tree `b4cb400c396b9ea3302e60ce6d06824a92e91fc0`) on `work/r106-c08-familiar-echo-peers` to Antigravity/Gemini or the assigned non-writer. The exact base tree equals R105 `2837f79`. The range adds only the Dev fixture, scene and UID. R105 gameplay and other copy sources keep their own gates.
+
+Four authenticated Windows pairs matched across both caster assignments and both cover arms. The host saw twin parent hits at tick 15, twin copied cues at tick 39, and twin copy hits at tick 45 in the clear lane. The original volley reduced HP from 100 to 80 and the copy reduced it to 68. Closing a screen after the parent hit left the target at 80 HP with no copied debit in either assignment. The guest received the same scoped view as the host encoded, including the two opposite quill offsets and one genuine Familiar. The guest acknowledged one command for host casting and two for guest casting. Each case used independent processes with paired DTLS admission, recipient-scoped views and clean accounting for one departure. The host retained the previously scoped mbedTLS teardown diagnostics.
+
+The exact Godot 4.7 export passed the 341-file Windows Player exclusion audit and isolated boot. The **762/762 GUT** inventory is from R105 with identical suite and production inputs. Run `.qa-evidence/R106/verify_familiar_echo_peers.py` with the exact Windows Dev export. Challenge recipient visibility as a blocker arrives between quill steps and compare the second quill against the first at the closed tick boundary. This witness learns P10 and P02 through a prepared reward fixture.
+
+| Evidence under `.qa-evidence/R106/5e49c5e/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `e4caba6cf168d840324887909fa51087c49b8a4be061ea7a37aee09f8cfb1327` |
+| `native/familiar-echo-peer-matrix.json` | `3e3dc769cbf6732a5dc7e1335606264212cc072210711ee6944fc6bf69c9272b` |
+| `native/host-open-rendered/echo-quills-40.png` | `3e96e102a45080929fb0d79bbfb8ed7005ee5b26afdf63e98a8059c0571e71ec` |
+| `native/guest-open-rendered/echo-quills-40.png` | `cdafec26b4a0f7692903e0b6f85cedc6af3182776b46a36507689716569252f2` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+The first fixture verdict treated copy release as its contact time and expected an extra damage point. The failed authenticated receipt is retained at `.qa-evidence/R106/db23807/native/host-open-headless/familiar-echo-peer.json` with SHA-256 `3a457769d2e6ef2df35fe55632710f612cd8d6712875f06a5df694a3bc2af836`. The corrected witness checks the separate launch and flight intervals and one distinct victim for Resonant Fidelity. The production code is identical to the first run.
+
+Storage job closed 25381e37254246a1bf7e69bdab8aec3c complete
 
 <a id="c08-familiar-echo"></a>
 
