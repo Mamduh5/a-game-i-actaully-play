@@ -2,7 +2,21 @@
 
 ## R144 Authenticated Arcane Tether lifetime
 
-**R144 IN PROGRESS.** Codex owns the isolated Dev fixture and verifier on `work/r144-c10-tether-lifetime` from `0e16d5413c0ae4050c53e8ee85e89dcf223d5f7e`. Verify both authenticated caster assignments, original and replacement link lifetimes, a temporary physical blocker and a rank learned after the original cast. Reuse the existing paired encounter and Arcane Tether runtime. Antigravity/Gemini retains independent review.
+**R144 REVIEW REQUIRED.** Codex releases `0e16d5413c0ae4050c53e8ee85e89dcf223d5f7e..0ce94b38351a721e2f1bcb7009cd30da6eff110c` (tree `78c80114af449abf858a47b4ba897cccd17c205c`) on `work/r144-c10-tether-lifetime` to Antigravity/Gemini. The Dev fixture and verifier exercise the existing paid Arcane Tether path. The source preview with R127 merged cleanly.
+
+All eight authenticated Windows headless/rendered case pairs agreed on original and replacement segment endpoints, settled HP and pulse timing in both caster assignments. The base link dealt its last original pulse at tick 91 and the next link first pulsed at 136. Rank four kept the first link visible through tick 157, retired it at 158 and began the next link at 159 with its first pulse at 174. Temporary cover hid the guest's tether line and suppressed the tick-136 pulse. Removing cover restored the same line and the scheduled tick-151 pulse without restarting the clock. Learning rank four after the first cast preserved the base link's tick-91 expiry and extended the second link through tick 277. The guest's movement command was acknowledged when it cast the link.
+
+Pinned import, **764/764 GUT with 44,467 assertions**, and the **343-file Windows Player** audit and isolated boot passed. The verifier controls preparation and the narrow physical screen. The guest image at tick 138 shows the endpoints without a link, and at tick 151 the segment is visible again. Reproduce using `.qa-evidence/R144/verify_exact.ps1` with the exact checkout and fresh output under `-Role reviewer`. SHA-256 is `005fb8558f093558d99245f1de151f2a48b457a7663fd06fad9c799052a125da`. Challenge the exact final pulse, late rank across a fresh cast, and the removal of cover before the original expiry. Ordinary P16 acquisition and Enduring Potency retain their gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R144/0ce94b3/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `62a3fb5d4181556d4b61f22be1bbbdd4460ef95d620812544453b745488b93a3` |
+| `gut.xml` | `be0c877efce4f70e8126cd0ebfb11ba18a7641b0b7d77950b03b85af46974039` |
+| `native/matrix.json` | `a0244754c0865bae92cf2710868ccf38361c5f829130053e3977b5280724cadd` |
+| `native/rendered-guest-screen/tether-lifetime-138.png` | `5640333baadf615c0a0c11dfa81ccd2b0fcd1f1806abbe19481cee2e58331631` |
+| `native/rendered-guest-screen/tether-lifetime-151.png` | `84ccdce744b1cf7d9a892dfb7d12fe33b0522c1d719c02750ba92168845163b2` |
+| `player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 
 ## R141 Authenticated Runic Mine lifetime
 
