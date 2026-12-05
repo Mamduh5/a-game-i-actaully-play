@@ -1,0 +1,3 @@
+# WP21 Unified Offensive
+
+**R145 IN PROGRESS.** Codex owns the personal P18 eligibility producer and the authored Wildborn elite consumer from exact R140 `66985f90779e2dd6bd942946d57b112d6041bdbb` on `work/r145-wp21-unified-offensive`. Apply the GDS Unified Offensive requirement through closed combat receipts and the existing discovery transaction. Verify distinct original sources, elite classification, personal ownership, the rolling contact window and historical starter recipes. R140 and this scope retain independent review. The formal career integration stays with the plan's M4 and C47 gates.
