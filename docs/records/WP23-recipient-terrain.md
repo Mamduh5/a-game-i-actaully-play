@@ -80,4 +80,27 @@ Storage job closed 31bfdc4d6d4a4bc0a7b7985e9e3bf5ec complete
 
 ## R150 Wildborn recipient view continuity
 
-**IN PROGRESS.** Codex claims the live room continuity investigation from exact R147 diagnostic candidate `f2bd091a0e48dff25338d702e5920b3763e03c95` on `work/r150-wp23-wildborn-recipient-view`. The claim covers the Dev witness for the authority tick, the closed movement sample and the guest's presented view during the original failed approach. Any source correction requires a reproduced boundary. R140 and R147 retain their reviews. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases the cache-clue correction `ab94739ef8413ef70813fabbeb2e23e4fa4b5e56..455e4ccf3fa91ee3e0ee4f3b9615e67bc43e5d40` (tree `f1f35f1555672c3fc1c5aa2dd6a9a4896762ae5b`) on `work/r150-wp23-cache-clue-view-fix` to Antigravity/Gemini. The R149 source preview merged cleanly to tree `1bafd0c015c938c4476e888278635f82783ccbcc`. R140, R147 and R149 retain their own reviews.
+
+The uncorrected diagnostic candidate `80c671f72f6c2b45e6cf58893b512b8051df5d59` from `f2bd091a0e48dff25338d702e5920b3763e03c95` reproduced the live guest freeze with an ordinary rewarded build in a rendered native room. The last presented tick was 192. At 195 the host's first refused view contained an authorized `cache_clue` in a 2,013-byte payload. Every one of the next 202 rejected samples in the trace contained that cue. Movement advanced to 351 while the last guest view stayed at 192 and the linked authority reached 798. Replication already filtered the clue by recipient sight. The encounter decoder's cue allowlist lacked its ID and rejected the entire view.
+
+The decoder now admits the existing directionless clue as an optional world-object cue, subject to the same packet budget limits. The host's visibility check still decides which recipient sees the clue, and the underlying cache location stays out of the snapshot until revelation. A focused authority and wire regression covers a visible clue and an occluded clue. The exact 202 formerly rejected native payloads decoded in a fresh Windows process. An otherwise identical unknown cue was rejected in all 202 controls.
+
+Two fresh rendered room assignments showed **22 and 45 distinct decoded guest ticks with the clue visible**. The guest view advanced through ticks 267–435 and 183–534 respectively. Both seats in both rooms returned to preparation. The extra host-earned control used a seed where the clue stayed outside the guest's view and finished normally. Pinned import, **796/796 GUT across 82 scripts with 46,249 assertions**, **367-file Windows Player** exclusion audit and isolated boot passed. Known Godot mbedTLS diagnostics stayed after host drain in the successful native cases.
+
+Reproduce the correction and archived payloads with `.qa-evidence/R150/verify_exact.ps1` on a fresh exact checkout and output with `-Role reviewer`. The failed native trace can be recreated on `80c671f` with `.qa-evidence/R150/trace_exact.ps1`. The correction script and driver SHA-256 are `d370352a19f21b4b030a4762fb776db02b026dd4e617d138f2bb96840972ce3b` and `6b29ab6ecdaea2feaaac2dc0bb2b6cba62595b49da79764e3c0f9f5c0faee9ed`. Independently challenge a visible clue, cover on the same sight line, and a mutated cue ID. The normal-room retest uses loopback and chooses ordinary earned offers.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R150/` | SHA-256 |
+|---|---|
+| `80c671f/dispatch-source.json` | `ff5a74baf65f7ed8e4e106913fb493ef142e3b323e16bf68ad7a7c42619aa91d` |
+| `80c671f/rooms/guest/1/host.log` | `6b44bc2ecbb878dc9c1459181ff02826a0d9a77500a71bae7db62c58d8c3e0b8` |
+| `80c671f/rooms/guest/1/guest.log` | `e5120ac00fdc588d6798e3458e49273806820dee324a9fa8e0001d3bfb1f870e` |
+| `455e4cc/dispatch-source.json` | `92e7ee1e1e36538969d37db9f3eb70a5db9ac286c8138ddec48bb5bd969a6c31` |
+| `455e4cc/view-continuity.json` | `77fef0502c80d60a54a45b4369fd5ac1c7257a519119ad3f43a2287f3dc54f7c` |
+| `455e4cc/refused-native-views.jsonl` | `8613bea95bb5b075b186ab516f78a3c4a5af791f2aa314b352fecc593aef094d` |
+| `455e4cc/replay-views.log` | `201480c5aa490e7eafe5066194963f156f724d77d1c7895abd1ba332b6f3c57b` |
+| `455e4cc/gut.xml` | `292340f9e75b0000329b820114782013d97e9d549ceddb4c3315190df00066d7` |
+| `455e4cc/player-manifest.txt` | `f6fedb60dd40f5f2d4c79d36347a8b1ec5599fd00cce8eb10add5b98c271005b` |
+| `455e4cc/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `455e4cc/rooms/guest/1/guest-unified.png` | `2bf1cd129989ed85cd855003998925da1cf1ece0c13fe47ff0cef236bf3f6800` |
+| `455e4cc/rooms/host/2/guest.log` | `1d4bc2a7ceaf09c9d17b89d9e7901e82c177685317fdc2eec4e677f8b615ab25` |
