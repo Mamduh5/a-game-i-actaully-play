@@ -1,5 +1,9 @@
 # C10 Lingering Essence on mines and tethers
 
+## R144 Authenticated Arcane Tether lifetime
+
+**R144 IN PROGRESS.** Codex owns the isolated Dev fixture and verifier on `work/r144-c10-tether-lifetime` from `0e16d5413c0ae4050c53e8ee85e89dcf223d5f7e`. Verify both authenticated caster assignments, original and replacement link lifetimes, a temporary physical blocker and a rank learned after the original cast. Reuse the existing paired encounter and Arcane Tether runtime. Antigravity/Gemini retains independent review.
+
 ## R141 Authenticated Runic Mine lifetime
 
 **R141 REVIEW REQUIRED.** Codex releases `31ea68c52f205753d204312383902fb6a108e31b..4a71a6ff71a31340830b964975f3a3253e71a5d3` (tree `a82fe776e16f7cf26cb94fbb65e5ca12decdc62e`) on `work/r141-c10-mine-duration` to Antigravity/Gemini. The Dev fixture uses integrated deployment and rank rules through the authenticated encounter probe. The scope covers the first automatic mine, paid rank, scoped position and damage, and owner attribution. Source previews with R132 and R134 merged cleanly.
