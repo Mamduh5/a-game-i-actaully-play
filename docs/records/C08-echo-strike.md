@@ -1,5 +1,11 @@
 # C08 Echo Strike on Sword attacks
 
+<a id="c08-staff-echo"></a>
+
+## Staff Echo
+
+**R95 IN PROGRESS.** Codex owns W03's paid sigil reservation, captured area and original-radius comparison, current occupant admission and the recipient cue on `work/r95-c08-staff-echo`. Start from the R89 writer-verified arrangement `c6ecb928b5f852514e6d33f5597aae5e36a7b144`, which provides the shared paid reservation and P15 geometry. Antigravity/Gemini reviews one copy per genuinely damaging detonation, its fixed ground footprint, changed pay and target conditions, and life and realm boundaries. R78 and the P15 candidates retain their review gates.
+
 <a id="c08-bow-echo"></a>
 
 ## Bow Echo review handoff
