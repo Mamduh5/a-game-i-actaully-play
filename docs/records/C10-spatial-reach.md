@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-bow"></a>
+
+## Bow projectile scope
+
+**IN PROGRESS.** Codex owns Bow Spatial Reach from `4b1e2edfd5c264952eea0195aed214ad1cd6c342` on `work/r88-c10-spatial-bow`. Verify committed range and width, original-footprint comparison at the same contact time, and the normal creature and object projectile paths. Preserve the separate Bow Echo review and verify the interaction on a rehearsal. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [Bow](../GDS.md#catalog-w02)
+
 <a id="c10-spatial-orbit"></a>
 
 ## Spinning Blade orbit scope
