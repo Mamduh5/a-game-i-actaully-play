@@ -37,7 +37,22 @@ Reproduce with `.qa-evidence/R121/verify_exact.ps1` against the exact commit and
 
 ## R123 reliable terminal publication
 
-**IN PROGRESS.** Codex owns the ordinary solo and private co-op terminal presentation, recipient codec and native regression on `work/r123-wp23-terminal-publication` from exact R121 `abba9aa4a0044b823a54201d7f294fd1eadaca25`. Antigravity/Gemini independently reviews. The host's cadence filter can skip a settled defeat between periodic snapshots. Send the closed terminal position and verdict on the existing reliable scope path, and preserve the result in the guest's view when the original host returns to preparation. The authored Creator and complete summary retain their later gates.
+**REVIEW REQUIRED.** Codex releases `abba9aa4a0044b823a54201d7f294fd1eadaca25..b8e28553d8fc65c6efc7f36defe9950b92881271` (tree `bf6de0334ff9c69a8e1b5f2434f0269740f1a47a`) on `work/r123-wp23-terminal-publication` to Antigravity/Gemini. R121 retains its independent gate. The previous host cadence filter could skip a settled defeat between periodic snapshots. The normal app now sends the terminal baseline, position and outcome on the existing reliable path. The guest keeps the result when the original host returns to preparation. The solo app recognizes the terminal outcome and stops processing play at the closed result.
+
+Pinned import, **781/781 GUT with 44,833 assertions**, the 359-file Windows Player exclusion audit and clean boot passed. The two rendered private-room assignments used normal preparation, combat, rewards and inputs, then a controlled lethal group at off-cadence ticks 67 and 56. Each host and guest showed the same defeat, and the guest's movement scope matched that final tick. Both hosts completed their currency settlement before display. The guest could return to preparation after receiving the host's orderly exit. R121's seven process-crash and terminal comparisons repeated byte for byte, and both normal exit orders, both signed discovery assignments and the solo purchase route passed on the composed source. The focused codec test distinguishes clearing an encounter, defeat and authenticated final victory and rejects a contradictory terminal packet.
+
+Reproduce with `.qa-evidence/R123/verify_exact.ps1` using the exact candidate, reviewer role and a new output path. Challenge a terminal view outside the scheduled cadence, delayed movement state and host exit after a settled result. The normal live peer witness exercises defeat. The victory production route still requires the authored Creator and its full summary.
+
+| File under `.qa-evidence/R123/b8e2855/` | SHA-256 |
+|---|---|
+| `gut.xml` | `3045b2e1106b13c88046b9323fb1d5ad2c287a2544d305b27cd0b952684975f7` |
+| `shared-terminal.json` | `e47d9142c44810ace14ca2cfac081d89db3bc618c966906baa53472c27d65fcf` |
+| `terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
+| `composition.json` | `c34ccbf3e923c20b83eea589df82c1f2e4967b00d5e4e46ef13811d61c9229d0` |
+| `dispatch-source.json` | `5236b048b070d9735d39985d5e23dc8670a1d88270738cf3ccdd186e73e1df3d` |
+| `bob-guest-terminal.png` | `c449d32f169d9181982d1d4b6493321ab4bfeabeaa44dd734116be3e0f758ca5` |
+| `player-manifest.txt` | `18994c7b21fd576b52be0a039b5a3bb699376a37379485aceb9fd3af99711318` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 
 ### Development scratch reconciliation
 
