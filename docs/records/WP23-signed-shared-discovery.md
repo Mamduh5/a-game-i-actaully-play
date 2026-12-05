@@ -49,3 +49,7 @@ Run `.qa-evidence/R118/verify_exact.ps1` with an exact reviewer checkout, a fres
 The first export flagged two untyped numbers in the Dev probe. The typed witness passed the complete exact batch. The stopped attempt's diagnostic is retained above and its storage job contains only disposable temporary data.
 
 Storage job closed 65e3317505ad4ffa872c545291873941 complete
+
+## R149 Reconnect actual earned common currency
+
+**IN PROGRESS.** Codex claims the two pending ordinary currency grants from the preserved R147 host-first run. The development witness uses read-only originals, isolated copies of the two real test profiles, normal private-room re-pairing under opposite transport roles and an exact cold receipt comparison. Candidate base `ab94739ef8413ef70813fabbeb2e23e4fa4b5e56` on `work/r149-wp23-earned-currency-reconnect`. R147 retains its independent gate. Independent reviewer Antigravity/Gemini.
