@@ -20,4 +20,6 @@ Reproduce with `.qa-evidence/R126/verify_exact.ps1` on the exact candidate using
 
 The first GUT attempt omitted the new script because its test amount inferred a Variant. The explicit type and the complete script inventory are verified in the final candidate. The retained diagnostic is `.qa-evidence/R126/writer-interim/gut.log` with SHA-256 `9323c7eb7611019a256a3956a82f73bbc37d6240fe9a0cce0188598faf159feb`.
 
-Storage job closed 79ef87c25767443a9c3ba2ca7bc06bee failed
+The failed attempt's scratch is empty. The tracked diagnostic and passing exact rerun close its storage reconciliation.
+
+Storage job closed 79ef87c25767443a9c3ba2ca7bc06bee complete
