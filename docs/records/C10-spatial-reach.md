@@ -4,7 +4,11 @@
 
 ## Bow projectile scope
 
-**IN PROGRESS.** Codex owns Bow Spatial Reach from `4b1e2edfd5c264952eea0195aed214ad1cd6c342` on `work/r88-c10-spatial-bow`. Verify committed range and width, original-footprint comparison at the same contact time, and the normal creature and object projectile paths. Preserve the separate Bow Echo review and verify the interaction on a rehearsal. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [Bow](../GDS.md#catalog-w02)
+**IN PROGRESS.** Codex owns Bow Spatial Reach from `4b1e2edfd5c264952eea0195aed214ad1cd6c342` on `work/r88-c10-spatial-bow`. Expand its authored travel range and retain its precise line. Verify exact original travel cutoff, normal creature and object paths, and the interaction with the separate Bow Echo candidate on a rehearsal. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [Bow](../GDS.md#catalog-w02)
+
+<a id="c10-spatial-bow-echo"></a>
+
+**R89 IN PROGRESS.** Codex owns the isolated compatibility of the R88 Bow with the paid Bow Echo patch verified in R79. The rehearsal starts from `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410` on `work/r89-bow-spatial-echo`. Verify captured travel and the copy's own range comparison after a later rank or pose change. The rehearsal grants no integration approval. [R79 rehearsal](C10.md#c10-echo-composition)
 
 <a id="c10-spatial-orbit"></a>
 
