@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-focus-echo"></a>
+
+## Arcane Focus Echo
+
+**R99 IN PROGRESS.** Codex owns the paid Focus copy, its pulse delivery and presentation, and the contact witnesses. Base `e1a03ba30ed7c16e0963ed26ea140ecc3a8650fb` is the R98 rehearsal. Antigravity/Gemini reviews the qualifying parent pulse, captured costs, live origin with fixed heading, cover, and distinct source identity. The earlier Echo and expanded rank scopes retain their independent gates.
+
 <a id="c08-thrust-echo"></a>
 
 ## Spear and Twin Daggers Echo
