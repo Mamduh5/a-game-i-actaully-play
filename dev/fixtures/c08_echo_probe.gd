@@ -567,13 +567,13 @@ func _whip_verdict() -> bool:
 	match _mode:
 		"whip-two":
 			return (_hits == [[1, "first"], [1, "second"], [25, "first"], [25, "second"]]
-				and _samples.back() == [25, 37030, 37030] and _pulls.back() == [25, 114, 128, 148, 128])
+				and _samples.back() == [25, 37030, 37030] and _pulls.back() == [25, 114.0, 128.0, 148.0, 128.0])
 		"whip-cover":
 			return (_hits == [[1, "first"], [1, "second"], [25, "first"]]
-				and _samples.back() == [25, 37300, 38200] and _pulls.back() == [25, 114, 128, 166, 128])
+				and _samples.back() == [25, 37300, 38200] and _pulls.back() == [25, 114.0, 128.0, 166.0, 128.0])
 		"whip-adaptive":
 			return (_hits == [[1, "first"], [25, "second"]]
-				and _samples.back() == [25, 38200, 38830] and _pulls.back() == [25, 160, 128, 70, 188])
+				and _samples.back() == [25, 38200, 38830] and _pulls.back() == [25, 160.0, 128.0, 70.0, 188.0])
 	return false
 
 
