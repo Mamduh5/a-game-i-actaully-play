@@ -44,3 +44,7 @@ Storage job closed d4a4ad4653b64d64a0a5ae41d6dc2ee1 complete
 ## R132 live terrain revision evidence
 
 The [Living Formation lifetime witness](C10-formation-lifetime-peers.md) observed a guest placement on tick 2 changing the host's obstacle revision. Its first run stopped at the stale movement baseline. The corrected Dev fixture sends reliable scope replacements on placement and expiry, suspends prediction while the circular members are active, and verifies an acknowledged movement after expiry. Its movement baselines carry known static edges. Live circular obstacle disclosure and its integration into the normal shared room remain due under WP23.
+
+## R133 circular movement baseline
+
+**IN PROGRESS.** Codex claims `src/replication/movement_baseline.gd`, `src/replication/guest_movement.gd` and `tests/unit/test_guest_replication.gd` on `work/r133-wp23-circular-baseline` from `cc2d88d2`. The scope covers the reliable movement baseline and guest collision replay against already disclosed circles. R114 keeps its independent recipient-filtering review, and authority-side disclosure and normal-room publication retain their own gates. Antigravity/Gemini reviews the finished wire and prediction contract.
