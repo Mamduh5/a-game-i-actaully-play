@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-hammer-echo"></a>
+
+## Warhammer Echo
+
+**R101 IN PROGRESS.** Codex owns the copied ground impact and expanding front, captured damage and cost, and contact and recipient witnesses. Base `049830096e513f7c7ff182520110f372456a8dd4` includes R100 Chain Whip. Antigravity/Gemini reviews stage eligibility, one reservation, local adaptive placement and the split between innate force and parent rune or object effects.
+
 <a id="c08-whip-echo"></a>
 
 ## Chain Whip Echo
