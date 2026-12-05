@@ -52,4 +52,29 @@ Storage job closed cd85b65481ec4fd58bf61a1f526d9775 complete
 
 ## R147 Signed cooperative Unified Offensive
 
-**IN PROGRESS.** Codex claims the authored P18 discovery and original-profile delivery witness in the normal authenticated room from R145 candidate `a78f22d55ae69975fa1830fb56fb2adcef5bb503` on `work/r147-wp23-unified-offensive-room`. The claim covers development fixtures, seat-specific durable evidence and cold readback. R140 and R145 retain their reviews. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `a78f22d55ae69975fa1830fb56fb2adcef5bb503..ab94739ef8413ef70813fabbeb2e23e4fa4b5e56` (tree `bf18df44b9ef2d8f7a37fd652eb9aa579b13bb9b`) on `work/r147-wp23-unified-offensive-room` to Antigravity/Gemini. The candidate changes development witnesses. The exact R140 and R145 prerequisites retain their reviews. The R146 and R147 source preview merged cleanly to tree `d84e64e80d79c93ee0177b8724cc4d8e399f6d49`.
+
+Two rendered Windows processes used the normal profile pairing, private room, reward and viewport controls over native loopback. In the host-earned run, Sketch Familiar, Sword and Siphon landed on the Dreadstalker at ticks 324, 348 and 357. In the reversed room, the guest's Spectral Lance, Sword and Siphon landed on the Razorfang at ticks 310, 340 and 350. Alice earned P18 in both roles. Bob participated, gained no P18, and remained Locked. The earning account remained Discovered until a later purchase.
+
+The native host committed the exact discovery boundary for each arm. The guest-earned arm used the retained guest binding, committed one application on Alice, and preserved Bob's issuer acknowledgement at generation 19. Fresh native processes reopened both stores after an orderly return and matched the original issue and application digests. All four reopened profiles cleared their activity checks, and the issuer outboxes had zero pending awards in the released runs. Earlier `f2bd091-matrix` diagnostics include a host-first exit with two durable common-currency awards pending and an incomplete guest attempt whose presented tick stopped advancing during the Wildborn approach. The earlier scope used different preparations and pilot timing. Recovery of those currency awards and reproduction of the view stall remain open.
+
+Pinned import, **795/795 GUT across 82 scripts with 46,233 assertions**, **367-file Windows Player** exclusion audit and isolated boot passed. The two successful host drains emitted the known Godot mbedTLS mutex teardown diagnostic after the drain marker, and both rooms returned to preparation. The fixture reserves Siphon for the elite, follows actual contact timing, and retries legitimate seeds when an opening reward lacks an eligible attack. Reproduce with `.qa-evidence/R147/verify_exact.ps1`, an exact checkout, new output and `-Role reviewer`. The script and driver SHA-256 are `97caf266b5a39e281a224b32d3f3f3a7ef26db8f7a9df12f66cee9400c91fe49` and `f1798e5724b4f8732c454a0ddb438066f2a0b5dd05d96cb9481acd0c81938398`. Independently challenge the original recipient under role reversal and confirm both cold application and issuer acknowledgement.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R147/` | SHA-256 |
+|---|---|
+| `ab94739/dispatch-source.json` | `5118bf14685ab2de0c68e67657dab5bfd04936053354d351fa8f062a4e7b4a92` |
+| `ab94739/unified-offensive-room.json` | `0565fee2dc27e08dfc01c168126a253ec69e183cff6bcf686c4206a727f2af2a` |
+| `ab94739/gut.xml` | `1e2e8526fe253bc2bdf8414bb355272bb3974135d174fef98f41d447142fee7d` |
+| `ab94739/player-manifest.txt` | `f6fedb60dd40f5f2d4c79d36347a8b1ec5599fd00cce8eb10add5b98c271005b` |
+| `ab94739/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `ab94739/rooms/host/3/host-unified.png` | `9509d7b69783807eea6426b20c0dbb1c04e7e748a102ba2da91b7419d1809fa4` |
+| `ab94739/rooms/guest/1/guest-unified.png` | `98e5d0351a1676c24961e1dd525ec2fc6bbad37c6fc013b919f8cc449952b05b` |
+| `ab94739/rooms/guest/1/host-cold.log` | `514535846e0d6e34b24eae4518352ab73fc0afa48e0fc8077dcdcb448795b05c` |
+| `ab94739/rooms/guest/1/guest-cold.log` | `b39d73df2dd093a1f6fe1d965c05dcd9095d26ad050f9b01673f219710bef3ce` |
+| `f2bd091-matrix/rooms/host/1/host-cold.log` | `363a4a1cdac3e94b37ae902629f3581b361702443ae369d56b539aff31fd897d` |
+| `f2bd091-matrix/rooms/guest/2/guest.log` | `d82dbaa63f35655d1cf0e6e69ae228ba2f5773c47d137bbf328c3a69a3935b0d` |
+| `4806728/dispatch-export.log` | `3492ae195f0145f8429a0c92e35f23f68f679a6a38826eef5d1c81ead7ff9656` |
+
+The initial export reported missing fixture types. Its diagnostics remain retrievable. Earlier managed room profiles remain held with the interrupted or incomplete attempts, including `ccfff560b07c4371be88d8e5ec948f1c` for the two pending common-currency awards.
+
+Storage job closed a96703a5829d474ea3a9d5339080ec81 complete
