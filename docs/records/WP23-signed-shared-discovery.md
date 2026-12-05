@@ -52,4 +52,25 @@ Storage job closed 65e3317505ad4ffa872c545291873941 complete
 
 ## R149 Reconnect actual earned common currency
 
-**IN PROGRESS.** Codex claims the two pending ordinary currency grants from the preserved R147 host-first run. The development witness uses read-only originals, isolated copies of the two real test profiles, normal private-room re-pairing under opposite transport roles and an exact cold receipt comparison. Candidate base `ab94739ef8413ef70813fabbeb2e23e4fa4b5e56` on `work/r149-wp23-earned-currency-reconnect`. R147 retains its independent gate. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `ab94739ef8413ef70813fabbeb2e23e4fa4b5e56..28740fda8562520d7581bee42e0e625689d650f6` (tree `bbc986d79cd5d466844ae45b33e940a5d7cde7b1`) on `work/r149-wp23-earned-currency-reconnect` to Antigravity/Gemini. The candidate adds a development witness. R147 keeps its separate review. [Original normal room runs](WP21-unified-offensive.md#r147-signed-cooperative-unified-offensive)
+
+The retained host-first room produced two signed common-currency envelopes for the original guest, worth 12 and 3. Before retry, Alice's original issuer store held both envelopes unacknowledged. Bob's store already held both application receipts at generations 6 and 7. The first verifier incorrectly assumed the pending issuer entries meant the recipient had never applied them. Cold reads and the original SQLite records established the actual boundary.
+
+Two fresh native processes opened isolated copies of the original profiles and reconnected through the regular private-room controls, with Bob as host and Alice as guest. Alice confirmed both acknowledgements at generations 19 and 20 and retained the original issue and envelope digests. Bob kept the exact application digests and generations. Both common wallets stayed at 21. The second rendered connection restored the original transport roles and preserved all four exact receipts. Separate cold processes confirmed the same state and both outboxes were empty. The driver verified the originals' hashes again at the end. This evidence covers original award reconciliation through a new room on native loopback. Original-run gameplay resumption retains the WP24 gate.
+
+Pinned import, **795/795 GUT across 82 scripts with 46,233 assertions**, **367-file Windows Player** exclusion audit and isolated boot passed. The known Godot mbedTLS teardown reports appeared after the host drain marker. Reproduce with `.qa-evidence/R149/verify_exact.ps1` from the exact checkout with a fresh output and `-Role reviewer`. It reads the held R147 profiles from job `ccfff560b07c4371be88d8e5ec948f1c` and creates isolated scratch copies. The source remains workstation-local because the test profiles use platform-bound identity custody. The script and driver SHA-256 are `6a8eeb0e490198bbed5ce6e92588bd2916538b7349d80e20f2e50a7d071b180a` and `bcc11ea56673e7911938bfbd026ac8a26b44604f0ea6aa664667c8a16066565b`. Challenge the split between application and acknowledgement under role reversal and repeat the connection.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R149/` | SHA-256 |
+|---|---|
+| `28740fd/dispatch-source.json` | `962217ef7ad00ecd272f49f9551741f34c97e82af87fb668a905d94298d72930` |
+| `28740fd/earned-input.json` | `7cadcae2d86b134cadce0c3fc515f47b03839ab76959b5caf097a9da47de92f0` |
+| `28740fd/earned-reconnect.json` | `a834d3073141e3b4192117b59eb2b8cfcd86fdec31cc05ebcaf04abbd442b781` |
+| `28740fd/gut.xml` | `42e961836117bb672427ba26fa179f159dc37101c41b565f4628024ced0752b9` |
+| `28740fd/player-manifest.txt` | `f6fedb60dd40f5f2d4c79d36347a8b1ec5599fd00cce8eb10add5b98c271005b` |
+| `28740fd/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `28740fd/reversed/host-connected.png` | `06f3c9c8bec8080cc4bf221365e6e2eb8087ee9c908223f173b025044f54a73e` |
+| `28740fd/after-alice.log` | `a9da87de8d01e4a6ac91ba633d9102be3bc371e80b08392fd5b6d0a5ce60662a` |
+| `28740fd/after-bob.log` | `c8ccdd3419b787197cd0059552998b09860f2de60f1c2d343045a57f667eb020` |
+| `b93df56/before-bob.log` | `f6c63cb52cabb4816fbdf4ccbc38959d799d4767c34dfd6994d570cc9484acf9` |
+
+Initial verification job `4f19c3e6f8544b6d84b697b0d9c4d927` remains held with its cold profile copies.
