@@ -142,7 +142,8 @@ func _start_run() -> bool:
 
 
 func _prepare_lingering(queue: RunRewardQueue) -> bool:
-	for step: int in range(1, 20):
+	# Leave room for both seat-specific offer rotations to reach rank five.
+	for step: int in range(1, 61):
 		var offer := queue.read_offer(queue.earn(step))
 		if not offer.options.has(LINGERING):
 			continue
