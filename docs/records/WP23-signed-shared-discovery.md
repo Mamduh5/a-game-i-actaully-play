@@ -1,0 +1,5 @@
+# WP23 signed cooperative discoveries
+
+**R118 IN PROGRESS.** Codex owns the native shared starter's issued discoveries, closed-tick publication gate and original host outbox on `work/r118-wp23-shared-discovery` from `94aa3b0d8808b946f95d0ab1b75f8c376537e065`. Antigravity/Gemini or the assigned non-writer independently reviews. Use verified R108 opening and paired grant custody, the existing discovery predicates and the retained SQLite ledger. R113 solo discovery, R117 normal shared play and WP24 original-host recovery retain their individual review and qualification gates. [WP23](WP23.md) · [M4](../IMPLEMENTATION_PLAN.md#m4) · [Profile transaction](../TDS.md#tds-save)
+
+Commit every eligible personal discovery on one shared tick with its authoritative occurrence, closed inputs and progression frontier. The issuer owns any local discovery and dispatches signed awards through the original guest's outbox. Preserve one application across refusal, exact retry, application acknowledgement loss and cold reopen. Test different facts in one tick, wrong retained recipient and an authentic encounter earning the original predicate. Whole-run recovery remains WP24 work.
