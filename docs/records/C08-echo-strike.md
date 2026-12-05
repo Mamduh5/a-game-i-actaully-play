@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-familiar-echo-peers"></a>
+
+## Authenticated Sketch Familiar Echo
+
+**R106 IN PROGRESS.** Codex owns a development witness of the paid Familiar volley and its recipient-visible copy in both authenticated caster assignments. The witness starts from R105 at `e97a2df65346883036451809c1097656d42708c4`. Antigravity/Gemini reviews the exact fixture and native receipt. The underlying gameplay review and broader Echo peer requirements remain open.
+
 <a id="c08-familiar-echo"></a>
 
 ## Sketch Familiar Echo
