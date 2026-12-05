@@ -1,5 +1,11 @@
 # C08 Echo Strike
 
+<a id="c08-chakram-echo"></a>
+
+## Chakram Echo
+
+**R102 IN PROGRESS.** Codex owns the paid returning copy, flight admission under the active blade limit, live obstruction and return behavior, and native evidence. Base `ebad39a4ce58c8686751e6b261a8695048615863` includes R101 Warhammer. Antigravity/Gemini reviews parent occurrence, per-pass contact and Outer Edge, original life and visit, and C24 interception without extra object debit.
+
 <a id="c08-hammer-echo"></a>
 
 ## Warhammer Echo
