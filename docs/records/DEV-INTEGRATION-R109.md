@@ -10,3 +10,9 @@ Pinned Godot 4.7 import and the exact Windows Dev export passed. All **10 authen
 | `matrix/matrix.json` | `3c0d5bb46d0d4617d99c0313a5a221a9432d760e9676e2755ebeb561d31fcf2b` |
 | `matrix/rendered-guest-two-owners/c09-peer-181.png` | `4f9513460a3bc1683f652cae9d6af6d3dc112d0d8895a91173fe31a2d6c77bdd` |
 | `matrix/rendered-host-hostile-barrier/c09-peer-19.png` | `466a59027a395cf6a4cc9a2f9d5034d06517737ad4f4be27c33b2a278489d388` |
+
+The approved R68 and landed R109 checkouts have clean source, reachable branches and verified evidence outside the checkouts. Only regenerable Godot cache files were present among ignored paths. The storage check revalidates process use, leases and the retained receipt before retirement.
+
+Storage worktree closed 5b12c98bd80804c5ce257bf189974af5a201b026 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R68\c09-peer-worktree
+
+Storage worktree closed 08470bbc32ca5b7fd7611eb9e27dba0483567838 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R109\c09-closure-worktree

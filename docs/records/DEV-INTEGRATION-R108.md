@@ -27,3 +27,5 @@ Reproduce with the pinned dispatcher, `.qa-evidence/R108/verify_m4_integration.p
 | `no-award-control/shared-start.json` | `b83069a14d0e4ca184e90355fb2a2fe4ac3c016002d227720e6f4f67eca39e4e` |
 | `solo/native/reliquary.json` | `f1dccad08986e897a659ed4779489e7de077436e8e1018ad8677330b77dad243` |
 | `reversed/host-connected.png` | `46534d67eb7cf23d923a8fa77681437a1e0ff9a265d6eefe3f9a3858efe2779f` |
+
+The R67, R70, R71, R76 and R108 worktrees remain held for retirement because their Windows SQLite release DLLs share hardlinks with retained exports. The worktree inventory and exact verified evidence are available under `.qa-evidence/R108/`.
