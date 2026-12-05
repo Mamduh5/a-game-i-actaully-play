@@ -4,7 +4,31 @@
 
 ## Spear and Twin Daggers Echo
 
-**R96 IN PROGRESS.** Codex owns the W04 and W06 paid-copy consumers, the captured capsule and hand pose, the recipient cue and the live contact and payment witnesses on `work/r96-c08-thrust-echo`. The base is the R95 candidate `22fb15c3c219d0921ab56f401c8118ee7d5a6457`. Antigravity/Gemini independently reviews the distinct Spear and Dagger contact limits, adaptive re-aim, Outer Edge on the copy and the unchanged Dagger alternation and ordinary object behavior. Earlier Echo and P15 scopes retain their individual review gates.
+**R96 REVIEW REQUIRED.** Codex releases `22fb15c3c219d0921ab56f401c8118ee7d5a6457..da17aefd1a77b8e7888cd428c69cdf8aabb5d4e0` (tree `798f86ceb8251a5672b96e6b8b0c6cc07e38844b`) on `work/r96-c08-thrust-echo` to Antigravity/Gemini or the assigned non-writer. Earlier Echo and P15 scopes retain their individual gates.
+
+Spear and Twin Daggers capture their paid capsule and release one Echo using current hostile contacts and cover. Spear can pierce distinct creatures and Daggers use their captured hand pose for a single eligible hit. The ordinary Dagger alternation stays on the next live strike. Adaptive Echo re-aims the copied capsule and Outer Edge tests the copied contact against the original dimensions. Objects still provide cover and retain their ordinary damage and supply behavior.
+
+Pinned Godot 4.7 import, **723/723 GUT across 77 scripts with 39,835 assertions**, and the **341-file Windows Player** audit and boot passed. All **38 headless and rendered scenario pairs** matched. Four new arms covered two Spear contacts, late cover, adaptive re-aim and the paid Dagger hand. The ordinary Dagger casts at ticks 1 and 25 occupied opposite hands while the tick-25 copy used the first hand. Four P15 geometry controls and 30 earlier Echo arms reproduced their prior receipts. Twelve ordinary Sword, Bow, Staff, Spear, Dagger and Chain Whip supply runs saved and cold-reopened with exactly three currency, reproducing the earlier controls.
+
+Repeat with `.qa-evidence/R96/verify_thrust_echo.py`, the R95 `staff` and `controls` modes and `.qa-evidence/R34/run_melee_supply.py` against the R96 dispatch export. Challenge a late body blocker, target life replacement during a yielded group and an unaffordable copy with an opposite-hand live attack. The new native cases scope normal solo play and a serialized recipient. Authenticated Spear and Dagger Echo and the remaining C08 scopes retain their gates.
+
+| Evidence under `.qa-evidence/R96/da17aef/` | SHA-256 |
+|---|---|
+| `gut.xml` | `3e6584e9c9a45d0c06a5babe3c081e40640bee7b333bdd468b2559307bb68ffb` |
+| `dispatch-source.json` | `a8f1f5e432444521ae87923309ccd6ae8b27076d5a36d4288a39395128b5ceac` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/thrust-echo-matrix.json` | `685a6df1def6475221b2329be0a47211c14f253ed37310d48663d216b6a4a6a1` |
+| `native/thrust-geometry-controls.json` | `8f42590eb978550511615370def58ec61ca16ad8b7f62e69822b018f0899adc7` |
+| `native/matrix.json` | `3f16c8119198e93203d528c0afe54a1497506118f38679a0812048e6d10328f0` |
+| `native/staff-echo-matrix.json` | `9339931fc91b55a3f397a55365936e00b160f8b6b5f7067fd57fd52380eb79f7` |
+| `native/supply-summary.json` | `a420522c0009b24d23ec8b186b48327bcae30201efbae0d5acaa34c44331d611` |
+| `native/melee-supply.json` | `26990d4e11edbfa75705651d60afbb11695f66a9edf91d64ae323589d89e02dc` |
+| `native/thrust-dagger-hand-rendered/echo.png` | `f40a6cecba942146b4e888f78b7edaa4f7b115d514369e7268ed796f4bc8d191` |
+
+The first native harness invocation stopped before launching any peer because Pillow was unavailable. The exact candidate passed with the Windows PNG decoder. The separate melee receipt comparison was retried using the digest read directly from both files to correct a transcription error. The paired witnesses and cold receipts match the approved C24 matrix.
+
+Storage job closed 12b9df47106d4f8d92eaaaedc7d60c78 complete
 
 <a id="c08-staff-echo"></a>
 
