@@ -35,6 +35,10 @@ Reproduce with `.qa-evidence/R121/verify_exact.ps1` against the exact commit and
 | `player-manifest.txt` | `18994c7b21fd576b52be0a039b5a3bb699376a37379485aceb9fd3af99711318` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 
+## R123 reliable terminal publication
+
+**IN PROGRESS.** Codex owns the ordinary solo and private co-op terminal presentation, recipient codec and native regression on `work/r123-wp23-terminal-publication` from exact R121 `abba9aa4a0044b823a54201d7f294fd1eadaca25`. Antigravity/Gemini independently reviews. The host's cadence filter can skip a settled defeat between periodic snapshots. Send the closed terminal position and verdict on the existing reliable scope path, and preserve the result in the guest's view when the original host returns to preparation. The authored Creator and complete summary retain their later gates.
+
 ### Development scratch reconciliation
 
 The initial R120 exported fixture reached the gate without advancing its subordinate clocks and failed with `player_turn`. The original dispatch stamp and writer log remain under `.qa-evidence/R120/9b3c43b/`. The R121 exploratory shell invocation lost its argument list, producing script-class errors in an unconfigured engine process. An ensuing fixture exposed a collision between the prepared Sword root and the synthetic terminal strike. That strike now uses a dedicated source slot. The managed structured-argument run then obtained a cold shared discovery and victory receipt at tick 90602. The four closed jobs held disposable profiles and temporary files. The retained observations explain their failures and recovery.
