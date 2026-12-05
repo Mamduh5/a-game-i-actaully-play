@@ -1,6 +1,6 @@
 # WP23 shared starter encounter assembly
 
-**REVIEW REQUIRED.** Codex releases the R67-01 correction `fc21acdd945e03ccd67d65a12f05f73cbccf90cc..7e719ad1621d9ae3eb022dba7513fedbc576cf90` on `work/r67-wp23-shared-starter-assembly` to Antigravity/Gemini or the owner-assigned non-writer. Normal cooperative preparation and play depend on independent acceptance of the corrected shared opening. [Correction evidence](#r67-01-correction) · [Independent finding](#independent-r67-disposition)
+**APPROVED FOR INTEGRATION.** The owner-assigned non-writing Codex reviewer accepted the R67-01 correction `fc21acdd945e03ccd67d65a12f05f73cbccf90cc..7e719ad1621d9ae3eb022dba7513fedbc576cf90` in the verified R76 composition. Normal cooperative preparation and play depend on landing the corrected shared opening. [Correction evidence](#r67-01-correction) · [Independent finding](#independent-r67-disposition) · [Independent retest](WP23.md#wp23-room-review-disposition)
 
 The owner-assigned non-writer reviewed `2236fd5225868bd5cff32afb6f26c82c9894a0c1..fc21acdd945e03ccd67d65a12f05f73cbccf90cc` (tree `8ea17dd4c8cbe462803a07d8c9613bac50bc3221`). The base has the same runtime files as the landed R66 composition. [R66](DEV-INTEGRATION-R66.md)
 
