@@ -1,5 +1,11 @@
 # C10 Spatial Reach geometry
 
+<a id="c10-spatial-tether"></a>
+
+## Arcane Tether link scope
+
+**IN PROGRESS.** Codex owns Spatial Reach on Arcane Tether from `f8a7833e259df4a6b54cde32970c5b468663d37a` on `work/r86-c10-spatial-tether`. Verify paid link length and width, bounded adaptation of the second endpoint, and the original per-life pulse cadence and one replacement. The stacked scopes retain their separate review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P14](../GDS.md#catalog-p14)
+
 <a id="c10-spatial-lightning"></a>
 
 ## Lightning chain scope
