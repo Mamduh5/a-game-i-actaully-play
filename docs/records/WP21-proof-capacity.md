@@ -4,7 +4,7 @@
 
 The uncorrected native control `7f05b2e4412eac58b9f24085ec912ad2382bdfd5` sent ordinary viewport movement inputs in the Ancient Worldtree room. It retained 1,179,776 uncompressed bytes by tick 5,777, then held the Spear discovery at tick 5,868 because the old proof had exceeded the profile mutation budget. The encounter had no simulation fault. The profile and original refusal are retained.
 
-The recorder now seals lossless Zstandard blocks with at most 256 KiB each before expanding. The proof still fits the existing 1 MiB profile mutation, and the reader validates the declared block sizes and the 64 MiB total expansion budget. It unfolds one input block at a time, admitting each accepted command and reward through the original replay path and comparing the original witness. Compact format three captures the published boundary and format four captures the resolved boundary. Short proofs retain formats one and two. The recorder still fails closed when the retained proof falls outside its byte, tick or command limits.
+The recorder now seals lossless Zstandard blocks of at most 256 KiB uncompressed each. The proof still fits the existing 1 MiB profile mutation, and the reader validates the declared block sizes and the 64 MiB total expansion budget. It unfolds one input block at a time, admitting each accepted command and reward through the original replay path and comparing the original witness. Compact format three captures the published boundary and format four captures the resolved boundary. Short proofs retain formats one and two. The recorder still fails closed when the retained proof falls outside its byte, tick or command limits.
 
 The corrected Windows Dev run retained the same raw input byte count and posted one personal Spear discovery at tick 5,868 in **34,264 bytes**. A separate process replayed the exact witness and discovery. The rendered normal shop bought and equipped Spear for 24 common currency, and a third process reopened with 15 common and Spear owned. An unlearned long run stored its closed proof in **33,116 bytes**, replayed through tick 6,122 and kept Spear undiscovered. Separately exported original builds issued format-one and format-two proofs. Both original cold receipts matched their reads on this candidate.
 
@@ -31,6 +31,22 @@ Storage job closed 5514e9510f8d4b67bbd210e935071743 complete
 
 Storage job closed 45bee7f94b0c4457adf585431baf6fff complete
 
+The sealed cleanup removed only the two stopped R142 jobs after preserving their diagnostics. Free space on C: rose by 57,344 bytes. The receipt is `%LOCALAPPDATA%/AGIP-Storage/cleanup-21fb06a8066648bb9f9d5437c37c8c3e.json`.
+
 ## R143 Compatibility with terminal settlement
 
-**R143 IN PROGRESS.** Codex owns the isolated R142 storage and probe changes over the exact R123 terminal candidate `b8e28553d8fc65c6efc7f36defe9950b92881271` on `work/r143-m4-terminal-proof`. Preserve the R123 discovery callback that can combine a terminal award and a personal discovery. Repeat native long proof settlement and the same-tick terminal regression. Both inputs retain their independent review gates.
+**R143 REVIEW REQUIRED.** Codex releases `b8e28553d8fc65c6efc7f36defe9950b92881271..24ae8a3ce8dfde7d168e28fcd13f4eb35edaa5cd` (tree `6bce5cb3ec16acb05b9fdf00a59ce37a8f10dff4`) on `work/r143-m4-terminal-proof` to Antigravity/Gemini. The R142 source change and Dev probe are applied over exact R123. The only source conflict was in the replay callback. The composition keeps R123's terminal mutation parameter and R142's recognition of both resolved proof formats. Both inputs retain their independent review gates.
+
+The normal solo rehearsal repeated the long-prefix discovery at tick 5,868 in a **34,264-byte** proof from its own play, then cold-replayed, bought, equipped and cold-reopened Spear. On the same Windows Dev build, all seven R120/R121 controlled terminal cases passed. Killing the host before the combined commit kept the original seven common and neither entitlement. Killing it after the commit or reaching the clean close recorded the victory and personal discovery together at tick 90,602, retained the guest's 170-common and five-rare delivery and reported the correct cold interruption marker. The ordinary defeat control kept its original seven common and no victory payout.
+
+Pinned import, **783/783 GUT across 81 scripts with 45,140 assertions**, the **359-file Windows Player** exclusion audit and isolated boot passed. Reproduce with `.qa-evidence/R143/verify_exact.ps1` on the exact candidate and a fresh output directory with `-Role reviewer`. The script and adapted terminal driver SHA-256 are `44a90a8eae2b0e8c9f9611e430e106efcd7fcc59599639777a211505980e6060` and `40705a3a010c4d37172bfeb6d29462393a3f5ddf1ba962b511f187bd68bba509`. The terminal driver uses the R120 controls with a direct executable and explicit Godot log path. Challenge exact replay against the terminal-aware callback, where a discovery is held after the terminal mutation is drafted. Authored Creator play and M4 recovery retain their gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R143/24ae8a3/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `2e7dfb5c0e6577312111ae58e5c6184fbf85f1e4a5fd8182cd1f1292895c6e5c` |
+| `long-discovery.json` | `a272f3627bac835ba28854e8ca603b1e1cf816007b1f98478f918d78e4536f44` |
+| `terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
+| `combined-after-reader.log` | `e6291d8e5f98a00a7d08427b7669a3f4fde6f455a9b40e2e785d30cec24daea8` |
+| `gut.xml` | `095f72cf5e0f11b8af2736b25390bf7170fcd1092861104c0accbbd2c25a501c` |
+| `player-manifest.txt` | `18994c7b21fd576b52be0a039b5a3bb699376a37379485aceb9fd3af99711318` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
