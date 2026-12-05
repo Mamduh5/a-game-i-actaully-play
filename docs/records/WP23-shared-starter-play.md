@@ -1,5 +1,71 @@
 # WP23 normal shared starter play
 
-**R117 IN PROGRESS.** Codex owns the normal room-to-play transition, closed host driver and recipient display on `work/r117-wp23-shared-play` from `970ab2ca724f7d051db13df08d0416cbe9068864`. Antigravity/Gemini or the assigned non-writer independently reviews. This isolated compatibility candidate uses R112 `53a714b`, R114 `293f7f0` and R115 `858e6a8`. Each remains pending independent review. The composition preserves preparation kind 9 and reward kind 10 and retains both contracts in the original binding. [M4](../IMPLEMENTATION_PLAN.md#m4) · [Shared preparation](WP23-shared-preparation.md) · [Terrain](WP23-recipient-terrain.md) · [Rewards](WP23-shared-reward-choice.md)
+**R117 IN PROGRESS.** Codex owns the normal room-to-play transition, host simulation driver and recipient presentation from `970ab2ca724f7d051db13df08d0416cbe9068864` on `work/r117-wp23-shared-play`. The branch rehearses the exact runtime and fixture patches from authenticated preparation R112 `53a714b`, recipient terrain R114 `293f7f0` and private rewards R115 `858e6a8`. These scopes retain their individual independent review gates. Antigravity/Gemini or the assigned non-writer also reviews the finished room-to-play composition before integration. Preserve the current package records from `dev`. [M4](../IMPLEMENTATION_PLAN.md#m4) · [Shared preparation](WP23-shared-preparation.md) · [Terrain](WP23-recipient-terrain.md) · [Rewards](WP23-shared-reward-choice.md)
 
-Open the exact two ready preparations through a normal host button. Keep native room polling and signed-grant dispatch active through play. Use the existing input router for host and guest and the existing reliable and sequenced host scope. Render each seat from its own authorized, closed view. Verify host and guest movement and commands, personal reward choices, ordinary earnings and orderly return through the normal Windows app with reversed roles and cold profiles. Keep staged storage faults on the original authority and service disconnect and closing without advancing a second writer. Important-grant adjudication and original-host reclaim and recovery retain their own gates.
+## Normal application boundary
+
+- The host can press **Start run** after both profiles have confirmed their prepared builds. The original room keeps the same connection and authenticated reliable sequence during play. The host confirms tick zero in SQLite before publishing play. The guest enters the viewport from an authenticated baseline and a matching closed view.
+- The host alone closes ticks and computes both seats' combat. Each seat uses the existing device input router. Guest movement follows the closed movement cursor and disclosed collision baseline; discrete commands use the authenticated reliable lane. Both seats select their own frozen rewards from the existing panel. The normal room continues servicing durable grant dispatch while the game is open.
+- Host departure first settles the original ordinary ledger and sends a reliable completion notice scoped to the run. The guest acknowledges it before drain or the host closes after the bounded wait. The guest receives a distinct notice for an unexpected interruption. Guest departure fences that seat's movement and reliable actions. The live host remains the authority and continues play. WP24 owns recovery and return to that original host.
+
+Normal live important-grant adjudication, final-arena content, reclaim and original-host recovery retain their package gates. No source from the isolated composition has landed on `dev`.
+
+## Exact native checkpoint
+
+Candidate `b608fafa86597ebd9cd356ca4342edb4e78c860f` has tree `e4b5771a02942d525bbd4d8381a3e3ba14164c6d`. The exact Windows Dev dispatcher passed both rendered role assignments from cold-opened paired profiles. Each normal **Ready ? Start run** route produced a verified tick-zero opening and moved both players in the shared encounter. The host's closed inputs included manual commands from both seats. Each seat settled its own reward. The guest-first case confirmed continued authority ticks after departure and settled six common currency into the host profile. The reverse case confirmed the guest's settled-run notice before return and nine common currency in the host profile. Both runs cleared the host activity marker. The Player audit and remaining compatible-room regression are underway.
+
+## Earlier attempts
+
+The first export exposed a terrain edge constructor mismatch and a preparation helper removed by the R112 witness. The next build completed the guest-first run and exposed a host-first exit race before the guest had observed its last choice. The host-end acknowledgement now travels after closed choice results on the same reliable stream. The first retest timed out on the manual-input witness after both peers completed movement and reward selection. The first two manual-input witnesses sampled in the display frame and missed the authoritative ticks. The exact native checkpoint observes every physics tick and captures the viewport input on both seats. The earlier Player qualification attempts correctly rejected superseded working trees.
+
+| Retained evidence under `.qa-evidence/R117/` | SHA-256 |
+| --- | --- |
+| `b608faf-native/dispatch-source.json` | `d18a801b20c4355394c0eb39cff0fd1fb2555ce00b7dd77834750dcef50fb81f` |
+| `b608faf-native/shared-play.json` | `44b74a4e22612718cae7cb56d9695e7f1ec04c0cc01583851db127c82c170774` |
+| `b608faf-native/peer-pairing.json` | `3c06bb2fb0cee4b0989d34dd905d38d5c9ed90c1cee28e3e22d7b5dfade6e530` |
+| `b608faf-native/alice-room-host.log` | `766091bc651cdd3ecad5bebfb85df3182434e9f3ac011d86bb71d5a5b71c24fe` |
+| `b608faf-native/alice-room-guest.log` | `dee5589b09d50379bc1ce9d03e8eba234c1f24ac5a5be59487a5d158303e616c` |
+| `b608faf-native/bob-room-host.log` | `0e59bbe1416e46129f90b77912302549dcd7ac0cbddd6183810073a6c2282043` |
+| `b608faf-native/bob-room-guest.log` | `4ab4601eba274cc15e4e6a5a746f3cb65994161a2d7af1648bdbb00144a47152` |
+| `b608faf-native/alice-host-play.png` | `0c23b045ba0542f29c334ceccd5b95708419b4e107e791ffbf79921c440d1de9` |
+| `b608faf-native/alice-host-reward.png` | `4ee7782fac0774bd269d01bdf501faa3c507af6b71658dead96be3a0d9f55fc4` |
+| `b608faf-native/alice-guest-play.png` | `5c6d51cb09ce8c00af38daa9f227ab7033ab42b1933161d3a0a1b48be7994807` |
+| `b608faf-native/alice-guest-reward.png` | `5ccb0d53e6fb38fbd4812e08a3d8d4e59cda6cb5858ff8f969794657297c096e` |
+| `b608faf-native/bob-host-play.png` | `4cf755c701feeb33b0e373862c82639b23ea1c2101781ac00683bf2ae14dd133` |
+| `b608faf-native/bob-host-reward.png` | `ef7e7e5c444e39f1a35db414fc3651cab53e80637dd78505111742407f222daa` |
+| `b608faf-native/bob-guest-play.png` | `a79c47835ef9136b5d39b2947e797996999281a0d4d2d596885fb02e937ee404` |
+| `b608faf-native/bob-guest-reward.png` | `93dd0b92aa8d1fc2d0b316cb789d4a4e36e3653b9ba6959c212b8ab38fef14f0` |
+| `c05dec3/dispatch-export.log` | `16ddc20e763ca3eb632bb3e879951ec1bc44d69147ad6ac3e03b3212c4ef30b5` |
+| `988b531/bob-room-host.log` | `e324c2fed1a64d07641ce6a4a36bb6223bd4e8a614b4a968b5c8f9bef8f55f05` |
+| `988b531/bob-room-guest.log` | `ffe5b6cc329179a27b3f05b63acc2c2213adf711f4dcf7a9fee2bbf891492fbe` |
+| `988b531/bob-guest-reward.png` | `4b1e964810754ae08605229dd593b590539fba1ad9eb77b5a5682434d293c37a` |
+| `988b531/bob-host-play.png` | `4cf755c701feeb33b0e373862c82639b23ea1c2101781ac00683bf2ae14dd133` |
+| `988b531/bob-host-reward.png` | `78acb389fa7ef2ff8bd5a6d77b42af1f6517a947a0f642b95923b02a77ca6bf0` |
+| `b4697a2/alice-room-host.log` | `29e851e702680006dd8d102478097a1135dfc765c6b32ead6c7423e82641c855` |
+| `b4697a2/alice-room-guest.log` | `2b15a9c24f85532c29a6a788fd709121d2f3f1ca0002ade8fe0de75367e16915` |
+| `64bddc5/alice-room-host.log` | `ba6b187dcbcfa5aefbe86b7fdfe7baeb9525d39aa516af0fd35cbaab1e66eb0b` |
+| `64bddc5/alice-room-guest.log` | `4b93c0d6b985e4a3b24f14f06a4c89535ebf73561aefb5fd5b759d27f606fb20` |
+| `b4697a2/alice-host-play.png` | `17ae4df821a6dc237aa6ecc04f2d5df67ea6d0a4e08f063bd51f086baa8e70a3` |
+| `b4697a2/alice-host-reward.png` | `33c1f5503de0612a2d1a07540492e912df00b64f0b6031d524c442eb73cba8dd` |
+| `b4697a2/alice-guest-play.png` | `a79c47835ef9136b5d39b2947e797996999281a0d4d2d596885fb02e937ee404` |
+| `b4697a2/alice-guest-reward.png` | `02edc105c2a7e49497e43b1297614ce38d70ba2ad52d84d5718d84d0de44d08b` |
+| `64bddc5/alice-host-play.png` | `736179f58d1f9ad48b37adc4363f2e57b82b6369af7477e951838ffc58a4585a` |
+| `64bddc5/alice-host-reward.png` | `d1a3280ec44807a7f9e3505a1d19fe484a8d354e059e34a131a9c85dbef48eef` |
+| `64bddc5/alice-guest-play.png` | `de5b8c3ebc2631445a24b8cf9a52e6234f105628ed393fb6d8477825591a6a8d` |
+| `64bddc5/alice-guest-reward.png` | `6f6b67fb6b6b29af4b83adbbd60f1f592702a042803227900614e13c5489b73a` |
+
+## Verification scratch
+
+The diagnostic logs and unique frames are retained at the paths above. The stopped predecessors contain only disposable paired test profiles, reproducible build intermediates and temporary files. These storage closures preserve the failed attempts' evidence.
+
+Storage job closed c30be3a82f974b219609a39f0b4e9b84 complete
+
+Storage job closed 87d84ce4b3d3466ab2cb9ed67ad12a28 complete
+
+Storage job closed 8d7469d37ed74e81b3b7999503d0428d complete
+
+Storage job closed 21103aadfba74dab9a5151184dc59060 complete
+
+Storage job closed be540015d2ac4a189ec7433dba07ee06 complete
+
+Storage job closed 16eea9b665a04f9589b0a803f32fb77e complete
