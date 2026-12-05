@@ -1,5 +1,11 @@
 # C10 Ricochet Shard against fixed solids
 
+<a id="c10-ricochet-spatial"></a>
+
+## Spatial Reach on the paid shard
+
+**R92 IN PROGRESS.** Codex owns P15 targeting, paid path length and the original-distance comparison for the main shard and its splinter on `work/r92-c10-spatial-shard`. Base is the R77 rank rehearsal `a935a184649056fc198e2f681b075aeea750387c`. Antigravity/Gemini independently reviews the actual fixed-terrain and mutable-wall cases, inherited split budget, adaptation and post-launch rank changes. The original P13 ranks and P15 candidates retain their reviews.
+
 <a id="c10-ricochet-rank-claim"></a>
 
 ## Rebound Momentum and Splinter Reflection
