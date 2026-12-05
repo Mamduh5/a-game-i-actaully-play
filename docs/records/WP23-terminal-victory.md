@@ -50,3 +50,7 @@ Storage job closed cde77f12fae9434ca81317f7bb98ec5a complete
 Storage job closed b7c662d0b7994fb993ff21ca939f28b9 complete
 
 Storage job closed 65753640c85e48a1a4d0b5d5a0a11142 complete
+
+The R123 initial export at `1bb2c38` passed both off-cadence defeats and all seven terminal process cases. Its normal host-first regression exited the guest while the guest fixture was still making the fifth device-input sample. The subsequent fixture has a completion signal from the guest before the host can begin that exit. The copied logs and captures under `.qa-evidence/R123/1bb2c38/normal-play-timing/` preserve the original output, including host log SHA-256 `d96245c7e4b3e8e21156707e34023122e2fae70f0a8e1bc329c4a86477d373bd` and guest log SHA-256 `d6dfcc4bae275abb564599f4903b3a66f9abb7e08a625e3badb04f30192ea5cb`. The original dispatch remains under the same candidate.
+
+Storage job closed ec9f784fa7d549d29fa4dc7f662026b1 complete
