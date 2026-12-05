@@ -414,6 +414,94 @@ func test_spatial_lightning_uses_each_real_storm_relay_and_conductive_rime_origi
 			assert_eq(arcs.get(StarterCombatRules.CONDUCTIVE_RIME), [&"last", 60.0, 74.0, 750])
 
 
+func test_tether_keeps_its_paid_link_length_across_later_ranks_and_expiry() -> void:
+	var cases := [[0, 104, false], [1, 109, true], [1, 116, false], [2, 118, true], [4, 129, true], [5, 129, true]]
+	for case: Array in cases:
+		var arena := Arena.new(&"W01")
+		var rewards := _tether_rewards(arena, 1, case[0])
+		assert_true(arena.add(&"first", 30, 0, 500))
+		assert_true(arena.add(&"last", 30 + case[1], 0, 500))
+		var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+		var pulses: Array[int] = []
+		for tick: int in range(1, 138):
+			if tick == 2:
+				_learn(rewards, 5)
+			assert_true(tether.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.target == &"last":
+					pulses.append(tick)
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 10 if tick == 136 or case[0] == 5 else 8)
+			if tick == 16:
+				assert_eq(tether.endpoints()[1].x, float(30 + case[1]) if case[2] else -2.0)
+		assert_eq(pulses, [16, 31, 46, 61, 76, 91, 136] if case[2] else [136])
+
+
+func test_tether_adaptive_coverage_preserves_first_endpoint_and_checks_clear_known_contacts() -> void:
+	for arm: int in range(4):
+		var arena := Arena.new(&"W01")
+		var rewards := _tether_rewards(arena, 1, 2 if arm == 0 else 3)
+		assert_true(arena.add(&"first", 30, 0, 100))
+		assert_true(arena.add(&"nearest", 57, -17, 100))
+		assert_true(arena.add(&"second", 90, 0, 100))
+		assert_true(arena.add(&"bystander", 120, 0, 100, StarterHarness.HOSTILE, arm != 2))
+		if arm == 3:
+			assert_true(arena.wall(105, -10, 10))
+		var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+		for tick: int in range(1, 17):
+			assert_true(tether.advance(tick, arena.candidates))
+			arena.settle(tick)
+		assert_eq(tether.endpoints()[0].x, 30.0)
+		assert_eq(tether.endpoints()[1].x, 120.0 if arm == 1 else 57.0)
+		assert_eq(arena.hp(&"first").native_at_scale(0), 92)
+		assert_eq(arena.hp(&"nearest").native_at_scale(0), 100 if arm == 1 else 92)
+		assert_eq(arena.hp(&"second").native_at_scale(0), 92 if arm == 1 else 100)
+		assert_eq(arena.hp(&"bystander").native_at_scale(0), 92 if arm == 1 else 100)
+
+
+func test_tether_compares_live_width_and_length_and_keeps_resonant_cadence() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _tether_rewards(arena, 5, 5)
+	assert_true(arena.add(&"first", 30, 0, 500))
+	assert_true(arena.add(&"last", 100, 0, 500))
+	assert_true(arena.add(&"side", 56, 10, 500, StarterHarness.HOSTILE, false))
+	assert_true(arena.add(&"compound", 70, -10, 500, StarterHarness.HOSTILE, false))
+	assert_true(arena.geometry.add_circle(&"compound", 1, RealmSweep.Point.new(72, -8), 3, StarterHarness.HOSTILE))
+	var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2)
+	var damage: Dictionary[StringName, Array] = {}
+	for tick: int in range(1, 62):
+		if tick == 31:
+			assert_true(arena.move(&"last", 215, 0))
+		if tick == 46:
+			assert_true(arena.move(&"last", 234, 0))
+		if tick == 61:
+			assert_true(arena.move(&"last", 100, 0))
+		assert_true(tether.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.origin.activation, 1)
+			var received: Array = damage.get_or_add(hit.target, [])
+			received.append([tick, hit.components[0].hp_removed.native_at_scale(0)])
+		if tick == 46:
+			assert_true(tether.visible_segment().is_empty())
+	assert_eq(damage.get(&"first"), [[16, 16], [31, 25], [61, 16]])
+	assert_eq(damage.get(&"last"), [[16, 16], [31, 25], [61, 16]])
+	assert_eq(damage.get(&"compound"), [[16, 16], [31, 25], [61, 16]])
+	assert_eq(damage.get(&"side"), [[16, 20], [31, 25], [61, 20]])
+
+
+func _tether_rewards(arena: Arena, tether_rank: int, spatial_rank: int) -> RunRewardQueue:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = ArcaneTether.FAMILY
+	slots[1] = P15
+	var prepared := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots,
+		{P15: true, ArcaneTether.FAMILY: true})
+	var rewards := RunRewardQueue.begin(prepared, RunRandom.new(3207), HERO)
+	_learn(rewards, tether_rank, ArcaneTether.FAMILY)
+	_learn(rewards, spatial_rank)
+	return rewards
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false,
 		runes: Array[StringName] = [&"", &""]) -> RunRewardQueue:
 	var slots: Array[StringName] = []
@@ -434,7 +522,7 @@ func _equip(arena: Arena, weapon: StringName, with_echo: bool = false,
 
 func _learn(queue: RunRewardQueue, target: int, power: StringName = P15) -> void:
 	var step := 1
-	while queue.rank(power) < target and step < 20:
+	while queue.rank(power) < target and step < 64:
 		var offer := queue.read_offer(queue.earn(step))
 		if offer.options.has(power):
 			assert_eq(queue.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
