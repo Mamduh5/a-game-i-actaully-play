@@ -194,8 +194,9 @@ func finish() -> bool:
 
 
 func bind_mine(charge: CombatMineCharge, center: RealmSweep.Point, trigger_radius: float, blast_radius: float,
-		targets: int, reference_radius: float = 0.0) -> bool:
-	return _kernel.bind_mine(_commitment, charge, center, trigger_radius, blast_radius, targets, reference_radius)
+		targets: int, reference_radius: float = 0.0, echo_rank: int = 0) -> bool:
+	return _kernel.bind_mine(_commitment, charge, center, trigger_radius, blast_radius, targets, reference_radius,
+		echo_rank)
 
 
 func offer_mine_entry(tick: int, contact: RealmGeometry.Contact) -> bool:

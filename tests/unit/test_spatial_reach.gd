@@ -1110,6 +1110,124 @@ func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, sp
 	return rewards
 
 
+func test_twin_mine_echoes_keep_separate_blasts_and_do_not_earn_tempo() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _mine_echo_rewards(arena)
+	_learn(rewards, 3, RunicMines.FAMILY)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	var mines := RunicMines.create(HERO, rewards, arena.kernel, arena.geometry, StarterHarness.HOSTILE,
+		StarterHarness.BLOCKER, arena.combat)
+	var tempo := BattleTempo.new()
+	assert_true(arena.add(&"near", -90, 0, 200))
+	assert_true(arena.add(&"far", 90, 0, 200))
+	var originals: Dictionary[int, int] = {}
+	var copies: Dictionary[int, int] = {}
+	for tick: int in range(1, 53):
+		if tick == 13:
+			assert_true(arena.move(&"near", -16, 0))
+			assert_true(arena.move(&"far", 16, 0))
+		assert_true(arena.combat.advance(tick))
+		assert_true(mines.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, RunicMines.FAMILY)
+			tempo.observe(hit, HERO, &"W01", 1, tick)
+			var slot := hit.origin.source_slot
+			if WeaponEchoStrike.is_copy_origin(hit.family, slot):
+				assert_eq(tick, 37)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 13)
+				copies[slot] = copies.get(slot, 0) + 1
+			else:
+				assert_eq(tick, 13)
+				originals[slot] = originals.get(slot, 0) + 1
+	assert_eq(originals, {4: 2, 5: 2})
+	assert_eq(copies, {14: 2, 15: 2})
+	assert_eq(tempo.bonus(38, 1, 1), 500)
+	assert_eq(arena.hp(&"near").native_at_scale(0), 134)
+	assert_eq(arena.hp(&"far").native_at_scale(0), 134)
+	assert_true(mines.positions().is_empty())
+	assert_null(arena.kernel.next_due())
+
+
+func test_mine_echo_keeps_pressure_charge_and_tests_its_own_outer_edge() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _mine_echo_rewards(arena)
+	_learn(rewards, 5, RunicMines.FAMILY)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	_learn(rewards, 5)
+	var mines := RunicMines.create(HERO, rewards, arena.kernel, arena.geometry, StarterHarness.HOSTILE,
+		StarterHarness.BLOCKER, arena.combat)
+	assert_true(arena.add(&"trigger", -90, 0, 200))
+	assert_true(arena.add(&"edge", 90, 0, 200))
+	var traces: Array[Array] = []
+	for tick: int in range(1, 75):
+		if tick == 2:
+			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+			assert_true(arena.move(HERO, 0, 45))
+		if tick == 34:
+			assert_true(arena.move(&"trigger", -16, 0))
+		if tick == 35:
+			assert_true(arena.move(&"trigger", -90, 0))
+			assert_true(arena.move(&"edge", -56, 0))
+		assert_true(arena.combat.advance(tick, arena.candidates))
+		assert_true(mines.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			traces.append([tick, hit.origin.source_slot, hit.target, hit.components[0].hp_removed.native_at_scale(2)])
+		if tick == 58:
+			var cues := arena.combat.cues().filter(func(cue: StarterCombat.Cue) -> bool: return cue.id == StarterCombat.ECHO_MINE)
+			assert_eq(cues.size(), 1)
+			if cues.size() == 1:
+				assert_eq([cues[0].position.x, cues[0].position.y, cues[0].reach], [-16.0, 0.0, 46.8])
+	assert_eq(traces, [[34, 4, &"trigger", 4500], [58, 14, &"edge", 3375]])
+	assert_eq(arena.hp(&"edge").native_at_scale(2), 16625)
+	assert_eq(mines.positions().size(), 1)
+
+
+func test_mine_echo_cannot_be_added_after_placement_or_carried_from_a_prior_visit() -> void:
+	for visit_changed: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var rewards := _mine_echo_rewards(arena)
+		_learn(rewards, 1, RunicMines.FAMILY)
+		if visit_changed:
+			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		var mines := RunicMines.create(HERO, rewards, arena.kernel, arena.geometry, StarterHarness.HOSTILE,
+			StarterHarness.BLOCKER, arena.combat)
+		assert_true(arena.add(&"trigger", 90, 0, 100))
+		var contacts: Array[int] = []
+		for tick: int in range(1, 52):
+			if tick == 2:
+				if visit_changed:
+					var away := RealmGeometry.new(&"away")
+					var at := RealmSweep.Point.new(0, 0)
+					assert_true(arena.kernel.attach_geometry(away, StarterHarness.BLOCKER))
+					assert_true(arena.kernel.transfer_player(HERO, 1, arena.geometry, away, at))
+					assert_true(arena.kernel.transfer_player(HERO, 1, away, arena.geometry, at))
+				else:
+					_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+			if tick == 13:
+				assert_true(arena.move(&"trigger", 0, 0))
+			assert_true(arena.combat.advance(tick))
+			assert_true(mines.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				contacts.append(tick)
+				assert_eq(hit.origin.source_slot, RunicMines.FIRST_SLOT)
+		assert_eq(contacts, [13])
+		assert_eq(arena.hp(&"trigger").native_at_scale(0), 84)
+
+
+func _mine_echo_rewards(arena: Arena) -> RunRewardQueue:
+	var echo := StarterCombat.ECHO_STRIKE
+	var mine := RunicMines.FAMILY
+	var slots: Array[StringName] = [mine, echo, P15]
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	for index: int in range(3, slots.size()):
+		slots[index] = &""
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {mine: true, echo: true, P15: true})
+	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
+	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+		HERO, StarterHarness.HOSTILE, StarterHarness.HOSTILE, StarterHarness.BLOCKER, rewards)
+	return rewards
+
+
 func _equip(arena: Arena, weapon: StringName, with_echo: bool = false,
 		runes: Array[StringName] = [&"", &""]) -> RunRewardQueue:
 	var slots: Array[StringName] = []

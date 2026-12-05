@@ -1,9 +1,10 @@
 class_name WeaponEchoStrike
 extends RefCounted
-## Capture the paid weapon. A later closed hit qualifies its one copy.
+## Capture the paid attack. A closed hostile debit qualifies its copy.
 
 const SLOT := 8
 const DELAY := 24
+const FIRST_MINE_COPY_SLOT := 14
 
 var action: CombatAction
 var commitment: String
@@ -38,7 +39,8 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 	echo.action.retraction_distance = parent.retraction_distance
 	echo.action.ground_only = parent.ground_only
 	echo.action.origin = parent.origin.copy()
-	echo.action.origin.source_slot = SLOT
+	echo.action.origin.source_slot = (FIRST_MINE_COPY_SLOT + parent.origin.source_slot - RunicMines.FIRST_SLOT
+		if parent.family == RunicMines.FAMILY else SLOT)
 	echo.action.activation_costs = parent.activation_costs.duplicate()
 	for original: CombatAction.Component in parent.components:
 		echo.action.components.append(original.copy())
@@ -51,7 +53,13 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 
 
 static func is_copy(action: CombatAction) -> bool:
-	return supports(action.family) and action.origin.source_slot == SLOT
+	return is_copy_origin(action.family, action.origin.source_slot)
+
+
+static func is_copy_origin(family: StringName, slot: int) -> bool:
+	if family == RunicMines.FAMILY:
+		return slot == FIRST_MINE_COPY_SLOT or slot == FIRST_MINE_COPY_SLOT + 1
+	return supports(family) and slot == SLOT
 
 
 static func supports(weapon: StringName) -> bool:
@@ -59,8 +67,10 @@ static func supports(weapon: StringName) -> bool:
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:
+	var parent_slot := (RunicMines.FIRST_SLOT + copy.origin.source_slot - FIRST_MINE_COPY_SLOT
+		if copy.family == RunicMines.FAMILY else 0)
 	return (hit != null and hit.family == copy.family and hit.source == copy.source and hit.source_life == copy.source_life
-		and hit.parent == 0 and hit.origin.source_slot == 0 and hit.origin.activation == copy.origin.activation
+		and hit.parent == 0 and hit.origin.source_slot == parent_slot and hit.origin.activation == copy.origin.activation
 		and hit.origin.owner == copy.origin.owner and hit.origin.provenance == copy.origin.provenance
 		and hit.origin.committed_at.order_against(copy.origin.committed_at) == RealmCircleTime.Order.SAME
 		and hit.dealt_hostile_damage())

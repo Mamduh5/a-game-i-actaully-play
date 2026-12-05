@@ -25,6 +25,7 @@ const ECHO_STRIKE := &"P10"
 const ECHO_SWORD := &"P10.sword"
 const ECHO_BOW := &"P10.bow"
 const ECHO_STAFF := &"P10.staff"
+const ECHO_MINE := &"P10.mine"
 const ECHO_THRUST := &"P10.thrust"
 const ECHO_WHIP := &"P10.whip"
 const ECHO_HAMMER := &"P10.hammer"
@@ -410,8 +411,8 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 		if echo.due > tick:
 			remaining.append(echo)
 			continue
-		if echo.action.family == &"W03":
-			if _resolve_sigil_echo(echo, tick) == Attempt.FAULT:
+		if echo.action.family in [&"W03", RunicMines.FAMILY]:
+			if _resolve_stationary_echo(echo, tick) == Attempt.FAULT:
 				return false
 			continue
 		var aim_origin := echo.center
@@ -823,16 +824,12 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 	_observe_offering(group)
 	if _momentum != null:
 		_momentum.observe(group)
+	for echo: WeaponEchoStrike in group.mine_echoes:
+		if echo.action.source == _actor:
+			_claim_echo(echo, group)
 	for index: int in range(_possible_echoes.size() - 1, -1, -1):
-		var echo := _possible_echoes[index]
-		var parent := echo.qualify(group)
-		if parent == null:
-			continue
-		var key := _kernel.schedule_weapon_echo(echo.action, parent, _geometry.realm_id)
-		if not key.is_empty():
-			echo.commitment = key
-			_weapon_echoes.append(echo)
-		_possible_echoes.remove_at(index)
+		if _claim_echo(_possible_echoes[index], group):
+			_possible_echoes.remove_at(index)
 	for hit: CombatKernel.Hit in group.hits:
 		if hit.source == _actor and hit.convergence_center != null:
 			var through := mini(group.due.tick, RunAuthority.MAX_TICK - 10) + 10
@@ -1571,9 +1568,21 @@ func _place_sigil(action: CombatAction, tick: int, source: RealmSweep.Point, cen
 	return Attempt.COMMITTED
 
 
-func _resolve_sigil_echo(echo: WeaponEchoStrike, tick: int) -> Attempt:
+func _claim_echo(echo: WeaponEchoStrike, group: CombatKernel.WaveResult) -> bool:
+	var parent := echo.qualify(group)
+	if parent == null:
+		return false
+	var key := _kernel.schedule_weapon_echo(echo.action, parent, _geometry.realm_id)
+	if not key.is_empty():
+		echo.commitment = key
+		_weapon_echoes.append(echo)
+	return true
+
+
+func _resolve_stationary_echo(echo: WeaponEchoStrike, tick: int) -> Attempt:
 	var area := Sigil.new()
-	area.cue = _ring(ECHO_STAFF, echo.center, echo.reach, tick, tick + 12)
+	var cue_id := ECHO_MINE if echo.action.family == RunicMines.FAMILY else ECHO_STAFF
+	area.cue = _ring(cue_id, echo.center, echo.reach, tick, tick + 12)
 	area.edge_reference = echo.edge_reference
 	var result := _resolve_sigil(area, tick, echo)
 	if result == Attempt.COMMITTED:

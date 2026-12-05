@@ -149,6 +149,7 @@ class WaveResult:
 	var result: Result
 	var due: CombatInstant
 	var hits: Array[Hit] = []
+	var mine_echoes: Array[WeaponEchoStrike] = []
 	var eliminations: Array[Hit] = []
 	var ended_barriers: Array[EndedBarrier] = []
 	var activations: Array[ActivationReceipt] = []
@@ -165,6 +166,8 @@ class Commitment:
 	var mine_center: RealmSweep.Point
 	var mine_trigger_radius: float
 	var mine_blast_radius: float
+	var mine_echo_rank: int
+	var mine_echo_visit: int
 	var mine_reference_radius: float
 	var mine_targets: int
 	var action: CombatAction
@@ -1349,20 +1352,27 @@ static func _outer_edge_action(action: CombatAction) -> CombatAction:
 
 
 func bind_mine(key: String, mine: CombatMineCharge, center: RealmSweep.Point, trigger_radius: float,
-		blast_radius: float, targets: int, reference_radius: float = 0.0) -> bool:
+		blast_radius: float, targets: int, reference_radius: float = 0.0, echo_rank: int = 0) -> bool:
 	var held: Commitment = _actions.get(key)
 	if (not _accepting() or held == null or held.action.family != &"P03" or held.action.components.size() != 1
 			or center == null or not is_finite(center.x) or not is_finite(center.y) or not is_finite(trigger_radius)
 			or not is_finite(blast_radius) or trigger_radius <= 0 or blast_radius < trigger_radius or targets <= 0
 			or not is_finite(reference_radius) or reference_radius < 0.0
+			or echo_rank < 0 or echo_rank > 5
 			or (reference_radius > 0.0) != held.action.outer_edge
 			or (held.action.outer_edge and (reference_radius < trigger_radius or reference_radius >= blast_radius))
 			or held.armed_mine != null or not held.parts.is_empty() or mine == null or mine.end_reason != CombatMineCharge.End.LIVE):
+		return false
+	if echo_rank > 0 and held.action.origin.source_slot not in [RunicMines.FIRST_SLOT, RunicMines.FIRST_SLOT + 1]:
 		return false
 	held.armed_mine = mine
 	held.mine_center = PlayerControlState.copy_point(center)
 	held.mine_trigger_radius = trigger_radius
 	held.mine_blast_radius = blast_radius
+	held.mine_echo_rank = echo_rank
+	if echo_rank > 0:
+		var source: CombatantState = _actors.get(held.action.source)
+		held.mine_echo_visit = source.realm_visit if source != null else -1
 	held.mine_reference_radius = reference_radius
 	held.mine_targets = targets
 	return true
@@ -1421,6 +1431,13 @@ func _resolve_mine_entry(group: Group, origin: CombatOrigin, entry: MineEntry) -
 		return false
 	var action := held.action.copy()
 	action.components[0].base = potency
+	if held.mine_echo_rank > 0 and group.receipt.due.tick <= RunAuthority.MAX_TICK - WeaponEchoStrike.DELAY - 12:
+		var source: CombatantState = group.actors.get(action.source)
+		if source != null and source.life == action.source_life and source.realm == held.realm and source.realm_visit == held.mine_echo_visit:
+			var echo := WeaponEchoStrike.capture(action, held.mine_center, null, held.mine_blast_radius,
+				held.mine_echo_rank, group.receipt.due.tick)
+			echo.edge_reference = held.mine_reference_radius
+			group.receipt.mine_echoes.append(echo)
 	var interior: Dictionary[StringName, bool] = {}
 	var edge_action := action
 	if held.mine_reference_radius > 0.0:

@@ -4,6 +4,7 @@ extends RefCounted
 ## Runes cycle commit independently and retain their rank at placement.
 
 const FAMILY := &"P03"
+const FIRST_SLOT := 4
 const PERIOD := 90
 const ARM_DELAY := 12
 const LIFETIME := 150
@@ -110,6 +111,7 @@ func _place_cycle(source: CombatantState, tick: int, rank: int, peak_damage: Qua
 	var spatial := _rewards.rank(StarterCombatRules.SPATIAL_REACH)
 	var blast_radius := StarterCombatRules.expanded_distance(BLAST_RADIUS, spatial)
 	var reference_radius := BLAST_RADIUS if spatial == 5 else 0.0
+	var echo_rank := _rewards.rank(StarterCombat.ECHO_STRIKE)
 	if tick > RunAuthority.MAX_TICK - lifetime:
 		return false
 	var owner_position := _geometry.circle_center(_owner, 0)
@@ -135,7 +137,7 @@ func _place_cycle(source: CombatantState, tick: int, rank: int, peak_damage: Qua
 		action.origin = CombatOrigin.new()
 		action.origin.owner = source.owner
 		action.origin.provenance = source.provenance
-		action.origin.source_slot = 4 + placed
+		action.origin.source_slot = FIRST_SLOT + placed
 		action.origin.activation = tick
 		action.origin.committed_at = CombatInstant.at_tick(tick)
 		action.outer_edge = spatial == 5
@@ -151,7 +153,7 @@ func _place_cycle(source: CombatantState, tick: int, rank: int, peak_damage: Qua
 			part.base, Quantity.from_count(int(rank == 5)), part.base.multiply(Quantity.from_count(2)))
 		mine.delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, 0, true)
 		if mine.delivery == null or not mine.delivery.bind_mine(mine.charge, point,
-				TRIGGER_RADIUS, blast_radius, _targets, reference_radius):
+				TRIGGER_RADIUS, blast_radius, _targets, reference_radius, echo_rank):
 			return false
 		_mines.append(mine)
 		placed += 1

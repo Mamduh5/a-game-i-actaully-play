@@ -77,7 +77,7 @@ func _draw() -> void:
 					center - axis * 5.0 + axis.orthogonal() * 4.0,
 					center - axis * 5.0 - axis.orthogonal() * 4.0]), ink)
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
-			StarterCombat.ECHO_STAFF: _circle(center, cue.reach, Color("#b9afff"), true)
+			StarterCombat.ECHO_STAFF, StarterCombat.ECHO_MINE: _circle(center, cue.reach, Color("#b9afff"), true)
 			&"W04": _thrust(center, cue)
 			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)
