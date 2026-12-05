@@ -96,18 +96,18 @@ func _start_run() -> bool:
 	var power := _reward_power()
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {}
 	for seat: StringName in [HOST, GUEST]:
-		var casting := seat == _caster
+		var learns_power := _learns_fixture_power(seat)
 		var slots: Array[StringName] = []
 		slots.resize(RunPreparation.CANDIDATE_SLOTS)
 		slots.fill(&"")
-		if casting:
+		if learns_power:
 			_fill_caster_slots(slots, power)
 		var build := StarterEncounter.Build.new()
 		var hero := _hero_for(seat)
 		build.preparation = RunPreparation.select(catalog, hero, _weapon_for(seat), _runes_for(seat), slots,
 			{hero: true, &"R01": true, &"R04": true, &"R05": true, power: true})
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
-		if build.powers == null or (casting and not _select_rank(build.powers)):
+		if build.powers == null or (learns_power and not _select_rank(build.powers)):
 			return false
 		build.start = _start_for(seat)
 		build.maximum_hp = Quantity.from_count(100)
@@ -137,6 +137,10 @@ func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 
 func _hero_for(_seat: StringName) -> StringName:
 	return &"H01"
+
+
+func _learns_fixture_power(seat: StringName) -> bool:
+	return seat == _caster
 
 
 func _fill_caster_slots(slots: Array[StringName], power: StringName) -> void:
