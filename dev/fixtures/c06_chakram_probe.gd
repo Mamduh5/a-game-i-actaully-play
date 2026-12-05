@@ -6,7 +6,8 @@ const RUN := &"c06-chakram"
 const REALM := WorldTopology.OVERWORLD
 const SEED := 3207
 const P15 := StarterCombatRules.SPATIAL_REACH
-const RANKS := {"rank-base": 0, "rank-range": 1, "rank-edge": 5, "rank-late": 0, "rank-tie": 5, "rank-cover": 5}
+const RANKS := {"rank-base": 0, "rank-range": 1, "rank-adaptive": 3, "rank-edge": 5,
+	"rank-late": 0, "rank-tie": 5, "rank-cover": 5}
 
 var _floor: WorldExploration
 var _encounter: StarterEncounter
@@ -97,11 +98,15 @@ func _assemble() -> bool:
 	target.attack_radius = 8.0
 	target.windup_ticks = 1
 	target.recovery_ticks = 1
-	var rear_x := 205
+	var front := RealmSweep.Point.new(130, 128)
+	var rear := RealmSweep.Point.new(205, 128)
 	if RANKS.has(_arm):
-		rear_x = 336 if _arm == "rank-tie" else 357
-	return (_encounter != null and _encounter.place_enemy(&"front", target, RealmSweep.Point.new(130, 128))
-		and _encounter.place_enemy(&"rear", target, RealmSweep.Point.new(rear_x, 128)))
+		rear.x = 336 if _arm == "rank-tie" else 357
+	if _arm == "rank-adaptive":
+		front.x = 90
+		rear = RealmSweep.Point.new(162, 155)
+	return (_encounter != null and _encounter.place_enemy(&"front", target, front)
+		and _encounter.place_enemy(&"rear", target, rear))
 
 
 func _learn(wanted: int, tick: int) -> bool:
@@ -207,7 +212,11 @@ func _step_ranked(tick: int, view: StarterEncounter.View) -> void:
 			expected = [88, 76]
 		elif _arm == "rank-edge":
 			expected = [85, 73]
-		_finish(_saved and _rear_hp == expected and _launches == [1] and view.cues.is_empty()
+		var hits_match := _rear_hp == expected
+		if _arm == "rank-adaptive":
+			hits_match = (not _samples.is_empty() and _samples[0][4] == 0.259 and _hits.size() >= 2
+				and _hits[0][1] == &"front" and _hits[1][1] == &"rear" and _rear_hp[0] == 88)
+		_finish(_saved and hits_match and _launches == [1] and view.cues.is_empty()
 			and view.player.at.y > 150)
 
 

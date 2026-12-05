@@ -605,6 +605,25 @@ func test_chakram_applies_outer_edge_only_beyond_the_paid_outbound_cutoff() -> v
 		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 8)
 
 
+func test_chakram_adaptive_heading_keeps_the_priority_and_requires_known_open_coverage() -> void:
+	for arm: Array in [[2, true, false, 0.0], [3, false, false, 0.0], [3, true, true, 0.0], [3, true, false, 15.0]]:
+		var arena := Arena.new(&"W07")
+		_learn(_equip(arena, &"W07"), arm[0])
+		assert_true(arena.add(&"priority", 28, 0, 100))
+		assert_true(arena.add(&"flank", 100, 27, 100, StarterHarness.HOSTILE, arm[1]))
+		if arm[2]:
+			assert_true(arena.wall(65.0, 12.0, 45.0))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		var blade := arena.combat._chakrams[0].flight
+		assert_almost_eq(rad_to_deg(atan2(blade.heading().y, blade.heading().x)), arm[3], 0.001)
+		var hits: Array[StringName] = []
+		for tick: int in range(1, 13):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				hits.append(hit.target)
+		assert_eq(hits, [&"priority", &"flank"] if arm[3] > 0.0 else [&"priority"])
+
+
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

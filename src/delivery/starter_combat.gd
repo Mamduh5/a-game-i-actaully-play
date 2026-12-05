@@ -263,9 +263,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	var known: Dictionary[StringName, bool] = {}
 	if spatial_rank >= 3 and _weapon.delivery in [StarterWeapon.Delivery.CLEAVE, StarterWeapon.Delivery.SIGIL,
 			StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.WHIP, StarterWeapon.Delivery.HAMMER,
-			StarterWeapon.Delivery.BEAM]:
+			StarterWeapon.Delivery.BEAM, StarterWeapon.Delivery.CHAKRAM]:
 		for candidate: PlayerTargeting.Candidate in settled:
-			if (candidate.kind == PlayerTargeting.Kind.HOSTILE and (_weapon.delivery != StarterWeapon.Delivery.BEAM
+			if (candidate.kind == PlayerTargeting.Kind.HOSTILE and (_weapon.delivery not in [StarterWeapon.Delivery.BEAM, StarterWeapon.Delivery.CHAKRAM]
 					or not _living_target(candidate.id).prevents_hit)):
 				known[candidate.id] = true
 		if known.has(id):
@@ -1094,6 +1094,11 @@ func _adaptive_weapon_heading(center: RealmSweep.Point, heading: RealmSweep.Poin
 
 func _directional_coverage(center: RealmSweep.Point, heading: RealmSweep.Point, reach: float, width: float,
 		priority: StringName, known: Dictionary[StringName, bool]) -> int:
+	if _weapon.delivery == StarterWeapon.Delivery.CHAKRAM:
+		var tip := _offset(center, heading, reach)
+		var outbound := _geometry.certify_capsule_snapshot(_geometry.realm_id, center, tip,
+			_weapon.blade_radius, _hostiles, _blockers, _actor)
+		return _coverage_score(outbound.contacts, priority, known) if _certified(outbound) else -1
 	if _weapon.delivery in [StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.BEAM]:
 		var capsule := _weapon_capsule(center, heading, reach, width)
 		return _coverage_score(capsule.contacts, priority, known) if capsule != null else -1
