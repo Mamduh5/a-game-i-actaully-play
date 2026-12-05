@@ -267,6 +267,24 @@ func test_splinter_uses_only_the_path_budget_left_at_the_real_rebound() -> void:
 		assert_null(shard.splinter_position())
 
 
+func test_outer_edge_scales_the_selected_rebound_damage_once() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _reward_queue(arena, true)
+	_learn(rewards, 5)
+	_learn(rewards, 5, StarterCombatRules.SPATIAL_REACH)
+	var shard := RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
+	assert_true(arena.add(&"target", 215, 0, 100))
+	assert_true(_edge(arena, &"wall", 250, -90, 250, 90))
+	var damage: Array[int] = []
+	for tick: int in range(1, 30):
+		assert_true(shard.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, ID)
+			assert_eq(hit.origin.activation, 1)
+			damage.append(hit.components[0].hp_removed.native_at_scale(2))
+	assert_eq(damage, [1400, 2250])
+
+
 func _make(arena: Arena, rank: int) -> RicochetShard:
 	var rewards := _reward_queue(arena)
 	_learn(rewards, rank)
