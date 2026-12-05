@@ -4,7 +4,7 @@
 
 ## Ordinary Echo Strike acquisition
 
-**R107 REVIEW REQUIRED.** Codex releases `320a81caffc3dcbe5a88a150cc5a3e23dbd592c7..511298a0123b0a9f50cf78d736284696dafe2ca6` (tree `bfc8a10272a870d7e4da694d5e62d6a89e04a1bd`) on `work/r107-c08-echo-acquisition-dev` to Antigravity/Gemini or the assigned non-writer. The exact range adds the Dev witness, scene and UID to current `dev`. The same files are verified over the R106 candidate on `work/r107-c08-echo-acquisition` at `3e9a7718dfdb782bedd8ce811307ce87d1aaaede` (tree `d3f430ee009d52b6512747144e82d266b190d298`). The standing gameplay reviews keep their gates.
+**R107 APPROVED FOR INTEGRATION.** The exact writer range `320a81caffc3dcbe5a88a150cc5a3e23dbd592c7..511298a0123b0a9f50cf78d736284696dafe2ca6` (tree `bfc8a10272a870d7e4da694d5e62d6a89e04a1bd`) on `work/r107-c08-echo-acquisition-dev` adds the Dev witness, scene and UID. The same files are present over the R106 candidate at `3e9a7718dfdb782bedd8ce811307ce87d1aaaede`. [Independent acquisition disposition](#c08-ordinary-echo-disposition)
 
 The witness starts fresh local profiles in the real application shell, saves Echo Strike in the candidate pool, earns the opening reward through combat and selects or defers the offered card. Selection waits for the closed reward input. Learning rank one produces a visible Sword copy at tick 85 from the hit at tick 61. The copy has a 10-damage physical input and a separate source slot, and debits the rear enemy's last eight HP after a 12-damage supply-object reaction. In the defer control an ordinary Sword strike ends the same encounter at tick 121. Orderly return and an independent process cold-read six common currency for the completed encounter, plus three for each earlier opening ended while the random offer lacked P10. The witness records every generated seed and offer, leaving random draws and authored combat active.
 
@@ -35,6 +35,20 @@ Storage job closed 29b7fe311a174a4a844e9c3fb0c48db3 complete
 Storage job closed 2520e574bcea45e4be8b3461d0f5e9c0 complete
 
 Storage job closed ccc314a63a8a455a8873a577b5c0ac5b complete
+
+<a id="c08-ordinary-echo-disposition"></a>
+
+### Independent ordinary Echo acquisition disposition
+
+**APPROVED FOR INTEGRATION** by the owner-assigned non-writing Codex reviewer on 2026-12-05. The review covers the R107 Dev witness and the three identical witness files in the R106-based composition. The current-`dev` comparison has no changes to production or GUT inputs. Before running, the reviewer matched the tracked trees and all four Windows Dev output hashes for each export.
+
+In eight fresh runs spanning both exact exports, the ordinary shell issued the P10 offer through combat. The learn arm used the reward control and produced a 10-damage-input Sword copy 24 ticks after its parent. The separate supply reaction debited 12 before the copy took the last eight HP. The defer arm explicitly passed on P10 and finished with a second ordinary Sword hit instead. The separate cold readers confirmed six currency per completed final attempt and three per earlier no-offer attempt. Random seeds changed the number of attempts. The inspected combat frame showed the Echo sector and pending currency before return to preparation. This witness establishes the already-landed Sword path through ordinary solo acquisition. C08's other copy and inheritance reviews retain their own scopes.
+
+| Reviewer evidence under `.qa-evidence/review-2026-12-05/` | SHA-256 |
+|---|---|
+| `c08-native/native/ordinary-echo.json` | `89beda23cf805f9032d20e38d06d20e0662de7b70bd7c39d98054e4d18f40ee4` |
+| `c08-composition-native/native/ordinary-echo.json` | `439edd78edc4868d9993a11680f7e7176aa75c52615dc71043dde039ef8465f8` |
+| `c08-composition-native/native/learn-rendered/sword-echo.png` | `6777ca7760a39abc260dcf9bfb25fa1819f96bdb0958fbd67b4acfddae2d3120` |
 
 <a id="c08-familiar-echo-peers"></a>
 
