@@ -7,11 +7,14 @@ const TARGET := &"first"
 const RUN := &"c08-echo-strike"
 const REALM := WorldTopology.OVERWORLD
 const P10 := StarterCombat.ECHO_STRIKE
+const P15 := StarterCombatRules.SPATIAL_REACH
 const SEED := 3207
 const TEMPO_ARMS := ["duo", "tempo-only"]
 const RANKS := {"plain": 0, "sword": 1, "pair": 1, "moved": 1, "newcomer": 1, "late-wall": 1, "covered": 1, "compressed": 1, "dead": 1,
 	"two": 2, "fidelity": 3, "four": 4, "fixed": 4, "adaptive": 5, "hidden": 5, "duo": 1, "tempo-only": 0}
 const BOW_RANKS := {"bow-one": 1, "bow-two": 2, "bow-three": 3, "bow-four": 4, "bow-adaptive": 5, "bow-covered": 1, "bow-miss": 1}
+const STAFF_RANKS := {"staff-one": 1, "staff-fidelity": 3, "staff-fixed": 5, "staff-rim": 3,
+	"staff-miss": 1, "staff-covered": 1}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -19,6 +22,8 @@ var _display := StarterEncounterView.new()
 var _mode: String
 var _rank: int
 var _bow: bool
+var _staff: bool
+var _areas: Array = []
 var _capture: String
 var _captured: bool
 var _hits: Array = []
@@ -33,13 +38,14 @@ var _owner_hp_after_strike := -1
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]))
+	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
 	_mode = args[0]
 	_bow = BOW_RANKS.has(_mode)
-	_rank = BOW_RANKS[_mode] if _bow else RANKS[_mode]
+	_staff = STAFF_RANKS.has(_mode)
+	_rank = BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, RANKS.get(_mode, 0)))
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var members: Array[StringName] = [SEAT]
 	if _mode == "dead":
@@ -69,16 +75,21 @@ func _assemble(floor: WorldExploration) -> bool:
 	slots[0] = P10
 	if _mode in TEMPO_ARMS:
 		slots[1] = BattleTempo.ID
+	if _mode == "staff-rim":
+		slots[1] = P15
 	var build := StarterEncounter.Build.new()
 	var hero := &"H04" if _mode == "compressed" else &"H01"
 	if _mode in TEMPO_ARMS:
 		hero = SharedEssence.HERO
-	var weapon := &"W02" if _bow else &"W01"
-	build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, {hero: true})
+	var weapon := &"W02" if _bow else (&"W03" if _staff else &"W01")
+	var owned: Dictionary[StringName, bool] = {hero: true}
+	if _mode == "staff-rim":
+		owned[P15] = true
+	build.preparation = RunPreparation.select(catalog, hero, weapon, [&"", &""], slots, owned)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(20):
+	for tick: int in range(64 if _mode == "staff-rim" else 20):
 		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
@@ -87,6 +98,8 @@ func _assemble(floor: WorldExploration) -> bool:
 			pick = P10
 		elif _mode in TEMPO_ARMS and build.powers.rank(BattleTempo.ID) == 0 and offer.options.has(BattleTempo.ID):
 			pick = BattleTempo.ID
+		elif _mode == "staff-rim" and build.powers.rank(P15) < 5 and offer.options.has(P15):
+			pick = P15
 		if not pick.is_empty() and build.powers.select(offer.ordinal, pick) != RunRewardQueue.Selection.APPLIED:
 			return false
 	if not _prepared_ranks(build.powers):
@@ -135,15 +148,20 @@ func _assemble(floor: WorldExploration) -> bool:
 		return false
 	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
 		return false
+	if _mode in ["staff-fidelity", "staff-fixed"]:
+		var second := RealmSweep.Point.new(142, 143) if _mode == "staff-fidelity" else RealmSweep.Point.new(120, 213)
+		if not _encounter.place_enemy(&"second", enemy, second):
+			return false
 	if _mode in ["pair", "fidelity", "newcomer", "fixed", "adaptive", "hidden"]:
 		var y := 150 if _mode in ["pair", "fidelity"] else 213
 		if not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, y)):
 			return false
-	return _mode != "covered" or _add_wall()
+	return _mode not in ["covered", "staff-covered"] or _add_wall()
 
 
 func _prepared_ranks(powers: RunRewardQueue) -> bool:
-	return powers.rank(P10) == _rank and (_mode not in TEMPO_ARMS or powers.rank(BattleTempo.ID) == 1)
+	return (powers.rank(P10) == _rank and (_mode not in TEMPO_ARMS or powers.rank(BattleTempo.ID) == 1)
+		and (_mode != "staff-rim" or powers.rank(P15) == 5))
 
 
 func _add_wall() -> bool:
@@ -157,6 +175,9 @@ func _physics_process(_delta: float) -> void:
 	var tick := _encounter.next_tick()
 	if _bow:
 		_observe_bow_tick(tick)
+		return
+	if _staff:
+		_observe_staff_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -286,6 +307,57 @@ func _bow_verdict() -> bool:
 	return _hits[1][1] == "first" and _headings == [[1.0, 0.0]] and _samples[0][1] == expected
 
 
+func _observe_staff_tick(tick: int) -> void:
+	if tick == 2 and _mode == "staff-miss" and not _move(TARGET, 120, 213):
+		_finish(false, "staff miss movement")
+		return
+	if tick == 26:
+		var moved := true
+		match _mode:
+			"staff-fixed": moved = _move(TARGET, 120, 221) and _move(&"second", 125, 146)
+			"staff-miss": moved = _move(TARGET, 120, 128)
+			"staff-rim": moved = _move(TARGET, 196, 128)
+		if not moved:
+			_finish(false, "staff receiver movement")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "staff tick")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W03":
+			_hits.append([outcome.at, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "staff recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_STAFF and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_areas.append([cue.position.x, cue.position.y, cue.reach])
+	if tick in [25, 49]:
+		_samples.append([tick, _hp(TARGET, 1), _hp(&"second", 1) if _mode in ["staff-fidelity", "staff-fixed"] else -1])
+	if tick == 50 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 53:
+		_finish(_staff_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _staff_verdict() -> bool:
+	if _mode in ["staff-miss", "staff-covered"]:
+		return _hits.is_empty() and _cue_ticks.is_empty() and _samples[1][1] == 4000
+	if _cue_ticks != [49] or _areas != [[120.0, 128.0, 84.5 if _mode == "staff-rim" else 65.0]]:
+		return false
+	match _mode:
+		"staff-fidelity":
+			return (_hits == [[25, "first"], [25, "second"], [49, "first"], [49, "second"]]
+				and _samples == [[25, 3760, 3760], [49, 3604, 3604]])
+		"staff-fixed":
+			return _hits == [[25, "first"], [49, "second"]] and _samples == [[25, 3760, 4000], [49, 3760, 3844]]
+	var expected := 3580 if _mode == "staff-rim" else 3640
+	return _hits == [[25, "first"], [49, "first"]] and _samples == [[25, 3760, -1], [49, expected, -1]]
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -321,5 +393,7 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["survivor_hp"] = _hp(SURVIVOR)
 	if _mode in TEMPO_ARMS:
 		receipt["bonuses"] = _bonuses
+	if _staff:
+		receipt["areas"] = _areas
 	print("C08_ECHO ", JSON.stringify(receipt))
 	get_tree().quit(0 if passed else 1)

@@ -609,6 +609,73 @@ func test_paid_bow_echo_captures_range_and_applies_edge_to_its_own_flight() -> v
 		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
 
 
+func test_staff_echo_reuses_the_paid_area_and_checks_outer_edge_at_its_own_impact() -> void:
+	for expanded: bool in [false, true]:
+		var arena := Arena.new(&"W03")
+		var rewards := _equip(arena, &"W03", true)
+		_learn(rewards, 3 if expanded else 1, StarterCombat.ECHO_STRIKE)
+		_learn(rewards, 5 if expanded else 0)
+		assert_true(arena.add(&"primary", 100, 0, 100))
+		assert_true(arena.add(&"partner", 130, 0, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.geometry.add_circle(&"partner", 1, RealmSweep.Point.new(129, 2), 3.0, StarterHarness.HOSTILE))
+		assert_true(arena.add(&"inner", 310, 200, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.add(&"rim", 310, -200, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.add(&"stock", 320, 100, 100, StarterHarness.OBJECT, false))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterCombat.Attempt.COMMITTED)
+		_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		_learn(rewards, 5)
+		var copies: Dictionary[StringName, int] = {}
+		for tick: int in range(1, 52):
+			if tick == 26:
+				assert_true(arena.move(&"primary", 300, 40))
+				assert_true(arena.move(&"partner", 300, -20))
+				assert_true(arena.geometry.remove_mutable(&"partner", 1))
+				assert_true(arena.move(&"inner", 150, 0))
+				assert_true(arena.move(&"rim", 175, 0))
+				assert_true(arena.move(&"stock", 100, 18))
+				assert_true(arena.move(HERO, -400, 0))
+			assert_true(arena.combat.advance(tick, arena.candidates))
+			var hits := arena.settle(tick)
+			if tick == 25:
+				assert_eq(hits.size(), 2)
+				assert_eq(arena.combat._weapon_echoes.size(), 1)
+				if not arena.combat._weapon_echoes.is_empty():
+					var echo := arena.combat._weapon_echoes[0]
+					assert_eq(echo.due, 49)
+					assert_eq(echo.action.components[0].kind, CombatAction.Damage.MAGICAL)
+			for hit: CombatKernel.Hit in hits:
+				if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+					assert_eq(tick, 49)
+					assert_eq(hit.family, &"W03")
+					assert_eq(hit.origin.activation, 1)
+					assert_false(copies.has(hit.target))
+					copies[hit.target] = hit.components[0].hp_removed.native_at_scale(2)
+		assert_eq(copies, {&"inner": 1560, &"rim": 1950} if expanded else {&"inner": 1200})
+		assert_eq(arena.hp(&"stock").native_at_scale(0), 100)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+
+
+func test_staff_echo_requires_a_detonation_debit_and_its_own_payment() -> void:
+	for misses: bool in [true, false]:
+		var arena := Arena.new(&"W03")
+		_learn(_equip(arena, &"W03", true), 1, StarterCombat.ECHO_STRIKE)
+		assert_true(arena.add(&"target", 120, 0, 100))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(6)}), StarterCombat.Attempt.COMMITTED)
+		if misses:
+			assert_true(arena.move(&"target", 230, 0))
+		for tick: int in range(1, 55):
+			if tick == 26 and misses:
+				assert_true(arena.move(&"target", 120, 0))
+			assert_true(arena.combat.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.origin.source_slot, 0)
+			if tick == 25:
+				assert_eq(arena.combat._weapon_echoes.size(), 0 if misses else 1)
+		assert_true(arena.combat._weapon_echoes.is_empty())
+		assert_eq(arena.hp(&"target").native_at_scale(0), 100 if misses else 76)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 4)
+
+
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

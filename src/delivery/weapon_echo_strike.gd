@@ -10,6 +10,7 @@ var commitment: String
 var center: RealmSweep.Point
 var heading: RealmSweep.Point
 var reach: float
+var edge_reference: float
 var qualify_through: int
 var due: int
 var rank: int
@@ -21,9 +22,10 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 	echo.qualify_through = last_possible_contact
 	echo.rank = power_rank
 	echo.center = PlayerControlState.copy_point(from)
-	echo.heading = PlayerControlState.copy_point(aim)
+	if aim != null:
+		echo.heading = PlayerControlState.copy_point(aim)
 	echo.reach = reach_at_launch
-	# Keep the physical source and pre-mitigation inputs. The original owns its rune applications.
+	# Keep the paid source and pre-mitigation inputs. The original owns its rune applications.
 	echo.action = CombatAction.new()
 	echo.action.source = parent.source
 	echo.action.source_life = parent.source_life
@@ -42,7 +44,7 @@ static func is_copy(action: CombatAction) -> bool:
 
 
 static func supports(weapon: StringName) -> bool:
-	return weapon in [&"W01", &"W02"]
+	return weapon in [&"W01", &"W02", &"W03"]
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:
