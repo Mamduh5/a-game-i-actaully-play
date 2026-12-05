@@ -236,7 +236,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 			if not _kernel.bind_formation_impacts(id):
 				return false
 			seat.manual = LivingFormation.ID
-			seat.formation = LivingFormation.new(id, _floor)
+			seat.formation = LivingFormation.new(id, _floor, build.powers)
 		StarterCombatRules.UNDYING: seat.manual = StarterCombatRules.SIPHON
 		StarterCombatRules.ACROBAT: seat.manual = StarterCombatRules.VAULT
 		StarterCombatRules.CONDUCTOR: seat.manual = StarterCombatRules.HARMONIC_BURST

@@ -19,18 +19,22 @@ const OFFSETS := [Vector2(0, -32), Vector2(28, 16), Vector2(-28, 16)]
 
 var _owner: StringName
 var _floor: WorldExploration
+var _powers: RunRewardQueue
 var _pulse_cues: Dictionary[StringName, StarterCombat.Cue] = {}
 
 
-func _init(owner: StringName, floor: WorldExploration) -> void:
+func _init(owner: StringName, floor: WorldExploration, powers: RunRewardQueue = null) -> void:
 	_owner = owner
 	_floor = floor
+	_powers = powers
 
 
 func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point], commit: Callable,
 		owner_life: int = 1) -> bool:
+	var rank := _powers.rank(StarterCombatRules.LINGERING_ESSENCE) if _powers != null else 0
+	var duration := StarterCombatRules.lingering_duration(LIFETIME, rank)
 	if (point == null or not is_finite(point.x) or not is_finite(point.y) or not commit.is_valid()
-			or tick <= 0 or tick > RunAuthority.MAX_TICK - LIFETIME):
+			or tick <= 0 or tick > RunAuthority.MAX_TICK - duration):
 		return false
 	var geometry := _floor.geometry()
 	var from := geometry.circle_center(_owner, 0)
@@ -43,7 +47,12 @@ func place(tick: int, point: RealmSweep.Point, occupied: Array[RealmSweep.Point]
 	for i: int in OFFSETS.size():
 		var offset: Vector2 = OFFSETS[i]
 		centers.append(RealmSweep.Point.new(point.x + offset.x, point.y + offset.y))
-	return _floor.settle_formation(_owner, tick, centers, occupied, commit, owner_life)
+	return _floor.settle_formation(_owner, tick, centers, occupied, commit, owner_life, duration)
+
+
+static func supports_lifetime(duration: int) -> bool:
+	return duration in [LIFETIME, StarterCombatRules.lingering_duration(LIFETIME, 1),
+		StarterCombatRules.lingering_duration(LIFETIME, 2), StarterCombatRules.lingering_duration(LIFETIME, 4)]
 
 
 static func ids(owner: StringName, placed: int) -> Array[StringName]:

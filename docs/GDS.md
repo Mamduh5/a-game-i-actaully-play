@@ -1271,6 +1271,8 @@ Duration does not inherently change tick frequency, potency cap, cooldown, world
 
 **C10 provisional mine and tether lifetimes under OWNER-T04.** At P16 ranks one and two, extend the mine's authored 138 armed ticks by 25% and 50%, rounding the addition down. Placement still starts the 12-tick arming delay. The total lifetime becomes 184 or 219 ticks. Arming compression keeps its existing expiry rule, and Pressure Charge keeps its existing cap. Extend the 90-tick tether lifetime to 112 or 135 ticks at commitment. Keep the 15-tick pulse phase, one-replacement allowance and one active link. Tune the armed and link lifetimes against their own category after owner playtesting. [C10 evidence](records/C10-lingering-deployments.md)
 
+**C10 provisional Living Formation lifetime under OWNER-T04.** A paid placement snapshots 180, 225, 270 or 315 logical ticks at P16 ranks zero, one, two to three or four to five. The floor stores the resulting expiry for all surviving members. Each member keeps its own durability and impact charge. A valid paid replacement ends the prior formation and uses the new rank. Structural Resonance still requires a qualifying impact. Tune the base lifetime in `LivingFormation` after owner playtesting. [C10](IMPLEMENTATION_PLAN.md#c10)
+
 <a id="evolution-e16a"></a>
 **E16A - Eternal Ember. Recipe: Lingering Essence 5 + Flame Rune.** Further extend compatible Burn. At maximum intensity, eligible ticks periodically release localized magical heat pulses damaging nearby enemies. Do not consume/reset Burn or inherently apply additional statuses. Pulse timing and eligibility remain bounded.
 

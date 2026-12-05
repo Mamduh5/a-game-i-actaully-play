@@ -193,6 +193,45 @@ func test_guardian_expiry_uses_the_ranks_owned_at_valid_placement() -> void:
 		assert_null(arena.kernel.next_due())
 
 
+func test_formation_keeps_the_paid_expiry_through_rank_gain_damage_and_restore() -> void:
+	var floor_state := WorldExploration.create(WorldTopology.generate(3207), [HERO])
+	var from := RealmSweep.Point.new(62, 153)
+	assert_true(floor_state.geometry().add_circle(HERO, 0, from, 14, StarterEncounter.PLAYER_BODY))
+	var rewards := _equip(Arena.new(&"W01"), &"W01", [&"", &""], LivingFormation.HERO)
+	_learn(rewards, 1)
+	var formation := LivingFormation.new(HERO, floor_state, rewards)
+	var paid := func() -> bool: return true
+	assert_true(formation.place(1, RealmSweep.Point.new(190, 133), [from], paid))
+	_learn(rewards, 5)
+	var ids := LivingFormation.ids(HERO, 1)
+	assert_eq(floor_state.formation_span(HERO), [1, 226])
+	assert_true(floor_state.damage_route_solid(ids[1], Quantity.from_count(40), null, &"fixture").destroyed)
+	var saved := floor_state.checkpoint()
+	var reopened := WorldExploration.restore(saved, [HERO])
+	assert_not_null(reopened)
+	if reopened == null:
+		return
+	assert_eq(reopened.checkpoint(), saved)
+	assert_true(reopened.expire_formations(225))
+	assert_not_null(reopened.geometry().circle_center(ids[0], 0))
+	assert_null(reopened.geometry().circle_center(ids[1], 0))
+	assert_true(reopened.expire_formations(226))
+	assert_true(reopened.formation_span(HERO).is_empty())
+	assert_null(reopened.geometry().circle_center(ids[0], 0))
+	var malformed := saved.duplicate(true)
+	malformed.formations[HERO][1] = 227
+	assert_null(WorldExploration.restore(malformed, [HERO]))
+	var refused := func() -> bool: return false
+	var replacement := RealmSweep.Point.new(85, 76)
+	assert_false(formation.place(121, replacement, [from], refused))
+	assert_eq(floor_state.checkpoint(), saved)
+	assert_true(formation.place(122, replacement, [from], paid))
+	assert_eq(floor_state.formation_span(HERO), [122, 437])
+	assert_null(floor_state.geometry().circle_center(ids[0], 0))
+	assert_false(formation.place(RunAuthority.MAX_TICK - 314, replacement, [from], paid))
+	assert_eq(floor_state.formation_span(HERO), [122, 437])
+
+
 func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
 	var slots := _candidate_slots()
 	slots[1] = family
