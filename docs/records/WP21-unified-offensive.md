@@ -24,3 +24,7 @@ Storage job closed 843095328d5b422aa18f026939fa43e3 complete
 ## R146 Equipment purchase and ordinary reward
 
 **IN PROGRESS.** Codex claims the P18 purchase, prepared pool and earned reward consumer witness from R145 candidate `a78f22d55ae69975fa1830fb56fb2adcef5bb503` on `work/r146-wp21-unified-offensive-purchase`. The claim covers its development-only fixture and evidence. R145 retains its separate review. Independent reviewer Antigravity/Gemini.
+
+## R147 Signed cooperative Unified Offensive
+
+**IN PROGRESS.** Codex claims the authored P18 discovery and original-profile delivery witness in the normal authenticated room from R145 candidate `a78f22d55ae69975fa1830fb56fb2adcef5bb503` on `work/r147-wp23-unified-offensive-room`. The claim covers development fixtures, seat-specific durable evidence and cold readback. R140 and R145 retain their reviews. Independent reviewer Antigravity/Gemini.
