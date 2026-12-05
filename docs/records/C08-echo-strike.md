@@ -10,7 +10,29 @@
 
 ## Sketch Familiar Echo
 
-**R105 IN PROGRESS.** Codex owns the copied Ink Dart volley, its captured origin and penetration allowances, and the ordinary encounter and recipient witnesses. Base `43b8adaa7e051065ae6522a0ceae3f9c28094b72` includes R104 Spectral Lance. Antigravity/Gemini reviews Twin Quill capture, Fidelity deduplication, compatible aim and the shared source and cooldown boundaries.
+**R105 REVIEW REQUIRED.** Codex releases `43b8adaa7e051065ae6522a0ceae3f9c28094b72..2837f79f9bd9bfba01eed407ec68a85b43f2f981` (tree `a86f739103d2e75f4c50c64e9af0aa4aae00afc0`) on `work/r105-c08-familiar-echo` to Antigravity/Gemini or the assigned non-writer. Spectral Lance and the other preceding Echo candidates retain their separate review gates.
+
+The first settled hostile debit reserves one copied Ink Dart volley. The paid copy reuses the captured firing point, headings, dart count, penetration allowance, rank and physical inputs. Each dart flies through the ordinary certified contact path and meets current cover. Rank five may select a clear target from the captured point using compatible Sharpsight and Twin Quill. The copy retains the P02 family and original life and visit, with its own delivery slot. Ordinary familiar count, recovery and Battle Tempo remain governed by the original activation.
+
+Pinned Godot 4.7 import and the **341-file Windows Player** audit and boot passed. **762/762 GUT across 77 scripts with 44,412 assertions** ran at `e97a2df65346883036451809c1097656d42708c4`. The only later source change repositions enemies in the native Familiar fixture, which the GUT suite does not load. The exact candidate matched **17 Windows scenario pairs** across three new Familiar Echo cases, eight authenticated Convergent Aim controls and six Spectral Lance and Runic Mine Echo controls. In the piercing arm the original quills hit two creatures each, and one copied volley hit both creatures again. In the adaptive arm the copy selected a second creature from the original point. In the screened arm it paid and met cover without a second debit. The three new arms use solo play and a serialized recipient.
+
+Repeat with `.qa-evidence/R105/verify_familiar_echo.py`. Challenge a compound target with staggered quill arrivals, replacement of the firing visit after release, and a forced-displacement sample at adaptive aim.
+
+| Evidence under `.qa-evidence/R105/2837f79/` | SHA-256 |
+|---|---|
+| `gut.xml` | `ede1a78b7119ffc4bc418d822f29b61ffea8ec90b3fab7506e8d1701b4935b0f` |
+| `dispatch-source.json` | `9331d9730392403ee3ec00a7792fcb8aa0ce9b1ac7e98774f983a5f8d494b9b1` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/familiar-echo-matrix.json` | `5349562ee1597d6b3540f399d8ccb70820034976ec072a7d41bdc7a648af0014` |
+| `native/convergent/matrix.json` | `cf6644510e3f2e2b0ca675e29aa120ed3b44fa1e874b62f7d5833789d323bb59` |
+| `native/lance-echo-matrix.json` | `61c461124ceec4e4e588b49bfc39b1319ddb76cb9cb1ce4f6289e08184bdd75f` |
+| `native/mine-echo-matrix.json` | `047cbe8400b9483464a0c4624761e845072e91c3420c26b82f231dfbb4ae941e` |
+| `native/familiar-pierce-rendered/lingering-32.png` | `8bba4636e943737abde14a7299a9cf438bd3d85c552daf95b4aca68b9d6a1017` |
+
+The first native piercing fixture also admitted a Sword hit and copy on the same target. Its log is retained at `.qa-evidence/R105/e97a2df/native/familiar-pierce-headless/runtime.log` with SHA-256 `5293e5430749cb27f1d7c52d66fdf72917124575cc63f499d1825b9183eb5ec0`. The corrected fixture puts the targets outside Sword reach and reruns all three arms.
+
+Storage job closed 0a470d5371854b19bdae8187363dc0ba complete
 
 <a id="c08-lance-echo"></a>
 
