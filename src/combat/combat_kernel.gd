@@ -12,6 +12,7 @@ enum StatusApplication { SKIPPED, APPLIED, FAULT }
 class ActorVitals:
 	var realm: StringName
 	var life: int
+	var realm_visit: int
 	var hp: Quantity
 	var maximum: Quantity
 
@@ -840,6 +841,7 @@ func actor_vitals(id: StringName) -> ActorVitals:
 	var result := ActorVitals.new()
 	result.realm = actor.realm
 	result.life = actor.life
+	result.realm_visit = actor.realm_visit
 	result.hp = actor.hp.amount
 	result.maximum = actor.max_hp
 	return result

@@ -62,13 +62,13 @@ class CleaveContacts:
 class Beam:
 	var delivery: CombatDelivery
 	var object_action: CombatAction
-	var cue_id := &"W09"
+	var is_echo: bool
 	var heading: RealmSweep.Point
 	var reach: float
 	var width: float
 	var outer_edge: bool
 	var source_life: int
-	var source_visit := -1
+	var source_visit: int
 	var next_pulse: int
 	var last_pulse: int
 	var expires: int
@@ -1342,16 +1342,15 @@ func _begin_beam(action: CombatAction, tick: int, center: RealmSweep.Point, head
 		return Attempt.REJECTED
 	var beam := Beam.new()
 	beam.delivery = delivery
-	if echo != null:
-		beam.cue_id = ECHO_BEAM
-		beam.source_visit = _kernel.actor_vitals(_actor).realm_visit
-	elif _objects != null:
+	beam.is_echo = echo != null
+	if not beam.is_echo and _objects != null:
 		beam.object_action = action.copy()
 	beam.heading = heading
 	beam.reach = reach
 	beam.width = width
 	beam.outer_edge = action.outer_edge
 	beam.source_life = action.source_life
+	beam.source_visit = _kernel.actor_vitals(_actor).realm_visit
 	beam.next_pulse = tick
 	beam.expires = tick + _weapon.beam_duration
 	_beams.append(beam)
@@ -1373,7 +1372,7 @@ func _advance_beams(tick: int) -> bool:
 	for beam: Beam in _beams:
 		if (tick >= beam.expires or source == null or source.realm != _geometry.realm_id
 				or source.life != beam.source_life or center == null
-				or (beam.source_visit >= 0 and source.realm_visit != beam.source_visit)):
+				or source.realm_visit != beam.source_visit):
 			if not beam.delivery.finish():
 				return false
 			continue
@@ -1388,12 +1387,12 @@ func _advance_beams(tick: int) -> bool:
 
 
 func _pulse_beam(beam: Beam, center: RealmSweep.Point, tick: int) -> bool:
-	var path := _weapon_capsule(center, beam.heading, beam.reach, beam.width)
+	var path := _weapon_capsule(center, beam.heading, beam.reach, beam.width, Callable(), beam.is_echo)
 	if path == null:
 		return false
 	var edge_hits: Dictionary[StringName, bool] = {}
 	if beam.outer_edge and not path.contacts.is_empty():
-		var reference := _weapon_capsule(center, beam.heading, _weapon.reach, _weapon.beam_width)
+		var reference := _weapon_capsule(center, beam.heading, _weapon.reach, _weapon.beam_width, Callable(), beam.is_echo)
 		if reference == null:
 			return false
 		edge_hits = _added_coverage(path.contacts, reference.contacts)
@@ -1426,7 +1425,7 @@ func _beam_cue(beam: Beam) -> Cue:
 	if fraction <= 0.0:
 		return null
 	var reach := lerpf(beam.width, beam.reach, fraction)
-	var cue := _ring(beam.cue_id, center, reach, beam.last_pulse, beam.expires)
+	var cue := _ring(ECHO_BEAM if beam.is_echo else _weapon.id, center, reach, beam.last_pulse, beam.expires)
 	cue.heading = PlayerControlState.copy_point(beam.heading)
 	cue.radius = radius
 	return cue

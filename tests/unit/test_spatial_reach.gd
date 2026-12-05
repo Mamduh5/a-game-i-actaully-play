@@ -432,6 +432,27 @@ func test_focus_echo_refuses_without_the_second_payment() -> void:
 	assert_true(arena.combat.cues().is_empty())
 
 
+func test_focus_echo_applies_outer_edge_to_its_own_hostile_contacts() -> void:
+	var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+	var rewards := _equip(arena, &"W09", true)
+	_learn(rewards, 5)
+	_learn(rewards, 1, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"inner", 60, 0, 100))
+	assert_eq(arena.attack(1), StarterHarness.Committed)
+	var copied: Dictionary[StringName, int] = {}
+	for tick: int in range(1, 26):
+		if tick == 24:
+			assert_true(arena.add(&"nonhostile", 45, 0, 100, StarterHarness.OBJECT))
+			assert_true(arena.add(&"edge", 100, 18, 100))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+				copied[hit.target] = hit.components[0].hp_removed.native_at_scale(2)
+	assert_eq(copied, {&"inner": 300, &"edge": 375})
+	assert_eq(arena.hp(&"edge").native_at_scale(2), 9625)
+	assert_eq(arena.hp(&"nonhostile").native_at_scale(0), 100)
+
+
 func test_bow_lightning_keeps_its_paid_hop_distance_through_rank_gains_in_flight() -> void:
 	var cases := [[0, 65, 1000], [0, 69, 0], [1, 72, 1000], [2, 78, 1000], [4, 84, 1000], [5, 84, 1250]]
 	for case: Array in cases:
