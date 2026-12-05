@@ -1,6 +1,6 @@
 # C08 Echo Strike
 
-The reviewed main-weapon, Mine, Lance and Familiar copies and the authenticated and ordinary-entry witnesses are **INTEGRATED** on `dev` at `62394d5`. The [shared slot finding](REVIEW-2026-12-05-combat.md#c08-counter-overlap) holds the combined counter and Mine Echo path. [R110 integration](DEV-INTEGRATION-R110.md) · [Independent combat review](REVIEW-2026-12-05-combat.md#c08-echo-composed-disposition)
+The reviewed main-weapon, Mine, Lance and Familiar copies and the authenticated and ordinary-entry witnesses are **INTEGRATED** on `dev` at `62394d5`. The [R111 shared slot correction](C08-counter-mine-identity.md) awaits independent review before the bonus counter lands. [R110 integration](DEV-INTEGRATION-R110.md) · [Independent combat review](REVIEW-2026-12-05-combat.md#c08-echo-composed-disposition)
 
 <a id="c08-ordinary-echo-acquisition"></a>
 

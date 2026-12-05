@@ -16,3 +16,5 @@ The approved R68 and landed R109 checkouts have clean source, reachable branches
 Storage worktree closed 5b12c98bd80804c5ce257bf189974af5a201b026 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R68\c09-peer-worktree
 
 Storage worktree closed 08470bbc32ca5b7fd7611eb9e27dba0483567838 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R109\c09-closure-worktree
+
+Both checkouts were retired through normal Git removal with the branch heads and retained receipts verified afterward. The measured free-space increase was 44,535,808 bytes on D:.

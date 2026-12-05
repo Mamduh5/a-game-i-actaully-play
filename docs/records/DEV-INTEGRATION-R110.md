@@ -20,3 +20,5 @@ Repeat the three modes of `.qa-evidence/R110/verify_combat_integration.py` with 
 | `native/ranked-matrix.json` | `ddeee3904b1a5a11355beb056f9d8a6fdef071fbbd5de59595109aedc0725ada` |
 | `native/familiar-echo-peer-matrix.json` | `3e3dc769cbf6732a5dc7e1335606264212cc072210711ee6944fc6bf69c9272b` |
 | `native/ordinary-echo.json` | `496800c5fe8b1ffdb70998cb97f6d71e674559b282b3a821ca0beb64539d5adf` |
+
+The integration checkout remains held for retirement because its SQLite release DLL shares a hardlink with retained export evidence.
