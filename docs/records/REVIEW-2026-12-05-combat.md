@@ -83,3 +83,5 @@ The independent Windows runs across the three R98 native batches repeated **74**
 The first R98 reviewer probe failed to parse due to its line continuation. The same exact candidate had already passed GUT and Player audit/boot. The corrected independent probe passed on a new clean archive. The original diagnostic is `c10-clean/adversarial.log` (`0fc656d6c1042cab24d9e089e66e2bfa3b121ee99a95f8e66d9e6f66c36b0c8f`). The superseded work area contains the regenerable archive, export and probe environment.
 
 Storage job closed d808acfd94a54e05b140173d0acc91a0 complete
+
+Managed cleanup removed the superseded R98 review scratch using its exact sealed manifest. D: free space rose by 155,938,816 bytes during removal. The receipt is `.qa-evidence/review-2026-12-05/cleanup-c10-result.json` (`c89e2a1b890fa67efbf5a46243d1f888f2d2a12548d4834acfa447aa17ee3e08`). Pending integration worktrees and the existing C05 shared-link hold remain available.
