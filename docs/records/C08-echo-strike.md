@@ -10,7 +10,23 @@
 
 ## Runic Mine Echo
 
-**R103 IN PROGRESS.** Codex owns P03's paid blast copy, its distinct Twin Runes occurrences, settled Pressure Charge and current-area witnesses. Base `99dde7adb5d12591e9d6ac8c0469faf7a1d26db2` contains R102's nine main-weapon rehearsal. Antigravity/Gemini reviews the placement rank, opening provenance, deduplication, fixed footprint and cadence exclusions. Earlier scopes retain their separate gates.
+**R103 REVIEW REQUIRED.** Codex releases `99dde7adb5d12591e9d6ac8c0469faf7a1d26db2..73e4e1572b6208148cc88f74906f516e3be6d397` (tree `6246a8300b6c0f45ef33463b9c45cb2da1725131`) on `work/r103-c08-mine-echo` to Antigravity/Gemini or the assigned non-writer. Prior source scopes retain their separate gates.
+
+The paid placement captures Echo rank and a mine's life and visit. A closed eligible blast reserves its own copy using the actual Pressure Charge before Outer Edge, original footprint, and distinct debited creatures. Twin Runes keep separate parent and copy streams even when both detonate in the same group. The Echo resolves once against current occupants of the fixed area and leaves ordinary mine count, placement cadence and Battle Tempo unchanged.
+
+Pinned Godot 4.7 import, **758/758 GUT across 77 scripts with 43,903 assertions**, and the **341-file Windows Player** audit and boot passed. **68 Windows scenario pairs** matched, including three new mine Echo arms, 19 established deployment arms and 46 earlier weapon Echo cases and controls. Both Twin Runes copies paid and hit at tick 37. The charged parent dealt 45 at tick 34 and its copy dealt 33.75 at tick 58 to an enemy reached only by the expanded footprint. A rank learned after placement did not qualify the original. Six ordinary Sword, Staff and Bow supply runs reproduced their cold receipts.
+
+Repeat with `.qa-evidence/R103/verify_mine_echo.py`. Challenge two mines detonating at the same fractional instant, a replaced visit before detonation, and capped charge on a compound victim. The new native witnesses use ordinary solo play and a serialized recipient. Native authenticated Echo, the remaining independent copies and C08 closure retain their gates.
+
+| Evidence under `.qa-evidence/R103/73e4e15/` | SHA-256 |
+|---|---|
+| `gut.xml` | `effde9ff323b302566a29bf254603b30df11cc225084a22f930ec6563ef48073` |
+| `dispatch-source.json` | `dd0692fa7c8b55680d27f70015581729fe93606968479ccb3fe46c7d723e5cf8` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/mine-echo-matrix.json` | `047cbe8400b9483464a0c4624761e845072e91c3420c26b82f231dfbb4ae941e` |
+| `native/deployment-controls.json` | `bb106de5acaa70d27c764b4e63810a976d85e6e35ed0b1175e3b189dab6d5591` |
+| `native/c08_mine_echo_probe-charged-rendered/lingering-59.png` | `dde9169fde87aa039152a86a94bf33c20725aadb1b5c8333ea00d7a0c0c4dad6` |
 
 <a id="c08-chakram-echo"></a>
 
