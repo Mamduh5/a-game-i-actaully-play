@@ -26,6 +26,7 @@ const ECHO_SWORD := &"P10.sword"
 const ECHO_BOW := &"P10.bow"
 const ECHO_STAFF := &"P10.staff"
 const ECHO_THRUST := &"P10.thrust"
+const ECHO_BEAM := &"P10.beam"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
 
@@ -61,11 +62,13 @@ class CleaveContacts:
 class Beam:
 	var delivery: CombatDelivery
 	var object_action: CombatAction
+	var cue_id := &"W09"
 	var heading: RealmSweep.Point
 	var reach: float
 	var width: float
 	var outer_edge: bool
 	var source_life: int
+	var source_visit := -1
 	var next_pulse: int
 	var last_pulse: int
 	var expires: int
@@ -336,7 +339,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.ARROW: result = _launch_arrow(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.SIGIL: result = _place_sigil(action, tick, start, aim, id)
 		StarterWeapon.Delivery.THRUST, StarterWeapon.Delivery.DAGGERS: result = _thrust(action, tick, start, heading, reach, width)
-		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, heading, reach, width)
+		StarterWeapon.Delivery.BEAM: result = _begin_beam(action, tick, start, heading, reach, width)
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, start, heading, reach)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
@@ -403,24 +406,31 @@ func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candida
 			if _resolve_sigil_echo(echo, tick) == Attempt.FAULT:
 				return false
 			continue
+		var aim_origin := echo.center
+		if echo.action.family == &"W09":
+			aim_origin = _geometry.circle_center(_actor, 0)
+			if aim_origin == null:
+				_kernel.discard_weapon_echo(echo.commitment)
+				continue
 		var heading := echo.heading
 		if echo.rank == 5:
 			var exposed: Array[PlayerTargeting.Candidate] = []
 			for candidate: PlayerTargeting.Candidate in _settled_candidates(candidates):
 				if echo.action.family != &"W01" and candidate.kind != PlayerTargeting.Kind.HOSTILE:
 					continue
-				var sight := _blockers_between(echo.center, candidate.position)
+				var sight := _blockers_between(aim_origin, candidate.position)
 				if not _certified(sight):
 					return false
 				if sight.contacts.is_empty():
 					exposed.append(candidate)
-			var target := PlayerTargeting.new().attack_target(echo.center, echo.reach, exposed)
+			var target := PlayerTargeting.new().attack_target(aim_origin, echo.reach, exposed)
 			if not target.is_empty():
-				heading = PlayerControlState.direction(echo.center, _geometry.circle_center(target, 0), heading)
+				heading = PlayerControlState.direction(aim_origin, _geometry.circle_center(target, 0), heading)
 		var result: Attempt
 		match echo.action.family:
 			&"W02": result = _launch_arrow(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 			&"W04", &"W06": result = _thrust(echo.action, tick, echo.center, heading, echo.reach, echo.width, echo)
+			&"W09": result = _begin_beam(echo.action, tick, aim_origin, heading, echo.reach, echo.width, echo)
 			_: result = _cleave(echo.action, tick, echo.center, heading, echo.reach, echo.commitment)
 		if result == Attempt.FAULT:
 			return false
@@ -1318,15 +1328,24 @@ func _offer_chakram_step(blade: Chakram, tick: int, anchor: RealmSweep.Point, ca
 	return _objects.offer_projectile(step)
 
 
-func _begin_beam(action: CombatAction, tick: int, heading: RealmSweep.Point, reach: float, width: float) -> Attempt:
+func _begin_beam(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
+		reach: float, width: float, echo: WeaponEchoStrike = null) -> Attempt:
 	if tick > RunAuthority.MAX_TICK - _weapon.beam_duration:
 		return Attempt.REJECTED
-	var delivery := CombatDelivery.activate(_kernel, action, _geometry.realm_id, _weapon.beam_period)
+	var delivery: CombatDelivery
+	if echo == null:
+		delivery = CombatDelivery.activate(_kernel, action, _geometry.realm_id, _weapon.beam_period)
+	else:
+		delivery = CombatDelivery.release_weapon_echo(_kernel, echo.commitment, _actor, _geometry.realm_id, tick,
+			_weapon.beam_period)
 	if delivery == null:
 		return Attempt.REJECTED
 	var beam := Beam.new()
 	beam.delivery = delivery
-	if _objects != null:
+	if echo != null:
+		beam.cue_id = ECHO_BEAM
+		beam.source_visit = _kernel.actor_vitals(_actor).realm_visit
+	elif _objects != null:
 		beam.object_action = action.copy()
 	beam.heading = heading
 	beam.reach = reach
@@ -1336,6 +1355,12 @@ func _begin_beam(action: CombatAction, tick: int, heading: RealmSweep.Point, rea
 	beam.next_pulse = tick
 	beam.expires = tick + _weapon.beam_duration
 	_beams.append(beam)
+	if echo == null and _rewards != null:
+		var rank := _rewards.rank(ECHO_STRIKE)
+		if rank > 0 and tick <= RunAuthority.MAX_TICK - ECHO_DELAY - 2 * _weapon.beam_duration:
+			var pending := WeaponEchoStrike.capture(action, center, heading, reach, rank, beam.expires - 1)
+			pending.width = width
+			_possible_echoes.append(pending)
 	return Attempt.COMMITTED
 
 
@@ -1347,7 +1372,8 @@ func _advance_beams(tick: int) -> bool:
 	var surviving: Array[Beam] = []
 	for beam: Beam in _beams:
 		if (tick >= beam.expires or source == null or source.realm != _geometry.realm_id
-				or source.life != beam.source_life or center == null):
+				or source.life != beam.source_life or center == null
+				or (beam.source_visit >= 0 and source.realm_visit != beam.source_visit)):
 			if not beam.delivery.finish():
 				return false
 			continue
@@ -1373,6 +1399,8 @@ func _pulse_beam(beam: Beam, center: RealmSweep.Point, tick: int) -> bool:
 		edge_hits = _added_coverage(path.contacts, reference.contacts)
 	if not _admit_all(beam.delivery, path.contacts, tick, edge_hits):
 		return false
+	if beam.object_action == null:
+		return true
 	var object_hit := _capsule_object_contact(path, CombatAction.Damage.MAGICAL)
 	if object_hit == null:
 		return true
@@ -1398,7 +1426,7 @@ func _beam_cue(beam: Beam) -> Cue:
 	if fraction <= 0.0:
 		return null
 	var reach := lerpf(beam.width, beam.reach, fraction)
-	var cue := _ring(_weapon.id, center, reach, beam.last_pulse, beam.expires)
+	var cue := _ring(beam.cue_id, center, reach, beam.last_pulse, beam.expires)
 	cue.heading = PlayerControlState.copy_point(beam.heading)
 	cue.radius = radius
 	return cue

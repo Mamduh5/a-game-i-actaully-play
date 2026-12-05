@@ -95,11 +95,12 @@ func _draw() -> void:
 				draw_line(center, end, WHIP, 2.5, true)
 				draw_line(end - axis.rotated(0.55) * 6.0, end, WHIP, 2.5, true)
 				draw_line(end - axis.rotated(-0.55) * 6.0, end, WHIP, 2.5, true)
-			&"W09":
-				_thrust(center, cue, FOCUS)
+			&"W09", StarterCombat.ECHO_BEAM:
+				var ink := Color("#b9afff") if cue.id == StarterCombat.ECHO_BEAM else FOCUS
+				_thrust(center, cue, ink)
 				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
 				var width := 4.0 if _tick - cue.impact <= 2 else 1.5
-				draw_line(center, end, FOCUS, width, true)
+				draw_line(center, end, ink, width, true)
 			LivingFormation.ID:
 				draw_circle(center, cue.reach, Color("#687d85"))
 				draw_arc(center, cue.reach, 0.0, TAU, 20, Color("#d5cf99"), 1.5, true)

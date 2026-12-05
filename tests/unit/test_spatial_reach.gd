@@ -345,6 +345,93 @@ func test_focus_freezes_paid_dimensions_and_checks_outer_edge_at_each_pulse_pose
 		assert_true(arena.combat.cues().is_empty())
 
 
+func test_focus_echo_uses_the_first_debit_and_pays_once_for_four_pulses() -> void:
+	var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+	var rewards := _equip(arena, &"W09", true)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"one", 50, 0, 100))
+	assert_true(arena.geometry.add_circle(&"one", 1, RealmSweep.Point.new(50, 5), 3, StarterHarness.HOSTILE))
+	assert_true(arena.add(&"two", 70, 0, 100))
+	assert_true(arena.add(&"late", 95, 55, 100))
+	assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterHarness.Committed)
+	var copied: Array[Array] = []
+	for tick: int in range(1, 86):
+		if tick == 2:
+			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+			_learn(rewards, 5)
+			assert_true(arena.move(&"late", 95, 0))
+		if tick == 28:
+			assert_true(arena.wall(80, -17, 17))
+		if tick == 49:
+			assert_true(arena.geometry.remove_mutable(&"wall", 0))
+			assert_true(arena.move(HERO, 10, 0))
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+				copied.append([tick, hit.target, hit.components[0].hp_removed.native_at_scale(2)])
+				assert_eq(hit.origin.activation, 1)
+		if tick == 55:
+			for cue: StarterCombat.Cue in arena.combat.cues():
+				if cue.id == StarterCombat.ECHO_BEAM:
+					assert_eq([cue.position.x, cue.heading.x, cue.reach, cue.radius], [10.0, 1.0, 300.0, 12.0])
+	assert_eq(copied, [
+		[25, &"one", 390], [25, &"two", 390], [25, &"late", 390],
+		[40, &"one", 390], [40, &"two", 390],
+		[55, &"one", 390], [55, &"two", 390], [55, &"late", 390],
+		[70, &"one", 390], [70, &"two", 390], [70, &"late", 390],
+	])
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+	assert_true(arena.combat.cues().is_empty())
+
+
+func test_focus_echo_waits_for_a_later_debit_and_retires_on_a_new_visit() -> void:
+	for transfer: bool in [false, true]:
+		var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+		var rewards := _equip(arena, &"W09", true)
+		_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		assert_true(arena.add(&"one", 80, 0, 100))
+		assert_true(arena.add(&"two", 20, 170, 100))
+		assert_eq(arena.attack(1), StarterHarness.Committed)
+		assert_true(arena.move(&"one", 80, 65))
+		var copied: Array[Array] = []
+		for tick: int in range(1, 101):
+			if tick == 16:
+				assert_true(arena.move(&"one", 80, 0))
+			if tick == 17:
+				assert_true(arena.move(&"one", 300, 100))
+				assert_true(arena.move(HERO, 20, 20))
+			if tick == 45 and transfer:
+				var away := RealmGeometry.new(&"away")
+				var at := RealmSweep.Point.new(20, 20)
+				assert_true(arena.kernel.attach_geometry(away, StarterHarness.BLOCKER))
+				assert_true(arena.kernel.transfer_player(HERO, 1, arena.geometry, away, at))
+				assert_true(arena.kernel.transfer_player(HERO, 1, away, arena.geometry, at))
+			assert_true(arena.combat.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+					copied.append([tick, hit.target])
+		assert_eq(copied, [[40, &"two"]] if transfer else [[40, &"two"], [55, &"two"], [70, &"two"], [85, &"two"]])
+		assert_eq(arena.hp(&"one").native_at_scale(0), 94)
+		assert_true(arena.combat.cues().is_empty())
+
+
+func test_focus_echo_refuses_without_the_second_payment() -> void:
+	var arena := Arena.new(&"W09", &"H01", false, &"", &"", {&"W09": true})
+	_learn(_equip(arena, &"W09", true), 1, StarterCombat.ECHO_STRIKE)
+	assert_true(arena.add(&"one", 50, 0, 100))
+	assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(7)}), StarterHarness.Committed)
+	var originals: Array[int] = []
+	for tick: int in range(1, 86):
+		assert_true(arena.combat.advance(tick))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.origin.source_slot, 0)
+			originals.append(tick)
+	assert_eq(originals, [1, 16, 31, 46])
+	assert_eq(arena.hp(&"one").native_at_scale(0), 76)
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 3)
+	assert_true(arena.combat.cues().is_empty())
+
+
 func test_bow_lightning_keeps_its_paid_hop_distance_through_rank_gains_in_flight() -> void:
 	var cases := [[0, 65, 1000], [0, 69, 0], [1, 72, 1000], [2, 78, 1000], [4, 84, 1000], [5, 84, 1250]]
 	for case: Array in cases:

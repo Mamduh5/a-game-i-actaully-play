@@ -1,5 +1,5 @@
 extends Node2D
-## Compare the paid Sword sector and its delayed spectral copy against live geometry.
+## Exercise paid weapon copies against live geometry and a serialized recipient.
 
 const SEAT := &"player"
 const SURVIVOR := &"survivor"
@@ -16,6 +16,7 @@ const BOW_RANKS := {"bow-one": 1, "bow-two": 2, "bow-three": 3, "bow-four": 4, "
 const STAFF_RANKS := {"staff-one": 1, "staff-fidelity": 3, "staff-fixed": 5, "staff-rim": 3,
 	"staff-miss": 1, "staff-covered": 1}
 const THRUST_RANKS := {"spear-two": 3, "spear-covered": 1, "spear-adaptive": 5, "dagger-hand": 1}
+const FOCUS_RANKS := {"focus-two": 3, "focus-cover": 1, "focus-adaptive": 5}
 
 var _encounter: StarterEncounter
 var _replica := GuestReplica.new()
@@ -25,6 +26,7 @@ var _rank: int
 var _bow: bool
 var _staff: bool
 var _thrust: bool
+var _focus: bool
 var _areas: Array = []
 var _hand_poses: Array = []
 var _capture: String
@@ -42,7 +44,7 @@ var _owner_hp_after_strike := -1
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if (args.size() != 2 or (not RANKS.has(args[0]) and not BOW_RANKS.has(args[0]) and not STAFF_RANKS.has(args[0])
-			and not THRUST_RANKS.has(args[0]))
+			and not THRUST_RANKS.has(args[0]) and not FOCUS_RANKS.has(args[0]))
 			or not DirAccess.dir_exists_absolute(args[1])):
 		_finish(false, "arguments")
 		return
@@ -50,7 +52,8 @@ func _ready() -> void:
 	_bow = BOW_RANKS.has(_mode)
 	_staff = STAFF_RANKS.has(_mode)
 	_thrust = THRUST_RANKS.has(_mode)
-	_rank = BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, THRUST_RANKS.get(_mode, RANKS.get(_mode, 0))))
+	_focus = FOCUS_RANKS.has(_mode)
+	_rank = FOCUS_RANKS.get(_mode, BOW_RANKS.get(_mode, STAFF_RANKS.get(_mode, THRUST_RANKS.get(_mode, RANKS.get(_mode, 0)))))
 	_capture = "" if DisplayServer.get_name() == "headless" else args[1]
 	var members: Array[StringName] = [SEAT]
 	if _mode == "dead":
@@ -89,8 +92,10 @@ func _assemble(floor: WorldExploration) -> bool:
 	var weapon := &"W02" if _bow else (&"W03" if _staff else &"W01")
 	if _thrust:
 		weapon = &"W06" if _mode == "dagger-hand" else &"W04"
+	if _focus:
+		weapon = &"W09"
 	var owned: Dictionary[StringName, bool] = {hero: true}
-	if _thrust:
+	if _thrust or _focus:
 		owned[weapon] = true
 	if _mode == "staff-rim":
 		owned[P15] = true
@@ -98,7 +103,7 @@ func _assemble(floor: WorldExploration) -> bool:
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
-	for tick: int in range(64 if _mode == "staff-rim" else 20):
+	for tick: int in range(64 if _mode == "staff-rim" or _focus else 20):
 		if _prepared_ranks(build.powers):
 			break
 		var offer := build.powers.read_offer(build.powers.earn(tick))
@@ -160,6 +165,10 @@ func _assemble(floor: WorldExploration) -> bool:
 		var second := RealmSweep.Point.new(70, 190) if _mode == "spear-adaptive" else RealmSweep.Point.new(156, 128)
 		if not _encounter.place_enemy(&"second", enemy, second):
 			return false
+	if _mode in ["focus-two", "focus-adaptive"]:
+		var second := RealmSweep.Point.new(156, 128) if _mode == "focus-two" else RealmSweep.Point.new(70, 190)
+		if not _encounter.place_enemy(&"second", enemy, second):
+			return false
 	if _mode == "bow-adaptive" and not _encounter.place_enemy(&"second", enemy, RealmSweep.Point.new(118, 213)):
 		return false
 	if _mode in ["staff-fidelity", "staff-fixed"]:
@@ -178,11 +187,11 @@ func _prepared_ranks(powers: RunRewardQueue) -> bool:
 		and (_mode != "staff-rim" or powers.rank(P15) == 5))
 
 
-func _add_wall(x: float = 96.0) -> bool:
+func _add_wall(x: float = 96.0, fixed: bool = true) -> bool:
 	var wall := RealmOutline.Edge.new()
 	wall.first = RealmSweep.Point.new(x, 100)
 	wall.last = RealmSweep.Point.new(x, 165)
-	return _floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
+	return _floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, fixed)
 
 
 func _physics_process(_delta: float) -> void:
@@ -195,6 +204,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _thrust:
 		_observe_thrust_tick(tick)
+		return
+	if _focus:
+		_observe_focus_tick(tick)
 		return
 	if tick == 2 and _mode == "compressed":
 		var command := PlayerCommand.new(PlayerCommand.MANUAL, 70, 128)
@@ -425,6 +437,74 @@ func _thrust_verdict() -> bool:
 		and _areas == [[70.0, 128.0, 125.0, 11.0]] and _samples[1] == [25, 3670, 3670])
 
 
+func _observe_focus_tick(tick: int) -> void:
+	if _mode == "focus-cover":
+		if tick == 33 and not _add_wall(100, false):
+			_finish(false, "focus cover")
+			return
+		if tick == 52 and not _floor.geometry().remove_mutable(&"cover", 0):
+			_finish(false, "focus cover removed")
+			return
+	if _mode == "focus-adaptive":
+		if tick == 7 and not _move(TARGET, 120, 221):
+			_finish(false, "focus original target moved")
+			return
+		if tick == 29:
+			var command := PlayerCommand.new(PlayerCommand.MOVE_TO, 70, 146)
+			var intent := RunIntent.new(RUN, 1, REALM, SEAT, tick, 1, command.action, command)
+			if _encounter.submit(SEAT, intent) != RunAuthority.Admission.QUEUED:
+				_finish(false, "focus caster movement")
+				return
+		if tick == 48 and not _move(&"second", 120, 190):
+			_finish(false, "focus adaptive target moved")
+			return
+	if not _encounter.close_tick() or not _encounter.fault().is_empty():
+		_finish(false, "focus advance")
+		return
+	for outcome: Dictionary in _encounter.closed_result().outcomes:
+		if outcome.get("damage") and outcome.get("family") == &"W09":
+			_hits.append([tick, String(outcome.target)])
+	var view := _read_view(tick)
+	if view == null:
+		_finish(false, "focus recipient")
+		return
+	_display.display(view)
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == StarterCombat.ECHO_BEAM and cue.impact == tick:
+			_cue_ticks.append(tick)
+			_headings.append([cue.heading.x, cue.heading.y])
+			_areas.append([cue.position.x, cue.position.y, cue.reach, cue.radius])
+	if tick in [1, 25, 40, 55, 70]:
+		_samples.append([tick, _hp(TARGET, 2), _hp(&"second", 2) if _mode != "focus-cover" else -1])
+	if tick == 26 and not _capture.is_empty():
+		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
+	if tick == 71:
+		_finish(_focus_verdict() and (_capture.is_empty() or _captured), "complete")
+
+
+func _focus_verdict() -> bool:
+	var expected: Array = []
+	match _mode:
+		"focus-two":
+			for tick: int in [1, 16, 25, 31, 40, 46, 55, 70]:
+				expected.append([tick, "first"])
+				expected.append([tick, "second"])
+			if _samples.back() != [70, 36040, 36040]:
+				return false
+		"focus-cover":
+			for tick: int in [1, 16, 25, 31, 55, 70]:
+				expected.append([tick, "first"])
+			if _samples.back() != [70, 37300, -1]:
+				return false
+		"focus-adaptive":
+			expected = [[1, "first"], [25, "second"], [40, "second"]]
+			if _samples.back() != [70, 39400, 39220] or _areas.size() != 4 or _areas[1][1] <= _areas[0][1]:
+				return false
+	var direction := [0.0, 1.0] if _mode == "focus-adaptive" else [1.0, 0.0]
+	return (_hits == expected and _cue_ticks == [25, 40, 55, 70]
+		and _headings == [direction, direction, direction, direction])
+
+
 func _hp(id: StringName, scale: int = 0) -> int:
 	return _encounter._kernel.actor_snapshot(id).hp.amount.native_at_scale(scale)
 
@@ -460,7 +540,7 @@ func _finish(passed: bool, stage: String) -> void:
 		receipt["survivor_hp"] = _hp(SURVIVOR)
 	if _mode in TEMPO_ARMS:
 		receipt["bonuses"] = _bonuses
-	if _staff or _thrust:
+	if _staff or _thrust or _focus:
 		receipt["areas"] = _areas
 	if _mode == "dagger-hand":
 		receipt["ordinary_hands"] = _hand_poses

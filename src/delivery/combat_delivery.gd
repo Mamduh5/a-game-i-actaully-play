@@ -42,9 +42,11 @@ static func _commit_delivery(kernel: CombatKernel, action: CombatAction, realm: 
 
 
 static func release_weapon_echo(kernel: CombatKernel, commitment: String, actor: StringName, realm: StringName,
-		tick: int) -> CombatDelivery:
+		tick: int, target_interval: int = 0) -> CombatDelivery:
+	if target_interval < 0:
+		return null
 	var key := kernel.release_weapon_echo(commitment, actor, realm, tick)
-	return _from_commitment(kernel, key, actor, realm, 0, true)
+	return _from_commitment(kernel, key, actor, realm, target_interval, target_interval == 0)
 
 
 static func _from_commitment(kernel: CombatKernel, key: String, source: StringName, realm: StringName,
