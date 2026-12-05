@@ -47,4 +47,33 @@ The [Living Formation lifetime witness](C10-formation-lifetime-peers.md) observe
 
 ## R133 circular movement baseline
 
-**IN PROGRESS.** Codex claims `src/replication/movement_baseline.gd`, `src/replication/guest_movement.gd`, `tests/unit/test_guest_replication.gd`, the Dev `wp12_replication_probe.gd` fixture and its peer verifier on `work/r133-wp23-circular-baseline` from `cc2d88d2`. The scope covers the reliable movement baseline and guest collision replay against already disclosed circles. R114 keeps its independent recipient-filtering review, and authority-side disclosure and normal-room publication retain their own gates. Antigravity/Gemini reviews the finished wire and prediction contract.
+**R133 REVIEW REQUIRED.** Codex releases `cc2d88d2707de1a9c7d8686b8974742dc00f606f..d6149b5ddabeb2216c47739b879c68564995841d` (tree `00383e925cf2302ce3ae402b312810929621bd7d`) on `work/r133-wp23-circular-baseline` to Antigravity/Gemini. The source worktree is under `%LOCALAPPDATA%/AGIAP-QA/R133/circular-baseline-worktree`. The scope covers reliable movement baselines and guest collision replay against already disclosed circles. R114 filtering, host publication of live circles and normal-room play retain their own gates.
+
+Segment-only baselines keep their original bytes. Mixed baselines add a versioned shape tag and carry each circle's exact center and radius. Changed obstacle scopes hold prediction until reliable replacement. On installation the guest replays pending input against the new geometry. Within one playback the guest reuses a zero-displacement result while frozen blockers, speed and applied input stay the same. New input or a fresh authoritative state evaluates motion again.
+
+Pinned import, **767/767 GUT across 77 scripts with 44,540 assertions**, the **343-file Windows Player** audit and isolated boot passed. All three native loopback runs used separate authenticated peers. The segment control kept its x=4 stop. Circular and mixed disclosures stopped within `0.000001` units of the authority's certified x=4 stop. The rendered mixed baseline assembled in three parts and presented its warning 139 ms before the host's impact. The circular headless guest received the cue 167 ms before activation. The GUT placement and removal case compares authority and guest poses through an obsolete baseline, pending-input replay and movement after the circle disappears.
+
+The first implementation pass exposed a point-copy call on a missing shape field. The copy now follows the validated shape. On `457e14d`, two headless runs preserved collision parity and received the cue and activation in the same millisecond. Both receipts remain available. The corrected exact run passed the original warning check. Its seven predicted ticks took 233 ms headless versus 390–400 ms in the two initial circular runs and 108 ms in the segment control. Treat these runs as a scoped latency witness. Dense interactive qualification remains due.
+
+Reproduce with `.qa-evidence/R133/verify_exact.ps1` using `-Project`, `-Output` and `-Role reviewer`. Script SHA-256 is `8b49785ee0d535206a7b35e239db83e8f25608fba24d539c79c70a8f32a80926`. Challenge mixed chunk installation, withdrawal while held into a circle, and a new movement command or speed correction at the stopped pose. Source merge previews with R123 and R132 were clean. The R114 preview had a record-only conflict. Keep this record on `dev`.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R133/` | SHA-256 |
+|---|---|
+| `d6149b5/dispatch-source.json` | `c85ec22f15ad0e5fb6199f07f5f44e83dd73a38c67e439236eda69b7f907a070` |
+| `d6149b5/gut.xml` | `cb98b6f074f923adc6db427a8ab1b2cd44fef86108d0b1454f99eb73bbcfe03d` |
+| `d6149b5/segment-headless/receipt.json` | `7192b1ad2eedb632d49732636abf0d4d111011af9d4919452cb2ba685646b1c8` |
+| `d6149b5/circular-headless/receipt.json` | `d6965b9252a193ee02d41ac3f8fd7e04f8b9548f998afa8bf39fa484c6b93566` |
+| `d6149b5/mixed-chunked-rendered/receipt.json` | `1cb49150cab3b23f375f57a2f195616eda237bb73572e2153941284c05a77546` |
+| `d6149b5/mixed-chunked-rendered/wall.png` | `5b0fd20936cc4035bcdbda1d64fabf589bc5d16e60e2ab89634917503f1181ed` |
+| `d6149b5/player-manifest.txt` | `465cda2c6370bd9598ce39d7a86638d6c5c19b2e34e3180609228074b448c43c` |
+| `d6149b5/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `implementation/gut.log` | `6e4fcd4980e81f75cf5b773ac89b5fd2fdde96194d67e1a70073f3c69c8b3fd8` |
+| `implementation/gut.xml` | `311c9e1de5ab3244e8303c73f74e94ff8bd01544f6b612dce6e5bb72b1715e34` |
+| `457e14d/circular-headless/receipt.json` | `65508520f6b29b74eed3fd8356fd51ef2fcca10d3a7d2e0780b578698b857023` |
+| `457e14d/circular-headless-retest/receipt.json` | `6cda6d28234aa32d72eeac11ad0ae44fbfe3979d370083a6d666cc0c6e884bc7` |
+
+Storage job closed 85bd354770a6446c854eb0256d7754cd complete
+
+Storage job closed f878a412c3674c7bae707bdcf9db7cbf complete
+
+Storage job closed 31bfdc4d6d4a4bc0a7b7985e9e3bf5ec complete
