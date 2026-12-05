@@ -1,5 +1,9 @@
 # C10 Lingering Essence on mines and tethers
 
+## R141 Authenticated Runic Mine lifetime
+
+**R141 IN PROGRESS.** Codex owns the Dev fixture and verifier on `work/r141-c10-mine-duration` from `31ea68c5`. Verify original mine expiry for both native caster assignments, exact-deadline contact, one-step-late refusal and rank gained after placement. Use the integrated deployment and rank rules and the existing authenticated encounter probe. Antigravity/Gemini retains independent review of the evidence.
+
 ## Independent disposition (2026-11-30)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `e9f6f4ed1dce50e5f988497bab90bef45d79cbdd`.
