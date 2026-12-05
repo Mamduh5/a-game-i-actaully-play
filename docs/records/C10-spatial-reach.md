@@ -10,7 +10,31 @@
 
 ## Arcane Tether link scope
 
-**IN PROGRESS.** Codex owns Spatial Reach on Arcane Tether from `f8a7833e259df4a6b54cde32970c5b468663d37a` on `work/r86-c10-spatial-tether`. Verify paid link length and width, bounded adaptation of the second endpoint, and the original per-life pulse cadence and one replacement. The stacked scopes retain their separate review gates. Antigravity/Gemini or the assigned non-writer reviews. [P15](../GDS.md#catalog-p15) · [P14](../GDS.md#catalog-p14)
+**REVIEW REQUIRED.** Codex releases `f8a7833e259df4a6b54cde32970c5b468663d37a..806cc4ddefad5c78468e1506a61ff47c415a7278` (tree `e526e83cff6058a2f5fe4b60aab2d32f5bcc2491`) on `work/r86-c10-spatial-tether` to Antigravity/Gemini or the assigned non-writer. The stacked candidates retain their separate review gates. [P15](../GDS.md#catalog-p15) · [P14](../GDS.md#catalog-p14)
+
+Arcane Tether snapshots expanded length and width after applying Elastic Conduit. Adaptive Coverage keeps the first endpoint and checks up to four further eligible second endpoints. A change requires a clear link and more distinct known contacts. At rank five each pulse compares both spans from the same live endpoints against current cover. The original cadence, Resonant Current and single replacement stay in force. The candidate GDS records the OWNER-T04 choices.
+
+Pinned Godot 4.7 import, **710/710 GUT across 77 scripts with 37,316 assertions**, and the **341-file Windows Player** exclusion audit and boot passed. **28 Windows Dev headless/rendered pairs** matched. Nineteen R83 deployments, three recent Spatial Reach controls and the original C03 moving link with a closing door reproduced their prior facts. In the five new scenarios, the rank-two link reached a target 117 units from its first endpoint. Earning rank five after activation left the initial link on its original anchor. Adaptive Coverage switched the second endpoint and reached three targets on the original first pulse. At rank five an added-width hit dealt 10 while other targets kept their original damage. The GUT pulse test also covers a live endpoint moving beyond the expanded span, compound body comparison and Resonant Current reset after a missed interval. The serialized view and rendered capture show the chosen endpoints. Hit width is verified through contact receipts.
+
+Repeat with `.qa-evidence/R86/verify_spatial_tether.py`, managed import and Windows Dev dispatcher. Challenge a second endpoint beyond the original length, late cover clipping the expanded width, and moving one endpoint after the only replacement. New ranked arms use solo encounters. Authenticated ranked play, career acquisition and Evolutions retain their gates.
+
+| Evidence under `.qa-evidence/R86/806cc4d/` | SHA-256 |
+|---|---|
+| `gut.xml` | `e873983ea4ea9b724fc4d6f6a1b318c9ac7336f05d15bd1a6eb01d94a6644b65` |
+| `dispatch-source.json` | `f9f8138b5a46d5151348dcc7bb0eddb9147cd1313145a708e4678b8276a7f7b6` |
+| `player-manifest.txt` | `00e735ed889c4a1cc3bfedd10aa8a916f585e84bfaf2218acbfe907a43df6c79` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/deployment-matrix.json` | `b61cd67fffe7a819e39c557621de43b1858de0144c350d21a9af015bd65e7f78` |
+| `native/combat-matrix.json` | `dab210c0215cabfc442e3e91228b95754303e08aca84e654dace7263d6f348f0` |
+| `native/c03-tether.json` | `844efa97c7cd08ed5132beafc686dd69e2852a183edc81069efd68d04cf3156e` |
+| `native/deployment-span-3-adaptive-rendered/lingering-16.png` | `a989bde1396c3a009a331355b845b6ace3509aea63fd2a35f0763860435fe6bf` |
+| `native/deployment-span-5-edge-rendered/lingering-16.png` | `c318ef9f7e2faa5c03895cd6507866aaf55290ebf03859bca8356386134490cd` |
+
+The first native run hit a typed-array assignment in the new witness. The second reported the correct contacts in a different order. The witness now uses a typed initializer and sorts stable names explicitly. Retained `.qa-evidence/R86/b7d4825/native/deployment-span-0-at-headless/runtime.log` SHA-256 `b9008e47331ac68bcf883fea4a196190e5b55754f51ae9024446e571d9672733` and `.qa-evidence/R86/1a2771f/native/deployment-span-2-at-headless/runtime.log` SHA-256 `c898cb758dbd8ca8d99f884e5aae44b829738d72509f490fd2a0769bf84b7e90`.
+
+Storage job closed b05a3d18223f47ff8b8296fafa086bed complete
+
+Storage job closed 4ade9f20a112448e841813a0c2708a41 complete
 
 <a id="c10-spatial-lightning"></a>
 
