@@ -173,6 +173,109 @@ func test_bloodfire_keeps_the_duration_sampled_at_elimination_and_its_original_p
 		assert_null(arena.kernel.next_due())
 
 
+func test_bloodfire_resonance_rechecks_cover_and_ground_at_natural_expiry_after_a_yield() -> void:
+	var arena := Arena.new(&"W01")
+	_open_ranked_bloodfire(arena, 5)
+	assert_true(arena.add(&"reached", 45, 10, 100))
+	assert_true(arena.add(&"covered", 49, -10, 100))
+	assert_true(arena.add(&"flying", 35, -14, 100, StarterHarness.HOSTILE, true, &"", 0.0, 1.0, false))
+	for tick: int in [32, 62, 92, 122, 152]:
+		var pulses := arena.settle(tick).filter(func(hit: CombatKernel.Hit) -> bool: return hit.dealt_hostile_damage())
+		assert_eq(pulses.size(), 2)
+		for hit: CombatKernel.Hit in pulses:
+			assert_eq(hit.family, StarterCombatRules.BLOODFIRE)
+	assert_true(arena.wall(42, -18, 0))
+	var due := CombatInstant.at_tick(159)
+	assert_eq(arena.kernel.resolve_next(due, 1).result, CombatKernel.Result.YIELDED)
+	assert_eq(arena.hp(&"reached").native_at_scale(0), 75)
+	assert_eq(arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM).size(), 1)
+	var expired := arena.kernel.resolve_next(due, 1)
+	assert_eq(expired.result, CombatKernel.Result.CLOSED)
+	var resonant := expired.hits.filter(func(hit: CombatKernel.Hit) -> bool: return hit.dealt_hostile_damage())
+	assert_eq(resonant.size(), 1)
+	if resonant.size() == 1:
+		var hit: CombatKernel.Hit = resonant[0]
+		assert_eq(hit.family, CombatBurn.FINAL_RESONANCE)
+		assert_eq(hit.target, &"reached")
+		assert_eq(hit.origin.owner, HERO)
+		assert_eq(hit.origin.activation, 2)
+		assert_eq(hit.components[0].hp_removed.native_at_scale(6), 4361111)
+	assert_eq(arena.hp(&"reached").native_at_scale(6), 70638889)
+	assert_eq(arena.hp(&"covered").native_at_scale(0), 75)
+	assert_eq(arena.hp(&"flying").native_at_scale(0), 100)
+	assert_true(arena.settle(160).is_empty())
+	assert_true(arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM).is_empty())
+	assert_null(arena.kernel.next_due())
+
+
+func test_bloodfire_final_hit_requires_a_frozen_rank_and_the_original_live_visit() -> void:
+	for control: String in ["late-rank", "owner-down", "left-and-returned"]:
+		var arena := Arena.new(&"W01")
+		var rewards := _open_ranked_bloodfire(arena, 4 if control == "late-rank" else 5)
+		_learn(rewards, 5)
+		assert_true(arena.add(&"witness", 45, 0, 100))
+		for tick: int in [32, 62, 92, 122, 152]:
+			assert_eq(arena.settle(tick).size(), 1)
+		if control == "owner-down":
+			assert_true(arena.swing_from(&"witness", HERO, 1000, 159))
+			var hits := arena.settle(159)
+			assert_eq(hits.size(), 1)
+			assert_eq(arena.hp(HERO).sign_value, 0)
+		else:
+			if control == "left-and-returned":
+				var away := RealmGeometry.new(&"other")
+				var at := RealmSweep.Point.new(0, 0)
+				assert_true(arena.kernel.attach_geometry(away, StarterHarness.BLOCKER))
+				assert_true(arena.kernel.transfer_player(HERO, 1, arena.geometry, away, at))
+				assert_true(arena.kernel.transfer_player(HERO, 1, away, arena.geometry, at))
+			assert_true(arena.settle(159).is_empty())
+		assert_eq(arena.hp(&"witness").native_at_scale(0), 75)
+		assert_true(arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM).is_empty())
+		assert_null(arena.kernel.next_due())
+
+
+func test_bloodfire_final_elimination_cannot_start_another_field() -> void:
+	var arena := Arena.new(&"W01")
+	_open_ranked_bloodfire(arena, 5)
+	assert_true(arena.geometry.remove_mutable(TARGET, 0))
+	assert_true(arena.add(&"primed", 45, 0, 100))
+	arena.settle(132)
+	assert_eq(arena.attack(133), COMMITTED)
+	var priming := arena.settle(133)
+	assert_eq(priming.size(), 1)
+	if priming.size() == 1:
+		var at := CombatInstant.at_tick(159)
+		var origin := priming[0].origin
+		assert_true(arena.kernel._bleeds[&"primed"].capture(at).has_owner(origin))
+		assert_true(arena.kernel._burns[&"primed"].values()[0].active_for(origin, at, true))
+	arena.settle(152)
+	var hp: int = arena.hp(&"primed").native_at_scale(0)
+	assert_true(arena.swing_from(HERO, &"primed", hp - 3, 158))
+	arena.settle(158)
+	assert_eq(arena.hp(&"primed").native_at_scale(0), 3)
+	var expired := arena.settle(159)
+	assert_eq(expired.size(), 1)
+	if expired.size() == 1:
+		assert_true(expired[0].eliminated)
+		assert_eq(expired[0].family, CombatBurn.FINAL_RESONANCE)
+	assert_true(arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM).is_empty())
+
+
+func _open_ranked_bloodfire(arena: Arena, rank: int) -> RunRewardQueue:
+	var rewards := _equip(arena, &"W01", [&"R01", &"R04"])
+	_learn(rewards, rank)
+	assert_true(arena.add(TARGET, 30, 0, 30))
+	assert_eq(arena.attack(1), COMMITTED)
+	assert_eq(arena.settle(1).size(), 1)
+	assert_true(arena.swing_from(HERO, TARGET, 20, 2))
+	assert_eq(arena.settle(2).size(), 1)
+	var fields := arena.kernel.bloodfire_cues(HERO, StarterHarness.REALM)
+	assert_eq(fields.size(), 1)
+	if fields.size() == 1:
+		assert_eq([fields[0].began, fields[0].ends], [2, 159])
+	return rewards
+
+
 func test_guardian_expiry_uses_the_ranks_owned_at_valid_placement() -> void:
 	for rank: int in range(3):
 		var arena := Arena.new(&"W01", SharedEssence.HERO, false, &"", &"", {SharedEssence.HERO: true})

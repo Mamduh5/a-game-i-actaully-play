@@ -270,7 +270,8 @@ class Group:
 	var vital_exchange_ranks: Dictionary[StringName, int] = {}
 	var reprisal_ranks: Dictionary[StringName, int] = {}
 	var fracture_ranks: Dictionary[StringName, int] = {}
-	var bloodfire_durations: Dictionary[StringName, int] = {}
+	var bloodfire_ranks: Dictionary[StringName, int] = {}
+	var expired_bloodfire: Array[BloodfireField] = []
 	var convergence_ranks: Dictionary[StringName, int] = {}
 	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
@@ -337,6 +338,7 @@ class BloodfireField:
 	var cadence: CombatDeliverySchedule
 	var began: int
 	var ends: int
+	var resonance_visit := -1
 
 	func copy() -> BloodfireField:
 		var result := BloodfireField.new()
@@ -349,6 +351,7 @@ class BloodfireField:
 		result.cadence = cadence.copy()
 		result.began = began
 		result.ends = ends
+		result.resonance_visit = resonance_visit
 		return result
 
 class Wake:
@@ -1697,6 +1700,9 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 				if not _group.burns.is_empty() and not _advance_burns(_group, true):
 					return _interrupt(&"burn_expiry")
 				_group.burn_expiry_settled = true
+			if _group.pending.is_empty() and not _group.expired_bloodfire.is_empty():
+				if not _resonate_bloodfire(_group):
+					return _interrupt(&"bloodfire_resonance")
 			if _group.pending.is_empty():
 				return _publish_group()
 		if remaining == 0:
@@ -1738,8 +1744,7 @@ func _open_group(through: CombatInstant) -> WaveResult:
 	for owner: StringName in _bloodfire_rules:
 		var rule := _bloodfire_rules[owner]
 		if rule.rewards != null:
-			var rank := rule.rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
-			_group.bloodfire_durations[owner] = StarterCombatRules.lingering_duration(rule.duration, rank)
+			_group.bloodfire_ranks[owner] = rule.rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
 	for owner: StringName in _convergence_rules:
 		var rank := _convergence_rules[owner].rank()
 		if rank > 0:
@@ -1971,7 +1976,8 @@ func _advance_bloodfire(group: Group) -> bool:
 		var due := field.cadence.due_through(group.receipt.due)
 		if due == null:
 			continue
-		if due.kind == CombatDeliverySchedule.Kind.TICK and not _pulse_bloodfire(group, field):
+		if (due.kind == CombatDeliverySchedule.Kind.TICK
+				and not _pulse_bloodfire(group, field, StarterCombatRules.BLOODFIRE, field.rule.damage)):
 			return false
 		if not field.cadence.settle(due):
 			return false
@@ -1979,25 +1985,41 @@ func _advance_bloodfire(group: Group) -> bool:
 		if expiry != null and not field.cadence.settle(expiry):
 			return false
 		if field.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
+			if field.resonance_visit >= 0:
+				group.expired_bloodfire.append(field)
 			group.bloodfire.remove_at(index)
 	return true
 
 
-func _pulse_bloodfire(group: Group, field: BloodfireField) -> bool:
-	var geometry := _geometry[field.realm]
+## Final contacts run after ordinary impacts and status expiry at the boundary.
+func _resonate_bloodfire(group: Group) -> bool:
+	for field: BloodfireField in group.expired_bloodfire:
+		var source: CombatantState = group.actors.get(field.source)
+		if (source == null or not source.is_alive() or source.realm != field.realm
+				or source.life != field.source_life or source.realm_visit != field.resonance_visit):
+			continue
+		var damage := CombatBurn.scaled_resonance(field.rule.damage, field.ends - field.began)
+		if damage == null or not _pulse_bloodfire(group, field, CombatBurn.FINAL_RESONANCE, damage):
+			return false
+	group.expired_bloodfire.clear()
+	return true
+
+
+func _pulse_bloodfire(group: Group, field: BloodfireField, family: StringName, amount: Quantity) -> bool:
+	var geometry: RealmGeometry = group.geometry.get(field.realm, _geometry[field.realm])
 	var coverage := geometry.certify_circle_snapshot(field.realm, field.center, field.rule.radius,
 		field.rule.hostile_mask, field.source)
 	if coverage == null or not coverage.unresolved.is_empty():
 		return false
 	var reached: Dictionary[StringName, bool] = {}
 	var action := CombatAction.new()
-	action.family = StarterCombatRules.BLOODFIRE
+	action.family = family
 	action.source = field.source
 	action.source_life = field.source_life
 	action.ground_only = true
 	var damage := CombatAction.Component.new()
 	damage.kind = CombatAction.Damage.MAGICAL
-	damage.base = field.rule.damage
+	damage.base = amount
 	action.components = [damage]
 	for contact: RealmGeometry.Contact in coverage.contacts:
 		var target: CombatantState = group.actors.get(contact.entity)
@@ -2015,7 +2037,7 @@ func _pulse_bloodfire(group: Group, field: BloodfireField) -> bool:
 		impact.action = action
 		impact.origin = field.origin
 		impact.root_occurrence = field.origin.occurrence_key()
-		impact.reaction = action.family
+		impact.reaction = StarterCombatRules.BLOODFIRE
 		impact.target = target.id
 		impact.target_life = target.life
 		impact.target_visit = target.realm_visit
@@ -2465,13 +2487,16 @@ static func _owned_burn(group: Group, impact: Impact) -> CombatBurn:
 
 func _schedule_bloodfire(group: Group, posting: Posting) -> bool:
 	var hit := posting.hit
-	if not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT or hit.family == StarterCombatRules.BLOODFIRE:
+	if (not hit.hostile or hit.origin.provenance != CombatOrigin.Provenance.SEAT
+			or hit.family == StarterCombatRules.BLOODFIRE or posting.impact.reaction == StarterCombatRules.BLOODFIRE):
 		return true
 	var rule: BloodfireRule = _bloodfire_rules.get(hit.origin.owner)
 	if rule == null or posting.before_bleed == null or not posting.before_bleed.has_owner(hit.origin):
 		return true
 	var now := group.receipt.due
-	var duration := mini(group.bloodfire_durations.get(hit.origin.owner, rule.duration), RunAuthority.MAX_TICK - now.tick)
+	var rank: int = group.bloodfire_ranks.get(hit.origin.owner, 0)
+	var authored_duration := StarterCombatRules.lingering_duration(rule.duration, rank)
+	var duration := mini(authored_duration, RunAuthority.MAX_TICK - now.tick)
 	if duration <= 0:
 		return true
 	var bleed: CombatBleedLedger = group.bleeds.get(hit.target)
@@ -2495,6 +2520,10 @@ func _schedule_bloodfire(group: Group, posting: Posting) -> bool:
 		return false
 	field.began = now.tick
 	field.ends = now.tick + duration
+	var source: CombatantState = group.actors.get(hit.source)
+	if (rank >= 5 and duration == authored_duration and source != null and source.is_alive()
+			and source.life == field.source_life and source.realm == field.realm):
+		field.resonance_visit = source.realm_visit
 	group.bloodfire.append(field)
 	return true
 

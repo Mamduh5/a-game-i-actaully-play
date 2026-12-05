@@ -7,7 +7,8 @@ const TARGET := &"target"
 const WITNESS := &"witness"
 const FIELD := StarterCombatRules.BLOODFIRE
 const LINGERING := StarterCombatRules.LINGERING_ESSENCE
-const ARMS := {"pair": 0, "flame": 0, "pair-one": 1, "pair-two": 2, "flame-two": 2}
+const ARMS := {"pair": 0, "flame": 0, "pair-one": 1, "pair-two": 2, "flame-two": 2,
+	"pair-four": 4, "pair-five": 5}
 const RETREAT_TICK := 62
 const FIELD_START := 61
 const CAPTURE_TICKS := [91, 152]
@@ -23,6 +24,7 @@ var _field_ends: int
 var _last_tick: int
 var _check_ticks: Array[int] = [0, 1, 61, 90, 91, 121, 151, 152, 156]
 var _expected_pulses: Array[int] = []
+var _capture_ticks: Array[int] = []
 var _capture: String
 var _display: StarterEncounterView
 var _retreat_received := false
@@ -31,6 +33,7 @@ var _samples: Array[Array] = []
 var _strikes: Array[int] = []
 var _kills: Array[int] = []
 var _pulses: Array[int] = []
+var _resonance: Array[int] = []
 var _captures: Array[int] = []
 
 
@@ -65,13 +68,18 @@ func _ready() -> void:
 func _prepare_arm() -> void:
 	_paired = _arm.begins_with("pair")
 	_lingering = ARMS[_arm]
-	_field_ends = [151, 173, 196][_lingering]
+	_field_ends = [151, 173, 196, 196, 218, 218][_lingering]
+	_capture_ticks.assign(CAPTURE_TICKS)
+	if _lingering == 5:
+		_capture_ticks.append(_field_ends)
 	if _paired:
 		_expected_pulses.assign(range(91, _field_ends + 1, 30))
 	if _lingering > 0:
 		_check_ticks.append_array([_field_ends - 1, _field_ends, _field_ends + 1])
-		if _lingering == 2:
+		if _lingering >= 2:
 			_check_ticks.append(181)
+		if _lingering >= 4:
+			_check_ticks.append(211)
 		_check_ticks.sort()
 	_last_tick = _check_ticks.back()
 
@@ -230,6 +238,8 @@ func _collect_combat() -> bool:
 				_kills.append(hit.at)
 		elif hit.target == WITNESS and hit.family == FIELD and not hit.eliminated:
 			_pulses.append(hit.at)
+		elif hit.target == WITNESS and hit.family == CombatBurn.FINAL_RESONANCE and not hit.eliminated:
+			_resonance.append(hit.at)
 		else:
 			return false
 	return true
@@ -251,7 +261,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 		return false
 	if _display != null:
 		_display.display(view)
-		if view.tick in CAPTURE_TICKS:
+		if view.tick in _capture_ticks:
 			RenderingServer.frame_post_draw.connect(_save.bind(view.tick), CONNECT_ONE_SHOT)
 	if view.tick == 0:
 		return _send_motion(peer, 1, PlayerCommand.new(PlayerCommand.MOVE_AXES))
@@ -259,7 +269,7 @@ func _receive_view(peer: ENetPacketPeer, frame: NativeSessionFrame, _body: Packe
 		return true
 	if (Time.get_ticks_msec() >= _deadline
 			or _acknowledged != ([1, 61, RETREAT_TICK] if _caster == GUEST else [1])
-			or (_display != null and _captures != CAPTURE_TICKS)
+			or (_display != null and _captures != _capture_ticks)
 			or _link.send(peer, ADMISSION, EPOCH, 4, NativeAdmissionMessage.leave()) != OK):
 		return false
 	_frames[RELIABLE] = true
@@ -283,16 +293,27 @@ func _send_motion(peer: ENetPacketPeer, sequence: int, command: PlayerCommand) -
 
 func _sample(view: StarterEncounter.View, tick: int) -> bool:
 	var fields: Array[Array] = []
+	var resonances: Array[Array] = []
 	for cue: StarterCombat.Cue in view.cues:
 		if cue.id == FIELD:
 			fields.append([cue.position.x, cue.position.y, cue.reach, cue.impact, cue.ends])
+		elif cue.id == CombatBurn.FINAL_RESONANCE:
+			resonances.append([cue.position.x, cue.position.y, cue.reach, cue.impact, cue.ends])
 	for fighter: StarterEncounter.Fighter in view.others:
 		if fighter.id != WITNESS:
 			continue
-		var hp: int = fighter.hp.native_at_scale(0)
-		_samples.append([tick, hp, fields])
 		var pulses := _expected_pulses.filter(func(at: int) -> bool: return at <= tick).size()
 		var expected_fields := [[120.0, 128.0, 28.0, FIELD_START, _field_ends]] if _paired and tick >= FIELD_START and tick < _field_ends else []
+		if _lingering == 5:
+			var hp_micros: int = fighter.hp.native_at_scale(6)
+			_samples.append([tick, hp_micros, fields, resonances])
+			var expected_cues := [[146.0, 128.0, 8.0, _field_ends, _field_ends + 10]] if tick >= _field_ends else []
+			return (hp_micros == (100 - 5 * pulses) * 1000000 - (4361111 if tick >= _field_ends else 0)
+				and fields == expected_fields and resonances == expected_cues)
+		var hp: int = fighter.hp.native_at_scale(0)
+		_samples.append([tick, hp, fields])
+		if not resonances.is_empty():
+			return false
 		return hp == 100 - 5 * pulses and fields == expected_fields
 	return false
 
@@ -301,6 +322,7 @@ func _host_verdict() -> bool:
 	var mover := _encounter.movement_state(_caster, _baseline, _last_tick + 1)
 	return (_encounter.next_tick() == _last_tick + 1 and _strikes == [1, 61] and _kills == [61]
 		and _pulses == _expected_pulses and _samples.size() == _check_ticks.size()
+		and _resonance == ([_field_ends] if _lingering == 5 else [])
 		and mover.acknowledged == (2 if _caster == GUEST else 1) and mover.position.x == 46.0)
 
 
@@ -315,7 +337,10 @@ func _save(tick: int) -> void:
 
 func _finish(passed: bool) -> void:
 	set_physics_process(false)
-	print("C07_BLOODFIRE_PEER ", JSON.stringify({"role": _role, "arm": _arm, "caster": _caster,
+	var receipt := {"role": _role, "arm": _arm, "caster": _caster,
 		"passed": passed, "samples": _samples, "strikes": _strikes, "kills": _kills,
-		"pulses": _pulses, "acknowledged": _acknowledged}))
+		"pulses": _pulses, "acknowledged": _acknowledged}
+	if _lingering == 5:
+		receipt.resonance = _resonance
+	print("C07_BLOODFIRE_PEER ", JSON.stringify(receipt))
 	super._finish(passed)

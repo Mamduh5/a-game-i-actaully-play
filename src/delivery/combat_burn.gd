@@ -126,12 +126,14 @@ func can_resonate(source: CombatantState, target: CombatantState) -> bool:
 
 
 func resonance_damage(at: CombatInstant) -> Quantity:
-	var age := at.completed_ticks_since(_ignition)
-	var tick := _tick_amount(_intensity_at(at))
-	if age < 0 or tick == null:
+	return scaled_resonance(_tick_amount(_intensity_at(at)), at.completed_ticks_since(_ignition))
+
+
+static func scaled_resonance(pulse: Quantity, age: int) -> Quantity:
+	if age < 0 or pulse == null:
 		return null
 	var elapsed := Quantity.from_count(mini(age, RESONANCE_MAX_TICKS))
-	return Quantity.quantize_ratio(tick.multiply(elapsed), Quantity.from_count(RESONANCE_SCALE_TICKS))
+	return Quantity.quantize_ratio(pulse.multiply(elapsed), Quantity.from_count(RESONANCE_SCALE_TICKS))
 
 
 func deadline() -> CombatInstant:
