@@ -78,3 +78,7 @@ Pinned import, **796/796 GUT across 82 scripts with 46,249 assertions**, **367-f
 | `5b56f0a/momentum/rendered/learn.log` | `94aa6636b59edf2380015bce7ddd6a6084fce6932bbefc2d45b6173a8b2426b8` |
 
 Failed verification job `67e55e18b3f543959a03aa16ffced97e` retains its native profiles.
+
+A separate auxiliary P18 verifier invocation supplied the display mode in the revision position and refused before launching. The exact rerun and receipt above supersede it.
+
+Storage job closed 77032f66760f483cbb045df06a32e491 complete
