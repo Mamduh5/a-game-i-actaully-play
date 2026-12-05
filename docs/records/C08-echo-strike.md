@@ -10,7 +10,30 @@
 
 ## Warhammer Echo
 
-**R101 IN PROGRESS.** Codex owns the copied ground impact and expanding front, captured damage and cost, and contact and recipient witnesses. Base `049830096e513f7c7ff182520110f372456a8dd4` includes R100 Chain Whip. Antigravity/Gemini reviews stage eligibility, one reservation, local adaptive placement and the split between innate force and parent rune or object effects.
+**R101 REVIEW REQUIRED.** Codex releases `049830096e513f7c7ff182520110f372456a8dd4..ebad39a4ce58c8686751e6b261a8695048615863` (tree `8f07643f5bb52858f22fc1a63e03daf4b48e22fa`) on `work/r101-c08-hammer-echo` to Antigravity/Gemini or the assigned non-writer. Earlier scopes retain their independent gates.
+
+The first closed hostile debit from either paid stage reserves one copy. The copy pays the original cost, admits a current ground impact and starts a separate expanding front on the following tick. The same creature can register one direct contact in each stage. Rank five chooses an eligible replacement inside the original swing's local placement limit. The front uses that same point, captured radii and innate push. Parent rune effects, direct object strikes and object impulse offers remain with the original.
+
+Pinned Godot 4.7 cold import, **752/752 GUT across 77 scripts with 42,932 assertions**, and the **341-file Windows Player** audit and boot passed. All **11 Windows scenario pairs** matched. The three new cases cover both stages, late cover stopping both stages, and a wave-only parent that produced a locally retargeted impact and front. Two prior P15 hammer cases, three Whip Echo cases and three Focus Echo cases reproduced their retained receipts. Seven ordinary movable-object and cover runs matched the established R63 summary.
+
+Repeat with `.qa-evidence/R101/verify_hammer_echo.py`. Challenge a fractional first front contact, a grounded replacement next to protected cover, and the difference between innate push and equipped Force. Native evidence scopes solo combat and a serialized recipient. Authenticated Warhammer Echo and full C08 acceptance remain open.
+
+| Evidence under `.qa-evidence/R101/ebad39a/` | SHA-256 |
+|---|---|
+| `gut.xml` | `29da6a2cca0751aa6f13f493e6b09ddb642597e865d0b5d0b8c619ed44040e21` |
+| `dispatch-source.json` | `5f297b75ab5993e79de0333237bf70f36e5855ada963be0b6f9b776d07e443ba` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/hammer-echo-matrix.json` | `0cf719013091f635dfe773219d3769842a37ad23d03496333c60ff96379bddcc` |
+| `native/hammer-controls.json` | `463662b18468d31cef58a2fb3934465c65bfdd23e4881482b5bd2ea2de4a7768` |
+| `summary.json` | `7de46b140c2ea4bbcba9b1fd8886fc979d6e3e103297c16048dc26294913836f` |
+| `native/c08_echo_probe-hammer-adaptive-rendered/echo.png` | `0c6dae36b4202836ea388a65977948373e59327b552aff0473f49f598c740137` |
+
+The original GUT and native witnesses at `9790fc1` recorded a fractional wave hit under the next observation tick. The released witnesses use the logical combat-group time for the delay and both stage receipts. The initial `gut.log` and `native/c08_echo_probe-hammer-adaptive-headless/runtime.log` remain under `.qa-evidence/R101/9790fc1/` with SHA-256 `225ed7e31c382bc46a410c399ed93ae7ff5785ba0458ae56a3de9875f390f37d` and `788b1e28ad170484e6aa3b737f2928b5469a98516d4843006cf809e23b6619f2`.
+
+Storage job closed 13c48e73542b43bd942c2aacad22034f complete
+
+Storage job closed 38ff1eec059740cd926c5edfde2e647e complete
 
 <a id="c08-whip-echo"></a>
 
