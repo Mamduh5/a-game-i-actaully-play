@@ -20,3 +20,7 @@ Pinned import, **795/795 GUT across 82 scripts with 46,233 assertions**, and the
 | `initial/gut.xml` | `b19565e69ad7d2f9082438fe1806ee96370da5509a49b922cf295204fcf77b9c` |
 
 Storage job closed 843095328d5b422aa18f026939fa43e3 complete
+
+## R146 Equipment purchase and ordinary reward
+
+**IN PROGRESS.** Codex claims the P18 purchase, prepared pool and earned reward consumer witness from R145 candidate `a78f22d55ae69975fa1830fb56fb2adcef5bb503` on `work/r146-wp21-unified-offensive-purchase`. The claim covers its development-only fixture and evidence. R145 retains its separate review. Independent reviewer Antigravity/Gemini.
