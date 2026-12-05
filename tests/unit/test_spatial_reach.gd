@@ -581,6 +581,34 @@ func test_bow_outer_edge_accounts_for_a_replanned_suffix() -> void:
 	assert_eq(CombatDelivery.arrow_range_order(local, 8.0, 10.0, 0.5, 1.0), RealmCircleTime.Order.BEFORE)
 
 
+func test_paid_bow_echo_captures_range_and_applies_edge_to_its_own_flight() -> void:
+	for arm: Array in [[5, 480, 100, 30, 12], [5, 65, 480, 24, 15], [0, 65, 480, 24, 0], [1, 65, 480, 24, 12]]:
+		var arena := Arena.new(&"W02")
+		var rewards := _equip(arena, &"W02", true)
+		_learn(rewards, 1, StarterCombat.ECHO_STRIKE)
+		_learn(rewards, arm[0])
+		assert_true(arena.add(&"receiver", arm[1], 0, 100))
+		assert_eq(arena.attack(1, {StarterHarness.MANA: Quantity.from_count(2)}), StarterCombat.Attempt.COMMITTED)
+		_learn(rewards, 5)
+		var original_hits: Array[int] = []
+		var echoed_hits: Array[int] = []
+		for tick: int in range(1, 130):
+			assert_true(arena.combat.advance(tick))
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				assert_eq(hit.origin.activation, 1)
+				assert_eq(hit.family, &"W02")
+				var amount: int = hit.components[0].hp_removed.native_at_scale(0)
+				if hit.origin.source_slot == StarterCombat.ECHO_SLOT:
+					echoed_hits.append(amount)
+				else:
+					original_hits.append(amount)
+					assert_true(arena.move(&"receiver", arm[2], 0))
+		assert_eq(original_hits, [arm[3]])
+		assert_eq(echoed_hits, [] if arm[4] == 0 else [arm[4]])
+		assert_eq(arena.hp(&"receiver").native_at_scale(0), 100 - arm[3] - arm[4])
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[StarterHarness.MANA].native_at_scale(0), 6)
+
+
 func _spatial_power_rewards(arena: Arena, power: StringName, power_rank: int, spatial_rank: int) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)

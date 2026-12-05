@@ -1229,6 +1229,8 @@ Sword/Spear/Daggers/Whip gain compatible reach/geometry; Staff sigil radius; War
 
 **C10 provisional Bow travel under OWNER-T04.** Snapshot the common Spatial Reach curve on the Bow's 450-unit travel and targeting limit. Keep its authored precise collision line, speed, visibility and single-contact rule. The longer travel also supplies the cap for eligible Sharpsight prediction. Adaptive Coverage has no additional target to optimize on a one-contact arrow. At rank five a hostile creature hit earns Outer Edge only after the exact original travel cutoff. A contact at that cutoff and a valid object strike use ordinary damage. [C10](IMPLEMENTATION_PLAN.md#c10)
 
+An eligible paid Bow Echo uses its original attack's captured travel distance and Outer Edge eligibility. It checks its own contact against the authored travel cutoff and receives the edge bonus only for that contact. [C08](IMPLEMENTATION_PLAN.md#c08)
+
 <a id="evolution-e15a"></a>
 **E15A - Kinetic Expansion. Recipe: Spatial Reach 5 + Momentum Charge.** An eligible attack releasing full Momentum Charge receives additional compatible spatial amplification; its charged shockwave also benefits. This is a movement-earned expanded activation, not universal constant extra damage.
 
