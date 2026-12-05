@@ -26,7 +26,27 @@ Repeat with `.qa-evidence/R88/verify_spatial_bow.py`, the managed import and Win
 
 <a id="c10-spatial-bow-echo"></a>
 
-**R89 IN PROGRESS.** Codex owns the isolated compatibility of the R88 Bow with the paid Bow Echo patch verified in R79. The rehearsal starts from `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410` on `work/r89-bow-spatial-echo`. Verify captured travel and the copy's own range comparison after a later rank or pose change. The rehearsal grants no integration approval. [R79 rehearsal](C10.md#c10-echo-composition)
+**R89 WRITER VERIFIED.** Codex rehearsed the R88 Bow with the R79 paid Echo patch `1c8a5d52` on `work/r89-bow-spatial-echo`. The exact range is `3ee8a8bbebaeed3d65d5f36e88ae361d936b1410..c6ecb928b5f852514e6d33f5597aae5e36a7b144` (tree `1c523989a7104543b56061b729e45b007d19f14f`). R78 and R88 keep their independent reviews. [R79 rehearsal](C10.md#c10-echo-composition)
+
+The copy keeps the parent's paid range and tests its own flight for Outer Edge. In the combined unit fixture, an original 30-damage hit can produce a 12-damage interior copy. An original 24-damage hit can produce a 15-damage copy against a receiver newly in added coverage. Earning rank five after launch leaves a base-range copy at 450 units and a rank-one copy at 495. The paid copy can miss.
+
+Pinned Godot 4.7 import, **719/719 GUT across 77 scripts and 39,346 assertions**, and the **341-file Windows Player** audit and boot passed. All **33 Windows Dev headless/rendered pairs** reproduced the R88 Spatial Reach and R78 paid Bow and Sword Echo matrices. Both copies of the two ordinary Bow supply controls reopened with exactly three currency. Repeat with `.qa-evidence/R89/verify_bow_spatial_echo.py`. The combined rank interaction uses the unit fixture. Windows cases reproduce the separate ranked Bow and paid Echo matrices.
+
+| Evidence under `.qa-evidence/R89/c6ecb92/` | SHA-256 |
+|---|---|
+| `gut.xml` | `55c2653bbc16bbaebfe8cd74614c7a058d917917160d0d4a6e479a821879b2b7` |
+| `dispatch-source.json` | `f491946f1491cc6e6bae68d56fd01d7b9364092e2f555eccb631c5fd1ff22884` |
+| `player-manifest.txt` | `01551dad67b65aea8c9e1895a3da0c9b34f029d6174265b2518ef693c42b6a7f` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native/bow-matrix.json` | `38a4e45e1c574eed2353feb46b2f06b8a4acae35b0003b2802c53004fba4a632` |
+| `native/regression-matrix.json` | `6dc7fb1868488aea02e4a923889e9314a7cbd5a6238e9b8f0257465dded231e6` |
+| `native/matrix.json` | `3f16c8119198e93203d528c0afe54a1497506118f38679a0812048e6d10328f0` |
+| `native/bow-supply.json` | `6fbeb48ffd707ffc9d008690ce830a7132591ee1b81167529c62c50f66852e66` |
+| `native/bow-one-rendered/echo.png` | `9e18ea66c37aa5260758da06345b2d34c06ea409031fb566b3c1fa812a65dd0a` |
+
+The first rehearsal at `edcaf5a` failed the Momentum GUT case because the conflict resolution introduced a call absent on the R88 base. `c6ecb92` removed the stale call. The original `.qa-evidence/R89/edcaf5a/gut.log` hashes to `e84daba3f4dbd82b9ab40236475106e26ff0831d884218be1e336e7841b9c26c`.
+
+Storage job closed 0250dc1aff1f4fc1b1bac2921189cd0b complete
 
 <a id="c10-spatial-orbit"></a>
 
