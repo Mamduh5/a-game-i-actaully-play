@@ -1,5 +1,11 @@
 # C10 Lingering Essence on Bloodfire fields
 
+<a id="c10-bloodfire-resonance"></a>
+
+## Bloodfire Final Resonance
+
+**R97 IN PROGRESS.** Codex owns the natural-expiry consumer, its hostile contact and origin checks, and its unit and native peer witnesses on `work/r97-c10-bloodfire-resonance`. Base `fb7ff09db69073c6bb9984602617018caa355c33` is the R94 writer rehearsal. The earlier ranks and underlying candidates retain their independent gates. Antigravity/Gemini reviews the frozen rank, owner life and visit, expiry ordering, current geometry and recursion controls before integration. [P16](../GDS.md#catalog-p16)
+
 ## Writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the P16 Bloodfire consumer, its focused lifetime regression and extensions to the existing native peer witness. [C10](../IMPLEMENTATION_PLAN.md#c10) · [P16](../GDS.md#catalog-p16) · [RP04](../GDS.md#rp04-bleed--flame---bloodfire) · [Approved Bloodfire peer checkpoint](C07-bloodfire-peers.md#independent-disposition-2026-11-30)
