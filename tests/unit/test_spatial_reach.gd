@@ -1214,6 +1214,105 @@ func test_mine_echo_cannot_be_added_after_placement_or_carried_from_a_prior_visi
 		assert_eq(arena.hp(&"trigger").native_at_scale(0), 84)
 
 
+func test_lance_echo_keeps_paid_width_and_starts_a_fresh_piercing_count() -> void:
+	var arena := Arena.new(&"W01")
+	var rewards := _lance_echo_rewards(arena)
+	_learn(rewards, 5, SpectralLance.FAMILY)
+	_learn(rewards, 3, StarterCombat.ECHO_STRIKE)
+	var lance := SpectralLance.create(HERO, rewards, arena.kernel, arena.geometry,
+		StarterHarness.HOSTILE, StarterHarness.BLOCKER)
+	assert_true(arena.add(&"first", 60, 0, 100))
+	assert_true(arena.add(&"wide", 110, 7, 100))
+	var original: Array[Array] = []
+	var copied: Array[Array] = []
+	var saw_width := false
+	var tempo := BattleTempo.new()
+	for tick: int in range(1, 51):
+		if tick == 2:
+			_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		assert_true(lance.advance(tick, arena.candidates))
+		for hit: CombatKernel.Hit in _close_lance_groups(arena, lance, tick):
+			assert_eq(hit.family, SpectralLance.FAMILY)
+			assert_eq(hit.origin.activation, 1)
+			tempo.observe(hit, HERO, &"W01", 1, tick)
+			var trace := [hit.target, hit.components[0].hp_removed.native_at_scale(0)]
+			if WeaponEchoStrike.is_copy_origin(hit.family, hit.origin.source_slot):
+				copied.append(trace)
+			else:
+				original.append(trace)
+		for cue: StarterCombat.Cue in lance.echo_cues(tick):
+			saw_width = true
+			assert_eq(cue.radius, 6.0)
+			assert_eq([cue.heading.x, cue.heading.y], [1.0, 0.0])
+	assert_eq(original, [[&"first", 20], [&"wide", 25]])
+	assert_eq(copied, [[&"first", 12], [&"wide", 15]])
+	assert_true(saw_width)
+	assert_eq(tempo.bonus(45, 1, 1), 1000)
+	assert_eq(arena.hp(&"first").native_at_scale(0), 68)
+	assert_eq(arena.hp(&"wide").native_at_scale(0), 60)
+	assert_true(lance.echo_cues(50).is_empty())
+
+
+func test_lance_echo_uses_current_cover_and_only_adapts_at_release() -> void:
+	for screened: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var rewards := _lance_echo_rewards(arena)
+		_learn(rewards, 1, SpectralLance.FAMILY)
+		_learn(rewards, 5, StarterCombat.ECHO_STRIKE)
+		var lance := SpectralLance.create(HERO, rewards, arena.kernel, arena.geometry,
+			StarterHarness.HOSTILE, StarterHarness.BLOCKER)
+		assert_true(arena.add(&"original", 60, 0, 100))
+		assert_true(arena.add(&"new", 0, 90, 100))
+		var copied: Array[StringName] = []
+		for tick: int in range(1, 52):
+			if tick == 11:
+				assert_true(arena.move(&"original", 100, 70))
+				assert_true(arena.move(HERO, 20, 0))
+				if screened:
+					var edge := RealmOutline.Edge.new()
+					edge.first = RealmSweep.Point.new(-8, 35)
+					edge.last = RealmSweep.Point.new(65, 35)
+					assert_true(arena.geometry.add_segment(&"screen", 0, edge, StarterHarness.BLOCKER, false))
+			assert_true(lance.advance(tick, arena.candidates))
+			for hit: CombatKernel.Hit in _close_lance_groups(arena, lance, tick):
+				if hit.origin.source_slot == WeaponEchoStrike.LANCE_COPY_SLOT:
+					copied.append(hit.target)
+			if not screened:
+				for cue: StarterCombat.Cue in lance.echo_cues(tick):
+					assert_eq([cue.position.x, cue.heading.x, cue.heading.y], [0.0, 0.0, 1.0])
+		assert_eq(copied, [] if screened else [&"new"])
+		assert_eq(arena.hp(&"original").native_at_scale(0), 88)
+		assert_eq(arena.hp(&"new").native_at_scale(2), 10000 if screened else 9220)
+
+
+func _lance_echo_rewards(arena: Arena) -> RunRewardQueue:
+	var echo := StarterCombat.ECHO_STRIKE
+	var lance := SpectralLance.FAMILY
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = echo
+	slots[1] = lance
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {echo: true, lance: true})
+	return RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
+
+
+func _close_lance_groups(arena: Arena, lance: SpectralLance, tick: int) -> Array[CombatKernel.Hit]:
+	var now := CombatInstant.at_tick(tick)
+	var due := arena.kernel.next_due()
+	var hits: Array[CombatKernel.Hit] = []
+	while due != null and due.order_against(now) != RealmCircleTime.Order.AFTER:
+		var group := arena.kernel.resolve_next(now)
+		assert_eq(group.result, CombatKernel.Result.CLOSED)
+		if group.result != CombatKernel.Result.CLOSED:
+			break
+		lance.observe_closed_group(group)
+		hits.append_array(group.hits)
+		due = arena.kernel.next_due()
+	arena.kernel.advance_survival(now)
+	return hits
+
+
 func _mine_echo_rewards(arena: Arena) -> RunRewardQueue:
 	var echo := StarterCombat.ECHO_STRIKE
 	var mine := RunicMines.FAMILY

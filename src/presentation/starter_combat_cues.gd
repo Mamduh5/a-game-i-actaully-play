@@ -78,6 +78,11 @@ func _draw() -> void:
 					center - axis * 5.0 - axis.orthogonal() * 4.0]), ink)
 			&"W03": _circle(center, cue.reach, SIGIL, _tick >= cue.impact)
 			StarterCombat.ECHO_STAFF, StarterCombat.ECHO_MINE: _circle(center, cue.reach, Color("#b9afff"), true)
+			SpectralLance.ECHO_CUE:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				var side := forward.orthogonal() * cue.radius
+				draw_colored_polygon(PackedVector2Array([center + forward * 7.0, center + side,
+					center - forward * 17.0, center - side]), Color("#b9afff"))
 			&"W04": _thrust(center, cue)
 			StarterCombat.ECHO_THRUST: _thrust(center, cue, Color("#b9afff"))
 			&"W05": _circle(center, cue.reach, HAMMER, _tick >= cue.impact)

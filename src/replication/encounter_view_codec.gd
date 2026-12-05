@@ -19,11 +19,12 @@ const CUES := [SpinningBlade.ID, &"W01", StarterCombat.ECHO_SWORD, &"W02", &"W03
 	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, CombatConvergence.SHOCK, RicochetShard.SPLINTER,
 	CombatBurn.FINAL_RESONANCE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF, StarterCombat.ECHO_THRUST,
 	StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_HAMMER, StarterCombat.ECHO_HAMMER_FRONT,
-	StarterCombat.ECHO_CHAKRAM, StarterCombat.ECHO_MINE]
+	StarterCombat.ECHO_CHAKRAM, StarterCombat.ECHO_MINE, SpectralLance.ECHO_CUE]
 const DIRECTIONAL := [&"W01", StarterCombat.ECHO_SWORD, &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.CONDUCTIVE_RIME, RicochetShard.FAMILY, MomentumCharge.ID, RicochetShard.SPLINTER, StarterCombat.ECHO_BOW,
-	StarterCombat.ECHO_THRUST, StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_CHAKRAM]
+	StarterCombat.ECHO_THRUST, StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_CHAKRAM,
+	SpectralLance.ECHO_CUE]
 const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 	LivingFormation.RESONANCE,
 	StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
@@ -34,7 +35,7 @@ const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, Starter
 	WorldObjectField.OBJECT_CUE, WorldObjectField.CURRENCY_CUE, CombatConvergence.SHOCK, RicochetShard.SPLINTER,
 	CombatBurn.FINAL_RESONANCE, StarterCombat.ECHO_BOW, StarterCombat.ECHO_STAFF, StarterCombat.ECHO_THRUST,
 	StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_HAMMER, StarterCombat.ECHO_HAMMER_FRONT,
-	StarterCombat.ECHO_CHAKRAM, StarterCombat.ECHO_MINE]
+	StarterCombat.ECHO_CHAKRAM, StarterCombat.ECHO_MINE, SpectralLance.ECHO_CUE]
 
 
 static func is_optional_cue(id: StringName) -> bool:

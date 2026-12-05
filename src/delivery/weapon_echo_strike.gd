@@ -5,6 +5,7 @@ extends RefCounted
 const SLOT := 8
 const DELAY := 24
 const FIRST_MINE_COPY_SLOT := 14
+const LANCE_COPY_SLOT := 16
 
 var action: CombatAction
 var commitment: String
@@ -38,9 +39,15 @@ static func capture(parent: CombatAction, from: RealmSweep.Point, aim: RealmSwee
 	echo.action.outer_edge = parent.outer_edge
 	echo.action.retraction_distance = parent.retraction_distance
 	echo.action.ground_only = parent.ground_only
+	echo.action.ascending_pierce = parent.ascending_pierce
 	echo.action.origin = parent.origin.copy()
-	echo.action.origin.source_slot = (FIRST_MINE_COPY_SLOT + parent.origin.source_slot - RunicMines.FIRST_SLOT
-		if parent.family == RunicMines.FAMILY else SLOT)
+	match parent.family:
+		RunicMines.FAMILY:
+			echo.action.origin.source_slot = FIRST_MINE_COPY_SLOT + parent.origin.source_slot - RunicMines.FIRST_SLOT
+		SpectralLance.FAMILY:
+			echo.action.origin.source_slot = LANCE_COPY_SLOT
+		_:
+			echo.action.origin.source_slot = SLOT
 	echo.action.activation_costs = parent.activation_costs.duplicate()
 	for original: CombatAction.Component in parent.components:
 		echo.action.components.append(original.copy())
@@ -59,6 +66,8 @@ static func is_copy(action: CombatAction) -> bool:
 static func is_copy_origin(family: StringName, slot: int) -> bool:
 	if family == RunicMines.FAMILY:
 		return slot == FIRST_MINE_COPY_SLOT or slot == FIRST_MINE_COPY_SLOT + 1
+	if family == SpectralLance.FAMILY:
+		return slot == LANCE_COPY_SLOT
 	return supports(family) and slot == SLOT
 
 
@@ -67,8 +76,10 @@ static func supports(weapon: StringName) -> bool:
 
 
 static func is_parent_hit(hit: CombatKernel.Hit, copy: CombatAction) -> bool:
-	var parent_slot := (RunicMines.FIRST_SLOT + copy.origin.source_slot - FIRST_MINE_COPY_SLOT
-		if copy.family == RunicMines.FAMILY else 0)
+	var parent_slot := 0
+	match copy.family:
+		RunicMines.FAMILY: parent_slot = RunicMines.FIRST_SLOT + copy.origin.source_slot - FIRST_MINE_COPY_SLOT
+		SpectralLance.FAMILY: parent_slot = SpectralLance.SLOT
 	return (hit != null and hit.family == copy.family and hit.source == copy.source and hit.source_life == copy.source_life
 		and hit.parent == 0 and hit.origin.source_slot == parent_slot and hit.origin.activation == copy.origin.activation
 		and hit.origin.owner == copy.origin.owner and hit.origin.provenance == copy.origin.provenance

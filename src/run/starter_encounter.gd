@@ -262,7 +262,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
-	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
 	seat.piercing_mastery = PiercingMastery.new(id)
@@ -910,6 +910,7 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 				if motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y):
 					seat.aim_samples.erase(hit.target)
 		seat.combat.observe_closed_group(closed)
+		seat.lance.observe_closed_group(closed)
 		seat.orbit.observe(closed)
 		if seat.essence != null:
 			seat.essence.observe(closed)
@@ -1103,6 +1104,9 @@ func view_for(id: StringName) -> View:
 		_append_visible(view.familiars, pose, [other.familiar.position()])
 		_append_visible(view.darts, pose, other.familiar.dart_positions())
 		_append_visible(view.lances, pose, [other.lance.position()])
+		for echo_cue: StarterCombat.Cue in other.lance.echo_cues(view.tick):
+			if _visible(pose, echo_cue.position):
+				view.cues.append(echo_cue)
 		_append_visible(view.mines, pose, other.mines.positions())
 		var link := other.tether.visible_segment()
 		if link.size() == 2 and _visible(pose, link[0]) and _visible(pose, link[1]):
