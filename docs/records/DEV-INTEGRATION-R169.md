@@ -27,3 +27,7 @@ Reproduce with `.qa-evidence/R169/verify_exact.ps1 -Project <exact-checkout> -Ou
 | `3521825/recipient-commit/guest-commit-crash.json` | `8073e45fccdadd2b58d1736a307a624a4a48fbec513324485692f555fdecaa4b` |
 | `3521825/issuer-commit/issuer-commit-crash.json` | `52a5fe24ea84c704856366f3b4f3c73cb48c39eaac6327c1594b0303c7a09c1b` |
 | `3521825/split-repair/host.log` | `e4894ca66a466d1609a3c86336d6a0d9c7be83415a2a1559c38c907126dc5a49` |
+
+The verified candidate and writer history remain reachable from the integrated merge and the writer branch. The source checkout has only the regenerable Godot cache outside Git. Required evidence remains in the separate R169 result directories.
+
+Storage worktree closed 526b9f60cab51f9b488fab3c0b4c5721e9cbf78c C:\Users\Thirth try\AppData\Local\AGIAP-QA\R169\room-currency-worktree
