@@ -3,6 +3,7 @@ extends "res://dev/fixtures/wp23_room_currency_deadline_probe.gd"
 
 const PARTIAL_ISSUED := "partial-issued"
 const PARTIAL_OBSERVED := "partial-observed"
+const GUEST_RELEASED := "guest-applied-release"
 const REMOTE_REFUSAL := ("CREATE TEMP TRIGGER r157_refuse_guest BEFORE INSERT ON main.receipts "
 	+ "WHEN NEW.operation LIKE 'issue/%' BEGIN SELECT RAISE(ABORT, 'R153 currency receipt refused'); END")
 
@@ -59,6 +60,8 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 		return _failure("resume from the original local receipt")
 	if store.lookup(local_keys[0]).digest != local_batch.digest or not _write(RELEASE, "ready"):
 		return _failure("confirm the original local receipt")
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_RELEASED)), 7000):
+		return _failure("guest observed the resumed room before host departure")
 	print("WP23_PARTIAL_REPAIR_ISSUER ", JSON.stringify({"age_usec": age, "held": held, "resumed": _play._view.tick,
 		"operation": local_keys[0], "local_digest": local_batch.digest, "guest_key": guest_key,
 		"guest_issue": remote_keys[0], "guest_digest": remote_batch.digest,
@@ -95,4 +98,4 @@ func _guest_storage_wait() -> bool:
 		return _failure("release the guest view once both transactions commit")
 	print("WP23_PARTIAL_REPAIR_GUEST ", JSON.stringify({"held": tick, "resumed": _play._view.tick,
 		"initial_pending": initial, "after_partial": shown, "balance": _balance(_app._profile), "refreshed": refreshed}))
-	return true
+	return _write(GUEST_RELEASED, "ready")
