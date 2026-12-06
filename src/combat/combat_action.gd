@@ -151,6 +151,7 @@ var wake_radius: float
 var wake_period: int
 var wake_duration: int
 var wake_damage: int
+var wake_final_resonance: bool
 var bleed: CombatBleedLedger.Application
 var burn: CombatBurn.Application
 var chill: CombatChillLedger.Application
@@ -194,6 +195,7 @@ func is_valid() -> bool:
 			or (echo_delay > 0) != (echo_targets > 0) or (echo_delay > 0) != (echo_radius > 0.0)
 			or wake_targets < 0 or (wake_targets > 0 and (not is_finite(wake_radius) or wake_radius <= 0.0
 				or wake_period <= 0 or wake_duration < wake_period or wake_damage <= 0))
+			or (wake_final_resonance and wake_targets == 0)
 			or (bleed != null and not bleed.is_valid())
 			or (burn != null and not burn.is_valid())
 			or (chill != null and not chill.is_valid())
@@ -288,6 +290,7 @@ func copy() -> CombatAction:
 	result.wake_period = wake_period
 	result.wake_duration = wake_duration
 	result.wake_damage = wake_damage
+	result.wake_final_resonance = wake_final_resonance
 	result.bleed = bleed.copy() if bleed != null else null
 	result.burn = burn.copy() if burn != null else null
 	result.chill = chill.copy() if chill != null else null

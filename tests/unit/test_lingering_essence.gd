@@ -107,6 +107,112 @@ func test_dead_source_and_a_late_rank_do_not_create_final_resonance() -> void:
 		assert_null(arena.kernel.next_due())
 
 
+func test_blood_wake_snapshots_duration_and_resonates_at_its_actual_expiry() -> void:
+	for rank: int in range(6):
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"R01", &"R03"])
+		_learn(rewards, rank)
+		var visitor := &"visitor"
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_true(arena.add(visitor, 150, 0, 100, StarterHarness.HOSTILE, false))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		assert_eq(arena.attack(61), COMMITTED)
+		_learn(rewards, 5)
+		var duration: int = [45, 56, 67, 67, 78, 78][rank]
+		var openings := arena.settle(61).filter(func(hit: CombatKernel.Hit) -> bool: return hit.wake_duration > 0)
+		assert_eq(openings.size(), 1)
+		if openings.size() == 1:
+			assert_eq(openings[0].wake_duration, duration)
+		assert_true(arena.move(visitor, 60, 2))
+		var pulses: Array[int] = []
+		var final: Array[int] = []
+		for tick: int in range(62, 141):
+			for hit: CombatKernel.Hit in arena.settle(tick):
+				if hit.target != visitor:
+					continue
+				assert_eq(hit.origin.activation, 61)
+				if hit.family == &"RP02.blood_wake":
+					assert_eq(hit.components[0].hp_removed.native_at_scale(0), 4)
+					pulses.append(tick)
+				else:
+					assert_eq(hit.family, CombatBurn.FINAL_RESONANCE)
+					var expected_damage := Quantity.quantize_ratio(Quantity.from_count(312), Quantity.from_count(180))
+					assert_eq(hit.components[0].hp_removed.compare(expected_damage), 0)
+					final.append(tick)
+		var expected: Array[int] = [76, 91, 106, 121, 136]
+		assert_eq(pulses, expected.filter(func(tick: int) -> bool: return tick <= 61 + duration))
+		assert_eq(final, [139] if rank == 5 else [])
+
+
+func test_blood_wake_expiry_checks_current_contacts_and_the_live_owner_before_publication() -> void:
+	for control: String in ["late-contact", "withdrawn", "owner-dies"]:
+		var arena := Arena.new(&"W01")
+		_learn(_equip(arena, &"W01", [&"R01", &"R03"]), 5)
+		var visitor := &"visitor"
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_true(arena.add(visitor, 150, 0, 100, StarterHarness.HOSTILE, false))
+		assert_true(arena.add(&"attacker", -100, 0, 1000, StarterHarness.HOSTILE, false))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		assert_eq(arena.attack(61), COMMITTED)
+		arena.settle(61)
+		arena.settle(138)
+		assert_true(arena.move(visitor, 60, 20 if control == "withdrawn" else 2))
+		if control == "owner-dies":
+			assert_true(arena.swing_from(&"attacker", HERO, 1000, 139))
+		var now := CombatInstant.at_tick(139)
+		var result := arena.kernel.resolve_next(now, 1)
+		if control != "owner-dies":
+			assert_eq(result.result, CombatKernel.Result.YIELDED)
+			assert_eq(arena.hp(visitor).native_at_scale(0), 100)
+			result = arena.kernel.resolve_next(now, 1)
+		assert_eq(result.result, CombatKernel.Result.CLOSED)
+		var final := result.hits.filter(func(hit: CombatKernel.Hit) -> bool:
+			return hit.target == visitor and hit.family == CombatBurn.FINAL_RESONANCE)
+		assert_eq(final.size(), 1 if control == "late-contact" else 0)
+		assert_true(arena.settle(140).is_empty())
+
+
+func test_tied_wake_and_bleed_expiry_rechecks_surviving_recipients_after_the_field() -> void:
+	for lethal: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		arena.rules = arena.rules.duplicate() as StarterCombatRules
+		arena.rules.bleed_duration = 45
+		arena.rules.bleed_period = 30
+		_learn(_equip(arena, &"W01", [&"R01", &"R03"]), 5)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_true(arena.add(&"ally", -160, 0, 1000, StarterHarness.FRIEND))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		assert_eq(arena.attack(61), COMMITTED)
+		arena.settle(137)
+		if lethal:
+			var hp: int = arena.hp(TARGET).native_at_scale(0)
+			assert_true(arena.swing_from(&"ally", TARGET, hp - 1, 138))
+			arena.settle(138)
+			assert_eq(arena.hp(TARGET).native_at_scale(0), 1)
+		var before := arena.hp(TARGET)
+		var now := CombatInstant.at_tick(139)
+		assert_eq(arena.kernel.resolve_next(now, 1).result, CombatKernel.Result.YIELDED)
+		assert_eq(arena.hp(TARGET).compare(before), 0)
+		var settled := arena.kernel.resolve_next(now, 1)
+		if not lethal:
+			assert_eq(settled.result, CombatKernel.Result.YIELDED)
+			assert_eq(arena.hp(TARGET).compare(before), 0)
+			settled = arena.kernel.resolve_next(now, 1)
+		assert_eq(settled.result, CombatKernel.Result.CLOSED)
+		assert_eq(settled.hits.size(), 1 if lethal else 2)
+		var activations: Array[int] = []
+		for hit: CombatKernel.Hit in settled.hits:
+			assert_eq(hit.family, CombatBurn.FINAL_RESONANCE)
+			assert_eq(hit.target, TARGET)
+			activations.append(hit.origin.activation)
+		assert_eq(activations, [61] if lethal else [61, 1])
+		assert_eq(arena.hp(TARGET).sign_value, 0 if lethal else 1)
+		assert_true(arena.settle(140).is_empty())
+
+
 func _assert_resonance(hits: Array[CombatKernel.Hit], damage: int) -> void:
 	assert_eq(hits.size(), 1)
 	if hits.size() == 1:
@@ -114,6 +220,91 @@ func _assert_resonance(hits: Array[CombatKernel.Hit], damage: int) -> void:
 		assert_eq(hits[0].origin.owner, HERO)
 		assert_eq(hits[0].origin.activation, 1)
 		assert_eq(hits[0].components[0].hp_removed.native_at_scale(0), damage)
+
+
+func test_weapon_bleed_resonates_once_from_its_original_live_stack() -> void:
+	for rank: int in [4, 5]:
+		var arena := Arena.new(&"W01")
+		var rewards := _equip(arena, &"W01", [&"R01", &""])
+		_learn(rewards, rank)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		_learn(rewards, 5)
+		for tick: int in [61, 121, 181, 241, 301]:
+			var hits := arena.settle(tick)
+			assert_eq(hits.size(), 1)
+			if hits.size() == 1:
+				assert_eq(hits[0].family, &"R01.bleed")
+		var expiry := CombatInstant.at_tick(316)
+		var before := arena.hp(TARGET)
+		if rank == 5:
+			assert_eq(arena.kernel.resolve_next(expiry, 1).result, CombatKernel.Result.YIELDED)
+			assert_eq(arena.hp(TARGET).compare(before), 0)
+		var result := arena.kernel.resolve_next(expiry, 1)
+		assert_eq(result.result, CombatKernel.Result.CLOSED)
+		assert_eq(result.hits.size(), 1 if rank == 5 else 0)
+		if rank == 5 and result.hits.size() == 1:
+			var hit := result.hits[0]
+			assert_eq(hit.family, CombatBurn.FINAL_RESONANCE)
+			assert_eq(hit.origin.activation, 1)
+			assert_eq(hit.components[0].hp_removed.native_at_scale(6), 5250000)
+		assert_null(arena.kernel.next_due())
+
+
+func test_bleed_refresh_keeps_stack_ages_and_combines_only_surviving_stacks() -> void:
+	for consumed: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		_learn(_equip(arena, &"W01", [&"R01", &""]), 5)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_eq(arena.attack(1), COMMITTED)
+		var original := arena.settle(1)[0].origin
+		arena.settle(315)
+		assert_eq(arena.attack(316), COMMITTED)
+		assert_eq(arena.settle(316).size(), 1, "Exact expiry refresh preserves the live Bleed.")
+		if consumed:
+			var now := CombatInstant.at_tick(316)
+			var ledger: CombatBleedLedger = arena.kernel._bleeds[TARGET]
+			assert_eq(ledger.consume(original, ledger.capture(now), now, 1).size(), 1)
+		arena.settle(630)
+		var finished := arena.settle(631)
+		assert_eq(finished.size(), 1)
+		if finished.size() == 1:
+			assert_eq(finished[0].family, CombatBurn.FINAL_RESONANCE)
+			assert_eq(finished[0].origin.activation, 316 if consumed else 1)
+			var amounts: Array[int] = []
+			for component: CombatKernel.ComponentReceipt in finished[0].components:
+				amounts.append(component.hp_removed.native_at_scale(6))
+			assert_eq(amounts, [5250000] if consumed else [6000000, 5250000])
+		assert_null(arena.kernel.next_due())
+
+
+func test_weapon_bleed_resonance_rechecks_the_original_live_source_and_target_visits() -> void:
+	for control: String in ["death", "source-visit", "target-visit"]:
+		var arena := Arena.new(&"W01")
+		_learn(_equip(arena, &"W01", [&"R01", &""]), 5)
+		assert_true(arena.add(TARGET, 30, 0, 1000))
+		assert_eq(arena.attack(1), COMMITTED)
+		arena.settle(1)
+		arena.settle(315)
+		if control == "source-visit":
+			var away := RealmGeometry.new(&"other")
+			var at := RealmSweep.Point.new(0, 0)
+			assert_true(arena.kernel.attach_geometry(away, StarterHarness.BLOCKER))
+			assert_true(arena.kernel.transfer_player(HERO, 1, arena.geometry, away, at))
+			assert_true(arena.kernel.transfer_player(HERO, 1, away, arena.geometry, at))
+			assert_true(arena.settle(316).is_empty())
+		elif control == "target-visit":
+			# Starter enemies cannot cross realms. Simulate the visit
+			# change at the recipient eligibility boundary.
+			arena.kernel._actors[TARGET].realm_visit += 1
+			assert_true(arena.settle(316).is_empty())
+		else:
+			assert_true(arena.swing_from(TARGET, HERO, 1000, 316))
+			var hits := arena.settle(316)
+			assert_eq(hits.size(), 1)
+			assert_eq(arena.hp(HERO).sign_value, 0)
+		assert_null(arena.kernel.next_due())
 
 
 func test_rank_learned_after_bow_launch_preserves_committed_bleed_offer() -> void:

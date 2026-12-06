@@ -9,7 +9,8 @@ const P01 := SpinningBlade.ID
 const SPATIAL := StarterCombatRules.SPATIAL_REACH
 const SEED := 3207
 const RANKS := {"empty": 1, "moving": 1, "one": 1, "two": 2, "twin": 3, "four": 4, "momentum": 5,
-	"covered": 3, "plain": 0, "tempo": 3, "reach-one": 1, "reach-four": 3, "reach-five": 3}
+	"covered": 3, "plain": 0, "tempo": 3, "reach-one": 1, "reach-four": 3, "reach-five": 3,
+	"counter-bow": 3, "counter-late-target": 3}
 const SPATIAL_RANKS := {"reach-one": 1, "reach-four": 4, "reach-five": 5}
 
 var _encounter: StarterEncounter
@@ -32,6 +33,9 @@ var _tempo_angle := 0.0
 var _tempo_samples: Array[Array] = []
 var _spatial_cue: Array[float] = []
 var _spatial_hp: int
+var _bonus_hits: Array[int] = []
+var _bonus_cues: Array[int] = []
+var _bonus_captured: bool
 
 
 func _ready() -> void:
@@ -74,7 +78,8 @@ func _assemble(floor: WorldExploration) -> bool:
 	var unlocked: Dictionary[StringName, bool] = {}
 	if _spatial_rank > 0:
 		unlocked[SPATIAL] = true
-	build.preparation = RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, unlocked)
+	var weapon := &"W02" if _mode == "counter-bow" else &"W01"
+	build.preparation = RunPreparation.select(catalog, &"H01", weapon, [&"", &""], slots, unlocked)
 	build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(SEED), SEAT)
 	if build.powers == null:
 		return false
@@ -108,6 +113,19 @@ func _assemble(floor: WorldExploration) -> bool:
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {SEAT: REALM}
 	_encounter = StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build})
+	if _encounter == null:
+		return false
+	if _mode not in ["empty", "moving"] and not _place_target():
+		return false
+	if _mode in ["covered", "counter-late-target"]:
+		var wall := RealmOutline.Edge.new()
+		wall.first = RealmSweep.Point.new(94, 102)
+		wall.last = RealmSweep.Point.new(94, 154)
+		return floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, _mode == "covered")
+	return true
+
+
+func _place_target() -> bool:
 	var enemy := WorldEnemy.Rules.new()
 	enemy.faction = &"duelists"
 	enemy.family = &"fixture/armored"
@@ -119,20 +137,11 @@ func _assemble(floor: WorldExploration) -> bool:
 	enemy.attack_radius = 8.0
 	enemy.windup_ticks = 18
 	enemy.recovery_ticks = 300
-	if _encounter == null:
-		return false
 	var target_x := 112.0
 	if _spatial_rank > 0:
 		enemy.radius = 2.0
 		target_x = 122.0 if _spatial_rank == 1 else 125.0
-	if _mode not in ["empty", "moving"] and not _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(target_x, 128)):
-		return false
-	if _mode == "covered":
-		var wall := RealmOutline.Edge.new()
-		wall.first = RealmSweep.Point.new(94, 102)
-		wall.last = RealmSweep.Point.new(94, 154)
-		return floor.geometry().add_segment(&"cover", 0, wall, WorldExploration.SEALED_BLOCKER, true)
-	return true
+	return _encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(target_x, 128))
 
 
 func _physics_process(_delta: float) -> void:
@@ -149,6 +158,11 @@ func _physics_process(_delta: float) -> void:
 		if motion == null or motion.finish.x != at.x or motion.finish.y != at.y:
 			_finish(false, "inactivity")
 			return
+	if _mode == "counter-late-target" and tick == 122:
+		if not _floor.geometry().remove_mutable(&"cover", 0):
+			_finish(false, "open screen")
+			return
+		_display.prepare([Vector2i.ZERO], _floor.geometry(), [], Vector2(-200, -200), Vector2(-200, -200))
 	if not _encounter.close_tick() or not _encounter.fault().is_empty():
 		_finish(false, "closure")
 		return
@@ -156,8 +170,10 @@ func _physics_process(_delta: float) -> void:
 		if outcome.get("damage") and outcome.get("target") == TARGET:
 			if outcome.family == P01:
 				_hits.append(tick)
-			elif outcome.family == &"W01":
+			elif outcome.family in [&"W01", &"W02"]:
 				_weapon_hits += 1
+			elif outcome.family == StarterCombat.BLADE_BONUS_SLASH:
+				_bonus_hits.append(tick)
 	var view := _read_view(tick)
 	if view == null:
 		_finish(false, "recipient")
@@ -167,8 +183,13 @@ func _physics_process(_delta: float) -> void:
 	for cue: StarterCombat.Cue in view.cues:
 		if cue.id == P01:
 			blades.append(cue)
+		elif cue.id == StarterCombat.BLADE_BONUS_SLASH and cue.impact == tick:
+			_bonus_cues.append(tick)
+			if _bonus_cues.size() == 1 and not _capture.is_empty():
+				RenderingServer.frame_post_draw.connect(_save_bonus, CONNECT_ONE_SHOT)
 	var wanted := 0 if _rank == 0 else (2 if _rank >= 3 else 1)
-	if blades.size() > wanted or (_mode != "covered" and blades.size() != wanted):
+	var screened := _mode == "covered" or (_mode == "counter-late-target" and tick < 122)
+	if blades.size() > wanted or (not screened and blades.size() != wanted):
 		_finish(false, "visible members")
 		return
 	var owner := view.player.at
@@ -181,9 +202,11 @@ func _physics_process(_delta: float) -> void:
 			return
 		if _spatial_rank > 0 and _spatial_cue.is_empty():
 			_spatial_cue = [snappedf(radial.length(), 0.001), cue.reach]
-	if _mode != "covered" and not blades.is_empty():
+	if not screened and not blades.is_empty():
 		var offset := Vector2(blades[0].position.x - owner.x, blades[0].position.y - owner.y)
 		var phase := posmod(roundi(offset.angle() * SpinningBlade.TURN / TAU), SpinningBlade.TURN)
+		if _mode == "counter-late-target" and tick == 122:
+			_last_phase = phase - SpinningBlade.STEP
 		var step := posmod(phase - _last_phase, SpinningBlade.TURN)
 		if step < SpinningBlade.STEP or step > SpinningBlade.STEP + SpinningBlade.MOMENTUM_CAP:
 			_finish(false, "speed")
@@ -208,13 +231,20 @@ func _physics_process(_delta: float) -> void:
 		_finish(_hits == [1] and _weapon_hits == 1 and _max_step == SpinningBlade.STEP and _second_phase_ok
 			and _spatial_hp == 380 - damage and (_capture.is_empty() or _captured), "complete")
 		return
-	if tick == (350 if _mode in ["momentum", "tempo"] else 95):
+	if tick == (350 if _mode in ["momentum", "tempo"] else (140 if _mode == "counter-late-target" else 95)):
 		var pays := _mode not in ["empty", "moving", "plain", "covered"]
 		var ok := (_hits.size() >= 2 if pays else _hits.is_empty()) and _second_phase_ok
+		if _mode == "counter-late-target":
+			ok = _weapon_hits == 1 and _hits.size() <= 1 and _second_phase_ok
 		if _mode not in ["empty", "moving"]:
 			var hp: Variant = _encounter._kernel.actor_snapshot(TARGET).hp.amount.native_at_scale(0)
 			var power_damage := 10 + (2 if _rank >= 2 else 0) + (2 if _rank >= 4 else 0)
-			ok = ok and hp == 400 - _hits.size() * power_damage - _weapon_hits * 20
+			var weapon_damage := 24 if _mode == "counter-bow" else 20
+			ok = ok and hp == 400 - _hits.size() * power_damage - _weapon_hits * weapon_damage - _bonus_hits.size() * 10
+		if _mode in ["one", "two", "twin", "four"]:
+			ok = ok and _bonus_hits == [61] and _bonus_cues == [61]
+		elif _mode not in ["momentum", "tempo"]:
+			ok = ok and _bonus_hits.is_empty() and _bonus_cues.is_empty()
 		if _mode == "moving":
 			ok = ok and owner.y > 128.0
 		if _mode == "momentum":
@@ -225,7 +255,7 @@ func _physics_process(_delta: float) -> void:
 			ok = ok and _max_step == SpinningBlade.STEP
 		for i: int in range(1, _hits.size()):
 			ok = ok and _hits[i] - _hits[i-1] >= SpinningBlade.CONTACT_INTERVAL
-		_finish(ok and (_capture.is_empty() or _captured), "complete")
+		_finish(ok and (_capture.is_empty() or (_captured and (_bonus_cues.is_empty() or _bonus_captured))), "complete")
 
 
 func _sample_tempo(tick: int, offset: Vector2) -> bool:
@@ -255,10 +285,15 @@ func _save() -> void:
 	_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("orbit.png")) == OK
 
 
+func _save_bonus() -> void:
+	_bonus_captured = get_viewport().get_texture().get_image().save_png(_capture.path_join("bonus-slash.png")) == OK
+
+
 func _finish(passed: bool, stage: String) -> void:
 	set_physics_process(false)
 	var result := {"passed": passed, "stage": stage, "arm": _mode,
-		"hits": _hits, "weapon_hits": _weapon_hits, "max_step": _max_step, "samples": _samples}
+		"hits": _hits, "weapon_hits": _weapon_hits, "max_step": _max_step, "samples": _samples,
+		"bonus_hits": _bonus_hits, "bonus_cues": _bonus_cues}
 	if _mode == "tempo":
 		result["tempo_samples"] = _tempo_samples
 	if _spatial_rank > 0:

@@ -278,6 +278,7 @@ class Group:
 	var fracture_ranks: Dictionary[StringName, int] = {}
 	var bloodfire_ranks: Dictionary[StringName, int] = {}
 	var expired_bloodfire: Array[BloodfireField] = []
+	var expired_wakes: Array[Wake] = []
 	var convergence_ranks: Dictionary[StringName, int] = {}
 	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
@@ -294,6 +295,7 @@ class Group:
 	var bleeds: Dictionary[StringName, CombatBleedLedger] = {}
 	var burns: Dictionary[StringName, Dictionary] = {}
 	var burn_expiry_settled: bool
+	var bleed_expiry_settled: bool
 	var root: CombatRootQueue.Wave
 	var pending: Array[Impact] = []
 	var actors: Dictionary[StringName, CombatantState]
@@ -367,6 +369,7 @@ class Wake:
 	var action: CombatAction
 	var origin: CombatOrigin
 	var cadence: CombatDeliverySchedule
+	var resonance_visit := -1
 
 	func copy() -> Wake:
 		var result := Wake.new()
@@ -376,6 +379,7 @@ class Wake:
 		result.action = action
 		result.origin = origin
 		result.cadence = cadence.copy()
+		result.resonance_visit = resonance_visit
 		return result
 
 class GlacialImpactRule:
@@ -1731,9 +1735,15 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 				if not _group.burns.is_empty() and not _advance_burns(_group, true):
 					return _interrupt(&"burn_expiry")
 				_group.burn_expiry_settled = true
-			if _group.pending.is_empty() and not _group.expired_bloodfire.is_empty():
-				if not _resonate_bloodfire(_group):
+			if _group.pending.is_empty():
+				if not _group.expired_bloodfire.is_empty() and not _resonate_bloodfire(_group):
 					return _interrupt(&"bloodfire_resonance")
+				if not _group.expired_wakes.is_empty() and not _resonate_wakes(_group):
+					return _interrupt(&"wake_resonance")
+			if _group.pending.is_empty() and not _group.bleed_expiry_settled:
+				if not _group.bleeds.is_empty() and not _advance_bleeds(_group, true):
+					return _interrupt(&"bleed_expiry")
+				_group.bleed_expiry_settled = true
 			if _group.pending.is_empty():
 				return _publish_group()
 		if remaining == 0:
@@ -1864,6 +1874,12 @@ static func _advance_bleeds(group: Group, expiring: bool) -> bool:
 			var tick := ledger.due_for_owner(owner, group.receipt.due)
 			if tick == null or (tick.event.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY) != expiring:
 				continue
+			if expiring:
+				if not _resonate_bleed(group, tick, target):
+					return false
+				if not ledger.settle(tick):
+					return false
+				continue
 			for stack: CombatBleedLedger.Stack in tick.stacks:
 				if target.chill != null and stack.frozen_wounds_cap_basis_points > 0:
 					var resistance := Quantity.from_count(target.slow_resistance_basis_points, 4)
@@ -1874,25 +1890,49 @@ static func _advance_bleeds(group: Group, expiring: bool) -> bool:
 					var bonus := slow if slow.compare(cap) <= 0 else cap
 					# The ledger gives this tick a detached copy of the stack.
 					stack.offense.base = stack.offense.base.multiply(Quantity.from_count(1).add(bonus))
-				var impact := Impact.new()
-				impact.action = CombatAction.new()
-				impact.action.source = stack.source
-				impact.action.source_life = stack.source_life
-				impact.action.origin = stack.origin
-				impact.action.family = &"R01.bleed"
-				impact.action.components = [stack.offense]
-				impact.origin = stack.origin
-				impact.root_occurrence = stack.id
-				impact.target = id
-				impact.target_life = target.life
-				impact.target_visit = target.realm_visit
-				impact.hostile = true
-				group.pending.append(impact)
+				group.pending.append(_bleed_impact(stack, target, &"R01.bleed", [stack.offense]))
 			if not ledger.settle(tick):
 				return false
 		if ledger.owners().is_empty():
 			group.bleeds.erase(id)
 	return true
+
+
+static func _resonate_bleed(group: Group, expiry: CombatBleedLedger.Tick, target: CombatantState) -> bool:
+	var parts: Array[CombatAction.Component] = []
+	var original: CombatBleedLedger.Stack
+	for stack: CombatBleedLedger.Stack in expiry.stacks:
+		if not stack.can_resonate(group.actors.get(stack.source), target):
+			continue
+		var age := expiry.event.instant.completed_ticks_since(stack.resonance_from)
+		stack.offense.base = CombatBurn.scaled_resonance(stack.offense.base, age)
+		if stack.offense.base == null:
+			return false
+		if stack.offense.base.sign_value > 0:
+			if original == null:
+				original = stack
+			parts.append(stack.offense)
+	if original != null:
+		group.pending.append(_bleed_impact(original, target, CombatBurn.FINAL_RESONANCE, parts))
+	return true
+
+
+static func _bleed_impact(stack: CombatBleedLedger.Stack, target: CombatantState,
+		family: StringName, parts: Array[CombatAction.Component]) -> Impact:
+	var impact := Impact.new()
+	impact.action = CombatAction.new()
+	impact.action.source = stack.source
+	impact.action.source_life = stack.source_life
+	impact.action.origin = stack.origin
+	impact.action.family = family
+	impact.action.components = parts
+	impact.origin = stack.origin
+	impact.root_occurrence = stack.id
+	impact.target = target.id
+	impact.target_life = target.life
+	impact.target_visit = target.realm_visit
+	impact.hostile = true
+	return impact
 
 
 static func _advance_burns(group: Group, expiring: bool) -> bool:
@@ -1962,42 +2002,64 @@ func _advance_wakes(group: Group) -> bool:
 		var due := wake.cadence.due_through(group.receipt.due)
 		if due == null:
 			continue
-		if due.kind == CombatDeliverySchedule.Kind.TICK:
-			var geometry := _geometry[wake.realm]
-			var coverage := geometry.certify_frozen_path(wake.realm, wake.start, wake.finish,
-				wake.action.wake_radius, wake.action.wake_targets, wake.action.source)
-			if coverage == null or not coverage.unresolved.is_empty():
-				return false
-			var reached: Dictionary[StringName, bool] = {}
-			for contact: RealmGeometry.Contact in coverage.contacts:
-				var target: CombatantState = group.actors.get(contact.entity)
-				if target == null or not target.is_alive() or target.realm != wake.realm or reached.has(target.id):
-					continue
-				reached[target.id] = true
-				var impact := Impact.new()
-				impact.action = CombatAction.new()
-				impact.action.family = &"RP02.blood_wake"
-				impact.action.source = wake.action.source
-				impact.action.source_life = wake.action.source_life
-				var part := CombatAction.Component.new()
-				part.base = Quantity.from_count(wake.action.wake_damage)
-				impact.action.components = [part]
-				impact.origin = wake.origin
-				impact.root_occurrence = wake.origin.occurrence_key()
-				impact.reaction = impact.action.family
-				impact.target = target.id
-				impact.target_life = target.life
-				impact.target_visit = target.realm_visit
-				impact.shape = contact.shape
-				impact.hostile = true
-				group.pending.append(impact)
+		if (due.kind == CombatDeliverySchedule.Kind.TICK
+				and not _pulse_wake(group, wake, &"RP02.blood_wake", Quantity.from_count(wake.action.wake_damage))):
+			return false
 		if not wake.cadence.settle(due):
 			return false
 		var expiry := wake.cadence.due_through(group.receipt.due)
 		if expiry != null and not wake.cadence.settle(expiry):
 			return false
 		if wake.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
+			if wake.resonance_visit >= 0:
+				group.expired_wakes.append(wake)
 			group.wakes.remove_at(index)
+	return true
+
+
+func _resonate_wakes(group: Group) -> bool:
+	for wake: Wake in group.expired_wakes:
+		var source: CombatantState = group.actors.get(wake.action.source)
+		if (source == null or not source.is_alive() or source.realm != wake.realm
+				or source.life != wake.action.source_life or source.realm_visit != wake.resonance_visit):
+			continue
+		var damage := CombatBurn.scaled_resonance(Quantity.from_count(wake.action.wake_damage), wake.action.wake_duration)
+		if damage == null or not _pulse_wake(group, wake, CombatBurn.FINAL_RESONANCE, damage):
+			return false
+	group.expired_wakes.clear()
+	return true
+
+
+func _pulse_wake(group: Group, wake: Wake, family: StringName, amount: Quantity) -> bool:
+	var geometry: RealmGeometry = group.geometry.get(wake.realm, _geometry[wake.realm])
+	var coverage := geometry.certify_frozen_path(wake.realm, wake.start, wake.finish,
+		wake.action.wake_radius, wake.action.wake_targets, wake.action.source)
+	if coverage == null or not coverage.unresolved.is_empty():
+		return false
+	var action := CombatAction.new()
+	action.family = family
+	action.source = wake.action.source
+	action.source_life = wake.action.source_life
+	var part := CombatAction.Component.new()
+	part.base = amount
+	action.components = [part]
+	var reached: Dictionary[StringName, bool] = {}
+	for contact: RealmGeometry.Contact in coverage.contacts:
+		var target: CombatantState = group.actors.get(contact.entity)
+		if target == null or not target.is_alive() or target.realm != wake.realm or reached.has(target.id):
+			continue
+		reached[target.id] = true
+		var impact := Impact.new()
+		impact.action = action
+		impact.origin = wake.origin
+		impact.root_occurrence = wake.origin.occurrence_key()
+		impact.reaction = family
+		impact.target = target.id
+		impact.target_life = target.life
+		impact.target_visit = target.realm_visit
+		impact.shape = contact.shape
+		impact.hostile = true
+		group.pending.append(impact)
 	return true
 
 
@@ -2479,7 +2541,8 @@ func _resolve_wave(group: Group) -> StringName:
 			continue
 		if not group.bleeds.has(hit.target):
 			group.bleeds[hit.target] = CombatBleedLedger.create(hit.target, hit.target_life)
-		if not group.bleeds[hit.target].apply(hit, group.receipt.due, application):
+		if not group.bleeds[hit.target].apply(hit, group.receipt.due, application,
+				group.actors.get(hit.source), group.actors[hit.target]):
 			return &"bleed_application"
 	if not _displace(group, postings):
 		return &"displacement"
@@ -2673,8 +2736,6 @@ func _publish_group() -> WaveResult:
 			return _interrupt(&"geometry_changed")
 	if not _expire_barriers(group, true):
 		return _interrupt(&"barrier_time")
-	if not _advance_bleeds(group, true):
-		return _interrupt(&"bleed_expiry")
 	if not group.root.origins.is_empty() and not _queue.close(group.root):
 		return _interrupt(&"stale_wave")
 	for realm: StringName in group.geometry:
@@ -2882,6 +2943,10 @@ func _displace(group: Group, postings: Array[Posting]) -> bool:
 				wake.cadence = CombatDeliverySchedule.create(group.receipt.due, action.wake_duration, action.wake_period)
 				if wake.cadence == null:
 					return false
+				var source: CombatantState = group.actors.get(action.source)
+				if (action.wake_final_resonance and source != null and source.is_alive()
+						and source.life == action.source_life and source.realm == realm):
+					wake.resonance_visit = source.realm_visit
 				group.wakes.append(wake)
 				hit.wake_duration = action.wake_duration
 				hit.wake_radius = action.wake_radius

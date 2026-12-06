@@ -285,13 +285,148 @@ func test_outer_edge_scales_the_selected_rebound_damage_once() -> void:
 	assert_eq(damage, [1400, 2250])
 
 
+func test_echo_uses_current_reflections_and_the_paid_damage_phases() -> void:
+	for screen: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var shard := _make_echo(arena, 3)
+		assert_true(arena.add(&"aim", 30, 0, 100))
+		assert_true(arena.add(&"offset", 66, -11, 100, Harness.HOSTILE, false))
+		assert_true(_edge(arena, &"wall", 96, -60, 96, 60))
+		var original: Array[int] = []
+		var copied: Array[int] = []
+		var original_splinters := 0
+		var copied_splinters := 0
+		for tick: int in range(1, 82):
+			if screen and tick == 24:
+				assert_true(_edge(arena, &"screen", 51, -45, 51, 45, false))
+			assert_true(shard.advance(tick, arena.candidates), "tick %d" % tick)
+			for hit: CombatKernel.Hit in _settle_shard(arena, shard, tick):
+				var amount: int = hit.components[0].hp_removed.native_at_scale(2)
+				assert_eq(hit.origin.activation, 1)
+				if hit.origin.source_slot == RicochetShard.SLOT:
+					original.append(amount)
+					original_splinters += int(hit.family == RicochetShard.SPLINTER)
+				else:
+					assert_true(WeaponEchoStrike.is_copy_origin(hit.family, hit.origin.source_slot))
+					copied.append(amount)
+					copied_splinters += int(hit.family == RicochetShard.SPLINTER)
+		assert_eq(original, [1400, 700, 1800])
+		assert_eq(original_splinters, 1)
+		assert_eq(copied, [840] if screen else [840, 420, 1080])
+		assert_eq(copied_splinters, 0 if screen else 1)
+
+
+func test_splinter_only_debit_reserves_the_full_paid_launch_once() -> void:
+	var arena := Arena.new(&"W01")
+	var shard := _make_echo(arena, 1)
+	assert_true(arena.add(&"aim", 30, 0, 100))
+	assert_true(arena.add(&"offset", 66, -11, 100, Harness.HOSTILE, false))
+	assert_true(_edge(arena, &"wall", 96, -60, 96, 60))
+	var slots: Array[int] = []
+	var damage: Array[int] = []
+	var launches: Array[int] = []
+	for tick: int in range(1, 83):
+		if tick == 2:
+			assert_true(arena.move(&"aim", 30, 320))
+		assert_true(shard.advance(tick, arena.candidates), "tick %d" % tick)
+		for hit: CombatKernel.Hit in _settle_shard(arena, shard, tick):
+			assert_eq(hit.family, RicochetShard.SPLINTER)
+			assert_eq(hit.target, &"offset")
+			assert_eq(hit.origin.activation, 1)
+			slots.append(hit.origin.source_slot)
+			launches.append(hit.origin.committed_at.tick)
+			damage.append(hit.components[0].hp_removed.native_at_scale(2))
+	assert_eq(slots, [RicochetShard.SLOT, WeaponEchoStrike.RICOCHET_COPY_SLOT])
+	assert_eq(damage, [700, 350])
+	assert_eq(launches[0], 1)
+	assert_gt(launches[1], WeaponEchoStrike.DELAY)
+
+
+func test_adaptive_echo_uses_the_captured_origin_and_a_clear_known_body() -> void:
+	for rank: int in [1, 5]:
+		var arena := Arena.new(&"W01")
+		var shard := _make_echo(arena, rank)
+		assert_true(arena.add(&"aim", 30, 0, 100))
+		var targets: Array[StringName] = []
+		var release_point: RealmSweep.Point
+		for tick: int in range(1, 54):
+			if tick == 16:
+				assert_true(arena.move(&"aim", 30, 310))
+				assert_true(arena.move(HERO, 290, 0))
+				assert_true(arena.add(&"visible", 0, 62, 100))
+				assert_true(arena.add(&"unknown", 0, -36, 100, Harness.HOSTILE, false))
+				assert_true(arena.add(&"behind", -42, 0, 100))
+				assert_true(_edge(arena, &"screen", -23, -50, -23, 50, false))
+			assert_true(shard.advance(tick, arena.candidates), "tick %d" % tick)
+			var cues := shard.echo_cues(tick)
+			if release_point == null and not cues.is_empty():
+				release_point = cues[0].position
+			for hit: CombatKernel.Hit in _settle_shard(arena, shard, tick):
+				if hit.origin.source_slot == WeaponEchoStrike.RICOCHET_COPY_SLOT:
+					targets.append(hit.target)
+		assert_not_null(release_point)
+		assert_eq(release_point.x, RicochetShard.STEP if rank == 1 else 0.0)
+		assert_eq(release_point.y, RicochetShard.STEP if rank == 5 else 0.0)
+		assert_eq(targets, [&"visible"] if rank == 5 else [])
+
+
+func test_echo_survives_death_of_the_same_life_and_fences_replacements() -> void:
+	for replacement: String in ["none", "waiting", "flying"]:
+		var arena := Arena.new(&"W01")
+		var shard := _make_echo(arena, 1)
+		assert_true(arena.add(&"aim", 82, 0, 100))
+		assert_true(arena.add(&"attacker", -24, 0, 100, Harness.HOSTILE, false))
+		assert_true(arena.add(&"survivor", -160, 0, 100, Harness.FRIEND))
+		assert_true(arena.kernel.configure_terminal(&"attacker", [HERO, &"survivor"]))
+		var death_tick := 32 if replacement == "flying" else 10
+		var starts := false
+		var copies := 0
+		for tick: int in range(1, 56):
+			if tick == death_tick:
+				assert_true(arena.swing_from(&"attacker", HERO, 1000, tick))
+			if tick == death_tick + 1 and replacement != "none":
+				assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(tick), Quantity.from_count(1, 1), 12))
+			assert_true(shard.advance(tick, arena.candidates), "%s at tick %d" % [replacement, tick])
+			starts = starts or not shard.echo_cues(tick).is_empty()
+			for hit: CombatKernel.Hit in _settle_shard(arena, shard, tick):
+				if hit.origin.source_slot == WeaponEchoStrike.RICOCHET_COPY_SLOT:
+					assert_eq(hit.source_life, 1)
+					copies += 1
+		assert_eq(starts, replacement != "waiting")
+		assert_eq(copies, 1 if replacement == "none" else 0)
+		assert_eq(arena.hp(&"aim").native_at_scale(0), 79 if replacement == "none" else 86)
+
+
+func _make_echo(arena: Arena, echo_rank: int) -> RicochetShard:
+	var rewards := _reward_queue(arena, false, true)
+	_learn(rewards, 5)
+	_learn(rewards, echo_rank, StarterCombat.ECHO_STRIKE)
+	return RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
+
+
+static func _settle_shard(arena: Arena, shard: RicochetShard, tick: int) -> Array[CombatKernel.Hit]:
+	var results: Array[CombatKernel.Hit] = []
+	var now := CombatInstant.at_tick(tick)
+	var next := arena.kernel.next_due()
+	while next != null and next.order_against(now) != RealmCircleTime.Order.AFTER:
+		var wave := arena.kernel.resolve_next(now)
+		if wave.result == CombatKernel.Result.INTERRUPTED:
+			return []
+		arena.combat.observe_closed_group(wave)
+		shard.observe_closed_group(wave)
+		results.append_array(wave.hits)
+		next = arena.kernel.next_due()
+	arena.kernel.advance_survival(now)
+	return results
+
+
 func _make(arena: Arena, rank: int) -> RicochetShard:
 	var rewards := _reward_queue(arena)
 	_learn(rewards, rank)
 	return RicochetShard.create(HERO, rewards, arena.kernel, arena.geometry, Harness.HOSTILE, Harness.BLOCKER)
 
 
-func _reward_queue(arena: Arena, with_spatial: bool = false) -> RunRewardQueue:
+func _reward_queue(arena: Arena, with_spatial: bool = false, with_echo: bool = false) -> RunRewardQueue:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
@@ -301,6 +436,9 @@ func _reward_queue(arena: Arena, with_spatial: bool = false) -> RunRewardQueue:
 	if with_spatial:
 		slots[1] = StarterCombatRules.SPATIAL_REACH
 		owned[StarterCombatRules.SPATIAL_REACH] = true
+	if with_echo:
+		slots[2] = StarterCombat.ECHO_STRIKE
+		owned[StarterCombat.ECHO_STRIKE] = true
 	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, owned)
 	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 	assert_eq(rewards.rank(ID), 0)

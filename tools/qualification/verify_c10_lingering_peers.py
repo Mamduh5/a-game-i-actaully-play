@@ -14,9 +14,16 @@ from verify_wp25_native_passage import passage_facts
 
 BURN_CHILL_TICKS = (0, 1, 61, 121, 122, 131, 151, 152, 161, 181, 182, 191, 241, 251, 272)
 BLEED_TICKS = (0, 1, 61, 121, 180, 181, 182, 225, 226, 227, 241, 270, 271, 272)
+BLEED_RESONANCE_TICKS = (0, 1, 61, 121, 181, 241, 301, 315, 316, 318)
 
 
 def expected_samples(rank, pulses, status="burn-chill"):
+    if status == "bleed" and rank >= 4:
+        return [[tick, 200_000_000 - (20_000_000 if tick >= 1 else 0)
+                 - 3_000_000 * sum(due <= tick for due in pulses)
+                 - (5_250_000 if rank == 5 and tick >= 316 else 0),
+                 False, 316 if rank == 5 and tick >= 316 else -1]
+                for tick in BLEED_RESONANCE_TICKS]
     if status == "bleed":
         return [[tick, 200 - (20 if tick >= 1 else 0) - 3 * sum(due <= tick for due in pulses), False, -1]
                 for tick in BLEED_TICKS]
@@ -71,13 +78,21 @@ def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
         AGIP_LINGERING_CAPTURE=str(evidence), AGIP_LINGERING_STATUS=status,
     )
     host_session, guest_session = sessions
-    pulses = [61, 121, 181, 241] if rank == 2 else [61, 121, 181]
     bleed = status == "bleed"
+    ranked_bleed = bleed and rank >= 4
+    pulses = [61, 121, 181]
+    if rank == 2 or ranked_bleed:
+        pulses.append(241)
+    if ranked_bleed:
+        pulses.append(301)
     pulse_field = "bleeds" if bleed else "burns"
     samples = expected_samples(rank, pulses, status)
     captures = (181, 241) if bleed else (161, 241)
-    expiry = (181, 226, 271)[rank]
-    bleed_stacks = [[tick, int(1 <= tick < expiry)] for tick in BLEED_TICKS]
+    if ranked_bleed:
+        captures = (301, 316)
+    expiry = 316 if ranked_bleed else (181, 226, 271)[rank]
+    sample_ticks = BLEED_RESONANCE_TICKS if ranked_bleed else BLEED_TICKS
+    bleed_stacks = [[tick, int(1 <= tick < expiry)] for tick in sample_ticks]
     passed = (
         exits == [0, 0]
         and all(facts["passed"] and facts["rank"] == rank and facts["caster"] == caster
@@ -85,6 +100,8 @@ def run(exe, evidence, caster, rank, rendered, status="burn-chill"):
         and authority["role"] == "host" and recipient["role"] == "guest"
         and authority["strikes"] == [1] and authority[pulse_field] == pulses
         and (not bleed or (authority["bleed_stacks"] == bleed_stacks and recipient["bleed_stacks"] == []))
+        and (not ranked_bleed or (authority["resonances"] == ([316] if rank == 5 else [])
+                                  and recipient["resonances"] == []))
         and recipient["acks"] == ([1, 2] if caster == "guest" else [1])
         and authority["observations"] == recipient["observations"] == samples
         and host_session["passed"] and host_session["admitted"] == host_session["departures"] == 1
@@ -105,10 +122,12 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--caster", choices=("host", "guest"))
-    parser.add_argument("--rank", type=int, choices=(0, 1, 2))
+    parser.add_argument("--rank", type=int, choices=(0, 1, 2, 4, 5))
     parser.add_argument("--status", choices=("burn-chill", "bleed"), default="burn-chill")
     parser.add_argument("--rendered", action="store_true")
     options = parser.parse_args()
+    if options.rank in (4, 5) and options.status != "bleed":
+        parser.error("ranks four and five require --status bleed")
     single = options.rank is not None
     if bool(options.caster) != single or (options.rendered and not single):
         parser.error("a single run requires --caster and --rank")
