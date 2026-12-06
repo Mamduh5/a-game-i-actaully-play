@@ -3,7 +3,6 @@ extends "res://dev/fixtures/wp23_room_currency_deadline_probe.gd"
 
 const PARTIAL_ISSUED := "partial-issued"
 const PARTIAL_OBSERVED := "partial-observed"
-const GUEST_RELEASED := "guest-applied-release"
 const REMOTE_REFUSAL := ("CREATE TEMP TRIGGER r157_refuse_guest BEFORE INSERT ON main.receipts "
 	+ "WHEN NEW.operation LIKE 'issue/%' BEGIN SELECT RAISE(ABORT, 'R153 currency receipt refused'); END")
 

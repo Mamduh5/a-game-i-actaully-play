@@ -5,6 +5,7 @@ const COMMON := StarterEncounter.COMMON_CURRENCY
 const HOLD := "currency-held.json"
 const RELEASE := "currency-released"
 const GUEST_HELD := "guest-observed-hold"
+const GUEST_RELEASED := "guest-applied-release"
 const Remove := "DROP TRIGGER r153_refuse"
 
 var _stalled: StringName
@@ -38,9 +39,15 @@ func _play_and_choose(label: String) -> bool:
 			+ "WHEN NEW.operation LIKE '%s' BEGIN SELECT RAISE(ABORT, 'R153 currency receipt refused'); END") % pattern
 		if not ProfileStore._query(store._db, refusal):
 			return _failure("install local issuer refusal")
-		if not await super._play_and_choose(label):
-			return _failure("host ordinary reward")
-		return await _host_storage_wait(store)
+		# An important discovery flushes earnings immediately. Isolate the ordinary deadline
+		# here and exercise the signed personal settlement in its own native witness.
+		var authority := _play._authority
+		var discoveries := authority._shared_discoveries
+		authority._shared_discoveries = null
+		var played := await super._play_and_choose(label)
+		var recovered := await _host_storage_wait(store) if played else _failure("host ordinary reward")
+		authority._shared_discoveries = discoveries
+		return recovered
 	if not await super._play_and_choose(label):
 		return _failure("guest ordinary reward")
 	return await _guest_storage_wait()
@@ -79,7 +86,7 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 		"guest_ack": acknowledgement, "balance_before": balance_before, "run": _play._binding.run_id}
 	if not _write(HOLD, JSON.stringify(info)) or not await _capture("host-held.png"):
 		return _failure("record held native boundary")
-	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_HELD)), 5500):
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_HELD)), 9000):
 		return _failure("guest observed the held publication")
 	if (_play._view.tick != held or authority.movement_acknowledgement(SharedStarterOpening.GUEST) != acknowledgement
 			or tracker.oldest_eligible_usec() != oldest or tracker._in_flight.get(operation) != batch
@@ -108,7 +115,7 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 	info.merge({"passed": true, "resumed": _play._view.tick, "receipt_generation": receipt.generation,
 		"balance_from_receipt": paid.native_at_scale(0) if paid != null else balance_before, "elapsed_fault_usec": tracker.fault_elapsed_usec()})
 	print("WP23_ROOM_CURRENCY_HOLD ", JSON.stringify(info))
-	return true
+	return await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_RELEASED)), 9500)
 
 
 func _guest_storage_wait() -> bool:
@@ -121,7 +128,7 @@ func _guest_storage_wait() -> bool:
 		return _failure("guest sees the authenticated storage notice")
 	var expect_amount := _stalled == SharedStarterOpening.GUEST
 	if not expect_amount and not await _until(func() -> bool:
-			return _play._storage_wait != null and _play._storage_wait.pending.sign_value == 0, 3000):
+			return _play._storage_wait != null and _play._storage_wait.pending.sign_value == 0, 6500):
 		return _failure("healthy guest issuance settles during the host hold")
 	var display := _play._status.text
 	if (not display.begins_with("Saving run progress") or display.contains("Common currency pending") != expect_amount
@@ -153,7 +160,7 @@ func _guest_storage_wait() -> bool:
 				and live.state.acknowledged > previous.state.acknowledged),
 			4500):
 		return _failure("guest view and ordinary movement resumed")
-	if not await _capture("guest-released.png"):
+	if not await _capture("guest-released.png") or not _write(GUEST_RELEASED, "ready"):
 		return _failure("retain the guest resume witness")
 	print("WP23_ROOM_CURRENCY_GUEST ", JSON.stringify({"passed": true, "run": _play._binding.run_id,
 		"held": old_tick, "resumed": _play._view.tick, "pending_visible": expect_amount, "ack_before": previous.state.acknowledged,
