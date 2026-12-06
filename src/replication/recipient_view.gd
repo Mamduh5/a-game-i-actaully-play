@@ -160,7 +160,7 @@ static func pack_encounter(view: StarterEncounter.View, state: MovementSnapshot,
 		# A warning identifier describes the cue without exposing its source.
 		warning.id = StringName("impact/%d/%d" % [tell.impact_tick, warnings.size()])
 		warning.realm = realm
-		warning.origin = tell.center
+		warning.origin = tell.origin if tell.origin != null else tell.center
 		warning.end = tell.center
 		warning.radius = tell.radius
 		warning.activation = tell.start_tick

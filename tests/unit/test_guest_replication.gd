@@ -373,6 +373,57 @@ func test_projection_filters_before_serializing_actor_fog_and_timed_warning_rows
 	assert_eq(decoded["party"].size(), 2)
 
 
+func test_encounter_warning_round_trip_preserves_pounce_direction_and_circular_tells() -> void:
+	var view := StarterEncounter.View.new()
+	view.tick = 7
+	view.player = StarterEncounter.Fighter.new()
+	view.player.id = &"guest"
+	view.player.at = RealmSweep.Point.new(0.0, 0.0)
+	view.player.radius = 8.0
+	view.player.hp = Quantity.from_count(100)
+	view.player.maximum = view.player.hp
+	view.barrier = Quantity.from_count(0)
+	var line := WorldEnemy.Threat.new()
+	line.origin = RealmSweep.Point.new(-23.125, 13.5)
+	line.center = RealmSweep.Point.new(44.25, 3.875)
+	line.radius = 12.0
+	line.start_tick = 6
+	line.impact_tick = 33
+	var circle := WorldEnemy.Threat.new()
+	circle.center = RealmSweep.Point.new(-15.0, -25.0)
+	circle.radius = 8.0
+	circle.start_tick = 5
+	circle.impact_tick = 11
+	view.threats = [line, circle]
+	var state := _state(1, 1, 8, view.tick, 0, 0.0)
+	var encoded := RecipientView.pack_encounter(view, state, &"core", {&"guest": &"living"}, null)
+	var replica := GuestReplica.new()
+	assert_true(replica.install_scope(&"core", state))
+	var frame := _reliable_frame(ReplicationMessage.pack(ReplicationMessage.Kind.VIEW, encoded))
+	assert_eq(replica.receive_frame(frame), GuestReplica.Acceptance.APPLIED)
+	var display := replica.encounter_view(&"guest", view.tick)
+	assert_not_null(display)
+	if display == null:
+		return
+	assert_eq(display.threats.size(), 2)
+	for threat: WorldEnemy.Threat in display.threats:
+		if threat.impact_tick == circle.impact_tick:
+			assert_null(threat.origin)
+			assert_eq([threat.center.x, threat.center.y], [-15.0, -25.0])
+			continue
+		assert_not_null(threat.origin)
+		if threat.origin != null:
+			assert_eq([threat.origin.x, threat.origin.y, threat.center.x, threat.center.y],
+				[-23.125, 13.5, 44.25, 3.875])
+		assert_eq([threat.radius, threat.start_tick, threat.impact_tick], [12.0, 6, 33])
+		if threat.origin != null:
+			threat.origin.x = 999.0
+	var next_display := replica.encounter_view(&"guest", view.tick)
+	for threat: WorldEnemy.Threat in next_display.threats:
+		if threat.impact_tick == line.impact_tick and threat.origin != null:
+			assert_eq(threat.origin.x, -23.125)
+
+
 static func _state(epoch: int, baseline: int, serial: int, tick: int, ack: int, x: float) -> MovementSnapshot:
 	var state := MovementSnapshot.new()
 	state.epoch = epoch

@@ -12,7 +12,12 @@ const LEGACY_OPENING_VERSION := 1
 const OPENING_SUPPLY_VERSION := 2
 const REGIONAL_OBJECTS_VERSION := 3
 const RELIQUARY_VERSION := 4
-const OPENING_VERSION := RELIQUARY_VERSION
+const WILDBORN_BITES_VERSION := 5
+const WILDBORN_POUNCES_VERSION := 6
+const WILDBORN_MIXED_VERSION := 7
+const WILDBORN_QUILLS_VERSION := 8
+const WILDBORN_FULL_VERSION := 9
+const OPENING_VERSION := WILDBORN_FULL_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -98,6 +103,8 @@ var _retry_at: int
 var _saved: Quantity
 var _finished: bool
 var _followup_direction: Vector2i
+var _wildborn_direction: Vector2i
+var _wildborn_members: Array[StringName] = []
 var _active_realm := REALM
 var _world_epoch: int
 
@@ -132,7 +139,7 @@ static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCat
 		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
 	if (not image is Array or image.size() != 8 or not image[0] is int
-			or image[0] not in [LEGACY_OPENING_VERSION, OPENING_SUPPLY_VERSION, REGIONAL_OBJECTS_VERSION, RELIQUARY_VERSION]
+			or image[0] < LEGACY_OPENING_VERSION or image[0] > OPENING_VERSION
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
 			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
 		return null
@@ -276,6 +283,9 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 		run._progression = ProfileProgression.open(profile, preparation.catalog)
 	run._earnings = earnings
 	run._followup_direction = followup_direction
+	run._wildborn_members = _wildborn_members_for(version)
+	if not run._wildborn_members.is_empty():
+		run._wildborn_direction = WildbornBites.approach_from(center)
 	return run
 
 
@@ -297,9 +307,27 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 				break
 	if version >= REGIONAL_OBJECTS_VERSION:
 		_place_regional_objects(encounter, floor)
-	if version == RELIQUARY_VERSION:
+	if version >= RELIQUARY_VERSION:
 		_place_buried_reliquary(encounter, floor)
+	var members := _wildborn_members_for(version)
+	if WildbornBites.FANG_ZERO in members and not WildbornBites.populate(encounter, center, common_reward):
+		return false
+	if WildbornPounces.PROWLER in members and not WildbornPounces.populate(encounter, center, common_reward):
+		return false
+	if WildbornQuills.THORNBACK in members and not WildbornQuills.populate(encounter, center, common_reward):
+		return false
 	return true
+
+
+static func _wildborn_members_for(version: int) -> Array[StringName]:
+	var members: Array[StringName] = []
+	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION]:
+		members.append_array(WildbornBites.PACK)
+	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION]:
+		members.append_array(WildbornPounces.PAIR)
+	if version in [WILDBORN_QUILLS_VERSION, WILDBORN_FULL_VERSION]:
+		members.append_array(WildbornQuills.PAIR)
+	return members
 
 
 static func _place_regional_objects(encounter: StarterEncounter, floor: WorldExploration) -> void:
@@ -555,8 +583,12 @@ func _present() -> void:
 		_finished = view.defeated or not authority.fault().is_empty()
 	elif opening_encounter_cleared():
 		if _floor.module_at(view.player.at) == WorldTopology.ANCHORS[0]:
-			var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
-			_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
+			if not authority.enemies_defeated(FOLLOWUP_ENEMIES):
+				var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_followup_direction)]
+				_status.text += "\nOpening encounter cleared. The next encounter is to the %s." % direction
+			if _wildborn_direction != Vector2i.ZERO and not authority.enemies_defeated(_wildborn_members):
+				var direction: String = DIRECTIONS[WorldTopology.CARDINAL.find(_wildborn_direction)]
+				_status.text += "\nA Wildborn pack is through the %s exit." % direction
 		_end.text = "Return to preparation"
 	if view.gateway != null:
 		_status.text += "\nCollapse · Approach the final gateway and interact."

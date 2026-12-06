@@ -22,13 +22,13 @@ const CUES := [SpinningBlade.ID, &"W01", StarterCombat.ECHO_SWORD, &"W02", &"W03
 	StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_HAMMER, StarterCombat.ECHO_HAMMER_FRONT,
 	StarterCombat.ECHO_CHAKRAM, StarterCombat.ECHO_MINE, SpectralLance.ECHO_CUE, SketchFamiliar.ECHO_CUE,
 	StarterCombat.BLADE_BONUS_SLASH, SpinningBlade.ECHO_CUE,
-	RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE, ArcaneTether.ECHO_CUE]
+	RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE, ArcaneTether.ECHO_CUE, WildbornQuills.SPINE]
 const DIRECTIONAL := [&"W01", StarterCombat.ECHO_SWORD, &"W02", &"W04", &"W06", &"W07", &"W08", &"W09", StarterCombatRules.HARMONIC_BURST,
 	&"R02.lightning", &"RP02.blood_wake", &"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION,
 	StarterCombatRules.CONDUCTIVE_RIME, RicochetShard.FAMILY, MomentumCharge.ID, RicochetShard.SPLINTER, StarterCombat.ECHO_BOW,
 	StarterCombat.ECHO_THRUST, StarterCombat.ECHO_BEAM, StarterCombat.ECHO_WHIP, StarterCombat.ECHO_CHAKRAM,
 	SpectralLance.ECHO_CUE, SketchFamiliar.ECHO_CUE, StarterCombat.BLADE_BONUS_SLASH, SpinningBlade.ECHO_CUE,
-	RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE, ArcaneTether.ECHO_CUE]
+	RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE, ArcaneTether.ECHO_CUE, WildbornQuills.SPINE]
 const OPTIONAL_CUES := [SpinningBlade.ID, StarterWeapon.WHIP_RETRACTION, StarterCombatRules.THERMAL_SHOCK,
 	LivingFormation.RESONANCE,
 	StarterCombatRules.CONDUCTIVE_RIME, StarterCombatRules.FLASHFIRE, StarterCombatRules.BLOODFIRE,
@@ -134,6 +134,8 @@ static func read(fields_value: Variant, sample: RecipientView.Snapshot) -> Start
 		if warning.activation >= warning.impact:
 			return null
 		var tell := WorldEnemy.Threat.new()
+		if warning.origin.x != warning.end.x or warning.origin.y != warning.end.y:
+			tell.origin = warning.origin
 		tell.center = warning.end
 		tell.radius = warning.radius
 		tell.start_tick = warning.activation

@@ -330,6 +330,8 @@ func test_legacy_opening_retains_its_original_object_layout_on_rebuild() -> void
 		autofree(restored)
 		assert_eq(restored.opening_frontier().image, saved.image)
 		assert_null(restored._floor.geometry().circle_center(SoloStarterRun.OPENING_SUPPLY, 0))
+		for id: StringName in WildbornPounces.PAIR + WildbornQuills.PAIR:
+			assert_null(restored._floor.geometry().circle_center(id, 0))
 	assert_true(store.close())
 
 
@@ -349,6 +351,16 @@ func test_regional_openings_place_visible_variants_in_their_own_anchor_and_leave
 		if run == null:
 			continue
 		autofree(run)
+		var core := run._floor.module_center(WorldTopology.ANCHORS[0])
+		var approach := WildbornPounces.approach_from(core)
+		assert_ne(approach, run._followup_direction)
+		var pocket := RealmSweep.Point.new(core.x + approach.x * WorldTopology.MODULE_SIZE,
+			core.y + approach.y * WorldTopology.MODULE_SIZE)
+		for id: StringName in WildbornBites.PACK + WildbornPounces.PAIR + WildbornQuills.PAIR:
+			var actor := run._floor.geometry().circle_center(id, 0)
+			assert_not_null(actor)
+			if actor != null:
+				assert_eq(run._floor.module_at(actor), run._floor.module_at(pocket))
 		var expected := {
 			&"ancient_worldtree": [&"wilds_tangled_roots", &"wilds_moss_boulder", &"wilds_spore_pod"],
 			&"ancient_foundry": [&"expanse_runic_crystal", &"expanse_archive_storage", &"expanse_overloaded_conduit"],
@@ -434,6 +446,97 @@ func test_regional_recipe_retains_its_layout_without_the_later_cache() -> void:
 		assert_eq(restored.opening_frontier().image, saved.image)
 		assert_not_null(restored._floor.geometry().circle_center(&"regional/lands_ash_urn", 0))
 		assert_null(restored._floor.geometry().circle_center(StarterEncounter.RELIQUARY, 0))
+	assert_true(store.close())
+
+
+func test_wildborn_opening_adds_the_pack_only_to_the_new_recipe() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-wildborn-opening-recipe")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
+	for seed: int in [0, 1, -1, 19, 304, 32765]:
+		var setup := SoloStarterRun._opening_setup(&"wildborn-layout", seed, catalog.revision)
+		var run := SoloStarterRun._assemble_opening(store, prep, setup)
+		assert_not_null(run, "The new recipe opens at seed %d." % seed)
+		if run == null:
+			continue
+		autofree(run)
+		var core := run._floor.module_center(WorldTopology.ANCHORS[0])
+		var approach := WildbornBites.approach_from(core)
+		assert_ne(approach, run._followup_direction)
+		var center := RealmSweep.Point.new(core.x + approach.x * WorldTopology.MODULE_SIZE,
+			core.y + approach.y * WorldTopology.MODULE_SIZE)
+		var module := run._floor.module_at(center)
+		assert_false(module.is_empty())
+		for id: StringName in WildbornBites.PACK:
+			var at := run._floor.geometry().circle_center(id, 0)
+			assert_not_null(at)
+			if at != null:
+				assert_eq(run._floor.module_at(at), module)
+	var old_setup := SoloStarterRun._opening_setup(&"wildborn-old-recipe", 304, catalog.revision)
+	var old := SoloStarterRun._assemble_opening(store, prep, old_setup, SoloStarterRun.RELIQUARY_VERSION)
+	assert_not_null(old)
+	if old == null:
+		return
+	autofree(old)
+	var saved := old.opening_frontier()
+	assert_true(old.authority.begin_ordinary_session(store, saved))
+	assert_true(old.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var restored := SoloStarterRun.rebuild_opening(store, catalog, old_setup.run_id)
+	assert_not_null(restored)
+	if restored != null:
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, saved.image)
+		assert_not_null(restored.authority._reliquary_clue)
+		for id: StringName in WildbornBites.PACK:
+			assert_null(restored._floor.geometry().circle_center(id, 0))
+	assert_true(store.close())
+
+
+func test_wildborn_replay_keeps_each_recipe_population() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-wildborn-composed-recipe")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
+	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
+	for version: int in [4, 5, 6, 7, 8, 9]:
+		var setup := SoloStarterRun._opening_setup(StringName("wildborn-recipe-%d" % version), 304, catalog.revision)
+		var run := SoloStarterRun._assemble_opening(store, prep, setup, version)
+		assert_not_null(run)
+		if run == null:
+			store.close()
+			return
+		autofree(run)
+		var image := run.opening_frontier()
+		assert_true(run.authority.begin_ordinary_session(store, image))
+		assert_true(run.authority.settle_orderly_quit())
+		assert_true(store.close())
+		assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+		var restored := SoloStarterRun.rebuild_opening(store, catalog, setup.run_id)
+		assert_not_null(restored)
+		if restored == null:
+			store.close()
+			return
+		autofree(restored)
+		assert_eq(restored.opening_frontier().image, image.image)
+		var geometry := restored._floor.geometry()
+		for id: StringName in WildbornBites.PACK:
+			assert_eq(geometry.circle_center(id, 0) != null, version in [5, 7, 9])
+		for id: StringName in WildbornPounces.PAIR:
+			assert_eq(geometry.circle_center(id, 0) != null, version in [6, 7, 9])
+		for id: StringName in WildbornQuills.PAIR:
+			assert_eq(geometry.circle_center(id, 0) != null, version in [8, 9])
 	assert_true(store.close())
 
 

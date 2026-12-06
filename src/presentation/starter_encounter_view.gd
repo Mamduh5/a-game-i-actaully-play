@@ -103,6 +103,9 @@ func _draw() -> void:
 	for warning: WorldEnemy.Threat in _view.threats:
 		var at := _point(warning.center)
 		var progress := clampf(float(_view.tick - warning.start_tick) / (warning.impact_tick - warning.start_tick), 0, 1)
+		if warning.origin != null:
+			_draw_directional_warning(_point(warning.origin), at, warning.radius, progress)
+			continue
 		if not outline_only:
 			draw_circle(at, warning.radius, Color(THREAT, 0.20), true, -1.0, true)
 		draw_arc(at, warning.radius, 0.0, TAU, 48, Color(THREAT, 0.70), 1.4, true)
@@ -149,14 +152,74 @@ func _draw_observatory_mark(mark: RunObservatoryGateway.Mark) -> void:
 				tip - direction.rotated(-0.6) * 6.0]), INK, 2.0, true)
 
 
+func _draw_wildborn_biter(at: Vector2, radius: float, color: Color, elite: bool) -> void:
+	var ears := -1.18 if elite else -0.92
+	var outline := PackedVector2Array([
+		at + Vector2(-0.90, ears) * radius, at + Vector2(-0.20, -0.65) * radius,
+		at + Vector2(0.20, -0.65) * radius, at + Vector2(0.90, ears) * radius,
+		at + Vector2(0.85, 0.40) * radius, at + Vector2(0.0, 0.94) * radius,
+		at + Vector2(-0.85, 0.40) * radius,
+	])
+	if not outline_only:
+		draw_colored_polygon(outline, color)
+	outline.append(outline[0])
+	draw_polyline(outline, INK if elite else color, 1.4, true)
+	var muzzle := at + Vector2(0, radius * 0.42)
+	_diamond(muzzle, radius * 0.29, Color("#744f48"))
+
+
+func _draw_directional_warning(from: Vector2, to: Vector2, radius: float, progress: float) -> void:
+	var normal := (to - from).normalized().orthogonal() * radius
+	if not outline_only:
+		var wash := Color(THREAT, 0.2)
+		draw_line(from, to, wash, radius * 2.0, true)
+		draw_circle(from, radius, wash, true, -1.0, true)
+		draw_circle(to, radius, wash, true, -1.0, true)
+	draw_line(from + normal, to + normal, THREAT, 1.5, true)
+	draw_line(from - normal, to - normal, THREAT, 1.5, true)
+	draw_line(from, from.lerp(to, progress), THREAT, 2.2, true)
+
+
+func _draw_pouncer(unit: StarterEncounter.Fighter, at: Vector2, color: Color) -> void:
+	var height := 1.0
+	for warning: WorldEnemy.Threat in _view.threats:
+		if warning.origin != null and warning.origin.x == unit.at.x and warning.origin.y == unit.at.y:
+			height = 0.55
+			break
+	var scale_by := Vector2(unit.radius, unit.radius * height)
+	var ring := PackedVector2Array([
+		at + Vector2(-1.04, -0.53) * scale_by, at + Vector2(-0.62, -0.9) * scale_by,
+		at + Vector2(0.62, -0.9) * scale_by, at + Vector2(1.04, -0.53) * scale_by,
+		at + Vector2(0.73, 0.56) * scale_by, at + Vector2(0.0, 0.93) * scale_by,
+		at + Vector2(-0.73, 0.56) * scale_by,
+	])
+	if not outline_only:
+		draw_colored_polygon(ring, color)
+	ring.append(ring[0])
+	draw_polyline(ring, INK if unit.id == WildbornPounces.DREADSTALKER else color, 1.6, true)
+
+
 func _draw_fighter(unit: StarterEncounter.Fighter, selected: bool) -> void:
 	var at := _point(unit.at)
 	var color := ENEMY if unit.enemy else PLAYER
 	if unit.hp.sign_value <= 0:
 		color = Color("#778780")
 	draw_circle(at + Vector2(0, 2), unit.radius + 1.5, Color("#202d2c"), true, -1.0, true)
-	draw_circle(at, unit.radius, color, not outline_only, -1.0 if not outline_only else 2.0, true)
-	_diamond(at, unit.radius * 0.55, Color("#3d514c") if not unit.enemy else Color("#744f48"))
+	if unit.id in WildbornBites.PACK:
+		_draw_wildborn_biter(at, unit.radius, color, unit.id == WildbornBites.RAZOR)
+	elif unit.id in WildbornPounces.PAIR:
+		_draw_pouncer(unit, at, color)
+	else:
+		draw_circle(at, unit.radius, color, not outline_only, -1.0 if not outline_only else 2.0, true)
+		_diamond(at, unit.radius * 0.55, Color("#3d514c") if not unit.enemy else Color("#744f48"))
+	if unit.id in WildbornQuills.PAIR:
+		var raised := _view.threats.any(func(tell: WorldEnemy.Threat) -> bool:
+			return tell.origin != null and tell.origin.x == unit.at.x and tell.origin.y == unit.at.y)
+		var length := unit.radius + (7.0 if raised else 3.0)
+		var ink := INK if unit.id == WildbornQuills.QUILLSTORM else THREAT
+		for index: int in range(-2, 3):
+			var ray := Vector2.from_angle(float(index) * 0.56 - PI * 0.5)
+			draw_line(at + ray * unit.radius * 0.65, at + ray * length, ink, 1.8, true)
 	if selected:
 		draw_arc(at, unit.radius + 3.0, 0, TAU, 32, INK, 1.4, true)
 	if unit.chilled:

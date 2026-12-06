@@ -619,9 +619,10 @@ func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
 	for id: StringName in _sorted(_enemies.keys()):
 		var actor := _kernel.actor_vitals(id)
 		if actor != null and actor.realm == realm:
-			var threat := _enemies[id].threat()
+			var threat := _enemies[id].threat(actor)
 			if threat != null:
 				result.append(threat)
+			result.append_array(_enemies[id].quill_warnings(_tick, actor))
 	var field: WorldObjectField = _object_fields.get(realm)
 	if field != null:
 		for warning: WorldObjectField.Reaction in field.warnings():
@@ -631,6 +632,15 @@ func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
 			threat.start_tick = warning.began.tick
 			threat.impact_tick = warning.due.tick + int(warning.due.proof_snapshot().latest > 0.0)
 			result.append(threat)
+	return result
+
+
+func spine_cues(realm: StringName) -> Array[StarterCombat.Cue]:
+	var result: Array[StarterCombat.Cue] = []
+	for id: StringName in _sorted(_enemies.keys()):
+		var actor := _kernel.actor_vitals(id)
+		if actor != null and actor.realm == realm:
+			result.append_array(_enemies[id].visible_spines(_tick))
 	return result
 
 
