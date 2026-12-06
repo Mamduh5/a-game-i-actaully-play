@@ -92,8 +92,27 @@ Managed cleanup removed 7,491,127 logical bytes from recorded predecessor scratc
 
 ## R171 Intermittent guest manual input
 
-**IN PROGRESS.** On the extra normal room regression for `5995254805f4560aa3c9736895735448114fd82e`, the guest router recorded five manual presses, the guest movement acknowledgement reached two, and its reward choice settled. The host observed only its own manual command. The harness timed out before running the reversed assignment. This is the same observation recorded in the earlier shared-room reviews. The focused Living Formation placement and movement witness retains its separate result.
+**REVIEW REQUIRED.** Codex releases `e2a613849fc1b451ab6e54461fc80b1e43320e23..765b91b28d3c936584a7f0d84b8f46c7d28a6abc` (tree `588b5374b1cf1c46893e062218e5aa43148fdae5`) to Antigravity/Gemini on `work/r171-room-manual-scope`. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R171/room-manual-trace-worktree`. The corrected production contract is the same-visit admission of reliable manual and target points in the normal room.
 
-Codex owns the normal room input diagnosis on `work/r171-room-manual-trace` based on `f09771da8f3a32a1b44a11c3d5d52a32943fbcec`. Diagnostic `f4992d8f7539f31a57b4e46af9b023934cf71f7f` records the guest's pending click and send state, and the host's admission, scope and publication state. The native run is under way. The diagnostic source belongs to the isolated branch.
+The extra R168 normal-room run retained five guest clicks, acknowledged movement and a spent guest reward. The host recorded only its own manual. The standalone diagnostic `f4992d8f` passed three times. With the R168 circle publisher composed into the trace at `a5bd8e62`, all five reliable clicks reached the host on baseline two while its binding had already advanced to baseline three. All five were refused before combat admission. The host remained connected, living and able to close input.
 
-The failed exact input witness is retained under `%LOCALAPPDATA%/AGIAP-QA/R168/5995254/normal-room-regression/`, with profiles in storage job `a32027ac9cc74fa78980fb6e6c5790fd`. The host and guest log hashes are `07ebb0efb87cfc35fb168a503fe5372aa424ebdda0a362e6bac6999dc1337c6e` and `effa8046ee250e3a4ea2c07946f3124c4d92b5c9b487a09e1b179595a8ad79ea`.
+The room admits manual and target points from the authenticated connection's contiguous baselines within the same run, realm, epoch and seat. The reliable command watermark persists through an ordinary terrain replacement. Live authority still decides the legal target, aim, geometry, source readiness and effect. Travel interactions and movement retain the current-baseline requirement. A skipped baseline supplies no authorization and a changed visit, connection or generation restarts the permitted range. Other bridge consumers retain their existing strict admission.
+
+The exact source passed **815/815 GUT**, the **365-file Windows Player** audit and boot, and both native room roles through ordinary manual, reward, movement and departure controls. A separate diagnostic composition `a0767a9a4a5d363ac1b8f780c7227176711f2754` combined the exact correction and R168. Both host assignments admitted all five baseline-two manual commands across the live baseline-three transition and observed both seats' accepted manual input. The first composition run observed the same recovery but its verifier rejected the engine teardown report because it occurred during guest-first disconnect before the host drain marker. The retest passed both exit orders and all verifier checks. The diagnostic remains isolated from the review candidate.
+
+Reproduce the exact source with `.qa-evidence/R171/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-directory> -Role reviewer`, SHA-256 `26a661dbe3b7f81a3bcb8c3ed081dffc25c6aa06b3df0910d031e0468f83f285`. Challenge reliable duplicate admission after terrain refresh, authenticated reconnect and a transition to another realm before delivery. The R168 composition remains dependent on its own review.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R171/` | SHA-256 |
+| --- | --- |
+| `765b91b/dispatch-source.json` | `e5d670097e6f9b159d30dd4d44abd8168027a898a3fdc525e21a374d3999df8d` |
+| `765b91b/gut.xml` | `83e7b6bc046e6961136796e4259bafb95a4ac2f558be8810656fbdf0d45b3325` |
+| `765b91b/player-manifest.txt` | `1edc43cf355271b244d24e920981dde959f43a922ac9e016fbfee48bfe26aecf` |
+| `765b91b/play/play-review.json` | `99b3a34cd3259fbf21315ae64ab6aff8085957f1c24a49d78c77deec51e08cfc` |
+| `a5bd8e6/room/alice-host.log` | `0d9fd5d844f8ae650fe385f16206ca6debabc603ad38983bac0a173b21289bb7` |
+| `a5bd8e6/room/alice-guest.log` | `a313148491de86eec5649d2b66dc7396aa07694e8a73688d7a8c853be6723397` |
+| `a0767a9/room/alice-host.log` | `461cc49d5dd66fd6725061ba59627248a5bb01badaf5ac2c788e2f0af1836726` |
+| `a0767a9/room-retest/play-review.json` | `471dbf384bf754138354a00c4bf92d976dec872347af4b11c392d2b01add94fa` |
+| `a0767a9/room-retest/alice-host.log` | `e6df8c5e95022dd68bdbb7a06253ce446ccfdf68057c604a6a04e980db5112dc` |
+| `a0767a9/room-retest/bob-host.log` | `401b75f16a1b942d1c843cc0397b347d3e2865b1d7eea91fda5ea35dd93fea09` |
+
+The original failed R168 logs remain under `%LOCALAPPDATA%/AGIAP-QA/R168/5995254/normal-room-regression/`. Its storage job `a32027ac9cc74fa78980fb6e6c5790fd` and the diagnostic jobs `c6ad71139ec048f98524227a07287594` and `1e678faf1cba4dd4b4e9dafa9e4eeeda` preserve the failed-arm inputs.
