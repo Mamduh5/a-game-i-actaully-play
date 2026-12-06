@@ -70,6 +70,8 @@ func _fight(label: String, direction: Vector2) -> bool:
 	var deadline := Time.get_ticks_msec() + 19000
 	var avoid_until := 0
 	var captured := false
+	var ready := false
+	var peer := "guest" if label == "host" else "host"
 	var awards := {}
 	while Time.get_ticks_msec() < deadline and not _play._ending:
 		var view := _play._view
@@ -87,7 +89,12 @@ func _fight(label: String, direction: Vector2) -> bool:
 			awards = Pilot._awards(_play._authority._progression)
 			if Pilot._earned_from_all_three(awards) and not _write("wildborn-earned", "ready"):
 				return false
-		if captured and _spines and _seen.size() >= 3 and FileAccess.file_exists(_folder.path_join("wildborn-earned")):
+		if not ready and captured and _spines and _seen.size() >= 3 and FileAccess.file_exists(_folder.path_join("wildborn-earned")):
+			if not _write(label + "-wildborn-ready", "ready"):
+				return false
+			ready = true
+		# Keep the room open until both rendered observers have their evidence.
+		if ready and FileAccess.file_exists(_folder.path_join(peer + "-wildborn-ready")):
 			return _record(label, awards)
 		var at := _position()
 		var target := Pilot._visible_target(view, awards)
