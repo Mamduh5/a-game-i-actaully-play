@@ -120,6 +120,10 @@ Pinned import, **801/801 GUT across 82 scripts with 46,738 assertions**, the **3
 | `deadline/alice/host-held.png` | `4bd5408d30be5d6250ffa3efef83d995b5c0f51ffdec1bf717f3777d3f832a42` |
 | `deadline/bob/guest-held.png` | `162446b3d1231cf82132b3c67b743e8c68d54aef3a2dd603b84d21bc55a350c1` |
 
+The superseded Player inventory invocation finished before export and left only an empty temporary directory. The complete suite XML and corrected export remain above.
+
+Storage job closed 6e71ff3c576f4c38816fb83a86898a1c complete
+
 ## R157 Pending currency after partial issuer repair
 
 **IN PROGRESS.** Codex claims the same-tick pending amount update from R156 `b7973b0093407ec93d6db9b9e18b4561bcab5994` on `work/r157-wp23-partial-currency-repair`. R153 sends one notice for a held group. Separate ordinary trackers can confirm while the other receipt still fences publication. Test the guest display and original receipts when both writes are refused and only guest issuance is repaired first. Scope covers the existing recipient notice and development witness. Workspace `%LOCALAPPDATA%/AGIAP-QA/R157/partial-currency-repair-worktree`. Independent reviewer Antigravity/Gemini.
