@@ -2,6 +2,8 @@
 
 **Independent disposition.** R142 requires correction for `WP21-R142-F1`. R143 and R152 carry the same solo publication gate and require the corrected composition witness. [Finding and evidence](REVIEW-2026-12-06.md#late-solo-discoveries)
 
+R182 is **REVIEW REQUIRED** for the R162 correction on the current WP23 terminal composition. Both original proof formats, the long Spear and unlearned routes, and the cooperative terminal and payout cases passed on the resulting source. [R182 handoff](WP21-solo-terminal-composition.md)
+
 ## R162 Late solo settlement correction
 
 **REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..bd77134a772e30364ac66a39939a30feaf9b84d7` (tree `4faf99edf711401877e850d628939b659b0ce4ff`) to Antigravity/Gemini for `WP21-R142-F1`. The candidate is on `work/r162-wp21-late-solo-settlement` in `%LOCALAPPDATA%/AGIAP-QA/R162/solo-settlement-worktree`. Review covers the recorder, local discovery and recipe transaction, the immutable occurrence extension to the SQLite receipt request, and their targeted tests. R157 supplies the recipe and terminal consumers. The older candidates and independent findings remain in the queue.
