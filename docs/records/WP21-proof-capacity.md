@@ -4,9 +4,26 @@
 
 ## R162 Late solo settlement correction
 
-**IN PROGRESS.** Codex owns solo discovery and recipe settlement for `WP21-R142-F1` on `work/r162-wp21-late-solo-settlement` from `71d4155398f436b7823066a3275716c511e7a715` (R157). Antigravity/Gemini is the independent reviewer. The managed linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R162/solo-settlement-worktree`. The scope is the solo input recorder, the local discovery and recipe transaction, and their targeted tests. R157 supplies the recipe and terminal consumers for verification. The older candidates and reviewer evidence remain in place.
+**REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..bd77134a772e30364ac66a39939a30feaf9b84d7` (tree `4faf99edf711401877e850d628939b659b0ce4ff`) to Antigravity/Gemini for `WP21-R142-F1`. The candidate is on `work/r162-wp21-late-solo-settlement` in `%LOCALAPPDATA%/AGIAP-QA/R162/solo-settlement-worktree`. Review covers the recorder, local discovery and recipe transaction, the immutable occurrence extension to the SQLite receipt request, and their targeted tests. R157 supplies the recipe and terminal consumers. The older candidates and independent findings remain in the queue.
 
-The correction must retain exact replay within its existing budgets and preserve an immediately durable adjudicating occurrence when the prefix exceeds those budgets. The decisive cases are first discovery and first recipe on both sides of the old tick ceiling, exhaustion of the byte budget, ambiguous SQLite commit and exact retry, orderly exit, cold readback, and terminal settlement.
+Within the replay budgets, existing proof formats and deterministic replays still apply. At capacity, the trusted solo authority records the adjudicated facts, original opening, exact cut and resolved witness in the same transaction as the one-time claims. A tagged immutable request retains up to 64 KiB of occurrence bytes and counts them against the existing mutation budget. Cold readback checks the original opening, operation and personal claims. It can read the occurrence after a later transaction advances the projected run frontier. Backup validation reads the new request and the existing request formats under the same receipt chain and schema.
+
+Pinned Windows import passed. GUT passed **803/803 tests across 82 scripts with 46,899 assertions** and the **369-file Windows Player** passed exclusion audit and isolated boot. The capacity regression supplies consecutive idle observations to the recorder through tick 180,000, then supplies one resolved discovery, an eligible recipe and the production victory mutation at tick 180,001. The first write refusal preserves the earlier cut. The hidden COMMIT response keeps settlement private until exact lookup confirms the original request. Cold readback retains both claims and the victory payout, orderly exit clears the interruption marker, and backup validation still finds the historical occurrence after the frontier advances. A separate case uses the actual legal recipe selection and close path after forcing the replay byte budget to fill. The before-capacity recipe and discovery cases retain exact replay. The late-tick case is a controlled settlement witness.
+
+The ordinary native Spear route recorded 1,179,776 uncompressed input bytes by tick 5,777 and committed the tick-5,840 discovery with a 34,264-byte replay. Cold replay matched the original fact. The 21-common wallet earned the remaining three in another normal run, paid 24 through Equipment, and reopened with Spear owned. Both original proof formats matched their previous cold results. All seven native terminal settlement cases matched the retained R143 receipt byte for byte. Both signed room recipe assignments preserved recipient-only verification and cold acknowledgement on the same Windows Dev export.
+
+Reproduce using `.qa-evidence/R162/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-directory> -Role reviewer`. The script SHA-256 is `0dfeb5f2c0a57f4edbe1649393182b3f0d87b86412d03050449ad83d72088d39`. Challenge another eligible award after capacity, a mismatched receipt or opening, lost COMMIT acknowledgement and a combined terminal award. The planned composed native terminal publication, full recovery and package exits keep their own gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R162/bd77134/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `0fe1e97262b97265666c3f34e82f984aae03e0319bad58992f38deae65b94aaf` |
+| `gut.xml` | `5c0505707143f3e1ad0677f3bf267cefd31e06e3a8391e2068f53852e3a518d7` |
+| `long-discovery.json` | `6f18754070f4c4f2ad2028c94aab1dfd8019e620380b83a02d063562c5e9aee0` |
+| `original-proof-formats.json` | `04f1386b81fcda5fcc22ebac0a570bd4cdd2120ebc0f452f72f56e08504bcc8b` |
+| `terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687ed7ad5b` |
+| `signed-room-recipes.json` | `bc23b0c65b8486e7cc90ddc2cf85df2c141650076d1067e98df3ac8c89a780f4` |
+| `player-manifest.txt` | `5af1f02f013b48b9504e7c261aa2a5ec3f6166842dbf0a4cf77846eb0d537aba` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 
 ## R142 Compressed replay candidate
 
