@@ -104,3 +104,7 @@ Reproduce from the handoff revision on `dev` using `.qa-evidence/R153/verify_exa
 ## R156 Currency and personal recipe compatibility
 
 **IN PROGRESS.** Codex claims the isolated rehearsal on `work/r156-m4-currency-and-recipes` from the exact R155 room candidate `6da63fa7451d6de342a70bb857be46bda6ddf96b` and R153 `4cc4f7be582eddffe751fe70677c26ad6ba377b5`. Run the private-room elapsed currency fault arms and signed personal recipe arms on one export, then verify the completed composition. Workspace `%LOCALAPPDATA%/AGIAP-QA/R156/currency-and-recipes-worktree`. Independent reviewer Antigravity/Gemini. The parents retain their separate qualification and review gates.
+
+## R157 Pending currency after partial issuer repair
+
+**IN PROGRESS.** Codex claims the same-tick pending amount update from R156 `b7973b0093407ec93d6db9b9e18b4561bcab5994` on `work/r157-wp23-partial-currency-repair`. R153 sends one notice for a held group. Separate ordinary trackers can confirm while the other receipt still fences publication. Test the guest display and original receipts when both writes are refused and only guest issuance is repaired first. Scope covers the existing recipient notice and development witness. Workspace `%LOCALAPPDATA%/AGIAP-QA/R157/partial-currency-repair-worktree`. Independent reviewer Antigravity/Gemini.
