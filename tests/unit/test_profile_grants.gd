@@ -753,3 +753,94 @@ static func _frontier(run: String, tick: int) -> ProfileMutation.Frontier:
 	result.tick = tick
 	result.image = var_to_bytes({"closed_tick": tick})
 	return result
+
+
+func test_signed_recipe_verifies_only_the_original_recipient_and_survives_redelivery() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-signed-recipe")
+	var root := scratch.get_current_dir()
+	var host := ProfileStore.new()
+	var guest := ProfileStore.new()
+	assert_eq(host.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", root), ProfileStore.OpenResult.OPENED)
+	var bundle := preload("res://dev/fixtures/catalog_reciprocal.tres") as CatalogBundle
+	var catalog := bundle.compile()
+	assert_true(catalog.is_valid(), str(catalog.issues()))
+	var first := _binding()
+	first.recipient = "alice"
+	first.recipient_key = _public(_issuer)
+	first.catalog = String(catalog.revision)
+	var second := _binding()
+	second.catalog = String(catalog.revision)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, first, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, second, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(guest, second, _guest).status, Commit.COMMITTED)
+	var awards := SharedStarterDiscoveries.create(host, _issuer, catalog, first, second)
+	assert_not_null(awards)
+	if awards == null:
+		host.close()
+		guest.close()
+		return
+	var own := ProfileProgression.open(host, catalog)
+	var remote := ProfileProgression.open(guest, catalog)
+	var captures: Array[Dictionary] = [
+		{"owner": SharedStarterOpening.HOST, "recipe": &"E07A", "ordinal": 5, "tick": 12},
+		{"owner": SharedStarterOpening.GUEST, "recipe": &"F06", "ordinal": 9, "tick": 12},
+	]
+	var image := PackedByteArray([4, 7])
+	assert_null(own.recipe(&"E07A"))
+	assert_null(remote.recipe(&"F06"))
+	assert_false(awards.confirm(1, 11, image, {"tick": 11}, image, [], captures))
+	assert_true(awards.confirm(1, 12, image, {"tick": 12}, image, [], captures))
+	var frontier := host.verified_frontier(first.run)
+	assert_eq(frontier.get("tick"), 12)
+	assert_eq(bytes_to_var(frontier["image"])[5], captures)
+	assert_true(awards.confirm(1, 12, image, {"tick": 12}, image, [], captures))
+	assert_eq(host.verified_frontier(first.run), frontier)
+	assert_true(own.has_claim(own.recipe_claim(&"E07A", ProfileProgression.Knowledge.VERIFIED)))
+	assert_null(own.recipe(&"F06"), "Issuing the teammate's recipe grants no local knowledge.")
+	assert_null(remote.recipe(&"F06"), "Issuance and application are separate.")
+	var queued := host.pending_grants()
+	assert_eq(queued.size(), 1)
+	if queued.size() != 1:
+		host.close()
+		guest.close()
+		return
+	var encoded: PackedByteArray = queued.front().body
+	var grant := ProfileGrant.open_authorization(encoded, second)
+	assert_not_null(grant)
+	assert_null(ProfileGrant.open_authorization(encoded, first))
+	assert_eq(ProfileGrantSettlement.apply(guest, second, _issuer, encoded).receipt.status, Commit.INVALID)
+	assert_eq(ProfileGrantSettlement.apply(host, second, _guest, encoded).receipt.status, Commit.INVALID)
+	var applied := ProfileGrantSettlement.apply(guest, second, _guest, encoded)
+	assert_eq(applied.receipt.status, Commit.COMMITTED)
+	assert_eq(grant.kind, ProfileGrant.Kind.RECIPE)
+	assert_true(applied.receipt.balances.is_empty())
+	assert_true(remote.has_claim(remote.recipe_claim(&"F06", ProfileProgression.Knowledge.VERIFIED)))
+	assert_null(remote.recipe(&"E07A"), "The teammate's Evolution conveys no knowledge.")
+	assert_eq(ProfileGrantSettlement.acknowledge(host, second, applied.acknowledgement).status, Commit.COMMITTED)
+	assert_true(host.pending_grants().is_empty())
+	assert_true(guest.close())
+	assert_true(host.close())
+
+	assert_eq(host.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", root), ProfileStore.OpenResult.OPENED)
+	var duplicate := ProfileGrantSettlement.apply(guest, second, _guest, encoded)
+	assert_eq(duplicate.receipt.status, Commit.DUPLICATE)
+	assert_eq(duplicate.receipt.digest, applied.receipt.digest)
+	assert_eq(duplicate.acknowledgement, applied.acknowledgement)
+	assert_eq(ProfileGrantSettlement.acknowledge(host, second, duplicate.acknowledgement).status, Commit.DUPLICATE)
+	assert_eq(own.recipe(&"E07A").stage, ProfileProgression.Knowledge.VERIFIED)
+	assert_eq(remote.recipe(&"F06").stage, ProfileProgression.Knowledge.VERIFIED)
+	var repeated := ProfileGrant.sign_authorization(second, _issuer, "recipe/subsequent-acquisition",
+		ProfileGrant.Kind.RECIPE, "F06", Quantity.from_count(1))
+	var reaffirmed := ProfileGrantSettlement.apply(guest, second, _guest, repeated)
+	assert_eq(reaffirmed.receipt.status, Commit.COMMITTED)
+	assert_true(reaffirmed.receipt.balances.is_empty())
+	assert_false(reaffirmed.acknowledgement.is_empty())
+	assert_ne(reaffirmed.receipt.id, applied.receipt.id)
+	assert_eq(guest.lookup_claim(remote.recipe_claim(&"F06", ProfileProgression.Knowledge.VERIFIED)).id,
+		applied.receipt.id)
+	assert_true(guest.close())
+	assert_true(host.close())

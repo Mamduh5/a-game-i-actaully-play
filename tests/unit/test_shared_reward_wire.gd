@@ -53,6 +53,35 @@ func test_wire_scopes_reliable_choices_and_results_to_exact_run_and_epoch() -> v
 		assert_eq(packet.read_result(), outcome)
 
 
+func test_storage_wait_carries_only_the_bound_run_and_exact_recipient_amount() -> void:
+	var amount := Quantity.from_count(EXACT)
+	var envelope := _frame(SharedStorageWait.pack(RUN, EXACT, RunAuthority.MAX_TICK, amount))
+	var packet := ReplicationMessage.read(envelope)
+	assert_not_null(packet)
+	if packet == null:
+		return
+	assert_eq(packet.kind, ReplicationMessage.Kind.RUN_STORAGE_WAIT)
+	var notice := SharedStorageWait.read(packet.body, RUN)
+	assert_not_null(notice)
+	if notice == null:
+		return
+	assert_eq(notice.epoch, EXACT)
+	assert_eq(notice.tick, RunAuthority.MAX_TICK)
+	assert_eq(notice.pending.native_at_scale(0), EXACT)
+	assert_null(SharedStorageWait.read(packet.body, &"wrong-run"))
+	assert_null(SharedStorageWait.read(packet.body.slice(0, SharedStorageWait.HEADER), RUN))
+	var extended := packet.body.duplicate()
+	extended.append(0)
+	assert_null(SharedStorageWait.read(extended, RUN))
+	envelope.kind = NativeSessionFrame.Kind.SEQUENCED
+	assert_null(ReplicationMessage.read(envelope))
+	assert_true(SharedStorageWait.pack(RUN, 1, RunAuthority.MAX_TICK + 1, amount).is_empty())
+	assert_true(SharedStorageWait.pack(RUN, 1, 0, Quantity.from_count(-1)).is_empty())
+	assert_true(SharedStorageWait.pack(RUN, 1, 0, Quantity.from_count(1, 1)).is_empty())
+	var empty := ReplicationMessage.read(_frame(SharedStorageWait.pack(RUN, 1, 0, Quantity.from_count(0))))
+	assert_eq(SharedStorageWait.read(empty.body, RUN).pending.sign_value, 0)
+
+
 func test_guest_offer_preserves_order_and_bounds_disclosed_options() -> void:
 	var catalog := ROSTER.compile()
 	var offer := RunRewardQueue.Offer.new()

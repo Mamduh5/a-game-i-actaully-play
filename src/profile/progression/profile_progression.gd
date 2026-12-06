@@ -65,7 +65,11 @@ func recipe_claim(id: StringName, stage: Knowledge) -> String:
 			or form.kind not in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]
 			or (form.kind == CatalogEntry.Kind.EVOLUTION and stage == Knowledge.IDENTIFIED)):
 		return ""
-	return "progression/recipe/%s/%d" % [id, stage]
+	return verified_recipe_claim(id) if stage == Knowledge.VERIFIED else "progression/recipe/%s/%d" % [id, stage]
+
+
+static func verified_recipe_claim(id: StringName) -> String:
+	return "progression/recipe/%s/%d" % [id, Knowledge.VERIFIED]
 
 
 func access_to(id: StringName) -> Access:

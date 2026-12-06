@@ -552,6 +552,12 @@ func disclosed_movement_edges(seat: StringName) -> Array[RealmOutline.Edge]:
 	return DisclosedTerrain.edges(_geometry.segments(WorldExploration.BLOCKER), recipient_terrain_cells(seat))
 
 
+## Only the seat's authenticated recipient may see this pending balance.
+func pending_seat_currency(id: StringName) -> Quantity:
+	var tracker: OrdinaryCurrency = _earning_accounts.get(id)
+	return tracker.pending_amount() if tracker != null else null
+
+
 func can_open_earning_group() -> bool:
 	return (_party != null and not _party.defeated and _fault.is_empty()
 		and (_earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
@@ -584,6 +590,11 @@ func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
 		for outcome: Dictionary in closing.outcomes:
 			if outcome.has("discovery"):
 				facts.append(outcome["discovery"])
+			var seat: Seat = _seats.get(outcome.get("seat", &""))
+			if (seat != null and outcome.get("selection") == RunRewardQueue.Selection.APPLIED
+					and seat.powers.has_acquired_form(outcome["choice"])):
+				facts.append({"owner": outcome["seat"], "recipe": outcome["choice"],
+					"ordinal": outcome["reward"], "tick": tick})
 		if not facts.is_empty():
 			var progress := _progression.frontier(tick)
 			if progress == null or not flush_ordinary_currency():

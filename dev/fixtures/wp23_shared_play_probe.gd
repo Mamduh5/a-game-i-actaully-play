@@ -57,7 +57,7 @@ func _host() -> bool:
 	var guest := SharedStarterOpening.GUEST
 	if not await _until(func() -> bool:
 		return (authority.movement_acknowledgement(guest) > 0 and authority.reward_offer(guest, 1) == null
-			and _manual.size() == 2),
+			and _opening_manual_complete()),
 		6000):
 		print("WP23_MANUAL_WAIT ", JSON.stringify({"seats": _manual.keys(),
 			"guest_ack": authority.movement_acknowledgement(guest), "guest_spent": authority.reward_offer(guest, 1) == null}))
@@ -141,6 +141,8 @@ func _play_and_choose(label: String) -> bool:
 		return false
 	if not await _capture(label + "-play.png"):
 		return false
+	if not _exercise_opening_manual():
+		return true
 	# Device events arrive between rendered frames. Poll repeated deliberate
 	# clicks while the other seat catches up with its recipient baseline.
 	for _attempt: int in 5:
@@ -159,4 +161,13 @@ func _play_and_choose(label: String) -> bool:
 			actions.append(command.action)
 		print("WP23_DEVICE_CLICK ", JSON.stringify({"role": _role, "actions": actions}))
 		await get_tree().create_timer(0.10).timeout
+	return true
+
+
+
+func _opening_manual_complete() -> bool:
+	return _manual.size() == 2
+
+
+func _exercise_opening_manual() -> bool:
 	return true

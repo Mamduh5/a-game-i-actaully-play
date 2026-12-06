@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Kind {
 	MOVEMENT, BASELINE, STATE, RESYNC, VIEW, SNAPSHOT_PART, INTERACTION, VIEW_STATE, RUN_BINDING,
-	RUN_PREPARATION = 9, RUN_REWARD = 10, RUN_END = 11,
+	RUN_PREPARATION = 9, RUN_REWARD = 10, RUN_END = 11, RUN_STORAGE_WAIT = 12,
 }
 
 const VERSION := 1
@@ -24,7 +24,7 @@ static func pack(message_kind: Kind, bytes: PackedByteArray) -> PackedByteArray:
 static func read(frame: NativeSessionFrame) -> ReplicationMessage:
 	if frame == null or frame.payload.size() <= HEADER_SIZE or frame.payload.size() > NativeSessionFrame.MAX_PAYLOAD:
 		return null
-	if frame.payload[0] != VERSION or frame.payload[1] > Kind.RUN_END:
+	if frame.payload[0] != VERSION or frame.payload[1] > Kind.RUN_STORAGE_WAIT:
 		return null
 	var message_kind := frame.payload[1] as Kind
 	var channel := transport_kind(message_kind)
@@ -40,6 +40,6 @@ static func transport_kind(message_kind: Kind) -> NativeSessionFrame.Kind:
 	match message_kind:
 		Kind.MOVEMENT, Kind.STATE, Kind.VIEW_STATE:
 			return NativeSessionFrame.Kind.SEQUENCED
-		Kind.BASELINE, Kind.RESYNC, Kind.VIEW, Kind.SNAPSHOT_PART, Kind.INTERACTION, Kind.RUN_BINDING, Kind.RUN_PREPARATION, Kind.RUN_REWARD, Kind.RUN_END:
+		Kind.BASELINE, Kind.RESYNC, Kind.VIEW, Kind.SNAPSHOT_PART, Kind.INTERACTION, Kind.RUN_BINDING, Kind.RUN_PREPARATION, Kind.RUN_REWARD, Kind.RUN_END, Kind.RUN_STORAGE_WAIT:
 			return NativeSessionFrame.Kind.RELIABLE
 	return NativeSessionFrame.Kind.ADMISSION

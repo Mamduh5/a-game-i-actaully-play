@@ -47,6 +47,8 @@ var _network := true
 var _guest_removed := false
 var _ending := false
 var _host_finished := false
+var _sent_storage_wait := PackedByteArray()
+var _storage_wait: SharedStorageWait
 
 
 func configure(room: PrivateRoomPanel, binding: PrivateRunBinding, catalog: DefinitionCatalog,
@@ -182,6 +184,8 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 			_receive_view(frame)
 		Message.RUN_REWARD:
 			_receive_reward(frame)
+		Message.RUN_STORAGE_WAIT:
+			_receive_storage_wait(wire.body)
 
 
 func _receive_view(frame: NativeSessionFrame) -> void:
@@ -224,9 +228,15 @@ func _advance_host() -> void:
 					HOST, _authority.next_tick(), _local_sequence, command.action, command))
 	if not _authority.close_tick():
 		_router.clear_focus()
-		_status.text = "Saving earned currency. Play will resume after storage recovers."
+		_show_storage_wait(_authority.pending_seat_currency(HOST))
 		_retry_at = now + RETRY_MSEC
+		if _network:
+			var notice := SharedStorageWait.pack(_binding.run_id, _view.epoch, _view.tick,
+				_authority.pending_seat_currency(GUEST))
+			if not notice.is_empty() and notice != _sent_storage_wait and _room.send_game(notice, true):
+				_sent_storage_wait = notice
 		return
+	_sent_storage_wait.clear()
 	if _network:
 		for packet: PackedByteArray in _rewards.closed_guest_results():
 			if not _room.send_game(packet, true):
@@ -292,6 +302,9 @@ func _send_reliable_batch(packets: Array[PackedByteArray]) -> bool:
 func _advance_guest() -> void:
 	if not _network:
 		return
+	if _storage_wait != null:
+		_router.clear_focus()
+		return
 	var now := Time.get_ticks_msec()
 	if _movement.needs_baseline():
 		if _guest_epoch > 0 and now >= _resync_at:
@@ -317,10 +330,36 @@ func _present_guest() -> void:
 	var scope := _movement.confirmed_scope()
 	if scope == null:
 		return
-	var predicted := _movement.draw_position(0.35) if not _movement.needs_baseline() else null
-	var view := _replica.encounter_view(GUEST, maxi(0, scope.state.tick - SNAPSHOT_PERIOD), predicted)
-	if view != null:
-		_present(view, _replica.explored_cells(), _movement.disclosed_edges, scope.state.baseline)
+	var render_tick := maxi(0, scope.state.tick - SNAPSHOT_PERIOD)
+	var view := _replica.encounter_view(GUEST, render_tick)
+	if view == null:
+		return
+	if _storage_wait != null and (view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
+		_storage_wait = null
+	if _storage_wait == null and not _movement.needs_baseline() and not view.defeated:
+		var predicted := _movement.draw_position(0.35)
+		if predicted != null:
+			view.player = view.player.at_pose(predicted)
+	_present(view, _replica.explored_cells(), _movement.disclosed_edges, scope.state.baseline)
+	if _storage_wait != null:
+		_show_storage_wait(_storage_wait.pending)
+
+
+func _receive_storage_wait(bytes: PackedByteArray) -> void:
+	var notice := SharedStorageWait.read(bytes, _binding.run_id)
+	if (notice == null or _view == null or _view.defeated or notice.epoch != _view.epoch
+			or notice.tick < _view.tick):
+		return
+	_storage_wait = notice
+	_router.clear_focus()
+	_present_guest()
+	_show_storage_wait(notice.pending)
+
+
+func _show_storage_wait(pending: Quantity) -> void:
+	_status.text = "Saving run progress. Play will resume after storage recovers."
+	if pending != null and pending.sign_value > 0:
+		_status.text += "\nCommon currency pending: %s" % SoloStarterRun._amount(pending)
 
 
 func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: Callable,
@@ -399,6 +438,9 @@ func _dismiss_reward() -> void:
 
 
 func _choose(ordinal: int, option: StringName) -> void:
+	if _storage_wait != null or not _sent_storage_wait.is_empty():
+		_panel.show_feedback("Play will resume after storage recovers.")
+		return
 	if _authority == null:
 		var payload := _rewards.guest_choice(_guest_epoch, ordinal, option)
 		if not payload.is_empty() and _room.send_game(payload, true):

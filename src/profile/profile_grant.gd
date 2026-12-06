@@ -3,7 +3,7 @@ extends RefCounted
 ## A versioned award authorized by the original issuer. The caller supplies
 ## the retained pairing for the original run, independent of transport roles.
 
-enum Kind { CURRENCY, DISCOVERY }
+enum Kind { CURRENCY, DISCOVERY, RECIPE }
 
 const VERSION := 1
 const MAX_BYTES := 3600
@@ -98,7 +98,7 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 	var encoded_kind: String = contents[7]
 	var award_id: String = contents[8]
 	var encoded_amount: String = contents[9]
-	if encoded_kind not in ["0", "1"] or not valid_field(source):
+	if encoded_kind not in ["0", "1", "2"] or not valid_field(source):
 		return null
 	var award_kind := encoded_kind.to_int() as Kind
 	var amount_bytes := encoded_amount.hex_decode()
@@ -133,24 +133,32 @@ func issue_id() -> String:
 	return "issue/" + _identity([_binding[4], _binding[0], occurrence, str(kind), award])
 
 
-func application(discovery_already_recorded: bool = false) -> ProfileMutation:
+func application(already_recorded: bool = false) -> ProfileMutation:
 	var mutation := ProfileMutation.new()
 	mutation.id = "apply/" + key
 	mutation.rules = _binding[1]
 	mutation.catalog = _binding[2]
 	mutation.claims.append("grant-body/" + digest)
-	if kind == Kind.DISCOVERY:
-		if not discovery_already_recorded:
-			mutation.claims.append("discovery/" + award)
-			mutation.deltas["discovery/" + award] = amount
-	else:
-		mutation.deltas[award] = amount
+	match kind:
+		Kind.CURRENCY:
+			mutation.deltas[award] = amount
+		Kind.DISCOVERY:
+			if not already_recorded:
+				mutation.claims.append("discovery/" + award)
+				mutation.deltas["discovery/" + award] = amount
+		Kind.RECIPE:
+			if not already_recorded:
+				mutation.claims.append(verified_recipe_claim())
 	return mutation
+
+
+func verified_recipe_claim() -> String:
+	return ProfileProgression.verified_recipe_claim(StringName(award))
 
 
 func matches_application(receipt_digest: String) -> bool:
 	return (receipt_digest == application().record().sha256_text()
-		or (kind == Kind.DISCOVERY and receipt_digest == application(true).record().sha256_text()))
+		or (kind != Kind.CURRENCY and receipt_digest == application(true).record().sha256_text()))
 
 
 func sign_acknowledgement(receipt: ProfileStore.Receipt, signer: CryptoKey) -> PackedByteArray:
@@ -189,9 +197,11 @@ static func valid_field(value: String) -> bool:
 
 
 static func _valid_award(award_kind: Kind, award_id: String, value: Quantity) -> bool:
-	return (award_kind in Kind.values() and valid_field(award_id) and value != null and value.sign_value > 0
-		and (award_kind != Kind.DISCOVERY or value.compare(Quantity.from_count(1)) == 0)
-		and (award_kind != Kind.CURRENCY or award_id.begins_with("currency/")))
+	if award_kind not in Kind.values() or not valid_field(award_id) or value == null or value.sign_value <= 0:
+		return false
+	if award_kind == Kind.CURRENCY:
+		return award_id.begins_with("currency/")
+	return value.compare(Quantity.from_count(1)) == 0 and (award_kind != Kind.RECIPE or not award_id.contains("/"))
 
 
 static func _identity(fields: Array) -> String:

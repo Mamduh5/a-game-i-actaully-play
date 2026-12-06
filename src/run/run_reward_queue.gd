@@ -168,6 +168,10 @@ func active_form(base: StringName) -> StringName:
 	return _forms.get(base, base) if _ranks.has(base) else &""
 
 
+func has_acquired_form(id: StringName) -> bool:
+	return id in _transformation_order
+
+
 func trade_shards() -> Quantity:
 	return _trade_shards
 
