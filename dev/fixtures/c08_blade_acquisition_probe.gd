@@ -49,10 +49,12 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			if first_orbit < 0:
 				first_orbit = view.tick
 		var families: Array[StringName] = []
+		var due: Array[int] = []
 		for outcome: Dictionary in authority.closed_result().outcomes:
 			if outcome.get("target") != REAR or not outcome.get("damage", false):
 				continue
 			families.append(outcome.family)
+			due.append(outcome.at)
 			if outcome.family == SpinningBlade.ID:
 				if (not learned or outcome.owner != PLAYER or first_orbit < 0
 						or (not blade_hits.is_empty() and outcome.at - blade_hits.back() < SpinningBlade.CONTACT_INTERVAL)):
@@ -66,7 +68,7 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			print("C08_BLADE_HP ", [view.tick, hp, remaining, families])
 			return {}
 		if not families.is_empty():
-			contacts.append({"tick": view.tick, "families": families, "before": hp, "after": remaining})
+			contacts.append({"frontier": view.tick, "due": due, "families": families, "before": hp, "after": remaining})
 			print("C08_BLADE_CONTACT ", JSON.stringify(contacts.back()))
 		if families.has(SpinningBlade.ID) and not families.has(&"object_reaction"):
 			var expected := 0
