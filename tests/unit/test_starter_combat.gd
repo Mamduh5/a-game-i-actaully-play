@@ -3200,6 +3200,49 @@ func test_spinning_blade_echo_replays_the_paid_chord_against_current_occupants_a
 		assert_eq(orbit.positions().size(), 0 if mode == "screen" else 1)
 
 
+func test_spinning_blade_applies_compatible_runes_once_and_keeps_them_off_the_echo() -> void:
+	for partner: StringName in [&"R01", &"R05"]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R04", partner, {&"R04": true, &"R05": true})
+		var orbit := _make_orbit(arena, 3, 1)
+		var original := &"original"
+		var replacement := &"replacement"
+		var price: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(3)}
+		assert_true(arena.add(original, 42, 0, 500))
+		assert_true(arena.geometry.add_circle(original, 1, RealmSweep.Point.new(-42, 0), 3.0, HOSTILE))
+		assert_true(orbit.advance(1, price))
+		var initial := arena.settle(1, orbit.observe)
+		assert_eq(initial.size(), 1, "Twin Blades share the target-life contact interval.")
+		assert_eq(arena.hp(original).native_at_scale(0), 488)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 7)
+		var burns: Dictionary = arena.kernel._burns.get(original, {})
+		assert_eq(burns.size(), 1, "The original hit creates one owned Burn.")
+		if partner == &"R01":
+			var bleed: CombatBleedLedger = arena.kernel._bleeds.get(original)
+			assert_not_null(bleed)
+			if bleed != null:
+				assert_eq(bleed.stack_count(), 1)
+		else:
+			assert_true(arena.kernel.is_chilled(original, 1))
+
+		assert_true(arena.move(original, 100, 0))
+		assert_true(arena.geometry.commit_circle_pose(original, 1, RealmSweep.Point.new(-100, 0)))
+		assert_true(arena.geometry.commit_circle_pose(HERO, 0, RealmSweep.Point.new(0, 120)))
+		for tick: int in range(2, 26):
+			# The original orbit follows the owner during tick two.
+			if tick == 3:
+				assert_true(arena.add(replacement, 42, 0, 500))
+			assert_true(orbit.advance(tick, price))
+			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+				if hit.target == replacement:
+					assert_eq(tick, 25)
+					assert_eq(hit.origin.source_slot, WeaponEchoStrike.ORBIT_COPY_SLOT)
+		assert_eq(arena.hp(replacement).native_at_scale(0), 494, "The copied chord reaches the replacement target.")
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+		assert_false(arena.kernel._burns.has(replacement))
+		assert_false(arena.kernel._bleeds.has(replacement))
+		assert_false(arena.kernel.is_chilled(replacement, 25))
+
+
 func test_spinning_blade_fidelity_counts_both_debits_but_reserves_one_copy_per_revolution() -> void:
 	var arena := Arena.new(&"W01")
 	var orbit := _make_orbit(arena, 1, 3)
