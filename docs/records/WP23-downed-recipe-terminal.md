@@ -10,7 +10,7 @@ Both rendered normal Host/Join assignments used the controlled signed recipe cat
 
 Pinned import and **815/815 GUT across 81 scripts with 49,527 assertions** passed. The **365-file Windows Player** exclusion audit and isolated boot passed. The first corrected Alice-hosted arm passed before the verifier attempted to reuse the same temporary paths for the opposite assignment. The final matrix created independent profiles for each assignment.
 
-Repeat from the exact build with `.qa-evidence/R174/export_dispatch_pack.py`, `.qa-evidence/R178/verify_downed_defeat.py` and `.qa-evidence/R178/verify_active_recipes.py` under managed storage. Use the pre-change build with `--before` to challenge the missing cut. The R168 live-circle candidate overlaps the publisher and requires composed verification. The R171 input and R172 terminal receipt candidates merge without a source conflict at these exact tips and retain their review gates.
+Repeat from the exact build with `.qa-evidence/R174/export_dispatch_pack.py`, `.qa-evidence/R178/verify_downed_defeat.py` and `.qa-evidence/R178/verify_active_recipes.py` under managed storage. Use the pre-change build with `--before` to challenge the missing cut. The R168 live-circle candidate overlaps the publisher. The [R179 preview](WP23-movement-defeat-composition.md) verified the combined movement and terminal paths. The R171 input and R172 terminal receipt candidates merge without a source conflict at these exact tips and retain their review gates.
 
 | Evidence under `.qa-evidence/R178/` | SHA-256 |
 |---|---|
