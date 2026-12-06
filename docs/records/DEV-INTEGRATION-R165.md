@@ -20,3 +20,5 @@ Reproduce with `.qa-evidence/R165/verify_exact.ps1 -Project <exact-checkout> -Ou
 | `discovery/discovery-review.json` | `54a3ca886453b3904b8576327f30376dadebec94baf0f4fcac4a3aa1fd2705b3` |
 | `disclosed/matrix.json` | `c6296ce0c63fad54cb412ba2ab857c4d0af6f7103163212a3234941c060531ae` |
 | `baseline/matrix.json` | `28c00bd0972d891e06d35471a2efb7e029fe508467302eccdbf54ae8d4753141` |
+
+Worktree retirement is held. The validated release SQLite DLL shares a hardlink with the retained Player export.

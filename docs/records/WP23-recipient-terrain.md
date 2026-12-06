@@ -45,6 +45,10 @@ Storage job closed d4a4ad4653b64d64a0a5ae41d6dc2ee1 complete
 
 The [Living Formation lifetime witness](C10-formation-lifetime-peers.md) observed a guest placement on tick 2 changing the host's obstacle revision. Its first run stopped at the stale movement baseline. The corrected Dev fixture sends reliable scope replacements on placement and expiry, suspends prediction while the circular members are active, and verifies an acknowledged movement after expiry. Its movement baselines carry known static edges. Live circular obstacle disclosure and its integration into the normal shared room remain due under WP23.
 
+## R167 integration of mixed movement baselines
+
+**IN PROGRESS.** Codex owns integration of the independently approved R133 mixed-baseline and guest prediction scope from `14bf8fb` on `work/r167-wp23-mixed-movement`. Antigravity/Gemini retains review of material composition changes. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R167/mixed-movement-worktree`. The integrated floor renderer must read the existing segment geometry from a mixed baseline. Retest segment, circular and multipart native admission and the normal generated-room terrain consumers. Live authority disclosure of circular obstacles retains its own scope.
+
 ## R133 circular movement baseline
 
 **R133 REVIEW REQUIRED.** Codex releases `cc2d88d2707de1a9c7d8686b8974742dc00f606f..d6149b5ddabeb2216c47739b879c68564995841d` (tree `00383e925cf2302ce3ae402b312810929621bd7d`) on `work/r133-wp23-circular-baseline` to Antigravity/Gemini. The source worktree is under `%LOCALAPPDATA%/AGIAP-QA/R133/circular-baseline-worktree`. The scope covers reliable movement baselines and guest collision replay against already disclosed circles. R114 filtering, host publication of live circles and normal-room play retain their own gates.

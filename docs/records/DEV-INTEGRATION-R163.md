@@ -22,3 +22,5 @@ Reproduce with the verified tree, the stamped Windows Dev export and `.qa-eviden
 | `burn/matrix.json` | `0f1e76900e31220a3ec610f3833fe8b090afa21d3b4c840ecc1585075d0bd541` |
 | `mine/matrix.json` | `11e5c6b4fe1e0133a9d7f65a781fc8d1cb40ae1763359bfa33b27f1a5dd18c11` |
 | `tether-duration/matrix.json` | `a0244754c0865bae92cf2710868ccf38361c5f829130053e3977b5280724cadd` |
+
+Worktree retirement is held. The validated release SQLite DLL shares a hardlink with the retained Player export.
