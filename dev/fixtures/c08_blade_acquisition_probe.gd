@@ -15,7 +15,10 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 	var rear := _foe_at(authority, REAR)
 	if rear == Vector2.INF:
 		return {}
-	_move(run, rear)
+	var player := authority.view_for(PLAYER).player.at
+	var approach := Vector2(player.x, player.y) - rear
+	_move(run, rear + approach.normalized() * SpinningBlade.REACH)
+	var close_at := authority.next_tick() + SpinningBlade.TURN / SpinningBlade.STEP
 	var blade_hits: Array[int] = []
 	var contacts: Array[Array] = []
 	var first_orbit := -1
@@ -26,6 +29,8 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 		var view := authority.view_for(PLAYER)
 		if view == null or view.defeated or not authority.fault().is_empty():
 			return {}
+		if view.tick == close_at:
+			_move(run, rear)
 		var blades := view.cues.filter(func(cue: StarterCombat.Cue) -> bool: return cue.id == SpinningBlade.ID)
 		if blades.size() > 1 or (not learned and not blades.is_empty()):
 			return {}
