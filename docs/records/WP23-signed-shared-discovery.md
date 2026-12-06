@@ -168,3 +168,7 @@ Reproduce both process terminations, role reversals and cold readbacks with work
 | `after/reversed/host-connected.png` | `133ca786aea92d7333da29e8c3d9c1a70865149ae3bcec482639d18b92c83e40` |
 | `before/before-bob.log` | `b2e4479d3ff52699d18fcbef443c195efa4819426dfb5f92a0d17f188b8b8d49` |
 | `after/before-bob.log`, `after/after-bob.log` | `16f7ee49542de1cb72d591a1d781850e97f36d29e03a7921012214722e4393d0` |
+
+## R161 Original earned guest issuance interrupted at COMMIT
+
+**IN PROGRESS.** Codex claims a Dev-only native fault witness for the issuer side of the real guest currency batch. Base `71d4155398f436b7823066a3275716c511e7a715`, branch `work/r161-wp23-issuer-commit-crash`, workspace `%LOCALAPPDATA%/AGIAP-QA/R161/issuer-commit-crash-worktree`. Reopen both profiles after terminating the original issuer before and after SQLite COMMIT. Verify the original source claim, outbox, guest application and acknowledgement through later authenticated connections. Preserve the issuer's open-session exposure marker. Independent reviewer Antigravity/Gemini. [WP23](../IMPLEMENTATION_PLAN.md#wp23) · [Storage acceptance](../QAS.md#qas-storage)
