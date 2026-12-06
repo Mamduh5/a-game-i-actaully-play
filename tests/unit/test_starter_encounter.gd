@@ -1556,6 +1556,44 @@ func test_live_sword_ignores_covered_supply_and_requires_a_deliberate_hazard_tar
 	assert_true(hazard.closed_result().outcomes.any(func(row: Dictionary) -> bool: return row.get("weapon") == &"W01"))
 
 
+func test_reliquary_clue_round_trips_only_when_the_recipient_can_see_it() -> void:
+	var anchor: StringName = WorldTopology.ANCHORS[2]
+	var encounter := _assemble({SEAT: 94.0}, &"H01", &"W03", false, [], 128.0, anchor)
+	var clue := encounter._floor.module_center(anchor)
+	var hidden_cache := RealmSweep.Point.new(clue.x + 31.0, clue.y)
+	assert_true(encounter.place_buried_reliquary(hidden_cache, clue))
+	assert_true(encounter.close_tick())
+	var visible := _recipient_view(encounter)
+	assert_not_null(visible)
+	if visible == null:
+		return
+	assert_eq(visible.encounter.cues.size(), 1)
+	var mark := visible.encounter.cues[0]
+	assert_eq(mark.id, WorldObjectField.CACHE_CLUE_CUE)
+	assert_eq(mark.position.x, clue.x)
+	assert_eq(mark.position.y, clue.y)
+	assert_eq(mark.reach, StarterEncounter.CLUE_PICK)
+	assert_null(mark.heading)
+	assert_false(visible.actors.has(String(StarterEncounter.RELIQUARY)))
+	assert_null(encounter._geometry.circle_center(StarterEncounter.RELIQUARY, 0))
+
+	var wall := RealmSweep.Point.new(clue.x - 17.0, clue.y)
+	assert_true(encounter._floor.place_route_solid(&"fixture_reliquary_cover", wall, 2))
+	assert_true(encounter.close_tick())
+	var occluded := _recipient_view(encounter)
+	assert_not_null(occluded)
+	if occluded != null:
+		assert_true(occluded.encounter.cues.is_empty())
+		assert_false(occluded.actors.has(String(StarterEncounter.RELIQUARY)))
+
+
+func _recipient_view(encounter: StarterEncounter) -> RecipientView.Snapshot:
+	var view := encounter.view_for(SEAT)
+	var movement := encounter.movement_state(SEAT, 1, view.tick)
+	return RecipientView.read(RecipientView.pack_encounter(view, movement, view.realm,
+		encounter.party_statuses(), encounter.recipient_exploration(SEAT)))
+
+
 func test_buried_reliquary_requires_its_visible_clue_and_pays_only_after_a_paid_break() -> void:
 	if not OS.has_feature("windows"):
 		return

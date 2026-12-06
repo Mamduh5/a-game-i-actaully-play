@@ -18,7 +18,11 @@ var _host: ProfileGrantHost
 var _guest: ProfileGrantGuest
 var _retained := false
 var _acknowledged := false
-var _assembled := false
+var _opening: SharedStarterOpening
+var _frozen_host: RunPreparation
+var _frozen_guest: RunPreparation
+var _guest_offer: PackedByteArray
+var _guest_ready := false
 
 
 static func host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
@@ -105,9 +109,71 @@ func guest_grants() -> ProfileGrantGuest:
 	return _guest if _retained and _current() else null
 
 
+func ready_host_preparation(preparation: RunPreparation) -> bool:
+	if (host_grants() == null or _frozen_host != null or preparation == null
+			or String(preparation.catalog_revision) != _local.catalog):
+		return false
+	_frozen_host = preparation
+	return true
+
+
+func guest_preparation_packet(preparation: RunPreparation) -> PackedByteArray:
+	if (guest_grants() == null or preparation == null
+			or String(preparation.catalog_revision) != _remote.catalog):
+		return PackedByteArray()
+	var offer := SharedPreparationFrame.offer(preparation, _binding_digest())
+	if offer.is_empty() or (not _guest_offer.is_empty() and offer != _guest_offer):
+		return PackedByteArray()
+	_guest_offer = offer
+	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_PREPARATION, _guest_offer)
+
+
+func accept_guest_preparation(command: NativeSessionHost.Command, catalog: DefinitionCatalog) -> PackedByteArray:
+	if (host_grants() == null or catalog == null or String(catalog.revision) != _remote.catalog
+			or command == null or command.connection != _connection or command.seat != PrivateCooperativeEntry.GUEST_SEAT
+			or not _entry.host_socket().controls_command(command)):
+		return PackedByteArray()
+	var wire := ReplicationMessage.read(command.frame)
+	if (wire == null or wire.kind != ReplicationMessage.Kind.RUN_PREPARATION
+			or (not _guest_offer.is_empty() and wire.body != _guest_offer)):
+		return PackedByteArray()
+	var digest := _binding_digest()
+	if _frozen_guest == null:
+		var preparation := SharedPreparationFrame.read_offer(wire.body, digest, catalog)
+		if preparation == null:
+			return PackedByteArray()
+		_frozen_guest = preparation
+		_guest_offer = wire.body
+	var receipt := SharedPreparationFrame.acknowledgement(_guest_offer, digest)
+	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_PREPARATION, receipt)
+
+
+func confirm_guest_preparation(frame: NativeSessionFrame) -> bool:
+	if guest_grants() == null or _guest_offer.is_empty() or not _entry.guest_socket().controls_frame(frame):
+		return false
+	var wire := ReplicationMessage.read(frame)
+	if (wire == null or wire.kind != ReplicationMessage.Kind.RUN_PREPARATION
+			or wire.body != SharedPreparationFrame.acknowledgement(_guest_offer, _binding_digest())):
+		return false
+	_guest_ready = true
+	return true
+
+
+func peer_preparation_ready() -> bool:
+	return _frozen_guest != null and host_grants() != null
+
+
+func local_preparation_ready() -> bool:
+	return _current() and (_frozen_host != null if _host != null else _guest_ready)
+
+
+func prepare_ready_starter() -> SharedStarterOpening:
+	return prepare_shared_starter(_frozen_host, _frozen_guest)
+
+
 ## Both preparations have already been validated for their respective profiles.
 func prepare_shared_starter(host: RunPreparation, guest: RunPreparation) -> SharedStarterOpening:
-	if (_assembled or host_grants() == null or host == null or guest == null
+	if (_opening != null or host_grants() == null or host == null or guest == null
 			or String(host.catalog_revision) != _local.catalog or String(guest.catalog_revision) != _remote.catalog):
 		return null
 	var setup := RunSetup.new()
@@ -126,9 +192,24 @@ func prepare_shared_starter(host: RunPreparation, guest: RunPreparation) -> Shar
 		SharedStarterOpening.HOST: OrdinaryCurrency.begin(_profile, _local, _signer, account),
 		SharedStarterOpening.GUEST: OrdinaryCurrency.begin(_profile, _remote, _signer, account),
 	}
-	var opening := SharedStarterOpening.assemble(_profile, setup, host, guest, accounts, _current)
-	_assembled = opening != null
-	return opening
+	var discoveries := SharedStarterDiscoveries.create(_profile, _signer, host.catalog, _local, _remote)
+	if discoveries == null:
+		return null
+	_opening = SharedStarterOpening.assemble(_profile, setup, host, guest, accounts, _current, discoveries)
+	return _opening
+
+
+func owns_reward_authority(encounter: StarterEncounter) -> bool:
+	return _opening != null and host_grants() != null and _opening.owns_encounter(encounter)
+
+
+func owns_reward_command(command: NativeSessionHost.Command) -> bool:
+	return (host_grants() != null and command != null and command.connection == _connection
+		and command.seat == PrivateCooperativeEntry.GUEST_SEAT and _entry.host_socket().controls_command(command))
+
+
+func owns_reward_frame(frame: NativeSessionFrame) -> bool:
+	return guest_grants() != null and _entry.guest_socket().controls_frame(frame)
 
 
 func _current() -> bool:
@@ -137,8 +218,11 @@ func _current() -> bool:
 
 
 func _packet(stage: Stage) -> PackedByteArray:
-	var digest := ProfileMutation.retain_binding(_remote).record().sha256_buffer()
-	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_BINDING, PackedByteArray([stage]) + digest)
+	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_BINDING, PackedByteArray([stage]) + _binding_digest())
+
+
+func _binding_digest() -> PackedByteArray:
+	return ProfileMutation.retain_binding(_remote).record().sha256_buffer()
 
 
 func _is_packet(frame: NativeSessionFrame, stage: Stage) -> bool:

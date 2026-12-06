@@ -14,7 +14,8 @@ var _connection_current: Callable
 
 
 static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparation, guest: RunPreparation,
-		accounts: Dictionary[StringName, OrdinaryCurrency], connection_current: Callable) -> SharedStarterOpening:
+		accounts: Dictionary[StringName, OrdinaryCurrency], connection_current: Callable,
+		discoveries: SharedStarterDiscoveries = null) -> SharedStarterOpening:
 	if (profile == null or setup == null or setup.role != RunSetup.Role.HOST or setup.authority_id != HOST
 			or setup.rules_revision != SoloStarterRun.RULES or setup.epoch != 1
 			or setup.initial_realms != {HOST: REGION, GUEST: REGION} or not connection_current.is_valid()
@@ -46,6 +47,8 @@ static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparatio
 			or not SoloStarterRun.populate_starter_world(encounter, floor, center, direction, 3, version)
 			or not encounter.require_shared_opening(var_to_bytes([RECIPE, RECIPE_VERSION, version]))):
 		return null
+	if discoveries != null and not encounter.bind_shared_discoveries(discoveries):
+		return null
 	var opening := SharedStarterOpening.new()
 	opening._encounter = encounter
 	opening._profile = profile
@@ -58,6 +61,10 @@ func open() -> StarterEncounter:
 	if not _connection_current.is_valid() or not _connection_current.call():
 		return null
 	return _encounter if _encounter.begin_ordinary_session(_profile) else null
+
+
+func owns_encounter(encounter: StarterEncounter) -> bool:
+	return encounter != null and _encounter == encounter
 
 
 static func _build(preparation: RunPreparation, powers: RunRewardQueue, center: RealmSweep.Point,

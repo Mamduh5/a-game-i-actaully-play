@@ -32,6 +32,9 @@ func _run() -> void:
 	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
 		_finish(false, "cold profile")
 		return
+	if OS.get_environment("AGIP_WP23_SHARED_START") == "1" and not await _choose_shared_preparation():
+		_finish(false, "player preparation")
+		return
 	_press(_app.get_node("%OpenPrivateRoom"))
 	await get_tree().process_frame
 	_panel = _app.get_node("PrivateRoom")
@@ -91,16 +94,18 @@ func _guest() -> bool:
 		return false
 	_panel.get_node("%RoomInvitation").text = FileAccess.get_file_as_string(_folder.path_join("invitation"))
 	_press(_panel.get_node("%JoinPrivate"))
-	if not await _until(_is_connected, 14000) or not await _capture("guest-connected.png"):
+	if not await _until(_is_connected, 14000):
 		return false
 	if OS.get_environment("AGIP_WP23_SHARED_START") == "1":
-		var preparation := _fixture_preparation(&"H03", &"W02")
-		var file := FileAccess.open(_folder.path_join("guest-preparation"), FileAccess.WRITE)
-		if preparation == null or file == null or not file.store_buffer(var_to_bytes(preparation.checkpoint())):
+		var binding := _panel.ready_binding()
+		if binding == null or binding.local_preparation_ready():
 			return false
-		file.close()
-		if not _write("guest-preparation-ready", "ready"):
+		_press(_panel.get_node("%ConfirmPreparation"))
+		if not await _until(binding.local_preparation_ready, 5000) or _panel.prepare_ready_starter() != null:
 			return false
+		print("WP23_SHARED_PREPARED_GUEST ", JSON.stringify({"confirmed": true, "status": _panel._status.text}))
+	if not await _capture("guest-connected.png"):
+		return false
 	if not _panel.get_node("%RoomInvitation").text.is_empty():
 		return false
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("connected")), 6000):
@@ -110,16 +115,14 @@ func _guest() -> bool:
 
 
 func _exercise_shared_host() -> bool:
-	var path := _folder.path_join("guest-preparation")
-	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("guest-preparation-ready")), 5000):
-		return false
-	# Fixture transfer of the guest's locally legal preparation. The production
-	# assembler receives frozen preparations after the application handshake.
-	var guest := RunPreparation.reopen(_app._catalog, bytes_to_var(FileAccess.get_file_as_bytes(path)))
-	var host := _fixture_preparation(&"H01", &"W01")
 	var binding := _panel.ready_binding()
-	var opening := binding.prepare_shared_starter(host, guest) if binding != null else null
-	if opening == null or binding.prepare_shared_starter(host, guest) != null:
+	if binding == null or _panel.prepare_ready_starter() != null or binding.local_preparation_ready():
+		return false
+	_press(_panel.get_node("%ConfirmPreparation"))
+	if not await _until(func() -> bool: return binding.local_preparation_ready() and binding.peer_preparation_ready(), 5000):
+		return false
+	var opening := _panel.prepare_ready_starter()
+	if opening == null or _panel.prepare_ready_starter() != null:
 		return false
 	if not _app._profile.frontier(String(binding.run_id)).is_empty():
 		return false
@@ -132,6 +135,16 @@ func _exercise_shared_host() -> bool:
 	if (opening_receipt.get("tick") != 0 or guest_view == null or host_view == null
 			or host_view.player.at.y - guest_view.player.at.y != 38.0):
 		return false
+	var envelope: Array = bytes_to_var(opening_receipt.image)
+	var progression: Dictionary = bytes_to_var(envelope[3])
+	var host_preparation: Array = progression.preparation[SharedStarterOpening.HOST]
+	var guest_preparation: Array = progression.preparation[SharedStarterOpening.GUEST]
+	if (host_preparation[0] != &"H01" or host_preparation[1] != &"W01" or host_preparation[3][0] != &"P02"
+			or guest_preparation[0] != &"H03" or guest_preparation[1] != &"W02" or guest_preparation[3][0] != &"P04"):
+		return false
+	print("WP23_SHARED_PREPARED_HOST ", JSON.stringify({"both_ready": true,
+		"host": [host_preparation[0], host_preparation[1], host_preparation[3][0]],
+		"guest": [guest_preparation[0], guest_preparation[1], guest_preparation[3][0]]}))
 	while encounter.next_tick() <= 90 and encounter.reward_ordinals(SharedStarterOpening.HOST).is_empty():
 		if not encounter.close_tick():
 			return false
@@ -145,12 +158,28 @@ func _exercise_shared_host() -> bool:
 	return tick > 0 and earned and settled
 
 
-func _fixture_preparation(hero: StringName, weapon: StringName) -> RunPreparation:
-	var shop: ProfileShop = _app._shop
-	var slots: Array[StringName] = []
-	slots.resize(RunPreparation.CANDIDATE_SLOTS)
-	slots.fill(&"")
-	return shop.prepare(hero, weapon, [&"", &""], slots)
+func _choose_shared_preparation() -> bool:
+	var hosting := _role == "host"
+	if (not _select(_app.get_node("%HeroChoice"), &"H01" if hosting else &"H03")
+			or not _select(_app.get_node("%WeaponChoice"), &"W01" if hosting else &"W02")):
+		return false
+	_press(_app.get_node("%ChooseCandidates"))
+	await get_tree().process_frame
+	var editor := _app.get_node("CandidateEditor") as RunProgressionPanel
+	if not editor.visible or not _select(editor._candidates[0], &"P02" if hosting else &"P04"):
+		return false
+	_press(editor.find_child("ApplyCandidates", true, false))
+	await get_tree().process_frame
+	return not editor.visible and _app.get_node("Layout").visible
+
+
+func _select(choice: OptionButton, selected: StringName) -> bool:
+	for index: int in choice.item_count:
+		if choice.get_item_metadata(index) == selected and not choice.is_item_disabled(index):
+			choice.select(index)
+			choice.item_selected.emit(index)
+			return true
+	return false
 
 
 func _press(button: Button) -> void:
@@ -175,7 +204,8 @@ func _until(test: Callable, delay_msec: int) -> bool:
 
 func _is_connected() -> bool:
 	var binding := _panel.ready_binding()
-	if binding == null or not _panel._status.text.begins_with("Connected to"):
+	var shared_start := OS.get_environment("AGIP_WP23_SHARED_START") == "1"
+	if binding == null or (not shared_start and not _panel._status.text.begins_with("Connected to")):
 		return false
 	var profile: ProfileStore = _app._profile
 	var is_host := _role == "host"

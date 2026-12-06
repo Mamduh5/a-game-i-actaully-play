@@ -31,6 +31,7 @@ class ClosingTick:
 	var overflowed: Array[StringName] = []
 	var watermarks: Dictionary[StringName, Array] = {}
 	var outcomes: Array[Dictionary] = []
+	var resolved := false
 
 class PendingGateway:
 	var party: RunParty
@@ -464,7 +465,9 @@ func close_tick() -> bool:
 	var tick := next_tick()
 	if _closing == null:
 		_closing = _resolve_open_tick(tick)
-	var published := _finish_resolved_tick(tick, _closing.outcomes)
+	if not _closing.resolved:
+		_closing.resolved = _finish_resolved_tick(tick, _closing.outcomes)
+	var published := _closing.resolved and _confirm_resolved_tick(tick, _closing)
 	if published:
 		_closed_tick = tick
 		_closed_input_epoch = _epoch
@@ -535,6 +538,10 @@ func checkpoint() -> Dictionary:
 
 
 func _closed_checkpoint() -> Dictionary:
+	return _checkpoint_at(_closed_tick)
+
+
+func _checkpoint_at(tick: int) -> Dictionary:
 	var sequences: Dictionary[StringName, int] = {}
 	for seat: StringName in _inputs:
 		sequences[seat] = _inputs[seat].primary.through
@@ -542,7 +549,7 @@ func _closed_checkpoint() -> Dictionary:
 		"version": CHECKPOINT_VERSION,
 		"engine": Engine.get_version_info()["hash"],
 		"identity": _identity.duplicate(true),
-		"tick": _closed_tick,
+		"tick": tick,
 		"sequences": sequences,
 		"random": _random.checkpoint(),
 	}
@@ -662,4 +669,9 @@ func _resolve_tick(_tick: int, _accepted: Array[RunIntent], _streams: RunRandom)
 
 ## A storage wait can keep the admitted batch private until it can close.
 func _finish_resolved_tick(_tick: int, _outcomes: Array[Dictionary]) -> bool:
+	return true
+
+
+## A resolved batch waits here without running its simulation again.
+func _confirm_resolved_tick(_tick: int, _closing_tick: ClosingTick) -> bool:
 	return true

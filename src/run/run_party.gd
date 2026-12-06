@@ -166,6 +166,11 @@ func set_guest_connected(seat: StringName, connected: bool, tick: int) -> bool:
 	return true
 
 
+func can_choose_reward(seat: StringName) -> bool:
+	var member: Member = _members.get(seat)
+	return _terminal == CombatKernel.Terminal.ACTIVE and member != null and member.connected
+
+
 func can_control(seat: StringName) -> bool:
 	var member: Member = _members.get(seat)
 	return _terminal == CombatKernel.Terminal.ACTIVE and member != null and member.connected and member.body == null

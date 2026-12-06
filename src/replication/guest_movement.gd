@@ -81,6 +81,18 @@ func install_baseline(realm: StringName, state: MovementSnapshot, disclosed: Arr
 	return Acceptance.APPLIED
 
 
+func disclosed_edges() -> Array[RealmOutline.Edge]:
+	var edges: Array[RealmOutline.Edge] = []
+	if _needs_baseline:
+		return edges
+	for known: Blocker in _known:
+		var edge := RealmOutline.Edge.new()
+		edge.first = PlayerControlState.copy_point(known.first)
+		edge.last = PlayerControlState.copy_point(known.last)
+		edges.append(edge)
+	return edges
+
+
 func receive_frame(frame: NativeSessionFrame) -> Acceptance:
 	var wire := ReplicationMessage.read(frame)
 	if wire == null:

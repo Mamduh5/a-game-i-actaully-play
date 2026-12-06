@@ -11,6 +11,7 @@ const POWER := Color("#b9aae9")
 
 var outline_only := false
 var _cells: Array[Vector2i] = []
+var _cell_size := float(WorldTopology.MODULE_SIZE)
 var _edges: Array[RealmOutline.Edge] = []
 var _solids: Array[Vector3] = []
 var _passage: Vector2
@@ -32,7 +33,9 @@ func prepare(cells: Array[Vector2i], geometry: RealmGeometry, solids: Array[Stri
 		_solids.append(Vector3(at.x, at.y, geometry.circle_radius(id, 0)))
 
 
-func prepare_floor(cells: Array[Vector2i], edges: Array[RealmOutline.Edge], passage: Vector2, goal: Vector2) -> void:
+func prepare_floor(cells: Array[Vector2i], edges: Array[RealmOutline.Edge], passage: Vector2, goal: Vector2,
+		cell_size: float = WorldTopology.MODULE_SIZE) -> void:
+	_cell_size = cell_size
 	_cells = cells.duplicate()
 	_edges = edges.duplicate()
 	_cues.set_terrain(_edges)
@@ -71,12 +74,13 @@ func world_from_viewport(point: Vector2) -> RealmSweep.Point:
 
 
 func _draw() -> void:
-	var size := float(WorldTopology.MODULE_SIZE)
+	var size := _cell_size
 	for cell: Vector2i in _cells:
 		var at := Vector2(cell) * size
 		draw_rect(Rect2(at, Vector2.ONE * size), Color("#30403e"))
-		for line: int in range(1, 8):
-			var distance := line * size / 8.0
+		const GRID := float(WorldTopology.MODULE_SIZE) / 8.0
+		for line: int in range(1, ceili(size / GRID)):
+			var distance := line * GRID
 			draw_line(at + Vector2(distance, 0), at + Vector2(distance, size), Color("#384946"), 0.65)
 			draw_line(at + Vector2(0, distance), at + Vector2(size, distance), Color("#384946"), 0.65)
 	for edge: RealmOutline.Edge in _edges:

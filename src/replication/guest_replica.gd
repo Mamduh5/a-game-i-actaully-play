@@ -70,6 +70,10 @@ func _receive_view(bytes: PackedByteArray) -> Acceptance:
 	return Acceptance.APPLIED
 
 
+func explored_cells() -> Array[Vector2i]:
+	return _latest.explored.duplicate() if _latest != null else []
+
+
 func actor_ids() -> Array[String]:
 	return _latest.actors.keys() if _latest != null else []
 
@@ -120,6 +124,8 @@ func encounter_view(seat: StringName, render_tick: int, predicted: RealmSweep.Po
 	var source := _latest.encounter
 	var view := StarterEncounter.View.new()
 	view.tick = source.tick
+	view.epoch = _latest.epoch
+	view.realm = StringName(_latest.realm)
 	view.player = source.player.at_pose(predicted if predicted != null else source.player.at)
 	for fighter: StarterEncounter.Fighter in source.others:
 		view.others.append(fighter.at_pose(actor_pose(String(fighter.id), render_tick)))
