@@ -1,5 +1,7 @@
 # WP21 Unified Offensive on the signed room
 
+R183 is **REVIEW REQUIRED** for the current solo and signed-room composition. It enables the approved discovery recipe on fresh solo opens and verifies the ordinary solo career, both original signed recipients and the existing terminal and cold-proof consumers. [R183 handoff](DEV-COMPOSITION-R183.md)
+
 **R177 REVIEW REQUIRED.** Codex releases `cc0ac3b86422b079761d1a2669823242a4546008..2bc45d9f2fabdf88a958757a0708ac5918ef26ba` (tree `631183b2cf3c7f909e3e62ae8478454f42e7f6e0`) on `work/r177-unified-offensive-room` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R177/unified-offensive-room-worktree`. [Approved predicate and career witnesses](REVIEW-2026-12-06.md#shared-discovery-and-career-evidence) [WP21](../IMPLEMENTATION_PLAN.md#wp21)
 
 The composition carries the approved R145 predicate and R147 Dev witness into the current signed room. Signed openings record authored recipe ten and enable seat-owned discovery. The legacy opening test reads back recipe nine and its original settlement contract. The two paths use the same Wildborn population. The solo settlement and cooperative terminal scopes retain their separate reviews.
