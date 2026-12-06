@@ -103,7 +103,22 @@ Reproduce from the handoff revision on `dev` using `.qa-evidence/R153/verify_exa
 
 ## R156 Currency and personal recipe compatibility
 
-**IN PROGRESS.** Codex claims the isolated rehearsal on `work/r156-m4-currency-and-recipes` from the exact R155 room candidate `6da63fa7451d6de342a70bb857be46bda6ddf96b` and R153 `4cc4f7be582eddffe751fe70677c26ad6ba377b5`. Run the private-room elapsed currency fault arms and signed personal recipe arms on one export, then verify the completed composition. Workspace `%LOCALAPPDATA%/AGIAP-QA/R156/currency-and-recipes-worktree`. Independent reviewer Antigravity/Gemini. The parents retain their separate qualification and review gates.
+**REVIEW REQUIRED.** Codex releases `b7973b0093407ec93d6db9b9e18b4561bcab5994` (tree `0f8b793d1a831d86ccaf71f95d1098ec6d457596`) on `work/r156-m4-currency-and-recipes` to Antigravity/Gemini. The exact parents are R155 `6da63fa7451d6de342a70bb857be46bda6ddf96b` and R153 `4cc4f7be582eddffe751fe70677c26ad6ba377b5`. The merge matches the conflict-free tree preview. The linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R156/currency-and-recipes-worktree`. Both parents retain their separate review gates.
+
+The same Windows Dev export passed four independently opened native rooms. The local receipt hold was observed at 5,014,645 µs, with public tick 175 held and play recorded at 186 after repair. The guest issuer hold was observed at 5,012,828 µs, with public tick 279 held and play recorded at 289 after repair. Both receipts retained six common, and the guest envelope retained its original application and issuer acknowledgement. The other two rooms repeated personal recipe application in both selector roles and cold-verified the exact receipt, observer privacy and guest acknowledgement. These are separate fault and choice scenarios on the same binary. The overlapping-repair display case has its own [R157 scope](#r157-pending-currency-after-partial-issuer-repair).
+
+Pinned import, **801/801 GUT across 82 scripts with 46,738 assertions**, the **369-file Windows Player** audit and isolated boot passed. The first Player invocation stopped at its inventory guard because the verifier expected 800 tests. The composed suite also includes the R153 wire case. The corrected inventory was checked against the retained JUnit before exporting and booting the Player. Reproduce with workstation-local `.qa-evidence/R156/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`, SHA-256 `a750d655f8ee1aefbb155ba88bc22c4800f6b210e302cb05654df06c468d3e97`.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R156/b7973b0/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `f778a62ef53d3bb0778b5b15bff056cd8b6c432e19a106581280a7e434ff882e` |
+| `ordinary-room-currency-deadline.json` | `541b8d80cbbee5b144fd79c1550e39905eace8e3a39fbf0135fcb69252646dab` |
+| `signed-room-recipes.json` | `85b00b73ddbd809a925a2782f72812fc1ec983688b0a96dc9bea66ad161fef31` |
+| `gut.xml` | `677fd472ab2f59e17db7f344238d47f66c15e2a9cbd7bfb6dcaff6dbb5f573dd` |
+| `player-manifest.txt` | `5af1f02f013b48b9504e7c261aa2a5ec3f6166842dbf0a4cf77846eb0d537aba` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `deadline/alice/host-held.png` | `4bd5408d30be5d6250ffa3efef83d995b5c0f51ffdec1bf717f3777d3f832a42` |
+| `deadline/bob/guest-held.png` | `162446b3d1231cf82132b3c67b743e8c68d54aef3a2dd603b84d21bc55a350c1` |
 
 ## R157 Pending currency after partial issuer repair
 
