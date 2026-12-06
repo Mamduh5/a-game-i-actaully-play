@@ -100,3 +100,7 @@ Reproduce from the handoff revision on `dev` using `.qa-evidence/R153/verify_exa
 | `4cc4f7b/composition-view-continuity.json` | `5e834367068b545f91b1d443007b08795a2ee3c4443a44e3dd692d82992ec134` |
 | `4cc4f7b/terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
 | `960a3c2/deadline/alice/host.log` | `0a09951aad39295bbcad82a0b82340452db177d27b4ba4e75693a915863a841b` |
+
+## R156 Currency and personal recipe compatibility
+
+**IN PROGRESS.** Codex claims the isolated rehearsal on `work/r156-m4-currency-and-recipes` from the exact R155 room candidate `6da63fa7451d6de342a70bb857be46bda6ddf96b` and R153 `4cc4f7be582eddffe751fe70677c26ad6ba377b5`. Run the private-room elapsed currency fault arms and signed personal recipe arms on one export, then verify the completed composition. Workspace `%LOCALAPPDATA%/AGIAP-QA/R156/currency-and-recipes-worktree`. Independent reviewer Antigravity/Gemini. The parents retain their separate qualification and review gates.
