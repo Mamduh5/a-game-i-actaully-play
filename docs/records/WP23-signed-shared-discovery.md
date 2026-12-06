@@ -126,6 +126,25 @@ Storage job closed 6e71ff3c576f4c38816fb83a86898a1c complete
 
 ## R157 Pending currency after partial issuer repair
 
-**IMPLEMENTED — VERIFICATION PENDING.** Codex owns the same-tick pending amount update from R156 `b7973b0093407ec93d6db9b9e18b4561bcab5994` on `work/r157-wp23-partial-currency-repair`. The current candidate is `f1790a1d30263cba1c8bba8ea64a0010eac0cbb1` (tree `4920738c3e587f016a9002d493804ef0c77afef2`). The linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R157/partial-currency-repair-worktree`. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `b7973b0093407ec93d6db9b9e18b4561bcab5994..71d4155398f436b7823066a3275716c511e7a715` (tree `d1c95aa27f3c0b19bb565ccd2caf746fa795c083`) on `work/r157-wp23-partial-currency-repair` to Antigravity/Gemini. The linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R157/partial-currency-repair-worktree`. The R156 parents retain their independent dispositions.
 
 Baseline `4e58b2bae096aa4b8f19d5a44a16d32222dbbda1` reproduced the stale notice in an ordinary authenticated room with both receipt writes refused. The room held tick 177 at 5,024,296 µs. Repairing guest issuance committed and acknowledged the guest's original six common while the host's local receipt remained unconfirmed. The guest's balance became six, and its held frame still displayed six pending. The correction reliably sends an updated notice when the recipient's amount changes and retains the same held public frontier. An unchanged notice requires no repeat transmission. The baseline witness remains in `4e58b2b/partial-currency-repair.json` under `%LOCALAPPDATA%/AGIAP-QA/R157/`, SHA-256 `9e69c5f0bac36de1455696e714e56a463ac86cb92e2a42c0cc0fb1853d7538bb`.
+
+In the corrected native room, the host held tick 86 at 5,014,221 µs. The guest received its original three common and acknowledged the grant while its public view stayed on tick 84. Its pending line cleared, and the storage message remained visible. The host then repaired its own receipt and both views resumed from the original authority. Both receipts survived cold reopen. The same export passed individual host and guest refusal at 5,023,053 and 5,025,789 µs, and signed personal recipe verification in both selector roles.
+
+The individual-refusal witness now waits for a healthy guest tracker to settle during a host-only refusal. Its verifier checks each cold application separately. The guest-refusal run preserved the original six-common application and a separate later application for three common, which accounted for its nine-common cold balance. The earlier verifier treated the entire cold balance as the first award. Original paired profiles and the earlier controls stay held, including job `d90e6bb1d60e4716964e1d8f54daca2b` used for the exact cold ledger read. The currency witness exercises movement and the held frontier. The broader room fixture retains its separate manual-input control.
+
+Pinned import, **801/801 GUT across 82 scripts with 46,738 assertions**, the **369-file Windows Player** audit and isolated boot passed. Reproduce with workstation-local `.qa-evidence/R157/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`. Use `-Mode baseline` with the exact baseline above to reproduce the stale amount. The exact script, split-repair driver and individual-deadline driver SHA-256 are `04eb1f23942d58f21d0294ae53c80ea5501eb9cf8544e5ec391240d1da93bcf4`, `00ea1c41c7b5776149f014a8ba711bb17cbb10414fbf273cf8e8372dc79a29de` and `93692c61812796cced37bd130f651eaa59841b9afaf738e1dc784ec3a4262d3f`. Challenge same-tick notice replacement while the room is held and replay the original cold application after later ordinary earnings.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R157/71d4155/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `f573e8dd4cb49e59c846348a0f55f176703d241ae8f000fb67786a61051da285` |
+| `partial-currency-repair.json` | `04e111abb68fc9f1885e6d4c6d5cd4b56d521bc917a78c3247199f9b540ab96b` |
+| `ordinary-room-currency-deadline.json` | `5e7c589623d5e6c515f0bb9b2d19c4903bec9d4d625746339617d93605b77564` |
+| `signed-room-recipes.json` | `d209bc3725c946123be62efe4e95535841ebb0675d5c3bc60cae19e6cc595bb8` |
+| `guest-before-partial.png` | `6d29c29a5f627c10a91fb8db055fa2166ad9f3f0ea96f3b7c63eafa49838541b` |
+| `guest-after-partial.png` | `6c0d0e10c2dc10a47e8ce40522f9c4324616ac7566121c520229d56c4dcd5194` |
+| `guest-cold.log` | `0e5576ffaf96969830af1ca2292e7588bbfe018e08a292e8423f67ea598b57e1` |
+| `gut.xml` | `1fcddfa7b9bb6ee9adf96e9ca1ce772a1bc51d97436f9b02ad2a458be7100859` |
+| `player-manifest.txt` | `5af1f02f013b48b9504e7c261aa2a5ec3f6166842dbf0a4cf77846eb0d537aba` |
+| `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
