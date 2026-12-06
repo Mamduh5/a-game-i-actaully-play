@@ -2,7 +2,7 @@ extends "res://dev/fixtures/c08_echo_acquisition_probe.gd"
 ## Observe initial Bow heading against a live, pursuing starter enemy.
 
 const BOW := &"W02"
-const LATERAL_TICK := 114
+const LATERAL_TICK := 120
 
 
 func _reward_power() -> StringName:
@@ -42,7 +42,8 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			return {}
 		player = Vector2(view.player.at.x, view.player.at.y)
 		if view.tick == LATERAL_TICK:
-			_move(run, player + away.orthogonal() * 37.0)
+			var inward := (Vector2(at.x, at.y) - player).normalized()
+			_move(run, player + (inward + away.orthogonal()).normalized() * 37.0)
 		for outcome: Dictionary in authority.closed_result().outcomes:
 			if outcome.get("weapon") != BOW or outcome.get("seat") != PLAYER or view.selected != REAR:
 				continue
@@ -55,7 +56,8 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			var arrow: StarterCombat.Cue = bow_cues.front()
 			var heading := Vector2(arrow.heading.x, arrow.heading.y)
 			var offset := direct.cross(heading)
-			print("C08_SHARPSIGHT_SHOT ", JSON.stringify([view.tick, motion, offset]))
+			print("C08_SHARPSIGHT_SHOT ", JSON.stringify([view.tick, motion, offset, velocity.length(),
+				player.distance_to(previous)]))
 			if absf(motion) < 0.003 or direct.dot(heading) < 0.99:
 				continue
 			if (learned and (offset * motion <= 0.0 or absf(offset) <= 0.0001)
