@@ -171,7 +171,23 @@ Reproduce both process terminations, role reversals and cold readbacks with work
 
 ## R161 Original earned guest issuance interrupted at COMMIT
 
-**IN PROGRESS.** Codex claims a Dev-only native fault witness for the issuer side of the real guest currency batch. Base `71d4155398f436b7823066a3275716c511e7a715`, branch `work/r161-wp23-issuer-commit-crash`, workspace `%LOCALAPPDATA%/AGIAP-QA/R161/issuer-commit-crash-worktree`. Reopen both profiles after terminating the original issuer before and after SQLite COMMIT. Verify the original source claim, outbox, guest application and acknowledgement through later authenticated connections. Preserve the issuer's open-session exposure marker. Independent reviewer Antigravity/Gemini. [WP23](../IMPLEMENTATION_PLAN.md#wp23) · [Storage acceptance](../QAS.md#qas-recovery)
+**REVIEW REQUIRED.** Codex hands `71d4155398f436b7823066a3275716c511e7a715..de10c9e47ff258126e80a6500e850c67206c7fbb` (tree `acbb4b83a326b60aa4c93bfd30f850afb52d10e3`) to Antigravity/Gemini. The clean `work/r161-wp23-issuer-commit-crash` checkout is under `%LOCALAPPDATA%/AGIAP-QA/R161/issuer-commit-crash-worktree`. The six added development fixture files leave production, Player and GUT inputs byte-identical to R157. The pinned Windows Dev export passed source and output checks. [WP23](../IMPLEMENTATION_PLAN.md#wp23) · [Storage acceptance](../QAS.md#qas-recovery)
+
+Ordinary starter combat earned a six-common guest batch in two fresh authenticated rooms. The disposable host paused inside the production SQLite write immediately before COMMIT or after COMMIT returned successfully, before its caller could publish the signed grant. The verifier terminated that process only. Both rendered guests saw the connection loss and returned to preparation through the normal control. Both issuer profiles retained the interrupted ordinary-session marker on cold reopen and through subsequent private-room connections.
+
+Before COMMIT, cold reopen verified no issuer receipt, source/value claims or queued envelope. The recipient stayed at zero through both later rooms. After COMMIT, cold reopen verified the exact issuer receipt at generation 6, matching claims and the original queued envelope. The recipient still had zero before reconnect. With Bob hosting the next room, Alice delivered the original envelope from her outbox. Bob applied six common at generation 7 and Alice acknowledged at generation 9. A third connection restored the original roles and both independent cold readbacks matched the prior receipts, wallet balances and generations. This isolates durable issuance and redelivery. WP24 retains the separate live-run recovery cases.
+
+Reproduce with workstation-local `.qa-evidence/R161/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`. Wrapper and driver SHA-256 are `ae6119ffce5d6a0c14830ee60aa42729fb5e3fdbffb4a606beb413d8d7fb2506` and `90eac31e3708039088e1829e9caff4f0ea197daa9a983da69c669d580bbc584c`. Challenge the issuer's original outbox body and evidence of source-claim presence or absence before any reconnection. Cold reopen again after the repeated delivery to check the durable generations. The runner permits the previously scoped Godot mutex diagnostic only after the reconnect host starts its normal transport drain.
+
+| Evidence under `%LOCALAPPDATA%/AGIAP-QA/R161/de10c9e/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `de79c155f7fad36dcc5bb6870bb430e9aa89c9628abd6f49957a63d6df49cf1c` |
+| `issuer-commit-crash.json` | `0122afb831f575791550c9176c3eeda322ffb19c989924330385fb8ae5268cd4` |
+| `before/crash/issuer-disconnected.png` | `639baaf873cb3cb1fbe3b77837289ca29b1146d0631cb218ae3e79dd9f1b8471` |
+| `after/crash/issuer-disconnected.png` | `adb0cb3af6c97364d000ec74053c485358eaa9fd55653ddc659935bf3e25f2ef` |
+| `after/before-reconnect-alice.log` | `41976a0fb32c0bb759ab9a570936ae0fdfdb5ddfbb6eb8e3ce89369a4132f7de` |
+| `after/after-repeat-alice.log` | `011ba32270830548ea0a3e643211ae3cfabded26343c462b4dd14378fc6cb822` |
+| `after/after-repeat-bob.log` | `00ffcfed0377994fa376b66078aeef230cb014c80e91d3ae8daee5ebd383891b` |
 
 The `be172f0` draft export caught an inferred balance type before launching a profile. The original diagnostic is retained in `%LOCALAPPDATA%/AGIAP-QA/R161/be172f0/dispatch-export.log`, SHA-256 `470ec2a06b28d5204018653a2ac4b52ae58dc2df12c821af66617e68c0ea022f`. The failed export job contains only empty temporary directories after its owner exited.
 
