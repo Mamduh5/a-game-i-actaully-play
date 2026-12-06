@@ -412,7 +412,7 @@ func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
 				continue
 			if wire != null and wire.kind in [ReplicationMessage.Kind.BASELINE, ReplicationMessage.Kind.SNAPSHOT_PART,
 					ReplicationMessage.Kind.STATE, ReplicationMessage.Kind.VIEW, ReplicationMessage.Kind.VIEW_STATE,
-					ReplicationMessage.Kind.RUN_REWARD]:
+					ReplicationMessage.Kind.RUN_REWARD, ReplicationMessage.Kind.RUN_STORAGE_WAIT]:
 				if _play == null:
 					if not _binding.local_preparation_ready() or not wire.kind in [ReplicationMessage.Kind.BASELINE,
 							ReplicationMessage.Kind.SNAPSHOT_PART]:

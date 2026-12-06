@@ -74,8 +74,8 @@ static func issue(store: ProfileStore, issuer: CryptoKey, entitlements: Array[En
 	return _issue_with_local(store, mutation, local) if local != null else store.commit_confirmed(mutation)
 
 
-## A closed group may contain different discoveries and recipients. The
-## exact run boundary owns one issuer receipt for the entire group.
+## A closed group can contain discoveries and recipes for different recipients.
+## The exact run boundary owns one issuer receipt for the entire group.
 static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitlements: Array[Entitlement],
 		frontier: ProfileMutation.Frontier) -> ProfileStore.Receipt:
 	if (store == null or issuer == null or frontier == null or frontier.tick < 1 or frontier.epoch < 1
@@ -102,7 +102,8 @@ static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitl
 
 static func _add_discovery(store: ProfileStore, issuer: CryptoKey, entitlement: Entitlement,
 		mutation: ProfileMutation, local_accounts: Dictionary[String, Quantity], previous: ProfileStore.Receipt) -> bool:
-	if entitlement == null or entitlement.binding == null or entitlement.kind != ProfileGrant.Kind.DISCOVERY:
+	if (entitlement == null or entitlement.binding == null
+			or entitlement.kind not in [ProfileGrant.Kind.DISCOVERY, ProfileGrant.Kind.RECIPE]):
 		return false
 	var bound := entitlement.binding
 	if bound.run != mutation.frontier.run:
@@ -130,6 +131,9 @@ static func _add_discovery(store: ProfileStore, issuer: CryptoKey, entitlement: 
 		return true
 	if ProfileGrant.fingerprint(bound.recipient_key) != ProfileGrant.fingerprint(issuer):
 		return false
+	if grant.kind == ProfileGrant.Kind.RECIPE:
+		mutation.claims.append_array(grant.application(true).claims)
+		return _record_local_recipe(store, mutation, grant.verified_recipe_claim())
 	var account := "discovery/" + grant.award
 	if not local_accounts.has(account):
 		var current := store.balance(account)
@@ -148,7 +152,12 @@ static func _issue_with_local(store: ProfileStore, mutation: ProfileMutation, lo
 	var application := local.application()
 	mutation.deltas = application.deltas
 	mutation.claims.append_array(application.claims)
-	if local.kind != ProfileGrant.Kind.DISCOVERY:
+	if local.kind == ProfileGrant.Kind.RECIPE:
+		mutation.claims.erase(local.verified_recipe_claim())
+		if not _record_local_recipe(store, mutation, local.verified_recipe_claim()):
+			return _unavailable(mutation.id)
+		return store.commit_confirmed(mutation)
+	if local.kind == ProfileGrant.Kind.CURRENCY:
 		return store.commit_confirmed(mutation)
 	var previous := store.lookup(mutation.id)
 	if previous.status == ProfileStore.CommitResult.COMMITTED:
@@ -171,6 +180,22 @@ static func _issue_with_local(store: ProfileStore, mutation: ProfileMutation, lo
 	mutation.claims.erase("discovery/" + local.award)
 	mutation.deltas.clear()
 	return store.commit_confirmed(mutation)
+
+
+static func _record_local_recipe(store: ProfileStore, mutation: ProfileMutation, claim: String) -> bool:
+	var known := store.lookup_claim(claim)
+	if known.status not in [ProfileStore.CommitResult.MISSING, ProfileStore.CommitResult.COMMITTED]:
+		return false
+	if (known.status == ProfileStore.CommitResult.MISSING or known.id == mutation.id) and claim not in mutation.claims:
+		mutation.claims.append(claim)
+	return true
+
+
+static func _unavailable(operation: String) -> ProfileStore.Receipt:
+	var result := ProfileStore.Receipt.new()
+	result.id = operation
+	result.status = ProfileStore.CommitResult.UNAVAILABLE
+	return result
 
 
 static func apply(store: ProfileStore, binding: ProfileGrant.Binding, recipient: CryptoKey,
@@ -202,6 +227,16 @@ static func apply(store: ProfileStore, binding: ProfileGrant.Binding, recipient:
 						applied.receipt.status = ProfileStore.CommitResult.CORRUPT
 						return applied
 					request = grant.application(true)
+			elif grant.kind == ProfileGrant.Kind.RECIPE:
+				var known := store.lookup_claim(grant.verified_recipe_claim())
+				match known.status:
+					ProfileStore.CommitResult.COMMITTED:
+						request = grant.application(true)
+					ProfileStore.CommitResult.MISSING:
+						pass
+					_:
+						applied.receipt = known
+						return applied
 			applied.receipt = store.commit_confirmed(request)
 		_:
 			applied.receipt = previous

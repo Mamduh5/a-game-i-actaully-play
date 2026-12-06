@@ -62,7 +62,7 @@ func confirm(epoch: int, tick: int, opening: PackedByteArray, authority: Diction
 		return false
 	var awards: Array[ProfileGrantSettlement.Entitlement] = []
 	for fact: Dictionary in facts:
-		var award := _award(fact)
+		var award := _award(fact, tick)
 		if award == null:
 			return false
 		awards.append(award)
@@ -76,19 +76,30 @@ func confirm(epoch: int, tick: int, opening: PackedByteArray, authority: Diction
 	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
 
 
-func _award(fact: Dictionary) -> ProfileGrantSettlement.Entitlement:
+func _award(fact: Dictionary, tick: int) -> ProfileGrantSettlement.Entitlement:
 	var owner: Variant = fact.get("owner")
-	var discovery: Variant = fact.get("discovery")
-	if not owner is StringName or owner not in [SharedStarterOpening.HOST, SharedStarterOpening.GUEST] or not discovery is StringName:
+	if not owner is StringName or owner not in [SharedStarterOpening.HOST, SharedStarterOpening.GUEST]:
 		return null
-	var definition := _catalog.lookup(discovery)
-	if (definition == null or definition.kind not in ProfileProgression.PREPARATION_KINDS
+	var recipe := fact.has("recipe")
+	var id: Variant = fact.get("recipe" if recipe else "discovery")
+	if not id is StringName:
+		return null
+	var definition := _catalog.lookup(id)
+	if definition == null:
+		return null
+	if recipe:
+		var ordinal: Variant = fact.get("ordinal")
+		if (fact.size() != 4 or not fact.get("tick") is int or fact["tick"] != tick
+				or not ordinal is int or ordinal < 1 or ordinal > RunAuthority.MAX_TICK
+				or definition.kind not in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]):
+			return null
+	elif (definition.kind not in ProfileProgression.PREPARATION_KINDS
 			or definition.eligibility not in [CatalogEntry.Eligibility.DISCOVERY, CatalogEntry.Eligibility.OWNERSHIP]):
 		return null
 	var entitlement := ProfileGrantSettlement.Entitlement.new()
 	entitlement.binding = _host if owner == SharedStarterOpening.HOST else _guest
-	entitlement.occurrence = "mastery/" + ProfileMutation.sha256(var_to_bytes(fact))
-	entitlement.kind = ProfileGrant.Kind.DISCOVERY
-	entitlement.award = String(discovery)
+	entitlement.occurrence = ("recipe/" if recipe else "mastery/") + ProfileMutation.sha256(var_to_bytes(fact))
+	entitlement.kind = ProfileGrant.Kind.RECIPE if recipe else ProfileGrant.Kind.DISCOVERY
+	entitlement.award = String(id)
 	entitlement.amount = Quantity.from_count(1)
 	return entitlement
