@@ -21,7 +21,7 @@ def replication_receipt(log):
     raise RuntimeError(f"No WP12 receipt in {log}")
 
 
-def exchange(exe, evidence, secrets, fingerprint, rendered, large, sealed_vault, sustained):
+def exchange(exe, evidence, secrets, fingerprint, rendered, large, sealed_vault, sustained, circular):
     host, guest = secrets / "host", secrets / "guest"
     port = ephemeral_port()
     offered, ready, copied = host / "offered", host / "ready", guest / "offered"
@@ -30,6 +30,7 @@ def exchange(exe, evidence, secrets, fingerprint, rendered, large, sealed_vault,
     host_env["AGIP_WP12_LARGE_VIEW"] = "1" if large else "0"
     host_env["AGIP_WP12_SEALED_VAULT"] = "1" if sealed_vault else "0"
     host_env["AGIP_WP12_SUSTAINED"] = "1" if sustained else "0"
+    host_env["AGIP_WP12_CIRCULAR"] = "1" if circular else "0"
     server = launch([exe], host_log, host_env, "host", port,
                     host / "host.crt", host / "host.key", host / "guest.pub", offered, ready, "paired")
     client = None
@@ -40,6 +41,7 @@ def exchange(exe, evidence, secrets, fingerprint, rendered, large, sealed_vault,
         env["AGIP_WP12_LARGE_VIEW"] = host_env["AGIP_WP12_LARGE_VIEW"]
         env["AGIP_WP12_SEALED_VAULT"] = host_env["AGIP_WP12_SEALED_VAULT"]
         env["AGIP_WP12_SUSTAINED"] = host_env["AGIP_WP12_SUSTAINED"]
+        env["AGIP_WP12_CIRCULAR"] = host_env["AGIP_WP12_CIRCULAR"]
         env["AGIP_WP12_CAPTURE"] = str(evidence) if rendered else ""
         args = ["guest", str(port), str(guest), fingerprint, str(guest / "guest.key"), str(copied), "-", "paired"]
         if rendered:
@@ -78,12 +80,15 @@ def exchange(exe, evidence, secrets, fingerprint, rendered, large, sealed_vault,
                          and guest_result.get("stream_retry_count", 0) >= 13
                          and guest_result.get("stream_final_x") == 9
                          and guest_result.get("stream_final_ack") == 98))
+        circle_parity = (not circular or (abs(host_result.get("authority_circle_stop_x", 0) - 4.0) < 0.000001
+                         and abs(guest_result.get("predicted_wall_x", 0)
+                                 - host_result["authority_circle_stop_x"]) < 0.000001))
         return {"passed": not any(exits) and host_result["passed"] and guest_result["passed"] and captured and lock_cleared
-                and disclosure_complete and timed_threat and landed and stream_closed
+                and disclosure_complete and timed_threat and landed and stream_closed and circle_parity
                 and all(error["host_drain_site"] for error in host_errors) and not guest_errors,
                 "exits": exits, "rendered": rendered, "large": large, "host": host_result, "guest": guest_result,
                 "sealed_vault": sealed_vault,
-                "sustained": sustained,
+                "sustained": sustained, "circular": circular,
                 "receipt_to_authority_impact_ms": impact - received, "activation_to_authority_impact_ms": impact - activated,
                 "rendered_warning_to_impact_ms": impact - displayed if rendered else None,
                 "host_diagnostics": host_errors, "guest_diagnostics": guest_errors}
@@ -101,6 +106,7 @@ def main():
     parser.add_argument("--large", action="store_true")
     parser.add_argument("--sealed-vault", action="store_true")
     parser.add_argument("--sustained", action="store_true")
+    parser.add_argument("--circular", action="store_true")
     options = parser.parse_args()
     if options.sustained and options.sealed_vault:
         parser.error("--sustained uses the unsealed movement arm")
@@ -113,7 +119,7 @@ def main():
         shutil.copyfile(secrets / "guest" / "guest.pub", secrets / "host" / "guest.pub")
         fingerprint = enroll(exe, secrets, evidence)
         result = exchange(exe, evidence, secrets, fingerprint, options.rendered, options.large,
-                          options.sealed_vault, options.sustained)
+                          options.sealed_vault, options.sustained, options.circular)
     text = json.dumps(result, indent=2, sort_keys=True)
     (evidence / "receipt.json").write_text(text + "\n", encoding="utf-8")
     print(text)

@@ -11,6 +11,9 @@ const RUN_EPOCH := 2
 const BASELINE := 2
 const EXTRA_ACTORS := 220
 const EXTRA_BLOCKERS := 280
+const CIRCLE_X := 6.0
+const CIRCLE_Y := 1.5
+const CIRCLE_RADIUS := 1.5
 const WARNING_TICK := 20
 const IMPACT_TICK := 30
 const LOW_BLOCKER := 1
@@ -79,6 +82,7 @@ var _cue: Line2D
 var _result: Dictionary = {}
 var _large := OS.get_environment("AGIP_WP12_LARGE_VIEW") == "1"
 var _sealed_vault := OS.get_environment("AGIP_WP12_SEALED_VAULT") == "1"
+var _circular := OS.get_environment("AGIP_WP12_CIRCULAR") == "1"
 var _sustained := OS.get_environment("AGIP_WP12_SUSTAINED") == "1"
 
 
@@ -101,13 +105,26 @@ func _ready() -> void:
 			return
 		var disclosed := _disclosed_blockers()
 		for index: int in disclosed.size():
+			var blocker := disclosed[index]
+			if blocker.center != null:
+				if not _authority.geometry.add_circle(&"round_blocker", index, blocker.center, blocker.radius, LOW_BLOCKER):
+					_finish(false)
+					return
+				continue
 			var edge := RealmOutline.Edge.new()
-			edge.first = disclosed[index].first
-			edge.last = disclosed[index].last
+			edge.first = blocker.first
+			edge.last = blocker.last
 			var category := SEALED_BLOCKER if _sealed_vault and index == 1 else LOW_BLOCKER
 			if not _authority.geometry.add_segment(&"wall", index, edge, category, true):
 				_finish(false)
 				return
+		if _circular:
+			var contact := _authority.geometry.fork().displace_circle(BODY, 0,
+				RealmSweep.Point.new(7.0, 0.0), LOW_BLOCKER)
+			if contact == null or contact.stopped_by.size() != 1 or contact.stopped_by[0].entity != &"round_blocker":
+				_finish(false)
+				return
+			_result["authority_circle_stop_x"] = contact.finish.x
 	elif _role == "guest" and DisplayServer.get_name() != "headless":
 		_make_stage()
 
@@ -515,7 +532,17 @@ func _finish(passed: bool) -> void:
 
 func _make_stage() -> void:
 	RenderingServer.set_default_clear_color(Color("182632"))
-	_draw_wall(360, Color("df9948"))
+	if _circular:
+		var obstacle := Polygon2D.new()
+		var vertices := PackedVector2Array()
+		for index: int in 48:
+			vertices.append(Vector2.from_angle(TAU * index / 48.0) * CIRCLE_RADIUS * 40.0)
+		obstacle.polygon = vertices
+		obstacle.position = Vector2(160.0 + CIRCLE_X * 40.0, 240.0 + CIRCLE_Y * 40.0)
+		obstacle.color = Color("df9948")
+		add_child(obstacle)
+	else:
+		_draw_wall(360, Color("df9948"))
 	if _sealed_vault:
 		_draw_wall(480, Color("95a6ad"))
 	_avatar = Polygon2D.new()
@@ -560,7 +587,14 @@ static func _state(serial: int, x: float) -> MovementSnapshot:
 
 
 func _disclosed_blockers() -> Array[GuestMovement.Blocker]:
-	var disclosed: Array[GuestMovement.Blocker] = [_wall(5.0)]
+	var disclosed: Array[GuestMovement.Blocker] = []
+	if _circular:
+		var round_blocker := GuestMovement.Blocker.new()
+		round_blocker.center = RealmSweep.Point.new(CIRCLE_X, CIRCLE_Y)
+		round_blocker.radius = CIRCLE_RADIUS
+		disclosed.append(round_blocker)
+	else:
+		disclosed.append(_wall(5.0))
 	if _sealed_vault:
 		disclosed.append(_wall(8.0))
 	if _large:

@@ -24,6 +24,9 @@ func test_movement_schemas_keep_exact_frontiers_and_reject_malformed_bytes() -> 
 	packet.state = _state(2, 3, LARGE_ID, LARGE_ID + 42, 0, 2.0)
 	packet.blockers = [_wall(5.0)]
 	var wire := packet.pack()
+	var legacy := PackedByteArray([1, 4, 1, 0]) + "core".to_ascii_buffer() + packet.state.pack()
+	legacy += "000000000000144000000000000034c000000000000014400000000000003440".hex_decode()
+	assert_eq(wire, legacy)
 	var restored := MovementBaseline.read(wire)
 	assert_not_null(restored)
 	assert_eq(restored.realm, &"core")
@@ -34,6 +37,123 @@ func test_movement_schemas_keep_exact_frontiers_and_reject_malformed_bytes() -> 
 	assert_null(MovementBaseline.read(wire))
 	packet.realm = &""
 	assert_true(packet.pack().is_empty())
+
+
+func test_mixed_movement_baseline_round_trips_exact_shapes_and_rejects_invalid_geometry() -> void:
+	var packet := MovementBaseline.new()
+	packet.realm = &"core"
+	packet.state = _state(1, 1, 1, 0, 0, 0.0)
+	var circle := _circle(5.000000000000001, -1.25, 1.500000000000001)
+	packet.blockers = [_wall(20.0), circle]
+	var wire := packet.pack()
+	assert_eq(int(wire[0]), 2)
+	var restored := MovementBaseline.read(wire)
+	assert_not_null(restored)
+	assert_eq(restored.blockers[0].first.x, 20.0)
+	assert_eq(restored.blockers[1].center.x, circle.center.x)
+	assert_eq(restored.blockers[1].center.y, circle.center.y)
+	assert_eq(restored.blockers[1].radius, circle.radius)
+	assert_eq(restored.pack(), wire)
+	var circle_offset := wire.size() - 33
+	var unknown := wire.duplicate()
+	unknown[circle_offset] = 99
+	assert_null(MovementBaseline.read(unknown))
+	var reserved := wire.duplicate()
+	reserved.encode_s64(circle_offset + 25, 1)
+	assert_null(MovementBaseline.read(reserved))
+	for radius: float in [0.0, -1.0, INF, NAN]:
+		var invalid := wire.duplicate()
+		invalid.encode_double(circle_offset + 17, radius)
+		assert_null(MovementBaseline.read(invalid))
+		circle.radius = radius
+		assert_true(packet.pack().is_empty())
+	assert_null(MovementBaseline.read(wire.slice(0, wire.size() - 1)))
+	circle.radius = 1.0
+	circle.first = RealmSweep.Point.new(0.0, 0.0)
+	assert_true(packet.pack().is_empty())
+
+
+func test_circular_baseline_replays_pending_motion_and_releases_after_removal() -> void:
+	var guest := GuestMovement.new()
+	var baseline := MovementBaseline.new()
+	baseline.realm = &"core"
+	baseline.state = _state(1, 1, 1, 0, 0, 0.0)
+	baseline.blockers = [_wall(20.0)]
+	var previous := baseline.envelopes(1)[0]
+	assert_eq(guest.receive_frame(_reliable_frame(previous)), Acceptance.APPLIED)
+	assert_false(guest.issue(_axis(1.0)).is_empty())
+	for step: int in 4:
+		assert_true(guest.advance())
+	assert_eq(guest.position().x, 4.0)
+
+	var changed := _state(1, 2, 2, 0, 0, 0.0)
+	changed.revision = 1
+	assert_eq(guest.receive(changed), Acceptance.NEED_BASELINE)
+	assert_false(guest.advance())
+	assert_eq(guest.receive_frame(_reliable_frame(previous)), Acceptance.STALE)
+	var circle := _circle(6.25, 0.0, 1.5)
+	var authority := RealmGeometry.new(baseline.realm)
+	assert_true(authority.add_circle(&"avatar", 0, changed.position, changed.radius, GuestMovement.AVATAR))
+	assert_true(authority.add_circle(&"obstacle", 0, circle.center, circle.radius, GuestMovement.BLOCKERS))
+	baseline.state = changed
+	baseline.blockers.append(circle)
+	assert_eq(guest.receive_frame(_reliable_frame(baseline.envelopes(2)[0])), Acceptance.APPLIED)
+	var edges := guest.disclosed_edges()
+	assert_eq(edges.size(), 1, "The floor renderer receives only the disclosed wall segment.")
+	if edges.size() == 1:
+		assert_eq(edges[0].first.x, 20.0)
+		assert_eq(edges[0].last.y, 20.0)
+	assert_eq(guest.pending_count(), 1)
+	assert_eq(MovementFrame.read(guest.latest_packet().slice(ReplicationMessage.HEADER_SIZE)).baseline, 2)
+	var controls := PlayerControlState.new()
+	controls.apply(_axis(1.0))
+	var host_pose: RealmSweep.Point
+	for step: int in 8:
+		host_pose = controls.step(authority, &"avatar", 0, GuestMovement.BLOCKERS, 60.0, GuestMovement.SECONDS_PER_TICK)
+		if step >= 4:
+			assert_true(guest.advance())
+		if step >= 3:
+			assert_eq(guest.position().x, host_pose.x)
+	assert_almost_eq(host_pose.x, 3.75, 0.000001)
+
+	var cleared := _state(1, 3, 3, 8, 1, host_pose.x)
+	cleared.revision = 2
+	cleared.movement = _axis(1.0)
+	assert_eq(guest.receive(cleared), Acceptance.NEED_BASELINE)
+	assert_false(guest.advance())
+	baseline.state = cleared
+	baseline.blockers.pop_back()
+	assert_eq(guest.receive_frame(_reliable_frame(baseline.envelopes(3)[0])), Acceptance.APPLIED)
+	assert_eq(guest.pending_count(), 0)
+	assert_true(authority.remove_mutable(&"obstacle", 0))
+	assert_true(guest.advance())
+	host_pose = controls.step(authority, &"avatar", 0, GuestMovement.BLOCKERS, 60.0, GuestMovement.SECONDS_PER_TICK)
+	assert_eq(guest.position().x, host_pose.x)
+	assert_almost_eq(host_pose.x, 4.75, 0.000001)
+
+
+func test_chunked_circular_baseline_stops_at_the_curve_after_complete_install() -> void:
+	var guest := GuestMovement.new()
+	var baseline := MovementBaseline.new()
+	baseline.realm = &"core"
+	baseline.state = _state(1, 1, 1, 0, 0, 0.0)
+	baseline.blockers.append(_circle(6.0, 1.5, 1.5))
+	for index: int in 400:
+		baseline.blockers.append(_wall(20.0 + index * 10))
+	var parts := baseline.envelopes(1)
+	assert_gt(parts.size(), 1)
+	for index: int in parts.size() - 1:
+		assert_eq(guest.receive_frame(_reliable_frame(parts[index])), Acceptance.WAITING_FOR_PARTS)
+		assert_null(guest.position())
+	assert_eq(guest.receive_frame(_reliable_frame(parts[-1])), Acceptance.APPLIED)
+	assert_false(guest.issue(_axis(1.0)).is_empty())
+	for step: int in 7:
+		assert_true(guest.advance())
+	# The off-axis center makes the certified stop different from its left bound.
+	assert_almost_eq(guest.position().x, 4.0, 0.000001)
+	assert_false(guest.issue(_axis(-1.0)).is_empty())
+	assert_true(guest.advance())
+	assert_almost_eq(guest.position().x, 3.0, 0.000001)
 
 
 func test_host_binds_native_sender_and_uses_authoritative_admission_and_acknowledgement() -> void:
@@ -474,6 +594,13 @@ static func _wall(x: float) -> GuestMovement.Blocker:
 	wall.first = RealmSweep.Point.new(x, -20.0)
 	wall.last = RealmSweep.Point.new(x, 20.0)
 	return wall
+
+
+static func _circle(x: float, y: float, radius: float) -> GuestMovement.Blocker:
+	var circle := GuestMovement.Blocker.new()
+	circle.center = RealmSweep.Point.new(x, y)
+	circle.radius = radius
+	return circle
 
 
 static func _actor(id: StringName, realm: StringName, x: float) -> RecipientView.Actor:
