@@ -32,6 +32,7 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 	var player := Vector2(at.x, at.y)
 	var away := (player - rear).normalized()
 	_move(run, player + away * 68.0)
+	_target(run, rear)
 	var previous := rear
 	var earlier := rear
 	var moving_shot: Dictionary = {}
@@ -43,7 +44,7 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 		if view.tick == LATERAL_TICK:
 			_move(run, player + away.orthogonal() * 37.0)
 		for outcome: Dictionary in authority.closed_result().outcomes:
-			if outcome.get("weapon") != BOW or outcome.get("seat") != PLAYER:
+			if outcome.get("weapon") != BOW or outcome.get("seat") != PLAYER or view.selected != REAR:
 				continue
 			var velocity := previous - earlier
 			var direct := (previous - player).normalized()
@@ -55,7 +56,7 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			var heading := Vector2(arrow.heading.x, arrow.heading.y)
 			var offset := direct.cross(heading)
 			print("C08_SHARPSIGHT_SHOT ", JSON.stringify([view.tick, motion, offset]))
-			if absf(motion) < 0.01 or direct.dot(heading) < 0.99:
+			if absf(motion) < 0.003 or direct.dot(heading) < 0.99:
 				continue
 			if (learned and (offset * motion <= 0.0 or absf(offset) <= 0.0001)
 					or (not learned and absf(offset) > 0.00001)):
@@ -70,3 +71,15 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			return {}
 		await get_tree().physics_frame
 	return {}
+
+
+func _target(run: SoloStarterRun, point: Vector2) -> void:
+	var mouse := InputEventMouseMotion.new()
+	mouse.position = run._stage.to_global(point)
+	mouse.global_position = mouse.position
+	get_viewport().push_input(mouse, true)
+	for pressed: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_Q
+		key.pressed = pressed
+		get_viewport().push_input(key)
