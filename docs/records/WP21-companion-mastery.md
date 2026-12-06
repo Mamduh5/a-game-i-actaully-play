@@ -37,4 +37,20 @@ Rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` · **APPROVED WITH NON-BLOC
 
 ## R158 Summoner discovery and ownership through ordinary play
 
-**IN PROGRESS.** Codex claims the ordinary solo H06 path on `work/r158-wp21-summoner-career` from `71d4155398f436b7823066a3275716c511e7a715`. Exercise the existing approved Companion Mastery producer through a normal earned Familiar offer, the personal receipt, the live Equipment purchase and prepared ownership after cold reopen. Scope covers the development witness and any defect found in this path. Workspace `%LOCALAPPDATA%/AGIAP-QA/R158/summoner-career-worktree`. Independent reviewer Antigravity/Gemini. The cumulative room candidate retains its own review gate. Signed cooperative H06 and evolved-family eligibility retain separate scopes.
+**REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..1ef2a19abbb9116eefc7faefdcaf24c9b2567422` (tree `471b85fafdbfafc13ac308b2084cfe728b111047`) on `work/r158-wp21-summoner-career` to Antigravity/Gemini. The linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R158/summoner-career-worktree`. This adds a Dev-only witness. Production and GUT inputs are byte-identical to R157, whose 801/801 GUT and Windows Player audit and boot apply to those inputs. R157 has its own review gate.
+
+Two fresh native profiles earned and selected Rank 1 Sketch Familiar from normal reward cards after combat. Three distinct paid volleys each finished a different opponent. The headless run defeated an opening enemy and both Fanglings and recorded the receipt at tick 916. The rendered run defeated the opening enemy and both follow-up enemies and recorded at tick 964. Detached replay in fresh processes reproduced the exact discovery facts and left both ledgers untouched. A fresh opposing control deferred the offer, killed both opening enemies and finished with six common and H06 still locked.
+
+The discovered hero remained unavailable in preparation before ownership. Earned currency in both modes reached 42. Each native purchase debited the authored 40 common once, left two, and disabled repeat buying. Independent cold processes selected the Summoner on the normal hero control and cast Manifest Guardian through the viewport. The earned discovery, purchased ownership and live manual are distinct boundaries. The first draft had one missing type annotation in the development fixture. Signed cooperative H06 and evolved-family eligibility retain their own qualification.
+
+Reproduce both display modes and the unlearned arm with workstation-local `.qa-evidence/R158/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`. Script and driver SHA-256 are `c326a0467667c9d603204e9d25a1a9b97035d0b906a990f78fc1916136765bdb` and `c02dc51a7f3c309b6c8253cedea18e61d00ac97e13812022c7de34fba9ff7cef`. Challenge fresh preparation entitlement, repeat purchase and cold replay of the three separate original activations.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R158/1ef2a19/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `07e5cdd6f3e801e8e310f39677dd81c48b518d1d788babd9e368ae48ce8e1cdd` |
+| `summoner-career.json` | `c4f4afaa563492408650f66486f62bc8759bfdc6d367662798cbb1c7003e64ee` |
+| `career/rendered/companion-mastery.png` | `77eb3c0959da0b57468216792ceb4e217f5ac4fc77cee80823a0307bd33e6636` |
+| `career/rendered/cold-discover.log` | `564a384d4fdf03d9508d8fa240f87045414e2788fec43b15ff9e3652f3984ad2` |
+| `career/rendered/summoner-insufficient.png` | `3df6a6ee46856a333041e093f6445b63ce72f68418d18ec18742f308683b815e` |
+| `career/rendered/summoner-owned.png` | `893421e90a444e170e96265b814226f1a6438f14568ba471e8b5f5366e3515a5` |
+| `career/rendered/summoner-guardian.png` | `0752ad8f9f02476f24fef20cbe0104ec4158b8ee9b0b9957a2b818d76209e691` |
