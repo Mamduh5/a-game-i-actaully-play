@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/c08_tempo_acquisition_probe.gd" id="1"]
+
+[node name="TempoAcquisitionProbe" type="Node"]
+script = ExtResource("1")
