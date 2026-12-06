@@ -21,7 +21,7 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 	var close_at := authority.next_tick() + SpinningBlade.TURN / SpinningBlade.STEP
 	var blade_hits: Array[int] = []
 	var contacts: Array[Dictionary] = []
-	var isolated_hit := false
+	var verified_hit := false
 	var first_orbit := -1
 	var last_offset := Vector2.ZERO
 	var moved_blade := false
@@ -68,15 +68,21 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 		if not families.is_empty():
 			contacts.append({"tick": view.tick, "families": families, "before": hp, "after": remaining})
 			print("C08_BLADE_CONTACT ", JSON.stringify(contacts.back()))
-		if families == [SpinningBlade.ID]:
-			if hp - remaining != mini(hp, 10):
+		if families.has(SpinningBlade.ID) and not families.has(&"object_reaction"):
+			var expected := 0
+			for family: StringName in families:
+				match family:
+					SpinningBlade.ID, StarterCombat.BLADE_BONUS_SLASH: expected += 10
+					&"W01": expected += 20
+					_: return {}
+			if hp - remaining != mini(hp, expected):
 				return {}
-			if not isolated_hit:
-				isolated_hit = true
+			if not verified_hit:
+				verified_hit = true
 				await _capture("blade-contact.png")
 		hp = remaining
 		if run.opening_encounter_cleared():
-			if hp != 0 or learned != (moved_blade and isolated_hit):
+			if hp != 0 or learned != (moved_blade and verified_hit):
 				print("C08_BLADE_COMBAT ", JSON.stringify({"orbit": first_orbit, "contacts": contacts}))
 				return {}
 			return {"first_orbit": first_orbit, "blade_hits": blade_hits, "contacts": contacts}
