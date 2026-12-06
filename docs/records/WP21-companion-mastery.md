@@ -54,3 +54,7 @@ Reproduce both display modes and the unlearned arm with workstation-local `.qa-e
 | `career/rendered/summoner-insufficient.png` | `3df6a6ee46856a333041e093f6445b63ce72f68418d18ec18742f308683b815e` |
 | `career/rendered/summoner-owned.png` | `893421e90a444e170e96265b814226f1a6438f14568ba471e8b5f5366e3515a5` |
 | `career/rendered/summoner-guardian.png` | `0752ad8f9f02476f24fef20cbe0104ec4158b8ee9b0b9957a2b818d76209e691` |
+
+The failed first launch stopped before opening a profile. The ended writer job contains only empty temporary directories. Its original parser diagnostic remains in `draft-career/career/headless/discover.log` under `%LOCALAPPDATA%/AGIAP-QA/R158/`, SHA-256 `7f1fcf4ca432f5f0bd18dacb4886caa556e2401d208ae8cd241584a28a4f7b99`.
+
+Storage job closed d97f7a12411146b39a8e5e73eb84c911 complete
