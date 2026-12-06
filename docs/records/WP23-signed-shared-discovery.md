@@ -151,4 +151,20 @@ Pinned import, **801/801 GUT across 82 scripts with 46,738 assertions**, the **3
 
 ## R159 Original earned guest application interrupted at COMMIT
 
-**IN PROGRESS.** Codex claims the ordinary two-process recipient crash control on `work/r159-wp23-guest-commit-crash` from `71d4155398f436b7823066a3275716c511e7a715`. Scope covers a normal authenticated fight, the first earned remote currency envelope, termination immediately before or after its recipient SQLite COMMIT, and original-envelope reconciliation after cold role reversal. Workspace `%LOCALAPPDATA%/AGIAP-QA/R159/guest-commit-crash-worktree`. Independent reviewer Antigravity/Gemini. This is WP23 receipt reconciliation. WP24 retains the live-run recovery prerequisite.
+**REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..21992eed85f15ce035fef2a451f72371ce8b395e` (tree `0527e91e6899e6f6de8da4c2e5cb610d94de1997`) on `work/r159-wp23-guest-commit-crash` to Antigravity/Gemini. The linked checkout is `%LOCALAPPDATA%/AGIAP-QA/R159/guest-commit-crash-worktree`. This adds Dev-only witnesses. Production and GUT inputs are byte-identical to R157, whose 801/801 GUT, Windows Player audit and boot apply to those inputs. R157 retains independent review. WP24 retains live-run recovery.
+
+Two fresh authenticated rooms earned six common for Bob from ordinary combat while Alice hosted. The fixture froze Bob's disposable process either immediately before the actual recipient SQLite COMMIT or immediately after it returned successfully. The driver terminated only that process. In both arms Alice cold-reopened with the original signed envelope still queued and its acknowledgement absent. The host had ended the original room through its normal controls.
+
+Before COMMIT, Bob reopened at zero with no application receipt. Hosting the next private room let Alice deliver the original envelope as a guest. Bob then had six common at application generation 7. After COMMIT, Bob already had six and the application at generation 5 before reconnect. The reversed connection retained that exact receipt and generation. Alice recorded the original acknowledgements at generation 11 in both arms. A third room restored the original transport roles and separate cold processes confirmed unchanged balances and exact receipt digests for both profiles. The two post-COMMIT Bob readbacks matched byte for byte.
+
+Reproduce both process terminations, role reversals and cold readbacks with workstation-local `.qa-evidence/R159/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`. The script and driver hashes are `41c6e71aac5cde63941bcac6f931b02572f906baba47346706f0b9e6759c9e80` and `acf72f3c74d4ceabffaed289d77faeba03077a5e8bd23c3575599e63861bf749`. Challenge the wallet and application receipt before reconnect, then verify that termination at either boundary preserves the original issuer's entitlement and acknowledgement identity.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R159/21992ee/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `ede4ce5f2fd100b5f7acee7036d814e5e471f797541b43b757255e1b6e4f095f` |
+| `guest-commit-crash.json` | `6081d830d03d6a280c5ee8e2f172562683e685712fcab02737631ee8e74b4f12` |
+| `before/crash/issuer-before-reconnect.png` | `d3d7f9424ef00c60c743a3953174bbb28b69325491b9fd1a7bc992a4966cf739` |
+| `before/reversed/host-connected.png` | `66d1c3508fe911fd1134a182c45e363ca99d5210189fd9100de59b32bf2fb765` |
+| `after/reversed/host-connected.png` | `133ca786aea92d7333da29e8c3d9c1a70865149ae3bcec482639d18b92c83e40` |
+| `before/before-bob.log` | `b2e4479d3ff52699d18fcbef443c195efa4819426dfb5f92a0d17f188b8b8d49` |
+| `after/before-bob.log`, `after/after-bob.log` | `16f7ee49542de1cb72d591a1d781850e97f36d29e03a7921012214722e4393d0` |
