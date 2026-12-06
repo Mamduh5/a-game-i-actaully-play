@@ -89,3 +89,11 @@ Storage job closed be540015d2ac4a189ec7433dba07ee06 complete
 Storage job closed 16eea9b665a04f9589b0a803f32fb77e complete
 
 Managed cleanup removed 7,491,127 logical bytes from recorded predecessor scratch. Measured D: free space rose by 7,684,096 bytes during cleanup. The separate Antigravity C05 hold remains.
+
+## R171 Intermittent guest manual input
+
+**IN PROGRESS.** On the extra normal room regression for `5995254805f4560aa3c9736895735448114fd82e`, the guest router recorded five manual presses, the guest movement acknowledgement reached two, and its reward choice settled. The host observed only its own manual command. The harness timed out before running the reversed assignment. This is the same observation recorded in the earlier shared-room reviews. The focused Living Formation placement and movement witness retains its separate result.
+
+Codex owns the normal room input diagnosis on `work/r171-room-manual-trace` based on `f09771da8f3a32a1b44a11c3d5d52a32943fbcec`. Diagnostic `f4992d8f7539f31a57b4e46af9b023934cf71f7f` records the guest's pending click and send state, and the host's admission, scope and publication state. The native run is under way. The diagnostic source belongs to the isolated branch.
+
+The failed exact input witness is retained under `%LOCALAPPDATA%/AGIAP-QA/R168/5995254/normal-room-regression/`, with profiles in storage job `a32027ac9cc74fa78980fb6e6c5790fd`. The host and guest log hashes are `07ebb0efb87cfc35fb168a503fe5372aa424ebdda0a362e6bac6999dc1337c6e` and `effa8046ee250e3a4ea2c07946f3124c4d92b5c9b487a09e1b179595a8ad79ea`.
