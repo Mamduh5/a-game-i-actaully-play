@@ -67,7 +67,11 @@ Storage job closed 03c985ff7f55485fb34a9dd7e7b39ce0 complete
 
 Storage job closed b096ddd1654249e984ba2680452912cd complete
 
-The 2026-12-04 follow-up verified the retained reviewer hashes. Managed recovery refused to seal this scratch because the SQLite template DLL still has shared links. The registry entry and directory remain held under the storage lifecycle.
+The 2026-12-04 follow-up verified the retained reviewer hashes. Managed recovery initially refused to seal the scratch because the SQLite template DLLs shared links.
+
+On 2026-12-06 Codex verified all seven retained reviewer hashes and confirmed the recorded owner and scratch users had exited. The two SQLite link pairs were entirely within the closed reservation. The writer staged and verified independent copies before replacing the two scratch aliases. The storage runner sealed and removed the one approved disposable directory. The cleanup returned 291,008,512 free bytes on D and released its 1,140,850,688-byte reservation on that volume. The reviewed source, acceptance record and retained evidence are available at their recorded locations.
+
+The alias plan and cleanup plan are under `.qa-evidence/R178/`. The cleanup plan SHA-256 is `03a711e0d8dd8e9a199e507365b3b634accbd4b609f3fc1df28f7bb76dd4276d`. The registry receipt is `%LOCALAPPDATA%/AGIP-Storage/cleanup-ae5cce2413c7474fb746724fb49de37c.json`.
 
 <a id="r58-resonance-landed"></a>
 
