@@ -73,7 +73,7 @@ func _fight(label: String, direction: Vector2) -> bool:
 	var awards := {}
 	while Time.get_ticks_msec() < deadline and not _play._ending:
 		var view := _play._view
-		if view.terminal != CombatKernel.Terminal.ACTIVE:
+		if view.defeated:
 			return _failed("fight ended")
 		for fighter: StarterEncounter.Fighter in view.others:
 			if fighter.id in PACK:
