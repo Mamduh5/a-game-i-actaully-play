@@ -89,7 +89,7 @@ class Arena:
 	func attack(tick: int, prices: Dictionary[StringName, Quantity] = {}) -> StarterCombat.Attempt:
 		return combat.try_weapon(tick, targeting, candidates, [], prices)
 
-	func settle(tick: int) -> Array[CombatKernel.Hit]:
+	func settle(tick: int, observe: Callable = Callable()) -> Array[CombatKernel.Hit]:
 		var results: Array[CombatKernel.Hit] = []
 		var now := CombatInstant.at_tick(tick)
 		var next := kernel.next_due()
@@ -98,6 +98,8 @@ class Arena:
 			if wave.result == CombatKernel.Result.INTERRUPTED:
 				return []
 			combat.observe_closed_group(wave)
+			if observe.is_valid():
+				observe.call(wave)
 			results.append_array(wave.hits)
 			next = kernel.next_due()
 		kernel.advance_survival(now)
@@ -2963,21 +2965,105 @@ func test_siphon_rejects_weaker_replacement_decays_and_preserves_miss_cooldown()
 	assert_eq(arena.layer(StarterCombatRules.SIPHON).pool.amount.native_at_scale(0), 35)
 
 
-func _make_orbit(arena: Arena, rank: int) -> SpinningBlade:
+func _make_orbit(arena: Arena, rank: int, echo_rank: int = 0, bind_combat: bool = false) -> SpinningBlade:
 	var slots: Array[StringName] = []
 	slots.resize(RunPreparation.CANDIDATE_SLOTS)
 	slots.fill(&"")
 	slots[0] = SpinningBlade.ID
-	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var unlocks: Dictionary[StringName, bool] = {}
+	if echo_rank > 0:
+		slots[1] = StarterCombat.ECHO_STRIKE
+		unlocks[StarterCombat.ECHO_STRIKE] = true
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, unlocks)
 	var powers := RunRewardQueue.begin(prep, RunRandom.new(3207), HERO)
-	for tick: int in range(20):
-		if powers.rank(SpinningBlade.ID) == rank:
+	for tick: int in range(48):
+		if powers.rank(SpinningBlade.ID) == rank and powers.rank(StarterCombat.ECHO_STRIKE) == echo_rank:
 			break
 		var offer := powers.read_offer(powers.earn(tick))
-		if offer.options.has(SpinningBlade.ID):
+		if powers.rank(SpinningBlade.ID) < rank and offer.options.has(SpinningBlade.ID):
 			assert_eq(powers.select(offer.ordinal, SpinningBlade.ID), RunRewardQueue.Selection.APPLIED)
+		elif powers.rank(StarterCombat.ECHO_STRIKE) < echo_rank and offer.options.has(StarterCombat.ECHO_STRIKE):
+			assert_eq(powers.select(offer.ordinal, StarterCombat.ECHO_STRIKE), RunRewardQueue.Selection.APPLIED)
 	assert_eq(powers.rank(SpinningBlade.ID), rank)
+	if echo_rank > 0:
+		assert_eq(powers.rank(StarterCombat.ECHO_STRIKE), echo_rank)
+	if bind_combat:
+		arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+			HERO, HOSTILE | OBJECT, HOSTILE, BLOCKER, powers)
 	return SpinningBlade.new(HERO, arena.kernel, arena.geometry, powers, arena.combat, HOSTILE, BLOCKER)
+
+
+func test_blade_bonus_counts_paid_sword_and_orbit_activations_once_each() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 3, 0, true)
+	assert_true(arena.add(&"first", 42, 0, 1000))
+	assert_true(arena.geometry.add_circle(&"first", 1, RealmSweep.Point.new(41, 1), 3.0, HOSTILE))
+	assert_true(arena.add(&"second", 44, -4, 1000))
+	assert_true(arena.add(&"stock", 45, 5, 1000, OBJECT, false))
+	var bonus_hits: Array[Array] = []
+	for tick: int in range(1, 242):
+		if tick in [1, 61, 121, 181, 241]:
+			var price := 20 if tick == 61 else (2 if tick <= 121 else 0)
+			var expected := StarterCombat.Attempt.REJECTED if tick == 61 else Committed
+			assert_eq(arena.attack(tick, {MANA: Quantity.from_count(price)}), expected)
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}))
+		assert_true(arena.combat.advance(tick, arena.candidates, arena.targeting))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == StarterCombat.BLADE_BONUS_SLASH:
+				assert_eq(hit.origin.source_slot, StarterCombat.BLADE_BONUS_SLOT)
+				assert_eq(hit.origin.activation, tick)
+				assert_eq(hit.components[0].hp_removed.native_at_scale(0), 10)
+				bonus_hits.append([tick, hit.target])
+	assert_eq(bonus_hits, [[61, &"first"], [61, &"second"], [241, &"first"], [241, &"second"]])
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 0)
+
+
+func test_blade_bonus_counter_restarts_on_the_original_owners_replacement_life() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1, 0, true)
+	assert_true(arena.add(&"foe", 42, 0, 1000))
+	assert_true(arena.add(&"survivor", 100, 0, 100, FRIEND))
+	assert_true(arena.kernel.configure_terminal(&"foe", [HERO, &"survivor"]))
+	var bonus_hits: Array[Array] = []
+	for tick: int in range(1, 129):
+		if tick == 1:
+			assert_eq(arena.attack(tick), Committed)
+		elif tick == 2:
+			assert_true(arena.swing_from(&"foe", HERO, 250, tick))
+		elif tick == 8:
+			assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(tick), Quantity.from_count(50, 2), 1))
+		assert_true(orbit.advance(tick))
+		assert_true(arena.combat.advance(tick, arena.candidates, arena.targeting))
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			if hit.family == StarterCombat.BLADE_BONUS_SLASH:
+				bonus_hits.append([tick, hit.source_life])
+	assert_eq(bonus_hits, [[128, 2]])
+
+
+func test_paid_blade_counter_revolution_and_echo_use_distinct_occurrences() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1, 1, true)
+	assert_true(arena.add(&"foe", 42, 0, 1000))
+	var slots := [SpinningBlade.SLOT, StarterCombat.BLADE_BONUS_SLOT, WeaponEchoStrike.ORBIT_COPY_SLOT]
+	var deliveries: Dictionary[int, Array] = {}
+	var claims: Dictionary[String, bool] = {}
+	for tick: int in range(1, 87):
+		match tick:
+			1: assert_eq(arena.attack(tick), Committed)
+			2: assert_true(arena.move(&"foe", 110, 0))
+			61: assert_true(arena.move(&"foe", 42, 0))
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(2)}))
+		assert_true(arena.combat.advance(tick, arena.candidates, arena.targeting))
+		for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+			var origin := hit.origin
+			if origin.activation != 61 or origin.source_slot not in slots:
+				continue
+			assert_eq(origin.delivery_part, 1)
+			assert_false(claims.has(origin.occurrence_key()))
+			claims[origin.occurrence_key()] = true
+			deliveries[origin.source_slot] = [tick, hit.components[0].hp_removed.native_at_scale(0)]
+	assert_eq(deliveries, {slots[0]: [61, 10], slots[1]: [61, 10], slots[2]: [85, 5]})
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 2)
 
 
 func test_spinning_blades_share_target_life_interval_and_once_per_revolution_cost() -> void:
@@ -3084,3 +3170,91 @@ func test_spinning_blade_finishes_paid_cycle_on_disconnect_and_skips_unpaid_cycl
 				contacts.append(tick)
 	assert_eq(contacts, [1, 25, 49, 121])
 	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+
+
+func test_spinning_blade_echo_replays_the_paid_chord_against_current_occupants_and_cover() -> void:
+	for mode: String in ["clear", "screen", "unfunded"]:
+		var arena := Arena.new(&"W01")
+		var orbit := _make_orbit(arena, 1, 1)
+		assert_true(arena.add(&"original", 42, 0, 100))
+		var price := 6 if mode == "unfunded" else 3
+		var original: Array = []
+		var copies: Array = []
+		for tick: int in range(1, 57):
+			if tick == 2:
+				assert_true(arena.move(&"original", 100, 0))
+				assert_true(arena.add(&"replacement", 42, 0, 100))
+				assert_true(arena.geometry.commit_circle_pose(HERO, 0, RealmSweep.Point.new(0, 20)))
+			if tick == 20 and mode == "screen":
+				assert_true(arena.wall(22, -10, 10))
+			assert_true(orbit.advance(tick, {MANA: Quantity.from_count(price)}))
+			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+				var sample := [tick, hit.target, hit.components[0].hp_removed.native_at_scale(0), hit.origin.activation]
+				if hit.origin.source_slot == WeaponEchoStrike.ORBIT_COPY_SLOT:
+					copies.append(sample)
+				elif hit.target == &"original":
+					original.append(sample)
+		assert_eq(original, [[1, &"original", 10, 1]])
+		assert_eq(copies, [[25, &"replacement", 5, 1]] if mode == "clear" else [], mode)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4, mode)
+		assert_eq(orbit.positions().size(), 0 if mode == "screen" else 1)
+
+
+func test_spinning_blade_fidelity_counts_both_debits_but_reserves_one_copy_per_revolution() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1, 3)
+	for id: StringName in [&"first", &"second"]:
+		assert_true(arena.add(id, 42, 0, 100))
+		assert_true(arena.geometry.add_circle(id, 1, RealmSweep.Point.new(0, 0), 65, HOSTILE))
+	var original: Array[int] = []
+	var copied := {}
+	for tick: int in range(1, 56):
+		assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}))
+		for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+			if hit.origin.source_slot == WeaponEchoStrike.ORBIT_COPY_SLOT:
+				assert_eq(tick, 25)
+				assert_false(copied.has(hit.target))
+				copied[hit.target] = hit.components[0].hp_removed.native_at_scale(2)
+			else:
+				original.append(tick)
+	assert_eq(original, [1, 1, 25, 25, 49, 49])
+	assert_eq(copied, {&"first": 650, &"second": 650})
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4)
+
+
+func test_spinning_blade_adaptive_echo_turns_the_original_chord_toward_a_reachable_target() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _make_orbit(arena, 1, 5)
+	assert_true(arena.add(&"original", 42, 0, 100))
+	assert_true(arena.add(&"too_close", 8, 0, 100))
+	var copies: Array = []
+	for tick: int in range(1, 30):
+		if tick == 2:
+			assert_true(arena.move(&"original", 100, 0))
+			assert_true(arena.add(&"alternate", 0, 42, 100))
+		assert_true(orbit.advance(tick, {}, 0, null, arena.candidates))
+		for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+			if hit.origin.source_slot == WeaponEchoStrike.ORBIT_COPY_SLOT:
+				copies.append([tick, hit.target, hit.components[0].hp_removed.native_at_scale(2)])
+	assert_eq(copies, [[25, &"alternate", 650]])
+	assert_eq(arena.kernel.actor_snapshot(&"too_close").hp.amount.native_at_scale(0), 100)
+
+
+func test_spinning_blade_echo_releases_after_death_but_retires_on_replacement() -> void:
+	for revived: bool in [false, true]:
+		var arena := Arena.new(&"W01")
+		var orbit := _make_orbit(arena, 1, 1)
+		assert_true(arena.add(&"original", 42, 0, 100))
+		assert_true(arena.add(&"survivor", 100, 0, 100, FRIEND))
+		assert_true(arena.kernel.configure_terminal(&"original", [HERO, &"survivor"]))
+		var copies: Array = []
+		for tick: int in range(1, 27):
+			if tick == 2:
+				assert_true(arena.swing_from(&"original", HERO, 250, tick))
+			if tick == 8 and revived:
+				assert_true(arena.kernel.revive_player(HERO, 1, CombatInstant.at_tick(tick), Quantity.from_count(50, 2), 1))
+			assert_true(orbit.advance(tick, {MANA: Quantity.from_count(3)}))
+			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+				if hit.origin.source_slot == WeaponEchoStrike.ORBIT_COPY_SLOT:
+					copies.append([tick, hit.source_life])
+		assert_eq(copies, [] if revived else [[25, 1]])

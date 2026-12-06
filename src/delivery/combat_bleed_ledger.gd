@@ -10,10 +10,16 @@ class Stack:
 	var offense: CombatAction.Component
 	var frozen_wounds_cap_basis_points: int
 	var id: String
+	var resonance_from: CombatInstant
+	var resonance_source_visit: int
+	var resonance_target_visit: int
 
 	func copy() -> Stack:
 		var result := Stack.new()
 		result.id = id
+		result.resonance_from = resonance_from
+		result.resonance_source_visit = resonance_source_visit
+		result.resonance_target_visit = resonance_target_visit
 		result.source = source
 		result.source_life = source_life
 		result.origin = origin.copy()
@@ -21,12 +27,19 @@ class Stack:
 		result.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points
 		return result
 
+	func can_resonate(source_actor: CombatantState, target_actor: CombatantState) -> bool:
+		return (resonance_from != null and source_actor != null and source_actor.is_alive()
+			and source_actor.life == source_life and source_actor.realm_visit == resonance_source_visit
+			and target_actor.realm_visit == resonance_target_visit and source_actor.realm == target_actor.realm)
+
+
 class Application:
 	var duration: int
 	var period: int
 	var capacity: int
 	var offense: CombatAction.Component
 	var frozen_wounds_cap_basis_points: int
+	var final_resonance: bool
 
 	func is_valid() -> bool:
 		return (duration > 0 and period > 0 and capacity > 0 and offense != null
@@ -41,6 +54,7 @@ class Application:
 		result.capacity = capacity
 		result.offense = offense.copy()
 		result.frozen_wounds_cap_basis_points = frozen_wounds_cap_basis_points
+		result.final_resonance = final_resonance
 		return result
 
 class Owner:
@@ -123,7 +137,8 @@ static func create(target: StringName, life: int) -> CombatBleedLedger:
 	return ledger
 
 
-func apply(hit: CombatKernel.Hit, now: CombatInstant, definition: Application) -> bool:
+func apply(hit: CombatKernel.Hit, now: CombatInstant, definition: Application,
+		source_actor: CombatantState = null, target_actor: CombatantState = null) -> bool:
 	if (hit == null or not hit.accepted or hit.eliminated or hit.target != _target or hit.target_life != _life
 			or hit.origin == null or not hit.origin.valid_for(now) or definition == null or not definition.is_valid()):
 		return false
@@ -150,6 +165,13 @@ func apply(hit: CombatKernel.Hit, now: CombatInstant, definition: Application) -
 		stack.origin = hit.origin.copy()
 		stack.offense = definition.offense.copy()
 		stack.frozen_wounds_cap_basis_points = definition.frozen_wounds_cap_basis_points
+		if (definition.final_resonance and hit.dealt_hostile_damage() and hit.origin.source_slot == 0
+				and hit.origin.provenance == CombatOrigin.Provenance.SEAT and source_actor != null and target_actor != null
+				and source_actor.is_alive() and source_actor.life == hit.source_life and source_actor.realm == target_actor.realm
+				and target_actor.provenance == CombatOrigin.Provenance.SPAWN):
+			stack.resonance_from = now
+			stack.resonance_source_visit = source_actor.realm_visit
+			stack.resonance_target_visit = target_actor.realm_visit
 		entry.stacks.append(stack)
 	if order == RealmCircleTime.Order.BEFORE:
 		_applied_at_instant.clear()
@@ -214,8 +236,8 @@ func due_for_owner(owner: String, through: CombatInstant) -> Tick:
 	result._owner = owner
 	result._cadence = entry.cadence
 	result.event = event
-	if event.kind == CombatDeliverySchedule.Kind.TICK:
-		for stack: Stack in entry.stacks:
+	for stack: Stack in entry.stacks:
+		if event.kind == CombatDeliverySchedule.Kind.TICK or stack.resonance_from != null:
 			result.stacks.append(stack.copy())
 	return result
 

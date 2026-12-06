@@ -21,6 +21,7 @@ var _acks: Array[int] = []
 var _strikes: Array[int] = []
 var _pulses: Array[int] = []
 var _observations: Array[Array] = []
+var _resonances: Array[int] = []
 var _frames_saved: Array[int] = []
 var _bleed := false
 var _sample_ticks := BURN_CHILL_SAMPLES
@@ -64,6 +65,10 @@ func _configure_case() -> bool:
 	_capture = OS.get_environment("AGIP_LINGERING_CAPTURE")
 	var status_argument := OS.get_environment("AGIP_LINGERING_STATUS")
 	_bleed = status_argument == "bleed"
+	if _bleed and rank_argument in ["4", "5"]:
+		_sample_ticks = [0, 1, 61, 121, 181, 241, 301, 315, 316, 318]
+		_capture_ticks = [301, 316]
+		return _caster in [HOST, GUEST]
 	if _bleed:
 		_sample_ticks = BLEED_SAMPLES
 		_capture_ticks = [181, 241]
@@ -105,7 +110,7 @@ func _start_run() -> bool:
 		var build := StarterEncounter.Build.new()
 		var hero := _hero_for(seat)
 		build.preparation = RunPreparation.select(catalog, hero, _weapon_for(seat), _runes_for(seat), slots,
-			{hero: true, &"R01": true, &"R04": true, &"R05": true, power: true})
+			_fixture_unlocks(hero, power))
 		build.powers = RunRewardQueue.begin(build.preparation, RunRandom.new(LANE_SEED), seat)
 		if build.powers == null or (learns_power and not _select_rank(build.powers)):
 			return false
@@ -145,6 +150,10 @@ func _learns_fixture_power(seat: StringName) -> bool:
 
 func _fill_caster_slots(slots: Array[StringName], power: StringName) -> void:
 	slots[0] = power
+
+
+func _fixture_unlocks(hero: StringName, power: StringName) -> Dictionary[StringName, bool]:
+	return {hero: true, &"R01": true, &"R04": true, &"R05": true, power: true}
 
 
 func _weapon_for(_seat: StringName) -> StringName:
@@ -216,7 +225,8 @@ func _physics_process(_delta: float) -> void:
 			if _encounter.submit(HOST, motion) != Queued:
 				_finish(false)
 				return
-	if not _encounter.close_tick() or not _encounter.fault().is_empty() or not _collect_combat():
+	if (not _encounter.close_tick() or not _encounter.fault().is_empty() or not _collect_combat()
+			or not _before_publish_tick(tick)):
 		_finish(false)
 		return
 	if tick in _ack_ticks:
@@ -226,6 +236,10 @@ func _physics_process(_delta: float) -> void:
 			return
 	if tick in _sample_ticks and not _publish_sample(tick):
 		_finish(false)
+
+
+func _before_publish_tick(_tick: int) -> bool:
+	return true
 
 
 func _collect_combat() -> bool:
@@ -239,6 +253,8 @@ func _collect_combat() -> bool:
 			_strikes.append(hit.at)
 		elif hit.family == periodic_family:
 			_pulses.append(hit.at)
+		elif _bleed and hit.family == CombatBurn.FINAL_RESONANCE:
+			_resonances.append(hit.at)
 		else:
 			return false
 	return true
@@ -307,13 +323,14 @@ func _send_motion(peer: ENetPacketPeer, sequence: int, command: PlayerCommand) -
 
 
 func _observe(view: StarterEncounter.View, tick: int) -> bool:
-	var burn_cue := -1
+	var status_cue := -1
+	var cue_family := CombatBurn.FINAL_RESONANCE if _bleed else CombatBurn.FAMILY
 	for cue: StarterCombat.Cue in view.cues:
-		if cue.id == CombatBurn.FAMILY and cue.position.x == 120.0 and cue.position.y == 128.0:
-			if burn_cue >= 0 or cue.ends != cue.impact + 10:
+		if cue.id == cue_family and cue.position.x == 120.0 and cue.position.y == 128.0:
+			if status_cue >= 0 or cue.ends != cue.impact + 10:
 				return false
-			burn_cue = cue.impact
-	var expected_cue := -1
+			status_cue = cue.impact
+	var expected_cue := 316 if _bleed and _rank == 5 and tick >= 316 else -1
 	if not _bleed:
 		for due: int in _expected_pulses():
 			if tick >= due and tick < due + 10:
@@ -321,20 +338,24 @@ func _observe(view: StarterEncounter.View, tick: int) -> bool:
 	for fighter: StarterEncounter.Fighter in view.others:
 		if fighter.id != TARGET:
 			continue
-		_observations.append([tick, fighter.hp.native_at_scale(0), fighter.chilled, burn_cue])
+		var scale := 6 if _bleed and _rank >= 4 else 0
+		_observations.append([tick, fighter.hp.native_at_scale(scale), fighter.chilled, status_cue])
 		return (fighter.chilled == (not _bleed and tick > 0 and tick <= [121, 151, 181][_rank])
-			and burn_cue == expected_cue)
+			and status_cue == expected_cue)
 	return false
 
 
 func _expected_pulses() -> Array[int]:
+	if _bleed and _rank >= 4:
+		return [61, 121, 181, 241, 301]
 	return [61, 121, 181, 241] if _rank == 2 else [61, 121, 181]
 
 
 func _host_verdict() -> bool:
-	var mover := _encounter.movement_state(_caster, _baseline, LAST_TICK + 1)
-	return (_encounter.next_tick() == LAST_TICK + 1 and _strikes == [1] and _pulses == _expected_pulses()
-		and _observations.size() == _sample_ticks.size() and mover.position.y == 215.0
+	var after_last_sample: int = _sample_ticks.back() + 1
+	var mover := _encounter.movement_state(_caster, _baseline, after_last_sample)
+	return (_encounter.next_tick() == after_last_sample and _strikes == [1] and _pulses == _expected_pulses()
+		and _resonances == ([316] if _bleed and _rank == 5 else []) and _observations.size() == _sample_ticks.size() and mover.position.y == 215.0
 		and mover.acknowledged == (2 if _caster == GUEST else 1))
 
 
@@ -359,6 +380,8 @@ func _print_receipt(passed: bool) -> void:
 	if _bleed:
 		receipt["bleeds"] = _pulses
 		receipt["bleed_stacks"] = _bleed_stacks
+		if _rank >= 4:
+			receipt["resonances"] = _resonances
 	else:
 		receipt["burns"] = _pulses
 	print("C10_LINGERING_PEER ", JSON.stringify(receipt))

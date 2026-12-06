@@ -55,12 +55,17 @@ func _draw() -> void:
 			SpinningBlade.ID:
 				draw_colored_polygon(PackedVector2Array([center + Vector2(-cue.reach, 2),
 					center + Vector2(1, -cue.reach), center + Vector2(cue.reach, -2), center + Vector2(-1, cue.reach)]), SWORD)
-			RicochetShard.FAMILY, RicochetShard.SPLINTER:
+			SpinningBlade.ECHO_CUE:
+				var end := center + Vector2(cue.heading.x, cue.heading.y) * cue.reach
+				draw_line(center, end, Color("#b9afff"), 2.0, true)
+				draw_arc(end, cue.radius, 0, TAU, 16, Color("#b9afff"), 1.5, true)
+			RicochetShard.FAMILY, RicochetShard.SPLINTER, RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
 				var side := axis.orthogonal() * cue.reach
-				var size := 0.75 if cue.id == RicochetShard.SPLINTER else 1.0
+				var size := 0.75 if cue.id in [RicochetShard.SPLINTER, RicochetShard.ECHO_SPLINTER_CUE] else 1.0
+				var ink := Color("#b9afff") if cue.id in [RicochetShard.ECHO_CUE, RicochetShard.ECHO_SPLINTER_CUE] else Color("#c3daee")
 				draw_colored_polygon(PackedVector2Array([center + axis * 6.0 * size, center + side,
-					center - axis * 4.0 * size, center - side]), Color("#c3daee"))
+					center - axis * 4.0 * size, center - side]), ink)
 			MomentumCharge.ID:
 				var forward := Vector2(cue.heading.x, cue.heading.y)
 				var angle := forward.angle()
@@ -68,6 +73,7 @@ func _draw() -> void:
 			MomentumCharge.METER:
 				draw_arc(center, cue.reach, -PI / 2.0, -PI / 2.0 + TAU * cue.radius, 40, Color("#b2d9ff"), 2.0, true)
 			&"W01": _fan(center, cue)
+			StarterCombat.BLADE_BONUS_SLASH: _fan(center, cue, Color("#f0d88a"))
 			StarterCombat.ECHO_SWORD, StarterCombat.ECHO_WHIP: _fan(center, cue, Color("#b9afff"))
 			&"W02", StarterCombat.ECHO_BOW:
 				var axis := Vector2(cue.heading.x, cue.heading.y)
@@ -83,6 +89,9 @@ func _draw() -> void:
 				var side := forward.orthogonal() * cue.radius
 				draw_colored_polygon(PackedVector2Array([center + forward * 7.0, center + side,
 					center - forward * 17.0, center - side]), Color("#b9afff"))
+			ArcaneTether.ECHO_CUE:
+				var forward := Vector2(cue.heading.x, cue.heading.y)
+				draw_line(center, center + forward * cue.reach, Color("#b9afff"), maxf(1.5, cue.radius), true)
 			SketchFamiliar.ECHO_CUE:
 				var forward := Vector2(cue.heading.x, cue.heading.y)
 				draw_line(center - forward * 10.0, center + forward * 3.0, Color("#b9afff"), 2.0, true)

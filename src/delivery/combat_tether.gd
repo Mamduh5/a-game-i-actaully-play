@@ -25,6 +25,8 @@ class Pulse:
 	var instant: CombatDeliverySchedule.Due
 	var blocker: RealmGeometry.Contact
 	var contacts: Array[RealmGeometry.Contact] = []
+	var first: RealmSweep.Point
+	var last: RealmSweep.Point
 	var _compares_edge: bool
 	var _interior: Dictionary[StringName, bool] = {}
 
@@ -96,18 +98,29 @@ func due_through(geometry: RealmGeometry, through: CombatInstant, width: float, 
 	var event := _clock.due_through(through)
 	if event == null:
 		return null
-	var pulse := Pulse.new()
+	var pulse: Pulse
+	if event.kind != CombatDeliverySchedule.Kind.NATURAL_EXPIRY:
+		pulse = trace_pulse(geometry, _position(_ends[0], _kernel, geometry), _position(_ends[1], _kernel, geometry),
+			_reach, width, targets, blockers, reference_reach, reference_width)
+		if pulse == null:
+			return null
+	else:
+		pulse = Pulse.new()
 	pulse._tether = self
 	pulse._geometry = geometry
 	pulse._revision = geometry.revision
 	pulse._endpoint_revision = _endpoint_revision
 	pulse.instant = event
-	if event.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY:
+	return pulse
+
+
+static func trace_pulse(geometry: RealmGeometry, first: RealmSweep.Point, last: RealmSweep.Point, reach: float,
+		width: float, targets: int, blockers: int, reference_reach: float, reference_width: float) -> Pulse:
+	var pulse := Pulse.new()
+	if not _valid_link(first, last, reach):
 		return pulse
-	var first := _position(_ends[0], _kernel, geometry)
-	var last := _position(_ends[1], _kernel, geometry)
-	if not _valid_link(first, last, _reach):
-		return pulse
+	pulse.first = first
+	pulse.last = last
 	var crossed := sample_segment(geometry, first, last, width, targets, blockers)
 	if crossed == null:
 		return null
@@ -149,18 +162,24 @@ func settle(pulse: Pulse) -> bool:
 
 
 func admit(pulse: Pulse, contact: RealmGeometry.Contact, target_life: int, hostile: bool) -> CombatDelivery.Result:
-	if not _awaits(pulse) or contact not in pulse.contacts:
+	if not _awaits(pulse):
+		return CombatDelivery.Result.INVALID
+	return admit_pulse(_delivery, pulse.instant.instant, pulse, contact, target_life, hostile)
+
+
+static func admit_pulse(delivery: CombatDelivery, at: CombatInstant, pulse: Pulse, contact: RealmGeometry.Contact,
+		target_life: int, hostile: bool) -> CombatDelivery.Result:
+	if contact not in pulse.contacts:
 		return CombatDelivery.Result.INVALID
 	# The spatial fraction locates a target along the link. All intersections
 	# become simultaneous contacts at the actual interval's certified time.
-	var at := pulse.instant.instant
 	var timed := RealmGeometry.Contact.new()
 	timed.entity = contact.entity
 	timed.shape = contact.shape
 	timed.proof = at.proof_snapshot()
 	timed.time = timed.proof.earliest
 	var added := hostile and pulse._compares_edge and not pulse._interior.has(contact.entity)
-	return _delivery.admit(at.tick, timed, target_life, hostile, 0, null, null, CombatAction.Stage.PRIMARY, added)
+	return delivery.admit(at.tick, timed, target_life, hostile, 0, null, null, CombatAction.Stage.PRIMARY, added)
 
 
 func _awaits(pulse: Pulse) -> bool:

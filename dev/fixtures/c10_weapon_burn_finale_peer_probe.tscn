@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/c10_weapon_burn_finale_peer_probe.gd" id="1"]
+
+[node name="WeaponBurnFinalePeerProbe" type="Node"]
+script = ExtResource("1")

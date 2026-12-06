@@ -34,6 +34,11 @@ const ECHO_CHAKRAM := &"P10.chakram"
 const ECHO_BEAM := &"P10.beam"
 const ECHO_SLOT := WeaponEchoStrike.SLOT
 const ECHO_DELAY := WeaponEchoStrike.DELAY
+const BLADE_BONUS_SLASH := &"P01.bonus_slash"
+# Combat origins share a per-seat slot namespace across delivery families.
+const BLADE_BONUS_SLOT := 18
+const BLADE_BONUS_INTERVAL := 3
+const BLADE_BONUS_DAMAGE_PERCENT := 50
 
 class Arrow:
 	var delivery: CombatDelivery
@@ -147,6 +152,10 @@ var _last_observed_group: CombatInstant
 var _rewards: RunRewardQueue
 var _transmutation_cooldown: int
 var _momentum: MomentumCharge
+var _blade_counter_life: int
+var _blade_counter: int
+var _blade_bonus_tick: int
+var _blade_bonus_heading: RealmSweep.Point
 
 var resonance: int:
 	get: return _resonance
@@ -330,11 +339,13 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 			action.rupture_per_stack = _rules.rupture_per_stack
 	if _force_equipped:
 		if _bleed_equipped:
+			var lingering := _lingering_rank()
 			action.wake_targets = _hostiles
 			action.wake_radius = _rules.wake_radius
 			action.wake_period = _rules.wake_period
-			action.wake_duration = _rules.wake_duration
+			action.wake_duration = StarterCombatRules.lingering_duration(_rules.wake_duration, lingering)
 			action.wake_damage = _rules.wake_damage
+			action.wake_final_resonance = lingering == 5
 		var force := _force_strength(_rules.force_distance)
 		if _weapon.delivery in [StarterWeapon.Delivery.ARROW, StarterWeapon.Delivery.THRUST,
 				StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.BEAM, StarterWeapon.Delivery.CHAKRAM]:
@@ -352,6 +363,7 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		StarterWeapon.Delivery.CHAKRAM: result = _launch_chakram(action, tick, start, heading, reach)
 		StarterWeapon.Delivery.HAMMER: result = _begin_hammer(action, tick, start, aim, heading, id, spatial_rank, known)
 	if result == Attempt.COMMITTED:
+		_record_sword_blade_activation(source, tick, heading)
 		if _rewards != null and _weapon.id in [&"W01", &"W02", &"W08"]:
 			var rank := _rewards.rank(ECHO_STRIKE)
 			var flight := ceili(reach / _weapon.travel_per_tick) if _weapon.id == &"W02" else 0
@@ -364,6 +376,52 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 		if _momentum != null and not _momentum.after_weapon(tick, source, start, heading):
 			return Attempt.FAULT
 	return result
+
+
+func note_paid_blade_revolution(source: CombatantState, tick: int) -> void:
+	_record_sword_blade_activation(source, tick)
+
+
+func _record_sword_blade_activation(source: CombatantState, tick: int, heading: RealmSweep.Point = null) -> void:
+	if _weapon.id != &"W01" or _rewards == null or _rewards.rank(SpinningBlade.ID) == 0:
+		return
+	if source.life != _blade_counter_life:
+		_blade_counter_life = source.life
+		_blade_counter = 0
+		_blade_bonus_tick = 0
+		_blade_bonus_heading = null
+	_blade_counter += 1
+	if _blade_counter == BLADE_BONUS_INTERVAL:
+		_blade_counter = 0
+		_blade_bonus_tick = tick
+		_blade_bonus_heading = heading
+
+
+func _advance_blade_bonus(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerTargeting.Candidate]) -> bool:
+	if tick != _blade_bonus_tick:
+		return true
+	_blade_bonus_tick = 0
+	var heading := _blade_bonus_heading
+	_blade_bonus_heading = null
+	var source := _kernel.actor_snapshot(_actor)
+	if (source == null or source.life != _blade_counter_life or source.realm != _geometry.realm_id
+			or not source.is_alive() or not source.accepts_new_actions):
+		return true
+	var center := _geometry.circle_center(_actor, 0)
+	if center == null:
+		return false
+	if heading == null:
+		var selector := targeting if targeting != null else PlayerTargeting.new()
+		var hostiles := CombatDelivery.settled_known_hostiles(_kernel, _geometry, candidates)
+		var target := selector.attack_target(center, _weapon.reach, hostiles)
+		if target.is_empty():
+			return true
+		heading = PlayerControlState.direction(center, _geometry.circle_center(target, 0), RealmSweep.Point.new(1.0, 0.0))
+	var action := _action(source, tick, BLADE_BONUS_SLOT, BLADE_BONUS_SLASH, _weapon.damage, 0,
+		CombatAction.Damage.PHYSICAL)
+	action.cooldown = &""
+	action.components[0].base = action.components[0].base.multiply(Quantity.from_count(BLADE_BONUS_DAMAGE_PERCENT, 2))
+	return _cleave(action, tick, center, heading, _weapon.reach) == Attempt.COMMITTED
 
 
 func spinning_blade_action(source: CombatantState, tick: int, rank: int,
@@ -382,6 +440,7 @@ func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormul
 	var lingering := _lingering_rank()
 	if _bleed_equipped:
 		action.bleed = _rules.bleed_application(bonuses, _frost_equipped, lingering)
+		action.bleed.final_resonance = lingering == 5 and action.origin.source_slot == 0
 	if _flame_equipped:
 		action.burn = _rules.burn_application(bonuses, lingering)
 		action.burn.final_resonance = lingering == 5 and action.origin.source_slot == 0
@@ -912,8 +971,10 @@ func observe_closed_group(group: CombatKernel.WaveResult) -> void:
 
 ## A run supplies the settled poses and planned obstacle motion at this
 ## boundary. An arrow can admit a hit within the following sub-tick interval.
-func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bool:
+func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = [], targeting: PlayerTargeting = null) -> bool:
 	if _offering_fault or not _open_tick(tick) or not _advance_weapon_rate(tick) or not _decay(tick):
+		return false
+	if not _advance_blade_bonus(tick, targeting, candidates):
 		return false
 	if _fracture != null and _fracture.ends <= tick:
 		_fracture = null
@@ -997,6 +1058,8 @@ func advance(tick: int, candidates: Array[PlayerTargeting.Candidate] = []) -> bo
 ## Keep the seat's recovery, current resources and timed personal modifiers.
 func enter_arena(geometry: RealmGeometry) -> void:
 	_geometry = geometry
+	_blade_bonus_tick = 0
+	_blade_bonus_heading = null
 	_objects = null
 	_arrows.clear()
 	_possible_echoes.clear()
@@ -1070,20 +1133,21 @@ func cues() -> Array[Cue]:
 
 func _cleave(action: CombatAction, tick: int, center: RealmSweep.Point, heading: RealmSweep.Point,
 		reach: float, echo_commitment: String = "") -> Attempt:
-	var strikes_objects := _weapon_strikes_objects() and echo_commitment.is_empty()
+	var bonus := action.family == BLADE_BONUS_SLASH
+	var strikes_objects := not bonus and _weapon_strikes_objects() and echo_commitment.is_empty()
 	var whip_echo := not echo_commitment.is_empty() and action.family == &"W08"
-	var contacts := _sample_cleave(center, heading, reach, strikes_objects, whip_echo)
+	var contacts := _sample_cleave(center, heading, reach, strikes_objects, whip_echo or bonus)
 	if contacts == null:
 		return Attempt.FAULT
 	var edge_hits: Dictionary[StringName, bool] = {}
 	if action.outer_edge:
-		var reference := _sample_cleave(center, heading, _weapon.reach, false, whip_echo)
+		var reference := _sample_cleave(center, heading, _weapon.reach, false, whip_echo or bonus)
 		if reference == null:
 			return Attempt.FAULT
 		edge_hits = _added_coverage(contacts.hits, reference.hits)
 	var result := _instant_delivery(action, tick, contacts.hits, echo_commitment, contacts.objects, edge_hits)
 	if result == Attempt.COMMITTED:
-		var cue_id := _weapon.id
+		var cue_id := action.family
 		if not echo_commitment.is_empty():
 			cue_id = ECHO_WHIP if whip_echo else ECHO_SWORD
 		var cue := _ring(cue_id, center, reach, tick, tick + 9)

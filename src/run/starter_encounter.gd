@@ -263,8 +263,8 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence, seat.combat)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
-	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls)
-	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls)
+	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
+	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.piercing_mastery = PiercingMastery.new(id)
 	seat.companion_mastery = CompanionMastery.new(id)
 	seat.convergence = ConvergingForce.new(id)
@@ -759,7 +759,8 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 				return false
 			if weapon == StarterCombat.Attempt.COMMITTED:
 				outcomes.append({"seat": id, "weapon": seat.weapon.id})
-		if (not seat.orbit.advance(tick, {}, seat.tempo_bonus, seat.peak_damage) or not seat.combat.advance(tick, targets[id])
+		if (not seat.orbit.advance(tick, {}, seat.tempo_bonus, seat.peak_damage, targets[id])
+				or not seat.combat.advance(tick, targets[id], seat.targeting)
 				or not seat.familiar.advance(tick, targets[id], seat.tempo_bonus, seat.peak_damage)
 				or not seat.mines.advance(tick, seat.peak_damage) or not seat.lance.advance(tick, targets[id], seat.peak_damage)
 				or not seat.shard.advance(tick, targets[id]) or not seat.tether.advance(tick, targets[id])):
@@ -912,6 +913,8 @@ func _observe_wave(closed: CombatKernel.WaveResult) -> bool:
 		seat.combat.observe_closed_group(closed)
 		seat.familiar.observe_closed_group(closed)
 		seat.lance.observe_closed_group(closed)
+		seat.shard.observe_closed_group(closed)
+		seat.tether.observe_closed_group(closed)
 		seat.orbit.observe(closed)
 		if seat.essence != null:
 			seat.essence.observe(closed)
@@ -1082,6 +1085,9 @@ func view_for(id: StringName) -> View:
 				cue.impact = next_tick() - 1
 				cue.ends = next_tick() - 1
 				view.cues.append(cue)
+		for cue: StarterCombat.Cue in other.orbit.echo_cues():
+			if _visible(pose, cue.position) and _visible_direction(pose, cue):
+				view.cues.append(cue)
 		var shard := other.shard.position()
 		if _visible(pose, shard):
 			var cue := StarterCombat.Cue.new()
@@ -1107,6 +1113,7 @@ func view_for(id: StringName) -> View:
 		_append_visible(view.lances, pose, [other.lance.position()])
 		var bolt_echoes := other.lance.echo_cues(view.tick)
 		bolt_echoes.append_array(other.familiar.echo_cues(view.tick))
+		bolt_echoes.append_array(other.shard.echo_cues(view.tick))
 		for echo_cue: StarterCombat.Cue in bolt_echoes:
 			if _visible(pose, echo_cue.position):
 				view.cues.append(echo_cue)
@@ -1114,6 +1121,11 @@ func view_for(id: StringName) -> View:
 		var link := other.tether.visible_segment()
 		if link.size() == 2 and _visible(pose, link[0]) and _visible(pose, link[1]):
 			view.tethers.append(link)
+		for cue: StarterCombat.Cue in other.tether.echo_cues():
+			var end := RealmSweep.Point.new(cue.position.x + cue.heading.x * cue.reach,
+				cue.position.y + cue.heading.y * cue.reach)
+			if _visible(pose, cue.position) and _visible(pose, end):
+				view.cues.append(cue)
 	if _objects != null:
 		if _visible(pose, _reliquary_clue):
 			view.cues.append(_object_cue(WorldObjectField.CACHE_CLUE_CUE, _reliquary_clue, CLUE_PICK, view.tick))
@@ -1147,7 +1159,7 @@ func _append_visible(output: Array[RealmSweep.Point], from: RealmSweep.Point, po
 
 func _visible_direction(from: RealmSweep.Point, cue: StarterCombat.Cue) -> bool:
 	if cue.id not in [&"W09", StarterCombatRules.HARMONIC_BURST, &"R02.lightning", &"RP02.blood_wake",
-			&"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION, StarterCombatRules.CONDUCTIVE_RIME]:
+			&"RP03.storm_relay", StarterWeapon.WHIP_RETRACTION, StarterCombatRules.CONDUCTIVE_RIME, SpinningBlade.ECHO_CUE]:
 		return true
 	var reach := cue.reach - cue.radius if cue.id == &"W09" else cue.reach
 	var end := RealmSweep.Point.new(cue.position.x + cue.heading.x * reach,
