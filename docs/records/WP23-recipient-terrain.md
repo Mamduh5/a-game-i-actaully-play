@@ -47,7 +47,27 @@ The [Living Formation lifetime witness](C10-formation-lifetime-peers.md) observe
 
 ## R167 integration of mixed movement baselines
 
-**IN PROGRESS.** Codex owns integration of the independently approved R133 mixed-baseline and guest prediction scope from `14bf8fb` on `work/r167-wp23-mixed-movement`. Antigravity/Gemini retains review of material composition changes. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R167/mixed-movement-worktree`. The integrated floor renderer must read the existing segment geometry from a mixed baseline. Retest segment, circular and multipart native admission and the normal generated-room terrain consumers. Live authority disclosure of circular obstacles retains its own scope.
+**INTEGRATED** on `dev` at `3f36d7d1741edf2ae83dbcf75ae1be56c6962ad9`. Codex verified `14bf8fb57885d918e3a39f4496b93f1734c1259a..38011b50b864f7af827676d1c8919d12955b96f2` (tree `6b9aa9666fd6324b925733e098b1f039d963813d`) in `%LOCALAPPDATA%/AGIAP-QA/R167/mixed-movement-worktree`. The R133 source patch applies cleanly. The starter floor renderer receives only the segment geometry from a mixed baseline, and guest prediction retains both shapes. That behavior has a regression in the existing mixed-baseline movement case. The landed source, fixture, export and test inputs match the verified tree. Live authority disclosure of circular obstacles retains its own scope. [Independent R133 disposition](REVIEW-2026-12-06.md#shared-room-entry-terrain-and-choices)
+
+Pinned Windows import passed. GUT passed **812/812 tests across 81 scripts with 49,367 assertions**, and the **363-file Windows Player** passed exclusion audit and isolated boot. The segment and circular guests both stopped at x=4. The mixed rendered case installed the three-part circular baseline and displayed its warning 140 ms before authority impact. Both generated terrain assignments repeated their scoped edge checks and omitted the hidden edge. The normal room retest passed both assignments, including manual actions from both seats and both original exit orders.
+
+The first generated terrain pilot matched all 248 admitted samples and stopped before the fixture's full movement exit. The first normal room probe recorded guest clicks with an acknowledged movement and a spent reward, and the host observed only its own manual. Fresh runs passed both affected probes. The exact pre-change R166 build also passed both normal room assignments. This evidence leaves the intermittent manual-input observation open. Failed reservations `8f7678150e43440fadd47af95d67908f` and `3fac9d4610734e968f894354d14704f8` retain their diagnostics.
+
+Reproduce with `.qa-evidence/R167/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-directory> -Role reviewer`. The script SHA-256 is `0d8ba11284d7347fda5429fd452c94bd076a3dee56464cd3448e81022f633cd3`. The terrain replay helper used for the fresh run has SHA-256 `cc24072f1167efeeaa812407930da9f746749680c97c14c518444139976a812f`.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R167/38011b5/` | SHA-256 |
+|---|---|
+| `dispatch-source.json` | `83ac03c5705fc85c11a710f7e9fc9ec33b68bedb7f771d06e4987bca71b9be71` |
+| `gut.xml` | `289be74d277ee53abbb639bfb5d6418e3afce0950e8c5a4eeeffe451020ce0ef` |
+| `player-manifest.txt` | `4048bf0753be340ffaca037673a60bb2e74ec14182f5ffa676090eb3cbf21e16` |
+| `segment-headless/receipt.json` | `727de0f15db67708fb6e5b0f23e00960294acec529b39e0714c0bb72b1a83dd0` |
+| `circular-headless/receipt.json` | `9910b4336d88586044d02c348876c587c6d777e160ee3078c18fd1b969677fdc` |
+| `mixed-chunked-rendered/receipt.json` | `e5405c9c0ce6c5597d3a146bee5875fe37f382b6b57a92edbaa2b11cf922f672` |
+| `terrain-retest/disclosed/matrix.json` | `56cebe8d0ea548d298e8844abc5b4632a8a60fa8447f18b8254ea6742879b561` |
+| `play-r166-control/play-review.json` | `f0ea227a423b6e2654de61d2e98f590a2b6ad8f7a83f4e86dd901dbb3b401f6b` |
+| `play-retest/play-review.json` | `81b48aa146d85e59539f887047041f9aa0a44cc78b981dd7fdb77dff2f4ab` |
+| `play/alice-host.log` | `d747ee0e12419e83abe0eb4081878f1069c7497c9ef6eb424a885b09a2c6aa7d` |
+| `disclosed/host-sword/receipt.json` | `2818b770a2f411ed8594d7c825021609a3bf74f7d3c1c480d27651b9910bbc23` |
 
 ## R133 circular movement baseline
 
