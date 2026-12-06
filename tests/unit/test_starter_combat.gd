@@ -3206,7 +3206,7 @@ func test_spinning_blade_applies_compatible_runes_once_and_keeps_them_off_the_ec
 		var orbit := _make_orbit(arena, 3, 1)
 		var original := &"original"
 		var replacement := &"replacement"
-		var price := {MANA: Quantity.from_count(3)}
+		var price: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(3)}
 		assert_true(arena.add(original, 42, 0, 500))
 		assert_true(arena.geometry.add_circle(original, 1, RealmSweep.Point.new(-42, 0), 3.0, HOSTILE))
 		assert_true(orbit.advance(1, price))
