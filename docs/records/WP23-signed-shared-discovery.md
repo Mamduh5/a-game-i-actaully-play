@@ -77,4 +77,26 @@ Initial verification job `4f19c3e6f8544b6d84b697b0d9c4d927` remains held with it
 
 ## R153 Ordinary room currency deadline
 
-**IN PROGRESS.** Codex claims a native authenticated room witness for the actual five-second ordinary-currency deadline from R152 `b34b165946378a121a842b8c62349cc40a3619e4` on `work/r153-wp23-room-currency-deadline`. The scope covers the original host account, independent guest application, held and resumed public frontiers and cold earnings. The exact R152 composition retains its review. Independent reviewer Antigravity/Gemini.
+**REVIEW REQUIRED.** Codex releases `b34b165946378a121a842b8c62349cc40a3619e4..4cc4f7be582eddffe751fe70677c26ad6ba377b5` (tree `3b09c9bfa2c2a15d2dfa14bfa8069f545e1c9667`) on `work/r153-wp23-room-currency-deadline` to Antigravity/Gemini. R152 retains its separate review. The clean linked checkout is under `%LOCALAPPDATA%/AGIAP-QA/R153/room-currency-deadline-worktree`. Preserve the branch and evidence through disposition.
+
+Both native processes opened and played an ordinary authenticated room. A temporary SQLite trigger refused the issuer receipt while keeping the real monotonic clock and ordinary combat earnings. With Alice hosting, the local award was still pending when the host held tick 111 at 5,008,620 µs. The guest's six common had already settled. Alice saw her own pending six, and play resumed through tick 120 after repair. With Bob hosting, guest-grant issuance held tick 220 at 5,008,952 µs. The guest saw its own pending nine with zero applied and caught up from view 219 to 234 when the host resumed through tick 235. Each peer saw only its own pending amount. The signed guest application and issuer acknowledgement matched the original award after cold reopen. The local award also survived cold reopen.
+
+The development baseline `960a3c26f1fd5a22da87f96e91b7b89f9895b5fc` held gameplay without explaining the pause on the guest. The candidate sends an authenticated reliable wait notice bound to the run, epoch and tick. It does not change the guest's balance or accepted frontier. A newer public view releases it. The wire test covers a wrong run, the wrong transport lane, out-of-range ticks and malformed or non-whole quantities. Challenge stale delivery and replay independently, repeat a receipt refusal across the real deadline and verify privacy on both profiles.
+
+The pinned Windows checks passed **799/799 GUT across 82 scripts and 46,570 assertions**, the **369-file Player** exclusion audit and isolated boot. The guest continuity regression decoded 202 valid views, rejected 202 malformed controls and observed 17 live accepted clue views in its successful approach. The same executable passed the seven terminal settlement controls. The baseline verifier initially treated its own intentional SQLite error as unexpected. The injected failure log and job `f26d10481e454f15a3c553449d20ae9e` remain held. Exact successful native inputs and logs are separate.
+
+Reproduce from the handoff revision on `dev` using `.qa-evidence/R153/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-evidence-path> -Role reviewer`. The local script and driver hashes are `d0326a049f863c8b5cde0b8c83e4b2989ddea08647da14c27804e7a5f04fb96f` and `ba9b26b28155f4ece499da886ca01f865553e778f1e30be459e9e89c8783ffb4`.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R153/` | SHA-256 |
+|---|---|
+| `4cc4f7b/dispatch-source.json` | `030d8d35ab4604e7e11aa9c8c28fc70810f54d33de7a0d6b8583f7e17c5204f7` |
+| `4cc4f7b/ordinary-room-currency-deadline.json` | `0d75a56dc0d182ff15ac77c6182ba61a3c4787adf1852e9e3c20e6fb4ae81ab5` |
+| `4cc4f7b/gut.xml` | `ad0c68e70746f6b6e124c7b2f2563a710c5875496cbbf8496998f695cc1826e9` |
+| `4cc4f7b/player-manifest.txt` | `5af1f02f013b48b9504e7c261aa2a5ec3f6166842dbf0a4cf77846eb0d537aba` |
+| `4cc4f7b/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `4cc4f7b/deadline/alice/host-held.png` | `c578848464d762693d731671f9030f318a52f6a37dc3be237978dba524715ce0` |
+| `4cc4f7b/deadline/bob/guest-held.png` | `a6f2247b9ee4ec682583c4f0395769a0c724cfe1219a81eb5bf75f939eadec21` |
+| `4cc4f7b/deadline/bob/guest-cold.log` | `21d8dd0f36aba2b7a43084e0a3bd73c7a928383f404e8587920db8681d6d43be` |
+| `4cc4f7b/composition-view-continuity.json` | `5e834367068b545f91b1d443007b08795a2ee3c4443a44e3dd692d82992ec134` |
+| `4cc4f7b/terminal-victory.json` | `1a69a21645c12b082e364731298bc8c26e66036f57f449a86fad9687fed7ad5b` |
+| `960a3c2/deadline/alice/host.log` | `0a09951aad39295bbcad82a0b82340452db177d27b4ba4e75693a915863a841b` |
