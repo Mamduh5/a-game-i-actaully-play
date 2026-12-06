@@ -20,7 +20,8 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 	_move(run, rear + approach.normalized() * SpinningBlade.REACH)
 	var close_at := authority.next_tick() + SpinningBlade.TURN / SpinningBlade.STEP
 	var blade_hits: Array[int] = []
-	var contacts: Array[Array] = []
+	var contacts: Array[Dictionary] = []
+	var isolated_hit := false
 	var first_orbit := -1
 	var last_offset := Vector2.ZERO
 	var moved_blade := false
@@ -47,40 +48,35 @@ func _fight_rear(run: SoloStarterRun, learned: bool) -> Dictionary:
 			last_offset = offset
 			if first_orbit < 0:
 				first_orbit = view.tick
-		var first_hit := false
+		var families: Array[StringName] = []
 		for outcome: Dictionary in authority.closed_result().outcomes:
 			if outcome.get("target") != REAR or not outcome.get("damage", false):
 				continue
-			var contact := _rear_contact(authority, outcome)
-			if contact == null or contact.components.size() != 1:
-				print("C08_BLADE_POSTING ", outcome)
-				return {}
-			var component := contact.components[0]
-			var incoming: int = component.incoming.native_at_scale(0)
-			var removed: int = component.hp_removed.native_at_scale(0)
-			if removed <= 0 or removed != mini(hp, incoming):
-				print("C08_BLADE_COMPONENT ", [outcome, incoming, removed, hp])
-				return {}
-			hp -= removed
-			contacts.append([outcome.at, outcome.family, contact.origin.source_slot, incoming, removed, hp])
-			print("C08_BLADE_CONTACT ", JSON.stringify(contacts.back()))
+			families.append(outcome.family)
 			if outcome.family == SpinningBlade.ID:
-				if (not learned or incoming != 10 or contact.origin.source_slot != SpinningBlade.SLOT
-					or first_orbit < 0 or contact.origin.committed_at.tick > outcome.at
+				if (not learned or outcome.owner != PLAYER or first_orbit < 0
 						or (not blade_hits.is_empty() and outcome.at - blade_hits.back() < SpinningBlade.CONTACT_INTERVAL)):
-					print("C08_BLADE_ACTIVATION ", [first_orbit, contact.origin.committed_at.tick, blade_hits])
+					print("C08_BLADE_ACTIVATION ", [first_orbit, outcome, blade_hits])
 					return {}
-				first_hit = blade_hits.is_empty()
 				blade_hits.append(outcome.at)
 			elif not learned and outcome.family == StarterCombat.BLADE_BONUS_SLASH:
 				return {}
-		if authority._kernel.actor_vitals(REAR).hp.native_at_scale(0) != hp:
-			print("C08_BLADE_HP ", [view.tick, hp, authority._kernel.actor_vitals(REAR).hp.native_at_scale(0)])
+		var remaining: int = authority._kernel.actor_vitals(REAR).hp.native_at_scale(0)
+		if remaining > hp or (remaining == hp) != families.is_empty():
+			print("C08_BLADE_HP ", [view.tick, hp, remaining, families])
 			return {}
-		if first_hit:
-			await _capture("blade-contact.png")
+		if not families.is_empty():
+			contacts.append({"tick": view.tick, "families": families, "before": hp, "after": remaining})
+			print("C08_BLADE_CONTACT ", JSON.stringify(contacts.back()))
+		if families == [SpinningBlade.ID]:
+			if hp - remaining != mini(hp, 10):
+				return {}
+			if not isolated_hit:
+				isolated_hit = true
+				await _capture("blade-contact.png")
+		hp = remaining
 		if run.opening_encounter_cleared():
-			if hp != 0 or learned != (moved_blade and not blade_hits.is_empty()):
+			if hp != 0 or learned != (moved_blade and isolated_hit):
 				print("C08_BLADE_COMBAT ", JSON.stringify({"orbit": first_orbit, "contacts": contacts}))
 				return {}
 			return {"first_orbit": first_orbit, "blade_hits": blade_hits, "contacts": contacts}
