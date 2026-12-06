@@ -171,4 +171,8 @@ Reproduce both process terminations, role reversals and cold readbacks with work
 
 ## R161 Original earned guest issuance interrupted at COMMIT
 
-**IN PROGRESS.** Codex claims a Dev-only native fault witness for the issuer side of the real guest currency batch. Base `71d4155398f436b7823066a3275716c511e7a715`, branch `work/r161-wp23-issuer-commit-crash`, workspace `%LOCALAPPDATA%/AGIAP-QA/R161/issuer-commit-crash-worktree`. Reopen both profiles after terminating the original issuer before and after SQLite COMMIT. Verify the original source claim, outbox, guest application and acknowledgement through later authenticated connections. Preserve the issuer's open-session exposure marker. Independent reviewer Antigravity/Gemini. [WP23](../IMPLEMENTATION_PLAN.md#wp23) · [Storage acceptance](../QAS.md#qas-storage)
+**IN PROGRESS.** Codex claims a Dev-only native fault witness for the issuer side of the real guest currency batch. Base `71d4155398f436b7823066a3275716c511e7a715`, branch `work/r161-wp23-issuer-commit-crash`, workspace `%LOCALAPPDATA%/AGIAP-QA/R161/issuer-commit-crash-worktree`. Reopen both profiles after terminating the original issuer before and after SQLite COMMIT. Verify the original source claim, outbox, guest application and acknowledgement through later authenticated connections. Preserve the issuer's open-session exposure marker. Independent reviewer Antigravity/Gemini. [WP23](../IMPLEMENTATION_PLAN.md#wp23) · [Storage acceptance](../QAS.md#qas-recovery)
+
+The `be172f0` draft export caught an inferred balance type before launching a profile. The original diagnostic is retained in `%LOCALAPPDATA%/AGIAP-QA/R161/be172f0/dispatch-export.log`, SHA-256 `470ec2a06b28d5204018653a2ac4b52ae58dc2df12c821af66617e68c0ea022f`. The failed export job contains only empty temporary directories after its owner exited.
+
+Storage job closed f553ec0dc8d14b24977a4a01ce9b0177 complete
