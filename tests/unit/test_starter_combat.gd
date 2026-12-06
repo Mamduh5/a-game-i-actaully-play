@@ -3226,9 +3226,11 @@ func test_spinning_blade_applies_compatible_runes_once_and_keeps_them_off_the_ec
 
 		assert_true(arena.move(original, 100, 0))
 		assert_true(arena.geometry.commit_circle_pose(original, 1, RealmSweep.Point.new(-100, 0)))
-		assert_true(arena.add(replacement, 42, 0, 500))
 		assert_true(arena.geometry.commit_circle_pose(HERO, 0, RealmSweep.Point.new(0, 120)))
 		for tick: int in range(2, 26):
+			# The original orbit follows the owner during tick two.
+			if tick == 3:
+				assert_true(arena.add(replacement, 42, 0, 500))
 			assert_true(orbit.advance(tick, price))
 			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
 				if hit.target == replacement:
