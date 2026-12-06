@@ -14,11 +14,24 @@ const LOCAL_BODY := &"local_prediction"
 class Blocker:
 	var first: RealmSweep.Point
 	var last: RealmSweep.Point
+	var center: RealmSweep.Point
+	var radius: float
+
+	func valid() -> bool:
+		if center != null:
+			return (first == null and last == null and radius > 0.0
+				and RealmBounds.from_sweep(center.x, center.y, center.x, center.y, radius) != null)
+		return (radius == 0.0 and first != null and last != null
+			and is_finite(first.x) and is_finite(first.y) and is_finite(last.x) and is_finite(last.y))
 
 	func copy() -> Blocker:
 		var result := Blocker.new()
-		result.first = PlayerControlState.copy_point(first)
-		result.last = PlayerControlState.copy_point(last)
+		if center != null:
+			result.center = PlayerControlState.copy_point(center)
+			result.radius = radius
+		else:
+			result.first = PlayerControlState.copy_point(first)
+			result.last = PlayerControlState.copy_point(last)
 		return result
 
 class Sample:
@@ -31,6 +44,7 @@ class Playback:
 	var controls := PlayerControlState.new()
 	var tick: int
 	var applied: int
+	var stationary: bool
 
 class Scope:
 	var realm: StringName
@@ -61,7 +75,7 @@ func install_baseline(realm: StringName, state: MovementSnapshot, disclosed: Arr
 		return Acceptance.STALE
 	var known: Array[Blocker] = []
 	for blocker: Blocker in disclosed:
-		if blocker == null or blocker.first == null or blocker.last == null:
+		if blocker == null or not blocker.valid():
 			return Acceptance.INVALID
 		known.append(blocker.copy())
 	var same_scope := _confirmed != null and state.epoch == _confirmed.epoch and realm == _realm
@@ -86,6 +100,8 @@ func disclosed_edges() -> Array[RealmOutline.Edge]:
 	if _needs_baseline:
 		return edges
 	for known: Blocker in _known:
+		if known.center != null:
+			continue
 		var edge := RealmOutline.Edge.new()
 		edge.first = PlayerControlState.copy_point(known.first)
 		edge.last = PlayerControlState.copy_point(known.last)
@@ -257,9 +273,14 @@ static func _rebuild(realm: StringName, state: MovementSnapshot, known: Array[Bl
 	if not draft.geometry.add_circle(LOCAL_BODY, 0, state.position, state.radius, AVATAR):
 		return null
 	for index: int in known.size():
+		var blocker := known[index]
+		if blocker.center != null:
+			if not draft.geometry.add_circle(&"disclosed_blockers", index, blocker.center, blocker.radius, BLOCKERS):
+				return null
+			continue
 		var edge := RealmOutline.Edge.new()
-		edge.first = known[index].first
-		edge.last = known[index].last
+		edge.first = blocker.first
+		edge.last = blocker.last
 		if not draft.geometry.add_segment(&"disclosed_blockers", index, edge, BLOCKERS, true):
 			return null
 	draft.controls.apply(state.movement)
@@ -277,11 +298,18 @@ static func _step(draft: Playback, speed: float, pending: Array[Sample]) -> bool
 	if draft.tick >= RunAuthority.MAX_TICK:
 		return false
 	var tick := draft.tick + 1
+	var previous := draft.applied
 	for sample: Sample in pending:
 		if sample.sequence > draft.applied and sample.tick <= tick:
 			draft.controls.apply(sample.command)
 			draft.applied = sample.sequence
-	if draft.controls.step(draft.geometry, LOCAL_BODY, 0, BLOCKERS, speed, SECONDS_PER_TICK) == null:
-		return false
+	# This playback owns frozen blockers and a fixed speed. Once the pose
+	# stays still, an unchanged input can only repeat the same result.
+	if not draft.stationary or draft.applied != previous:
+		var start := draft.geometry.circle_center(LOCAL_BODY, 0)
+		var finish := draft.controls.step(draft.geometry, LOCAL_BODY, 0, BLOCKERS, speed, SECONDS_PER_TICK)
+		if finish == null:
+			return false
+		draft.stationary = start.x == finish.x and start.y == finish.y
 	draft.tick = tick
 	return true
