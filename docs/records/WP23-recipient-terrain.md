@@ -131,4 +131,34 @@ Reproduce the correction and archived payloads with `.qa-evidence/R150/verify_ex
 
 ## R168 Live circle disclosure in the shared room
 
-**IN PROGRESS.** Codex owns the normal shared-room movement publisher, the affected terrain fixture and the new Living Formation contact witness on `work/r168-wp23-live-circles`, based on `fcd414e2bf99d576d7ee29e78e576a73c0bba8cb`. The publisher projects visible formation members and world objects from the same closed recipient view used for presentation. The first native contact course did not place a formation. The upper approach placed it and reproduced a guest movement update stall while the authority and the formation remained live. Trace build `f964bcd2` observed guest playback at tick 76 with authority confirmed through tick 12 and again at ticks 89 and 25. The previously implemented prediction cap requested a baseline at both stops. Candidate `8679206f` holds the last predicted pose at the cap and continues accepting current authoritative snapshots. Its first native retry reached the predicted stop and did not confirm contact within the fixture observation. The evidence and send/receive diagnostic `7ad9830` are held. Native confirmation, expiry and independent review remain due.
+**REVIEW REQUIRED.** Codex releases `fcd414e2bf99d576d7ee29e78e576a73c0bba8cb..5995254805f4560aa3c9736895735448114fd82e` (tree `e38327e517def84556e6348af36eb8ef8b2f1d03`) to Antigravity/Gemini on `work/r168-wp23-live-circles`. The clean writer checkout is at `%LOCALAPPDATA%/AGIAP-QA/R168/live-circles-worktree`.
+
+The normal shared room uses the same closed recipient view to publish visible Living Formation members and physical world objects for guest prediction. The reliable baseline carries exact centers and radii. Historical exploration still governs segment clipping. A circle outside the recipient's disclosure leaves their obstacle revision unchanged. A matching reliable replacement withdraws a circle as its disclosure ends. The floor renderer continues to read segments while the separate encounter presentation draws the already authorized object and formation cues.
+
+The prediction horizon now stops local advance until another current authoritative snapshot arrives. It preserves the installed geometry and accepts the next snapshot on its existing scope. A newer advertised baseline still requires reliable installation. The earlier native diagnostic at `f964bcd2` captured playback/confirmation pairs of 76/12 and 89/25 before the previous cap requested unnecessary baselines. With the cap correction, `7ad9830` accepted snapshots through confirmed contact at tick 39, and the earlier fixture wait ended before it observed twelve additional confirmed ticks. The final fixture allows both rendered processes to reach the specified logical interval. Its contact position, lifetime, expiry, movement acknowledgment and release checks all remain mandatory.
+
+Pinned Godot 4.7 import, **814/814 GUT across 81 scripts with 49,465 assertions**, and a **363-file Windows Player** exclusion audit and isolated boot passed. The opposing unit cases keep the distant circle out, withhold the member occluded by another member, reject another seat's view, and keep the static edge projection unchanged through formation expiry. A second unit case reaches the full prediction horizon and reconciles an acknowledged input on the same baseline. The two original generated terrain controls accepted three Sword and two Bow scopes with the hidden segment absent.
+
+Both new rendered rooms entered through authenticated Host and Join. Only the Dev fixture profiles received Architect ownership. Placement and movement went through the ordinary viewport. In each arm the host and guest held the same physical stop for at least twelve observed logical ticks, then the original movement crossed the retired collider with no second movement command. The guest renderer showed the formed member at contact and its removal after expiry.
+
+| Architect seat | Placement tick | Host contact tick and X | Guest confirmed contact tick | Expiry tick | Guest movement baseline at placement and after expiry |
+| --- | --- | --- | --- | --- | --- |
+| Host | 1 | 40 at 600.0 | 63 | 181 | 2 and 5 |
+| Guest | 15 | 54 at 88.0 | 108 | 195 | 3 and 6 |
+
+Reproduce with `.qa-evidence/R168/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-directory> -Role reviewer`. The verifier and native driver SHA-256 values are `8fa61671a7825442754199078853e2d61cacb1ff2f98acf61df2d7af7f66efea` and `dd8348eafa2ac69ccd651f6753927268b17464909cf93eea22f81c395027535b`. Challenge visibility withdrawal and movement through it, a hidden change while the guest is moving, and a newer baseline arriving while the prior prediction window is full. The authored final arena and the intermittent generic manual-input observation keep their separate acceptance gates.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R168/` | SHA-256 |
+| --- | --- |
+| `5995254/dispatch-source.json` | `06b243f52e677b909ef80bc213f3d8cfceae1c4b9efdbdb1d5c8e6198fa0679b` |
+| `5995254/circles-review.json` | `644f543db3a791ecb24d3a9b221824496c06d4747d8cbe4a17bac72b012365ce` |
+| `5995254/gut.xml` | `8fe01762097a769ae4b22b0fc1f4e2ac1d096953e9bc719e8a4f266f9ed13278` |
+| `5995254/player-manifest.txt` | `4048bf0753be340ffaca037673a60bb2e74ec14182f5ffa676090eb3cbf21e16` |
+| `5995254/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `5995254/disclosed/matrix.json` | `85a2eb0ca672ac85194ccc276f6ea896480d159018a65ba0211c94ccdffb6cec` |
+| `5995254/alice-guest-live-contact.png` | `91ed03cf646a49e5965af9739f18559c2eee2450f3881cf04aefbb7eccfcb4a1` |
+| `5995254/alice-guest-after-expiry.png` | `770f04fe0ad8e8f39b47d8740cd444ce30c09c5f601b3a9cb769e808268d88be` |
+| `5995254/bob-guest-live-contact.png` | `20f398a05f004b8e4f7da42ff3942b830876bfdbbf47582c0db1290adaff189d` |
+| `5995254/bob-guest-after-expiry.png` | `8eb87621c3c5235d94544b5ae0514c83088eb500e917d0336677f62c60dda95d` |
+| `f964bcd/alice-guest.log` | `d740a0aba8a693df137bc688199e85f8c506d9f197b1dde883d36951235b1626` |
+| `7ad9830/alice-guest.log` | `83f41c7ae1357038e8513a5728e87b38e91be045f0ffd363a7c8e50deb8fa2af` |
