@@ -22,6 +22,20 @@ func _ready() -> void:
 	super._ready()
 
 
+func _choose_shared_preparation() -> bool:
+	# Isolate the ordinary deadline from a separate immediate discovery hold.
+	if not _select(_app.get_node("%WeaponChoice"), &"W02"):
+		return false
+	_press(_app.get_node("%ChooseCandidates"))
+	await get_tree().process_frame
+	var editor := _app.get_node("CandidateEditor") as RunProgressionPanel
+	if not editor.visible or not _select(editor._candidates[0], &"P06"):
+		return false
+	_press(editor.find_child("ApplyCandidates", true, false))
+	await get_tree().process_frame
+	return not editor.visible and _app.get_node("Layout").visible
+
+
 func _exercise_opening_manual() -> bool:
 	return false
 
