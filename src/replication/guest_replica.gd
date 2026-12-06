@@ -136,6 +136,8 @@ func encounter_view(seat: StringName, render_tick: int, predicted: RealmSweep.Po
 	view.cleared = source.cleared
 	for warning: WorldEnemy.Threat in source.threats:
 		var copy := WorldEnemy.Threat.new()
+		if warning.origin != null:
+			copy.origin = PlayerControlState.copy_point(warning.origin)
 		copy.center = PlayerControlState.copy_point(warning.center)
 		copy.radius = warning.radius
 		copy.start_tick = warning.start_tick

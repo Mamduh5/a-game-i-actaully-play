@@ -135,6 +135,9 @@ func _draw() -> void:
 				for index: int in 3:
 					var ember := center + Vector2((index - 1) * 5.0, -cue.reach - 18.0 - 3.0 * int(index == 1))
 					draw_line(ember + Vector2(-1.0, 2.0), ember + Vector2(1.0, -3.0), ink, 2.0, true)
+			WildbornQuills.SPINE:
+				var heading := Vector2(cue.heading.x, cue.heading.y)
+				draw_line(center - heading * cue.reach, center + heading * 2.0, Color("#ffd18d"), 3.0, true)
 			CombatBurn.FINAL_RESONANCE: _circle(center, cue.reach + 10.0, Color("#ffd091"), false)
 			StarterCombatRules.THERMAL_SHOCK:
 				var radius := cue.reach + 5.0

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/c27_wildborn_quill_probe.gd" id="1"]
+
+[node name="WildbornQuillProbe" type="Node"]
+script = ExtResource("1")

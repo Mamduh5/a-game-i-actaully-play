@@ -4,6 +4,7 @@ extends RefCounted
 ## the host is drawing its realm or stepping it without a view.
 
 const PARTY := &"party"
+const MAX_PREDICTION_TRAVEL := 30.0
 
 enum Interception { NONE, HIT, FAULT }
 
@@ -29,6 +30,12 @@ class Rules:
 	var hunter: bool
 	var ground_only: bool
 	var shield_interceptable: bool
+	var bite_pursuit: bool
+	var followup_windup_ticks: int
+	var pounce_reach: float
+	var pounce_stride: float
+	var prediction_ticks: int
+	var quill_spreads: int
 
 	func is_valid() -> bool:
 		return (not faction.is_empty() and faction != PARTY and not family.is_empty()
@@ -40,7 +47,13 @@ class Rules:
 			and sight > 0.0 and is_finite(sight) and stride >= 0.0 and is_finite(stride)
 			and attack_range > 0.0 and is_finite(attack_range) and attack_radius > 0.0 and is_finite(attack_radius)
 			and windup_ticks > 0 and recovery_ticks > 0 and pursuit_ticks >= 0
-			and faction not in foes and &"" not in foes)
+			and followup_windup_ticks >= 0 and (followup_windup_ticks == 0 or bite_pursuit)
+			and faction not in foes and &"" not in foes and quill_spreads in [0, 1, 2]
+			and (quill_spreads == 0 or (not bite_pursuit and pounce_stride == 0.0 and attack_range > WildbornQuills.MIN_RANGE))
+			and ((pounce_reach == 0.0 and pounce_stride == 0.0 and prediction_ticks == 0)
+				or (not bite_pursuit and pounce_reach >= attack_range and pounce_reach <= 1024.0 and pounce_stride >= 1.0
+					and pounce_stride <= pounce_reach and attack_radius == radius
+					and prediction_ticks >= 0)))
 
 	func copy() -> Rules:
 		var captured := Rules.new()
@@ -65,6 +78,12 @@ class Rules:
 		captured.hunter = hunter
 		captured.ground_only = ground_only
 		captured.shield_interceptable = shield_interceptable
+		captured.bite_pursuit = bite_pursuit
+		captured.followup_windup_ticks = followup_windup_ticks
+		captured.pounce_reach = pounce_reach
+		captured.pounce_stride = pounce_stride
+		captured.prediction_ticks = prediction_ticks
+		captured.quill_spreads = quill_spreads
 		return captured
 
 class Subject:
@@ -93,18 +112,41 @@ class GroundEvasion:
 	var before: int
 	var after: int
 
+	func at_release(tick: int, distance: int) -> GroundEvasion:
+		var resolved := GroundEvasion.new()
+		resolved.seat = seat
+		resolved.life = life
+		resolved.visit = visit
+		resolved.attacker = attacker
+		resolved.attacker_life = attacker_life
+		resolved.activation = activation
+		resolved.committed = committed
+		resolved.released = tick
+		resolved.before = before
+		resolved.after = distance
+		return resolved
+
+class Pounce:
+	var expected: RealmSweep.Point
+	var length: float
+	var traveled: float
+
 class Strike:
 	var delivery: CombatDelivery
 	var action: CombatAction
 	var origin: RealmSweep.Point
 	var center: RealmSweep.Point
+	var began: int
 	var due: int
+	var last_due: int
 	var watched: StringName
 	var watched_life: int
 	var watched_visit: int
 	var evasion: GroundEvasion
+	var pounce: Pounce
 
 class Threat:
+	var origin: RealmSweep.Point
 	var center: RealmSweep.Point
 	var radius: float
 	var start_tick: int
@@ -118,6 +160,9 @@ var _remember_until: int
 var _ready_at: int
 var _attack: Strike
 var _activated: int
+var _previous_target: Subject
+var _previous_target_tick: int
+var _volley: WildbornQuills
 
 
 func _init(id: StringName, rules: Rules) -> void:
@@ -127,7 +172,7 @@ func _init(id: StringName, rules: Rules) -> void:
 
 func decide(kernel: CombatKernel, room: WorldExploration, settled: Dictionary[StringName, Subject], tick: int) -> bool:
 	var self_pose: Subject = settled[_id]
-	if self_pose.hp.sign_value <= 0 or _attack != null or tick < _ready_at:
+	if self_pose.hp.sign_value <= 0 or _attack != null or _volley != null or tick < _ready_at:
 		return true
 	var at := self_pose.at
 	var geometry := room.geometry()
@@ -145,9 +190,29 @@ func decide(kernel: CombatKernel, room: WorldExploration, settled: Dictionary[St
 			_last_seen = null
 		else:
 			target = null
-	if target != null and _distance(at, target.at) <= _rules.attack_range:
-		return _commit_strike(kernel, self_pose, target, tick)
 	var destination := target.at if target != null else _last_seen
+	if _rules.pounce_stride > 0.0:
+		var aim := _pounce_aim(target, tick)
+		if aim != null and _distance(at, target.at) <= _rules.attack_range:
+			var heading := PlayerControlState.direction(at, aim, RealmSweep.Point.new(0.0, 0.0))
+			var desired := RealmSweep.Point.new(at.x + heading.x * _rules.pounce_reach,
+				at.y + heading.y * _rules.pounce_reach)
+			var preview := geometry.fork().displace_circle(_id, 0, desired, blockers)
+			if preview != null and _distance(at, preview.finish) >= _rules.radius:
+				return _commit_strike(kernel, self_pose, target, tick, geometry, preview.finish)
+		if target != null:
+			destination = _pounce_approach(at, target.at)
+	elif target != null and _rules.quill_spreads > 0 and _distance(at, target.at) < WildbornQuills.MIN_RANGE:
+		var away := PlayerControlState.direction(target.at, at, RealmSweep.Point.new(1.0, 0.0))
+		var retreat := RealmSweep.Point.new(at.x + away.x * _rules.stride, at.y + away.y * _rules.stride)
+		if room.module_at(retreat).is_empty():
+			return true
+		destination = retreat
+	elif (target != null and _distance(at, target.at) <= _rules.attack_range
+			and (not _rules.bite_pursuit or _open_bite_position(geometry, self_pose, at, settled))):
+		return _commit_strike(kernel, self_pose, target, tick, geometry)
+	if target != null and _rules.bite_pursuit:
+		destination = _bite_approach(geometry, self_pose, target, settled)
 	if destination == null or _rules.stride == 0.0:
 		return true
 	destination = room.enemy_waypoint(at, destination, _rules.radius)
@@ -166,19 +231,87 @@ func decide(kernel: CombatKernel, room: WorldExploration, settled: Dictionary[St
 	return geometry.displace_circle(_id, 0, end, blockers) != null
 
 
+func _bite_approach(geometry: RealmGeometry, actor: Subject, target: Subject,
+		settled: Dictionary[StringName, Subject]) -> RealmSweep.Point:
+	var heading := PlayerControlState.direction(target.at, actor.at, RealmSweep.Point.new(1.0, 0.0))
+	var reach := _rules.attack_range * 0.8
+	var direct := RealmSweep.Point.new(target.at.x + heading.x * reach, target.at.y + heading.y * reach)
+	if _open_bite_position(geometry, actor, direct, settled):
+		return target.at
+	var lateral := reach * sqrt(0.75)
+	for side: float in [-1.0, 1.0]:
+		var flank := RealmSweep.Point.new(direct.x - heading.x * reach * 0.5 - heading.y * lateral * side,
+			direct.y - heading.y * reach * 0.5 + heading.x * lateral * side)
+		if _open_bite_position(geometry, actor, flank, settled):
+			return flank
+	return target.at
+
+
+func _open_bite_position(geometry: RealmGeometry, actor: Subject, point: RealmSweep.Point,
+		settled: Dictionary[StringName, Subject]) -> bool:
+	for ally: Subject in settled.values():
+		if ally.id == _id or ally.realm != actor.realm or ally.faction != actor.faction or ally.hp.sign_value <= 0:
+			continue
+		var at := geometry.circle_center(ally.id, 0)
+		if at != null and _distance(at, point) < _rules.radius + geometry.circle_radius(ally.id, 0) + 4.0:
+			return false
+	return true
+
+
+func _pounce_aim(target: Subject, tick: int) -> RealmSweep.Point:
+	var previous := _previous_target
+	var consecutive := _previous_target_tick == tick - 1
+	_previous_target = target
+	_previous_target_tick = tick
+	if target == null:
+		return null
+	if _rules.prediction_ticks == 0:
+		return target.at
+	if not consecutive or previous == null or previous.id != target.id or previous.life != target.life or previous.realm != target.realm:
+		return null
+	var offset := minf(_distance(previous.at, target.at) * float(_rules.prediction_ticks), MAX_PREDICTION_TRAVEL)
+	var heading := PlayerControlState.direction(previous.at, target.at, RealmSweep.Point.new(0.0, 0.0))
+	return RealmSweep.Point.new(target.at.x + heading.x * offset, target.at.y + heading.y * offset)
+
+
+func _pounce_approach(at: RealmSweep.Point, target: RealmSweep.Point) -> RealmSweep.Point:
+	var radial := PlayerControlState.direction(target, at, RealmSweep.Point.new(1.0, 0.0))
+	var side := -1.0 if (_id.hash() & 1) == 0 else 1.0
+	var toward := _rules.attack_range * 0.68
+	var lateral := toward * 0.5 * side
+	return RealmSweep.Point.new(target.x + radial.x * toward - radial.y * lateral,
+		target.y + radial.y * toward + radial.x * lateral)
+
+
 func release_due(tick: int) -> bool:
-	return _attack != null and _attack.due <= tick
+	return _volley != null or (_attack != null and _attack.due <= tick)
 
 
-func threat() -> Threat:
+func threat(source: CombatKernel.ActorVitals = null) -> Threat:
 	if _attack == null:
 		return null
+	if (_rules.bite_pursuit and source != null
+			and (source.hp.sign_value <= 0 or _attack.action.source_life != source.life)):
+		return null
 	var warning := Threat.new()
+	if _attack.pounce != null:
+		if (_attack.pounce.traveled > 0.0
+				or (source != null and (source.hp.sign_value <= 0 or source.life != _attack.action.source_life))):
+			return null
+		warning.origin = PlayerControlState.copy_point(_attack.origin)
 	warning.center = PlayerControlState.copy_point(_attack.center)
 	warning.radius = _rules.attack_radius
-	warning.start_tick = _attack.due - _rules.windup_ticks
+	warning.start_tick = _attack.began
 	warning.impact_tick = _attack.due
 	return warning
+
+
+func quill_warnings(tick: int, source: CombatKernel.ActorVitals) -> Array[Threat]:
+	return _volley.warnings(tick, source) if _volley != null else []
+
+
+func visible_spines(tick: int) -> Array[StarterCombat.Cue]:
+	return _volley.visible_spines(tick) if _volley != null else []
 
 
 func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary[StringName, Subject],
@@ -186,7 +319,24 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 		ground_evasions: Array[GroundEvasion], objects: WorldObjectField = null) -> bool:
 	if not release_due(tick):
 		return true
+	if _volley != null:
+		if not _volley.advance(kernel, geometry, subjects, self, tick, blockers, targets):
+			return false
+		if not _volley.active():
+			_volley = null
+		return true
 	var held := _attack
+	if held.pounce != null:
+		return _release_pounce(kernel, geometry, subjects, tick, blockers, targets, held)
+	if _rules.bite_pursuit:
+		var source := kernel.actor_vitals(_id)
+		if source == null or source.hp.sign_value <= 0 or source.realm != geometry.realm_id or source.life != held.action.source_life:
+			_attack = null
+			return held.delivery.finish()
+		var pose := geometry.circle_center(_id, 0)
+		if pose == null or _distance(pose, held.center) > _rules.attack_range:
+			return _complete_impact(held, tick)
+		held.origin = pose
 	var clear := _unobstructed(geometry, held.origin, held.center, blockers)
 	var threatens_formation := hostile_to(PARTY)
 	if not clear and threatens_formation and _rules.shield_interceptable and objects != null:
@@ -197,8 +347,7 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 			match _intercept(geometry, subjects, tick, blockers):
 				Interception.FAULT: return false
 				Interception.HIT:
-					_attack = null
-					return held.delivery.finish()
+					return _complete_impact(held, tick)
 		var strikes_objects := objects != null and objects.has_faction_targets(threatens_formation)
 		var sample_mask := targets | blockers if strikes_objects else targets
 		var plan := held.delivery.plan_snapshot(geometry, held.center, _rules.attack_radius, sample_mask)
@@ -229,12 +378,60 @@ func release(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary
 			if not held.watched.is_empty() and _narrow_miss(kernel, geometry, held, watched, tick, blockers):
 				near_misses[held.watched] = true
 			if held.evasion != null and _ground_evasion(kernel, geometry, held, watched, tick, blockers):
-				held.evasion.released = tick
-				held.evasion.after = watched.ground_distance
-				ground_evasions.append(held.evasion)
+				ground_evasions.append(held.evasion.at_release(tick, watched.ground_distance))
+	return _complete_impact(held, tick)
+
+
+func _complete_impact(held: Strike, tick: int) -> bool:
+	if held.due < held.last_due:
+		held.began = tick
+		held.due = held.last_due
+		return true
 	if not held.delivery.finish():
 		return false
 	_attack = null
+	return true
+
+
+func _release_pounce(kernel: CombatKernel, geometry: RealmGeometry, subjects: Dictionary[StringName, Subject],
+		tick: int, blockers: int, targets: int, held: Strike) -> bool:
+	var source := kernel.actor_vitals(_id)
+	var at := geometry.circle_center(_id, 0)
+	var flight := held.pounce
+	if (source == null or source.hp.sign_value <= 0 or source.life != held.action.source_life
+			or source.realm != geometry.realm_id or at == null
+			or at.x != flight.expected.x or at.y != flight.expected.y):
+		return _land_pounce(held, tick)
+	var distance := minf(flight.length, flight.traveled + _rules.pounce_stride)
+	var fraction := distance / flight.length
+	var finish := RealmSweep.Point.new(lerpf(held.origin.x, held.center.x, fraction),
+		lerpf(held.origin.y, held.center.y, fraction))
+	var sweep := held.delivery.plan_sweep(geometry, at, finish, _rules.radius, targets, blockers, true)
+	if sweep == null:
+		return false
+	for contact: RealmGeometry.Contact in sweep.contacts:
+		var target: Subject = subjects.get(contact.entity)
+		if (target == null or target.realm != geometry.realm_id or target.hp.sign_value <= 0
+				or not hostile_to(target.faction) or (_rules.ground_only and target.airborne)):
+			continue
+		if held.delivery.admit(tick, contact, target.life, true) not in [
+				CombatDelivery.Result.ADMITTED, CombatDelivery.Result.CADENCE]:
+			return false
+	if (sweep.finish.x != at.x or sweep.finish.y != at.y) and not geometry.commit_circle_pose(_id, 0, sweep.finish):
+		return false
+	if sweep.blocker != null or distance >= flight.length:
+		return _land_pounce(held, tick)
+	flight.traveled = distance
+	flight.expected = sweep.finish
+	held.due = tick + 1
+	return true
+
+
+func _land_pounce(held: Strike, tick: int) -> bool:
+	if not held.delivery.finish():
+		return false
+	_attack = null
+	_ready_at = tick + _rules.recovery_ticks
 	return true
 
 
@@ -345,7 +542,18 @@ func state() -> Array:
 		_attack.due, _attack.origin.x, _attack.origin.y, _attack.center.x, _attack.center.y]
 	if _attack != null and not _attack.watched.is_empty():
 		strike.append_array([_attack.watched, _attack.watched_life, _attack.watched_visit])
-	return [_rules.faction, _activated, _ready_at, memory, strike]
+	if _attack != null and _rules.bite_pursuit:
+		strike.append_array([_attack.began, _attack.last_due])
+	var result := [_rules.faction, _activated, _ready_at, memory, strike]
+	if _rules.pounce_stride > 0.0:
+		var sample: Array = [] if _previous_target == null else [
+			_previous_target.id, _previous_target.life, _previous_target_tick, _previous_target.at.x, _previous_target.at.y]
+		var flight: Array = [] if _attack == null else [
+			_attack.pounce.traveled, _attack.pounce.expected.x, _attack.pounce.expected.y]
+		result.append_array([sample, flight])
+	if _rules.quill_spreads > 0:
+		result.append(_volley.state() if _volley != null else [])
+	return result
 
 
 func faction() -> StringName:
@@ -356,6 +564,7 @@ func start_reanimated_life(ready_at: int) -> void:
 	_pursuit = &""
 	_last_seen = null
 	_remember_until = 0
+	_previous_target = null
 	_ready_at = maxi(_ready_at, ready_at)
 
 
@@ -375,9 +584,17 @@ func _detect(geometry: RealmGeometry, self_pose: Subject, known: Dictionary[Stri
 	return best
 
 
-func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, tick: int) -> bool:
+func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, tick: int,
+		geometry: RealmGeometry, pounce_end: RealmSweep.Point = null) -> bool:
+	var strike_ticks := (ceili(_rules.pounce_reach / _rules.pounce_stride) if pounce_end != null
+		else _rules.followup_windup_ticks)
+	if _rules.quill_spreads > 0:
+		strike_ticks = ceili(WildbornQuills.FLIGHT_RANGE / WildbornQuills.STRIDE)
+		if _rules.quill_spreads == 2:
+			strike_ticks += WildbornQuills.STAGGER
 	if (_rules.windup_ticks > RunAuthority.MAX_TICK - tick
-			or _rules.recovery_ticks > RunAuthority.MAX_TICK - tick - _rules.windup_ticks
+			or strike_ticks > RunAuthority.MAX_TICK - tick - _rules.windup_ticks
+			or _rules.recovery_ticks > RunAuthority.MAX_TICK - tick - _rules.windup_ticks - strike_ticks
 			or _activated == Quantity.INT_MAX):
 		return false
 	var action := CombatAction.new()
@@ -394,7 +611,15 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	component.kind = _rules.damage_kind
 	component.base = _rules.damage
 	action.components = [component]
-	var delivery := CombatDelivery.activate(kernel, action, self_pose.realm)
+	if _rules.quill_spreads > 0:
+		_volley = WildbornQuills.commit(kernel, action, geometry, self_pose.at, target.at,
+			_rules.windup_ticks, _rules.quill_spreads)
+		if _volley == null:
+			return false
+		_ready_at = _volley.last_release() + _rules.recovery_ticks
+		_activated += 1
+		return true
+	var delivery := CombatDelivery.activate(kernel, action, self_pose.realm, 0, pounce_end != null)
 	if delivery == null:
 		return false
 	_attack = Strike.new()
@@ -402,8 +627,15 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	_attack.action = action
 	_attack.origin = self_pose.at
 	_attack.center = target.at
+	_attack.began = tick
 	_attack.due = tick + _rules.windup_ticks
-	if target.close_call_margin > 0.0 or target.ground_since >= 0:
+	_attack.last_due = _attack.due + _rules.followup_windup_ticks
+	if pounce_end != null:
+		_attack.center = pounce_end
+		_attack.pounce = Pounce.new()
+		_attack.pounce.length = _distance(self_pose.at, pounce_end)
+		_attack.pounce.expected = self_pose.at
+	elif target.close_call_margin > 0.0 or target.ground_since >= 0:
 		var actor := kernel.actor_snapshot(target.id)
 		if _threatens(actor, target, tick):
 			if target.close_call_margin > 0.0:
@@ -421,7 +653,7 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 				evidence.committed = tick
 				evidence.before = target.ground_distance
 				_attack.evasion = evidence
-	_ready_at = _attack.due + _rules.recovery_ticks
+	_ready_at = _attack.last_due + _rules.recovery_ticks
 	_activated += 1
 	return true
 

@@ -144,6 +144,260 @@ class Room:
 		return step if field.offer_projectile(step) else null
 
 
+func test_razorfang_second_bite_survives_evading_the_first_and_has_its_own_warning() -> void:
+	for dodge_first: bool in [false, true]:
+		var room := Room.new()
+		assert_true(room.enter(null, 100))
+		var rules := WildbornBites.rules(true)
+		var geometry := room.exploration.geometry()
+		assert_true(room.world.introduce_enemy(WildbornBites.RAZOR, Realm, rules, room.point(-24, 0)))
+		var first_due := 1 + rules.windup_ticks
+		var second_due := first_due + rules.followup_windup_ticks
+		var ready := second_due + rules.recovery_ticks
+		for tick: int in range(1, ready + 1):
+			if dodge_first and tick == first_due:
+				assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0, 34)))
+			if dodge_first and tick == first_due + 1:
+				assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0, 0)))
+			var frame := room.world.advance(tick)
+			assert_not_null(frame, "Closed tick %d" % tick)
+			if frame == null:
+				return
+			var threats := room.world.threats(Realm)
+			if tick in [1, first_due, ready]:
+				assert_eq(threats.size(), 1)
+				if threats.size() != 1:
+					return
+				assert_eq(threats[0].start_tick, tick)
+				assert_eq(threats[0].impact_tick, second_due if tick == first_due else tick + rules.windup_ticks)
+				assert_eq(threats[0].center.x, room.center.x)
+				assert_eq(threats[0].center.y, room.center.y)
+			if tick == first_due:
+				assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100 if dodge_first else 90)
+			if tick == second_due:
+				assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 90 if dodge_first else 80)
+				assert_true(threats.is_empty())
+			if tick > second_due and tick < ready:
+				assert_true(threats.is_empty())
+
+
+func test_fangling_uses_an_open_flank_and_keeps_pursuing_after_a_pack_casualty() -> void:
+	var room := Room.new()
+	assert_true(room.enter(null, 100))
+	var rules := WildbornBites.rules(false)
+	assert_true(room.world.introduce_enemy(Enemy, Realm, rules, room.point(-24, 0)))
+	assert_true(room.world.introduce_enemy(Attacker, Realm, rules, room.point(-54, 0)))
+	for tick: int in range(1, 10):
+		assert_not_null(room.world.advance(tick))
+	var geometry := room.exploration.geometry()
+	var flank := geometry.circle_center(Attacker, 0)
+	assert_gt(absf(flank.y - room.center.y), 1.0)
+	assert_true(room.hit(Hero, 1, 1, 10, 10, null, null, 30))
+	assert_not_null(room.world.advance(10))
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.sign_value, 0)
+	assert_true(room.world.threats(Realm).is_empty(), "A defeat retires the original Fangling warning.")
+	var alive_hunter_bit := false
+	for tick: int in range(11, 90):
+		assert_not_null(room.world.advance(tick))
+		if room.kernel.actor_vitals(Hero).hp.native_at_scale(0) < 100:
+			alive_hunter_bit = true
+			break
+	assert_true(alive_hunter_bit, "The surviving Fangling still pursues and bites.")
+
+
+func test_prowler_closes_on_a_shoulder_before_telegraphing() -> void:
+	var room := Room.new()
+	assert_true(room.enter(null, 100))
+	var id := WildbornPounces.PROWLER
+	var rules := WildbornPounces.rules(false)
+	assert_true(room.world.introduce_enemy(id, Realm, rules, room.point(-108.0, 0.0)))
+	var geometry := room.exploration.geometry()
+	for tick: int in range(1, 10):
+		assert_not_null(room.world.advance(tick))
+	var at := geometry.circle_center(id, 0)
+	assert_gt(at.x, room.center.x - 108.0)
+	assert_gt(absf(at.y - room.center.y), 1.0)
+	assert_true(room.world.threats(Realm).is_empty())
+
+
+func test_prowler_pounce_uses_committed_path_and_hits_a_life_once() -> void:
+	for evade: bool in [false, true]:
+		var room := Room.new()
+		assert_true(room.enter(null, 100))
+		var geometry := room.exploration.geometry()
+		var id := WildbornPounces.PROWLER
+		var rules := WildbornPounces.rules(false)
+		assert_true(room.world.introduce_enemy(id, Realm, rules, room.point(-44.0, 0.0)))
+		assert_not_null(room.world.advance(1))
+		var warnings := room.world.threats(Realm)
+		assert_eq(warnings.size(), 1)
+		if warnings.size() != 1:
+			return
+		var launch := warnings[0].impact_tick
+		var landing := launch + ceili(rules.pounce_reach / rules.pounce_stride) - 1
+		var ready := landing + rules.recovery_ticks
+		assert_eq(launch, 28)
+		assert_eq(warnings[0].origin.x, room.center.x - 44.0)
+		assert_eq(warnings[0].center.x, room.center.x + 51.0)
+		for tick: int in range(2, ready + 1):
+			if evade and tick == launch - 3:
+				assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0.0, 28.0)))
+			if evade and tick == landing + 1:
+				assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0.0, 0.0)))
+			assert_not_null(room.world.advance(tick))
+			if tick == launch:
+				var first := geometry.circle_center(id, 0)
+				assert_eq(first.x, room.center.x - 34.0)
+				assert_eq(first.y, room.center.y)
+			if tick in [landing, ready - 1]:
+				var end := geometry.circle_center(id, 0)
+				assert_eq(end.x, room.center.x + 51.0)
+				assert_eq(end.y, room.center.y)
+				assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100 if evade else 91)
+				assert_true(room.world.threats(Realm).is_empty())
+		assert_eq(room.world.threats(Realm).size(), 1)
+
+
+func test_dreadstalker_predicts_before_commitment_and_ignores_a_later_turn() -> void:
+	var room := Room.new()
+	assert_true(room.enter(null, 100))
+	var geometry := room.exploration.geometry()
+	var id := WildbornPounces.DREADSTALKER
+	var rules := WildbornPounces.rules(true)
+	assert_true(room.world.introduce_enemy(id, Realm, rules, room.point(-61.0, 0.0)))
+	assert_not_null(room.world.advance(1))
+	assert_true(room.world.threats(Realm).is_empty(), "One visible sample cannot predict a direction.")
+	assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0.0, 2.0)))
+	assert_not_null(room.world.advance(2))
+	var warnings := room.world.threats(Realm)
+	assert_eq(warnings.size(), 1)
+	if warnings.size() != 1:
+		return
+	var warning := warnings[0]
+	assert_eq(warning.start_tick, 2)
+	assert_eq(warning.impact_tick, 34)
+	var dx := warning.center.x - warning.origin.x
+	var dy := warning.center.y - warning.origin.y
+	var aim := room.point(0.0, 32.0)
+	assert_almost_eq(dx * (aim.y - warning.origin.y) - dy * (aim.x - warning.origin.x), 0.0, 0.000001)
+	assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0.0, -32.0)))
+	for tick: int in range(3, 44):
+		assert_not_null(room.world.advance(tick))
+		if tick == 5:
+			var held := room.world.threats(Realm)[0]
+			assert_eq([held.center.x, held.center.y], [warning.center.x, warning.center.y])
+	var landing := geometry.circle_center(id, 0)
+	assert_almost_eq(landing.x, warning.center.x, 0.000001)
+	assert_almost_eq(landing.y, warning.center.y, 0.000001)
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100)
+
+
+func test_late_cover_and_displacement_interrupt_the_pounce_without_an_extra_hit() -> void:
+	for displace: bool in [false, true]:
+		var room := Room.new()
+		assert_true(room.enter(null, 100))
+		var geometry := room.exploration.geometry()
+		var id := WildbornPounces.PROWLER
+		var rules := WildbornPounces.rules(false)
+		assert_true(room.world.introduce_enemy(id, Realm, rules, room.point(-64.0, 0.0)))
+		assert_not_null(room.world.advance(1))
+		var warnings := room.world.threats(Realm)
+		assert_eq(warnings.size(), 1)
+		if warnings.size() != 1:
+			return
+		if displace:
+			assert_true(geometry.commit_circle_pose(id, 0, room.point(-52.0, 20.0)))
+		else:
+			var wall := RealmOutline.Edge.new()
+			wall.first = room.point(-24.0, -48.0)
+			wall.last = room.point(-24.0, 48.0)
+			assert_true(geometry.add_segment(&"new_cover", 0, wall, WorldExploration.BLOCKER, true))
+		for tick: int in range(2, 44):
+			assert_not_null(room.world.advance(tick))
+		var end := geometry.circle_center(id, 0)
+		assert_almost_eq(end.x, room.center.x - (52.0 if displace else 36.0), 0.000001)
+		assert_eq(end.y, room.center.y + (20.0 if displace else 0.0))
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100)
+		assert_true(room.world.threats(Realm).is_empty())
+
+
+func test_quillstorm_changes_the_safe_gap_without_tracking_a_moving_target() -> void:
+	var room := Room.new()
+	assert_true(room.enter(null, 100))
+	var id := WildbornQuills.QUILLSTORM
+	var rules := WildbornQuills.rules(true)
+	var geometry := room.exploration.geometry()
+	var initial := room.point(-95.0, 0.0)
+	assert_true(room.world.introduce_enemy(id, Realm, rules, initial))
+	assert_not_null(room.world.advance(1))
+	var first := room.world.threats(Realm)
+	assert_eq(first.size(), 3)
+	if first.size() != 3:
+		return
+	var first_due := 1 + rules.windup_ticks
+	var second_due := first_due + WildbornQuills.STAGGER
+	assert_eq(first[1].start_tick, 1)
+	assert_eq(first[1].impact_tick, first_due)
+	assert_eq(first[1].center.y, initial.y)
+	var gap := 95.0 * tan(WildbornQuills.SPREAD * 0.5)
+	assert_true(geometry.commit_circle_pose(Hero, 0, room.point(0, gap)))
+	var hit_slots: Array[int] = []
+	for tick: int in range(2, 65):
+		var frame := room.world.advance(tick)
+		assert_not_null(frame)
+		if frame == null:
+			return
+		for wave: CombatKernel.WaveResult in frame.combat:
+			for hit: CombatKernel.Hit in wave.hits:
+				if hit.dealt_hostile_damage():
+					assert_eq(hit.origin.owner, id)
+					assert_eq(hit.origin.provenance, CombatOrigin.Provenance.SPAWN)
+					hit_slots.append(hit.origin.source_slot)
+		var warnings := room.world.threats(Realm)
+		if tick == first_due - 2:
+			assert_eq(warnings[1].center.y, initial.y)
+		if tick == first_due:
+			assert_eq(warnings.size(), 3)
+			if warnings.size() != 3:
+				return
+			assert_eq(warnings[1].start_tick, first_due)
+			assert_eq(warnings[1].impact_tick, second_due)
+			assert_gt(warnings[1].center.y, initial.y)
+			assert_eq(room.world.spine_cues(Realm).size(), 3)
+		if tick == second_due - 1:
+			assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100)
+	assert_eq(hit_slots, [5])
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 89)
+	assert_true(room.world.threats(Realm).is_empty())
+	assert_true(room.world.spine_cues(Realm).is_empty())
+
+
+func test_thornback_opens_distance_before_throwing_an_independent_spread() -> void:
+	for roof: bool in [false, true]:
+		var room := Room.new()
+		assert_true(room.enter(null, 100))
+		var id := WildbornQuills.THORNBACK
+		var rules := WildbornQuills.rules(false)
+		var geometry := room.exploration.geometry()
+		assert_true(room.world.introduce_enemy(id, Realm, rules, room.point(-43.0, 0.0)))
+		assert_not_null(room.world.advance(1))
+		assert_lt(geometry.circle_center(id, 0).x, room.center.x - 43.0)
+		assert_true(room.world.threats(Realm).is_empty())
+		var launch := 0
+		for tick: int in range(2, 95):
+			assert_not_null(room.world.advance(tick))
+			var warnings := room.world.threats(Realm)
+			if launch == 0 and warnings.size() == 3:
+				launch = warnings[0].impact_tick
+				if roof:
+					var edge := RealmOutline.Edge.new()
+					edge.first = room.point(-28.0, -65.0)
+					edge.last = room.point(-28.0, 65.0)
+					assert_true(geometry.add_segment(&"late_cover", 0, edge, WorldExploration.BLOCKER, true))
+		assert_gt(launch, 0)
+		assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(0), 100 if roof else 92)
+
+
 func test_normal_faction_attack_releases_exposed_compatible_stock() -> void:
 	for material: StringName in [&"exposed", &"covered", &"incompatible"]:
 		var room := Room.new()

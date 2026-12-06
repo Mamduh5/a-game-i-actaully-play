@@ -1164,8 +1164,11 @@ func view_for(id: StringName) -> View:
 			if _visible(pose, avatar.at):
 				view.others.append(avatar)
 	for threat: WorldEnemy.Threat in _activity.threats(_geometry.realm_id):
-		if _visible(pose, threat.center):
+		if _visible(pose, threat.center) and (threat.origin == null or _visible(pose, threat.origin)):
 			view.threats.append(threat)
+	for cue: StarterCombat.Cue in _activity.spine_cues(_geometry.realm_id):
+		if _visible(pose, cue.position):
+			view.cues.append(cue)
 	for other: Seat in _seats.values():
 		if other.formation != null and _geometry == _floor.geometry():
 			view.cues.append_array(other.formation.visible_cues(pose, SIGHT, view.tick))
