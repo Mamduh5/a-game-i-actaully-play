@@ -7,7 +7,10 @@ const MAX_OPENINGS := 16
 
 
 func _exercise() -> void:
-	var use_echo := "defer" not in OS.get_cmdline_user_args()
+	var learn := "defer" not in OS.get_cmdline_user_args()
+	var power := _reward_power()
+	var label: String = REPLAY_ROSTER.display_names[power]
+	var marker := _reward_marker()
 	var shell := SHELL.instantiate()
 	get_tree().root.add_child(shell)
 	await get_tree().process_frame
@@ -18,8 +21,8 @@ func _exercise() -> void:
 	input.text = PROFILE_ID
 	_click(open.get_global_rect().get_center())
 	await get_tree().process_frame
-	if shell._profile == null or not await _prepare_echo(shell):
-		_fail("prepare Echo Strike")
+	if shell._profile == null or not await _prepare_power(shell, power):
+		_fail("prepare " + label)
 		return
 	var run: SoloStarterRun
 	var offer: RunRewardQueue.Offer
@@ -43,28 +46,28 @@ func _exercise() -> void:
 			_fail("first reward")
 			return
 		attempts.append([str(run._setup.seed), offer.options.keys()])
-		print("C08_ECHO_OPENING ", JSON.stringify(attempts.back()))
-		if offer.options.get(ECHO, 0) == 1:
+		print(marker + "_OPENING ", JSON.stringify(attempts.back()))
+		if offer.options.get(power, 0) == 1:
 			break
 		if not await _finish_run(shell, run):
 			_fail("settle an opening without the Echo offer")
 			return
 		run = null
 	if run == null:
-		_fail("Echo offer absent across ordinary openings")
+		_fail(label + " offer absent across ordinary openings")
 		return
 	_click(run._reward_button.get_global_rect().get_center())
 	await get_tree().process_frame
-	var card := _button(run._reward_panel, "Echo Strike · Rank 1")
+	var card := _button(run._reward_panel, "%s · Rank 1" % label)
 	if card == null or not card.is_visible_in_tree():
-		_fail("Echo reward card")
+		_fail(label + " reward card")
 		return
-	await _capture("earned-echo.png")
+	await _capture("earned-%s.png" % _reward_slug())
 	var selection_tick := -1
-	if use_echo:
+	if learn:
 		selection_tick = run.authority.next_tick()
-		if not await _learn_from_card(run, card, offer, selection_tick):
-			_fail("closed Echo selection")
+		if not await _learn_from_card(run, card, offer, selection_tick, power):
+			_fail("closed selection for " + label)
 			return
 	else:
 		var later := _button(run._reward_panel, "Choose later")
@@ -72,12 +75,12 @@ func _exercise() -> void:
 			_fail("defer reward")
 			return
 		_click(later.get_global_rect().get_center())
-		if run._reward_panel.visible or run.authority._seats[PLAYER].powers.rank(ECHO) != 0:
-			_fail("deferred Echo rank")
+		if run._reward_panel.visible or run.authority._seats[PLAYER].powers.rank(power) != 0:
+			_fail("deferred rank for " + label)
 			return
-	var combat := await _fight_rear(run, use_echo)
+	var combat := await _fight_rear(run, learn)
 	if combat.is_empty():
-		_fail("ordinary Sword copy")
+		_fail("ordinary delivery for " + label)
 		return
 	if not await _finish_run(shell, run):
 		_fail("orderly settlement")
@@ -85,13 +88,25 @@ func _exercise() -> void:
 	var balance: int = shell._profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var expected := (attempts.size() - 1) * 3 + 6
 	var passed := _captures_ok and balance == expected
-	print("C08_ECHO_ACQUIRED ", JSON.stringify({"passed": passed, "learned": use_echo,
+	print(marker + "_ACQUIRED ", JSON.stringify({"passed": passed, "learned": learn,
 		"earned_at": offer.earned_at, "selection": selection_tick, "attempts": attempts,
 		"combat": combat, "balance": balance}))
 	get_tree().quit(0 if passed else 1)
 
 
-func _prepare_echo(shell: Control) -> bool:
+func _reward_power() -> StringName:
+	return ECHO
+
+
+func _reward_slug() -> String:
+	return "echo"
+
+
+func _reward_marker() -> String:
+	return "C08_" + _reward_slug().to_upper()
+
+
+func _prepare_power(shell: Control, power: StringName) -> bool:
 	var choose := shell.get_node("%ChooseCandidates") as Button
 	if not choose.is_visible_in_tree():
 		return false
@@ -100,28 +115,29 @@ func _prepare_echo(shell: Control) -> bool:
 	var editor := shell.get_node("CandidateEditor") as RunProgressionPanel
 	var picker := editor._candidates[0]
 	for option: int in range(1, picker.item_count):
-		if picker.get_item_metadata(option) == ECHO and not picker.is_item_disabled(option):
+		if picker.get_item_metadata(option) == power and not picker.is_item_disabled(option):
 			picker.select(option)
 			picker.item_selected.emit(option)
-			await _capture("prepared-echo.png")
+			await _capture("prepared-%s.png" % _reward_slug())
 			var apply := editor.find_child("ApplyCandidates", true, false) as Button
 			if apply == null or not apply.is_visible_in_tree():
 				return false
 			_click(apply.get_global_rect().get_center())
 			await get_tree().process_frame
-			return not editor.visible and shell._candidate_pool[0] == ECHO
+			return not editor.visible and shell._candidate_pool[0] == power
 	return false
 
 
-func _learn_from_card(run: SoloStarterRun, card: Button, offer: RunRewardQueue.Offer, tick: int) -> bool:
+func _learn_from_card(run: SoloStarterRun, card: Button, offer: RunRewardQueue.Offer, tick: int,
+		power: StringName) -> bool:
 	var authority := run.authority
 	var queue := authority._seats[PLAYER].powers
 	_click(card.get_global_rect().get_center())
-	if queue.rank(ECHO) != 0 or not await _until(run, func() -> bool: return authority.next_tick() > tick, 3):
+	if queue.rank(power) != 0 or not await _until(run, func() -> bool: return authority.next_tick() > tick, 3):
 		return false
 	var receipt: Dictionary = authority.closed_result().get("reward_request", {})
-	return (queue.rank(ECHO) == 1 and receipt == {"run": run._setup.run_id, "epoch": run._setup.epoch,
-		"tick": tick, "seat": PLAYER, "ordinal": offer.ordinal, "option": ECHO})
+	return (queue.rank(power) == 1 and receipt == {"run": run._setup.run_id, "epoch": run._setup.epoch,
+		"tick": tick, "seat": PLAYER, "ordinal": offer.ordinal, "option": power})
 
 
 func _fight_rear(run: SoloStarterRun, use_echo: bool) -> Dictionary:
@@ -209,10 +225,10 @@ func _read_back() -> void:
 	var balance: int = profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var passed := clear and profile.close()
-	print("C08_ECHO_COLD ", JSON.stringify({"passed": passed, "balance": balance}))
+	print(_reward_marker() + "_COLD ", JSON.stringify({"passed": passed, "balance": balance}))
 	get_tree().quit(0 if passed else 1)
 
 
 func _fail(stage: String) -> void:
-	print("C08_ECHO_ACQUIRED ", JSON.stringify({"passed": false, "stage": stage}))
+	print(_reward_marker() + "_ACQUIRED ", JSON.stringify({"passed": false, "stage": stage}))
 	get_tree().quit(1)
