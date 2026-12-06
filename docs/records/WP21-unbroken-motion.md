@@ -54,6 +54,8 @@ Pinned import, **768/768 GUT across 77 scripts with 44,827 assertions**, the Win
 
 The two failed verification jobs `b913363db4bb41d7b5f694999965877f` and `84ecab861e7d40328a6f4e07bb77a5f1` retain their isolated native profiles as diagnostic evidence.
 
+R184 repeats the approved ordinary route on the current M4 candidate and adds signed room issuance and cold recipient isolation in both assignments. [R184 review handoff](WP21-signed-unbroken-motion.md)
+
 ## R151 Momentum Charge acquisition and live wave
 
 **REVIEW REQUIRED.** Codex releases `455e4ccf3fa91ee3e0ee4f3b9615e67bc43e5d40..44f5da936f554fb8e3b3075587c33b83d95a1620` (tree `b7c802f2f8a22f7571fedbffee97e424b84c1127`) on `work/r151-wp21-momentum-acquisition` to Antigravity/Gemini. The candidate combines the R146 and R148 development fixtures with a shared purchase witness and a paid P17 combat arm. The independent R146, R148 and R150 dispositions remain open.
