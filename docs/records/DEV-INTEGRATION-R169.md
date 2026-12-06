@@ -1,0 +1,5 @@
+# R169 Shared-room currency recovery and signed recipes
+
+**IN PROGRESS.** Codex composes the approved storage-wait and partial-repair publication, original earned-award commit controls, and signed personal recipe grants. The isolated writer branch is `work/r169-wp23-currency-recipes` at `%LOCALAPPDATA%/AGIAP-QA/R169/room-currency-worktree`. The base is `fcd414e2bf99d576d7ee29e78e576a73c0bba8cb` and the initial composition is `2d1ef2d12986fa272d58a04b2a850100a7018d3d`. [Wait disposition](REVIEW-2026-12-06.md#room-currency-deadline-and-partial-repair) ? [Recipe disposition](REVIEW-2026-12-06.md#personal-recipe-and-summoner-witnesses) ? [Original issuer and recipient commit witnesses](REVIEW-2026-12-06.md#original-earned-currency-commit-boundaries)
+
+The combined source adapts the reviewed notice to the current room defeat flag and includes the acquired-form predicate needed by the approved room recipe transaction. The existing shared confirmation path adds the selected recipe from its closed input group. The composed native fault matrix and the Windows Player checks are pending.

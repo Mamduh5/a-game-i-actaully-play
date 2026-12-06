@@ -128,3 +128,7 @@ Reproduce the correction and archived payloads with `.qa-evidence/R150/verify_ex
 | `455e4cc/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `455e4cc/rooms/guest/1/guest-unified.png` | `2bf1cd129989ed85cd855003998925da1cf1ece0c13fe47ff0cef236bf3f6800` |
 | `455e4cc/rooms/host/2/guest.log` | `1d4bc2a7ceaf09c9d17b89d9e7901e82c177685317fdc2eec4e677f8b615ab25` |
+
+## R168 Live circle disclosure in the shared room
+
+**IN PROGRESS.** Codex owns the normal shared-room movement publisher, the affected terrain fixture and the new Living Formation contact witness on `work/r168-wp23-live-circles`, based on `fcd414e2bf99d576d7ee29e78e576a73c0bba8cb`. The publisher projects visible formation members and world objects from the same closed recipient view used for presentation. The first native contact course was invalid. The corrected course reproduced a guest movement update stall while the authority and the formation remained live. The exact trace build `094f2f03` and its native logs are retained under `%LOCALAPPDATA%/AGIAP-QA/R168/`. Further native tracing and independent review remain due.
