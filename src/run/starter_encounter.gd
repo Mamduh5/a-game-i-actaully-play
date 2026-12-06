@@ -132,6 +132,8 @@ var _enemy_experience: Dictionary[StringName, Quantity] = {}
 var _pending_pickups: Array[ContainerPickup] = []
 var _progression: PartyProgression
 var _pending_reward: Dictionary = {}
+var _shared_discoveries: SharedStarterDiscoveries
+var _shared_terminal_pending := false
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
@@ -403,6 +405,14 @@ func enemies_defeated(ids: Array[StringName]) -> bool:
 	return true
 
 
+func bind_shared_discoveries(discoveries: SharedStarterDiscoveries) -> bool:
+	if (_host_opening == null or _ordinary_session != null or _shared_discoveries != null
+			or discoveries == null or not discoveries.matches_opening(_host_opening.run, _earning_accounts)):
+		return false
+	_shared_discoveries = discoveries
+	return true
+
+
 func reward_ordinals(seat: StringName) -> Array[int]:
 	if _progression == null or has_unpublished_tick() or not _seats.has(seat):
 		return []
@@ -413,6 +423,20 @@ func reward_offer(seat: StringName, ordinal: int) -> RunRewardQueue.Offer:
 	if _progression == null or has_unpublished_tick() or not _seats.has(seat):
 		return null
 	return _progression.offer(seat, ordinal)
+
+
+## The current opening's adapter supplies the controlled seat and reliable sequence.
+func stage_shared_reward(seat: StringName, epoch: int, sequence: int,
+		ordinal: int, option: StringName) -> Admission:
+	if shared_reward_epoch() == 0 or not _party.can_choose_reward(seat):
+		return Admission.INACTIVE
+	return submit(seat, RunIntent.choose_reward(_identity["run"], epoch, _realms[seat], seat,
+		next_tick(), sequence, ordinal, option))
+
+
+func shared_reward_epoch() -> int:
+	return _epoch if (_host_opening != null and _progression != null
+		and not _host_opening_pending() and can_open_earning_group() and not _resolving) else 0
 
 
 ## The trusted local adapter stages at most one request for its seat per tick.
@@ -489,19 +513,88 @@ func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSna
 	return state
 
 
+func world_scope(seat: StringName) -> StringName:
+	if _resolving or has_unpublished_tick() or _host_opening_pending():
+		return &""
+	return _realms.get(seat, &"")
+
+
+func detach_shared_guest() -> bool:
+	if _host_opening == null or _party == null or has_unpublished_tick() or _resolving:
+		return false
+	var guest := SharedStarterOpening.GUEST
+	if not _party.set_guest_connected(guest, false, next_tick()):
+		return false
+	retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	return true
+
+
+func recipient_exploration(seat: StringName) -> WorldExploration:
+	return _floor if _floor != null and world_scope(seat) == _floor.geometry().realm_id else null
+
+
+func recipient_terrain_cells(seat: StringName) -> Array[Vector2i]:
+	var realm := world_scope(seat)
+	if _floor != null and realm == _floor.geometry().realm_id:
+		return _floor.view(seat)["explored"]
+	var cells: Array[Vector2i] = []
+	if realm == RunSetup.FINAL_REALM:
+		const SIDE := int(float(WorldTopology.MODULE_SIZE) / WorldExploration.EXPLORATION_CELL)
+		for x: int in SIDE:
+			for y: int in SIDE:
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+func disclosed_movement_edges(seat: StringName) -> Array[RealmOutline.Edge]:
+	if _geometry == null or world_scope(seat) != _geometry.realm_id:
+		return []
+	return DisclosedTerrain.edges(_geometry.segments(WorldExploration.BLOCKER), recipient_terrain_cells(seat))
+
+
 func can_open_earning_group() -> bool:
 	return (_party != null and not _party.defeated and _fault.is_empty()
 		and (_earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
 
 
 func _supports_action(action: StringName) -> bool:
-	return action in PlayerCommand.ACTIONS
+	return (action in PlayerCommand.ACTIONS
+		or (action == RunIntent.CHOOSE_REWARD and _host_opening != null and _progression != null))
 
 
 func settle_orderly_quit() -> bool:
+	if _closing != null and _closing.resolved and not close_tick():
+		return false
 	if not _pending_pickups.is_empty() and (not close_tick() or not _pending_pickups.is_empty()):
 		return false
 	return super.settle_orderly_quit()
+
+
+func settle_terminal_currency() -> bool:
+	if _resolving and _shared_discoveries != null:
+		# Keep the activity marker open while a terminal discovery awaits its receipt.
+		_shared_terminal_pending = true
+		return flush_ordinary_currency()
+	return super.settle_terminal_currency()
+
+
+func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
+	if _shared_discoveries != null and _fault.is_empty():
+		var facts: Array[Dictionary] = []
+		for outcome: Dictionary in closing.outcomes:
+			if outcome.has("discovery"):
+				facts.append(outcome["discovery"])
+		if not facts.is_empty():
+			var progress := _progression.frontier(tick)
+			if progress == null or not flush_ordinary_currency():
+				return false
+			var input := [closing.accepted, closing.conflicts, closing.overflowed, closing.watermarks]
+			if not _shared_discoveries.confirm(_epoch, tick, _host_opening.image, _checkpoint_at(tick),
+					progress.image, input, facts):
+				return false
+	if _shared_terminal_pending:
+		_shared_terminal_pending = not super.settle_terminal_currency()
+	return not _shared_terminal_pending
 
 
 func close_tick() -> bool:
@@ -687,10 +780,12 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		var seat: StringName = _pending_reward["seat"]
 		var ordinal: int = _pending_reward["ordinal"]
 		var option: StringName = _pending_reward["option"]
-		var result := (_progression.compensate_if_stale(seat, ordinal) if option.is_empty()
-			else _progression.select(seat, ordinal, option))
-		outcomes.append({"seat": seat, "reward": ordinal, "choice": option, "selection": result})
+		outcomes.append(_resolve_reward(seat, ordinal, option))
 	for intent: RunIntent in accepted:
+		if intent.action == RunIntent.CHOOSE_REWARD and _party.can_choose_reward(intent.seat_id):
+			var outcome := _resolve_reward(intent.seat_id, intent.reward_ordinal, intent.reward_option)
+			outcome["request_sequence"] = intent.sequence
+			outcomes.append(outcome)
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)
 	var targets: Dictionary[StringName, Array] = {}
@@ -726,7 +821,7 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 	for intent: RunIntent in accepted:
 		var id := intent.seat_id
 		var seat := _seats[id]
-		if not _party.can_control(id):
+		if intent.action == RunIntent.CHOOSE_REWARD or not _party.can_control(id):
 			continue
 		var command := intent.command
 		var at := _geometry.circle_center(id, 0)
@@ -768,6 +863,12 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 		if seat.guardian != null and not seat.guardian.advance(tick, targets[id]):
 			return false
 	return true
+
+
+func _resolve_reward(seat: StringName, ordinal: int, option: StringName) -> Dictionary:
+	var result := (_progression.compensate_if_stale(seat, ordinal) if option.is_empty()
+		else _progression.select(seat, ordinal, option))
+	return {"seat": seat, "reward": ordinal, "choice": option, "selection": result}
 
 
 func _inspect_reliquary(seat: StringName, from: RealmSweep.Point, cursor: RealmSweep.Point) -> bool:

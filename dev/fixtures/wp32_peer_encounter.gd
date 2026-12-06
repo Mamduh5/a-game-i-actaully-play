@@ -18,6 +18,11 @@ const WEAPON_LAST_TICK := 300
 var _encounter: StarterEncounter
 var _floor: WorldExploration
 var _bridge: HostMovementBridge
+var _terrain := OS.get_environment("AGIP_WP32_DISCLOSED_TERRAIN") == "1"
+var _recipient: StarterRecipientMovement
+var _guest_cells: Array[Vector2i] = []
+var _captured_terrain := false
+var _hidden: RealmSweep.Point
 var _movement := GuestMovement.new()
 var _replica := GuestReplica.new()
 var _screen: Screen
@@ -38,6 +43,7 @@ var _peer: ENetPacketPeer
 var _connection: int
 var _baseline := 1
 var _published: int
+var _terrain_serial: int
 var _movement_packet: int
 var _reliable_packet: int
 var _local_seq: int
@@ -115,6 +121,21 @@ func _assemble() -> bool:
 	if _encounter == null:
 		return false
 	_bridge = HostMovementBridge.new(_encounter)
+	if _terrain:
+		_recipient = StarterRecipientMovement.new(_encounter, GUEST)
+		for anchor: StringName in WorldTopology.ANCHORS:
+			var center := _floor.module_center(anchor)
+			if center == null:
+				continue
+			var size := float(WorldTopology.MODULE_SIZE)
+			var cell := Vector2i(floori(center.x / size), floori(center.y / size))
+			if cell not in CELLS:
+				_hidden = center
+				break
+		if _hidden == null or not _floor.geometry().add_segment(&"hidden-baseline-control", 0,
+				_edge(_hidden, RealmSweep.Point.new(_hidden.x + 8.0, _hidden.y)), WorldExploration.SEALED_BLOCKER, true):
+			return false
+		_record({"hidden_edge": [_xy(_hidden), [_hidden.x + 8.0, _hidden.y]]})
 	var rules := WorldEnemy.Rules.new()
 	rules.faction = &"sparring"
 	rules.foes = [WorldEnemy.PARTY]
@@ -285,7 +306,8 @@ func _admit(command: NativeSessionHost.Command) -> bool:
 		Kinds.RESYNC:
 			if wire.body.size() != 16 or wire.body.decode_s64(0) != EPOCH:
 				return false
-			_baseline += 1
+			if not _terrain:
+				_baseline += 1
 			return _send_baseline()
 	return false
 
@@ -341,9 +363,13 @@ func _host_step() -> void:
 		_passed = guest.cleared and _at_goal(home.player.at) and _at_goal(guest.player.at)
 	_ending = _passed or guest.defeated
 	if tick % SNAPSHOT_INTERVAL == 0 or lifecycle or _ending:
-		var state := _encounter.movement_state(GUEST, _baseline, tick + 1)
-		if (not _publish(Kinds.STATE, state.pack())
-				or not _send_view(guest, state, lifecycle or _ending)):
+		var sent := false
+		if _terrain:
+			sent = _publish_generated_terrain(guest, lifecycle or _ending)
+		else:
+			var state := _encounter.movement_state(GUEST, _baseline, tick + 1)
+			sent = _publish(Kinds.STATE, state.pack()) and _send_view(guest, state, lifecycle or _ending)
+		if not sent:
 			_fail("closed state publication")
 			return
 	if _ending:
@@ -382,6 +408,8 @@ func _guest_step() -> void:
 
 
 func _send_baseline() -> bool:
+	if _terrain:
+		return _publish_generated_terrain(_encounter.view_for(GUEST), true, true)
 	var reset := MovementBaseline.new()
 	reset.realm = REALM
 	reset.state = _encounter.movement_state(GUEST, _baseline, _encounter.next_tick())
@@ -393,6 +421,49 @@ func _send_baseline() -> bool:
 	return (_bridge.bind(1, _connection, EPOCH, RUN, EPOCH, REALM, GUEST, _baseline)
 		and _publish(Kinds.BASELINE, reset.pack())
 		and _send_view(_encounter.view_for(GUEST), reset.state, true))
+
+
+func _publish_generated_terrain(view: StarterEncounter.View, reliable: bool, reset: bool = false) -> bool:
+	_terrain_serial += 1
+	var sample := _recipient.sample(_terrain_serial, reset)
+	if sample == null:
+		return false
+	var new_baseline := sample.baseline
+	if new_baseline != null:
+		_baseline = sample.snapshot.baseline
+		var envelopes := new_baseline.envelopes(_baseline)
+		if (envelopes.is_empty() or not _bridge.bind(1, _connection, EPOCH, RUN, EPOCH, REALM, GUEST, _baseline)):
+			return false
+		for payload: PackedByteArray in envelopes:
+			_published += 1
+			if _session.send(_connection, RELIABLE, _published, payload) != OK:
+				return false
+		var cells := _encounter.recipient_terrain_cells(GUEST)
+		_record({"baseline_sent": _baseline, "tick": sample.snapshot.tick, "cells": _cell_rows(cells),
+			"edges": _edge_rows(_encounter.disclosed_movement_edges(GUEST))})
+		return _send_view(view, sample.snapshot, true)
+	return _publish(Kinds.STATE, sample.snapshot.pack()) and _send_view(view, sample.snapshot, reliable)
+
+
+static func _edge(first: RealmSweep.Point, last: RealmSweep.Point) -> RealmOutline.Edge:
+	var edge := RealmOutline.Edge.new()
+	edge.first = first
+	edge.last = last
+	return edge
+
+
+static func _cell_rows(cells: Array[Vector2i]) -> Array[Array]:
+	var rows: Array[Array] = []
+	for cell: Vector2i in cells:
+		rows.append([cell.x, cell.y])
+	return rows
+
+
+static func _edge_rows(edges: Array[RealmOutline.Edge]) -> Array[Array]:
+	var rows: Array[Array] = []
+	for edge: RealmOutline.Edge in edges:
+		rows.append([_xy(edge.first), _xy(edge.last)])
+	return rows
 
 
 func _send_view(view: StarterEncounter.View, state: MovementSnapshot, reliable: bool) -> bool:
@@ -424,7 +495,9 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 	if wire == null or frame.generation != EPOCH or _guest_stage != 3:
 		return false
 	match wire.kind:
-		Kinds.BASELINE:
+		Kinds.BASELINE, Kinds.SNAPSHOT_PART:
+			if _terrain:
+				return _accept_terrain(frame)
 			var reset := MovementBaseline.read(wire.body)
 			if reset == null or reset.realm != REALM:
 				return false
@@ -456,6 +529,22 @@ func _accept(peer: ENetPacketPeer, frame: NativeSessionFrame) -> bool:
 	return false
 
 
+func _accept_terrain(frame: NativeSessionFrame) -> bool:
+	var accepted := _movement.receive_frame(frame)
+	if accepted in [GuestMovement.Acceptance.STALE, GuestMovement.Acceptance.WAITING_FOR_PARTS]:
+		return true
+	var scope := _movement.confirmed_scope()
+	if (accepted != GuestMovement.Acceptance.APPLIED or scope == null or scope.realm != REALM
+			or not _replica.install_scope(scope.realm, scope.state)):
+		return false
+	_resync_requested = false
+	_guest_cells.clear()
+	_frames[RELIABLE] = true
+	_record({"baseline_received": scope.state.baseline, "tick": scope.state.tick,
+		"edges": _edge_rows(_movement.disclosed_edges())})
+	return true
+
+
 func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 	var accepted := _replica.receive_frame(frame)
 	if accepted != GuestReplica.Acceptance.APPLIED:
@@ -465,6 +554,14 @@ func _accept_view(frame: NativeSessionFrame, wire: ReplicationMessage) -> bool:
 		return false
 	_last_view_tick = view.tick
 	_record({"received": _facts(view), "hash": ProfileMutation.sha256(wire.body), "movement_ack": _last_move_ack})
+	if _terrain:
+		var explored := _replica.explored_cells()
+		if explored != _guest_cells:
+			_guest_cells = explored
+			_screen.stage.prepare_floor(explored, _movement.disclosed_edges(), PASSAGE, GOAL, WorldExploration.EXPLORATION_CELL)
+			if not _captured_terrain and not explored.is_empty():
+				_captured_terrain = true
+				_screen.capture("first-terrain.png")
 	if _ending:
 		return true
 	_screen.present(view)

@@ -235,8 +235,12 @@ func _show_private_room() -> void:
 	if (_local_identity == null or _identity_pending or _quit_requested or _starting != null
 			or _solo != null or not _layout.visible):
 		return
+	var preparation := _selected_preparation()
+	if preparation == null:
+		_status.text = "Choose valid equipment before entering the private room."
+		return
 	if _private_room.open_room(_profile, _local_identity, _selected_peer_fingerprint,
-			SoloStarterRun.RULES, _catalog.revision):
+			SoloStarterRun.RULES, _catalog.revision, preparation):
 		_layout.hide()
 
 
@@ -289,13 +293,11 @@ func _start_solo() -> void:
 			or _peer_setup.visible or _private_room.visible):
 		return
 	if _starting == null:
-		var hero: StringName = _hero_choice.get_selected_metadata()
-		var weapon: StringName = _weapon_choice.get_selected_metadata()
-		var runes: Array[StringName] = [_rune_slots[0].get_selected_metadata(), _rune_slots[1].get_selected_metadata()]
-		if not runes[0].is_empty() and runes[0] == runes[1]:
+		var first: StringName = _rune_slots[0].get_selected_metadata()
+		if not first.is_empty() and first == _rune_slots[1].get_selected_metadata():
 			_status.text = DUPLICATE_RUNES_TEXT
 			return
-		_starting = SoloStarterRun.assemble(_profile, _shop.prepare(hero, weapon, runes, _candidate_pool))
+		_starting = SoloStarterRun.assemble(_profile, _selected_preparation())
 	if _starting == null:
 		_status.text = "The run could not be prepared."
 		return
@@ -309,6 +311,15 @@ func _start_solo() -> void:
 	_layout.hide()
 	_solo.end_requested.connect(_return_to_preparation)
 	add_child(_solo)
+
+
+func _selected_preparation() -> RunPreparation:
+	if _shop == null or _hero_choice.selected < 0 or _weapon_choice.selected < 0:
+		return null
+	var hero: StringName = _hero_choice.get_selected_metadata()
+	var weapon: StringName = _weapon_choice.get_selected_metadata()
+	var runes: Array[StringName] = [_rune_slots[0].get_selected_metadata(), _rune_slots[1].get_selected_metadata()]
+	return _shop.prepare(hero, weapon, runes, _candidate_pool)
 
 
 func _return_to_preparation() -> void:

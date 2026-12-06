@@ -97,8 +97,31 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	assert_eq(store.verified_frontier(run), saved, "exact retry keeps the original tick-zero receipt")
 	assert_not_null(encounter.view_for(HOST))
 	assert_not_null(encounter.view_for(GUEST))
-	assert_true(encounter.close_tick())
+	while encounter.next_tick() <= 90 and encounter.reward_ordinals(GUEST).is_empty():
+		if not encounter.close_tick():
+			break
+	var offer := encounter.reward_offer(GUEST, 1)
+	assert_not_null(offer)
+	if offer != null:
+		var option: StringName = offer.options.keys()[0]
+		var requested := RunIntent.choose_reward(RUN, setup.epoch, REALM, GUEST,
+			encounter.next_tick(), 1, 1, option)
+		assert_eq(encounter.submit(HOST, requested), RunAuthority.Admission.WRONG_SEAT)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch + 1, 1, 1, option),
+			RunAuthority.Admission.WRONG_EPOCH)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, option), RunAuthority.Admission.QUEUED)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, option), RunAuthority.Admission.DUPLICATE)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, &"another-option"), RunAuthority.Admission.CONFLICT)
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.reward_offer(GUEST, 1).options, offer.options)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, option), RunAuthority.Admission.STALE_SEQUENCE)
+		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 2, 1, option), RunAuthority.Admission.QUEUED)
+		assert_not_null(encounter.reward_offer(GUEST, 1))
+		assert_true(encounter.close_tick())
+		assert_null(encounter.reward_offer(GUEST, 1))
+		assert_not_null(encounter.reward_offer(HOST, 1))
 	assert_true(encounter.settle_orderly_quit())
+	assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 3, 1, &""), RunAuthority.Admission.INACTIVE)
 	assert_true(store.close())
 	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
 	assert_eq(store.verified_frontier(run), saved)

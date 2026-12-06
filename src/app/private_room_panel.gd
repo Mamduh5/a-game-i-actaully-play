@@ -5,6 +5,9 @@ extends PanelContainer
 signal returned
 
 const BINDING_RETRY_MSEC := 250
+const END_ACK_MSEC := 2000
+const END_NOTICE := 1
+const END_ACK := 2
 
 @onready var _fingerprint: LineEdit = %RoomFingerprint
 @onready var _address: LineEdit = %RoomAddress
@@ -14,6 +17,8 @@ const BINDING_RETRY_MSEC := 250
 @onready var _join_button: Button = %JoinPrivate
 @onready var _copy: Button = %CopyInvitation
 @onready var _leave: Button = %LeaveRoom
+@onready var _ready_button: Button = %ConfirmPreparation
+@onready var _launch: Button = %StartSharedRun
 @onready var _status: Label = %RoomStatus
 
 var _profile: ProfileStore
@@ -33,6 +38,14 @@ var _host := false
 var _ready_link := false
 var _closing := false
 var _returning := false
+var _local_preparation: RunPreparation
+var _opening: SharedStarterOpening
+var _play: SharedStarterPlay
+var _sequenced_sequence: int
+var _retry_open_at: int
+var _retry_exit_at: int
+var _end_ack_due: int
+var _leaving_play := false
 
 
 func _ready() -> void:
@@ -43,12 +56,15 @@ func _ready() -> void:
 	_join_button.pressed.connect(_start.bind(false))
 	_copy.pressed.connect(_copy_invitation)
 	_leave.pressed.connect(close_room)
+	_ready_button.pressed.connect(_confirm_preparation)
+	_launch.pressed.connect(_open_shared_game)
 	set_process(false)
 
 
 func open_room(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: String,
-		rules: StringName, catalog: StringName) -> bool:
+		rules: StringName, catalog: StringName, preparation: RunPreparation = null) -> bool:
 	if (_entry != null or profile == null or local == null or profile.open_connection_id() == 0
+			or (preparation != null and preparation.catalog_revision != catalog)
 			or not ProfileGrant.valid_field(String(rules)) or not ProfileGrant.valid_field(String(catalog))):
 		return false
 	_profile = profile
@@ -56,6 +72,7 @@ func open_room(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: 
 	_profile_connection = profile.open_connection_id()
 	_rules = rules
 	_catalog = catalog
+	_local_preparation = preparation
 	_fingerprint.text = fingerprint
 	_status.text = ""
 	_reset_controls()
@@ -65,6 +82,9 @@ func open_room(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: 
 
 
 func close_room() -> void:
+	if _play != null:
+		_begin_play_exit()
+		return
 	if not visible:
 		return
 	_returning = true
@@ -75,11 +95,160 @@ func close_room() -> void:
 
 
 func draining() -> bool:
-	return _entry != null
+	return _entry != null or _play != null
 
 
 func ready_binding() -> PrivateRunBinding:
 	return _binding if _entry != null and _ready_link and not _closing and _entry.ready() else null
+
+
+func prepare_ready_starter() -> SharedStarterOpening:
+	var binding := ready_binding()
+	return binding.prepare_ready_starter() if binding != null else null
+
+
+func game_connection() -> int:
+	return _entry.guest_connection if _entry != null else 0
+
+
+func game_generation() -> int:
+	return _entry.generation if _entry != null else 0
+
+
+func send_game(payload: PackedByteArray, reliable: bool = false) -> bool:
+	var error := ERR_UNAVAILABLE
+	if _entry != null and _entry.ready() and not payload.is_empty():
+		if reliable:
+			error = (_send_host_reliable(_entry.guest_connection, payload) if _host
+				else _send_guest_reliable(payload))
+		elif _sequenced_sequence < Quantity.INT_MAX:
+			var sequence := _sequenced_sequence + 1
+			error = (_entry.host_socket().send(_entry.guest_connection, NativeSessionFrame.Kind.SEQUENCED,
+				sequence, payload) if _host else _entry.guest_socket().send(NativeSessionFrame.Kind.SEQUENCED,
+				sequence, payload))
+			if error == OK:
+				_sequenced_sequence = sequence
+	if error != OK:
+		game_transport_failed()
+	return error == OK
+
+
+func game_transport_failed() -> void:
+	if _play == null:
+		return
+	_play.disconnect_peer()
+	if _entry != null and not _closing:
+		_begin_close("The private connection ended.")
+	if not _host and not _play.visible:
+		_begin_play_exit()
+
+
+func _open_shared_game() -> void:
+	var binding := ready_binding()
+	if not _host or binding == null or _play != null:
+		return
+	if _opening == null:
+		_opening = binding.prepare_ready_starter()
+	if _opening == null:
+		return
+	_launch.disabled = true
+	_ready_button.disabled = true
+	var authority := _opening.open()
+	if authority == null:
+		_status.text = "Saving the shared run. Waiting for storage."
+		_retry_open_at = Time.get_ticks_msec() + BINDING_RETRY_MSEC
+		return
+	_retry_open_at = 0
+	if _make_play(binding, authority):
+		_play.start_host()
+
+
+func _make_play(binding: PrivateRunBinding, authority: StarterEncounter = null) -> bool:
+	var play := SharedStarterPlay.new()
+	if _local_preparation == null or not play.configure(self, binding, _local_preparation.catalog, authority):
+		play.free()
+		_begin_close("The shared run could not start.")
+		return false
+	_play = play
+	_play.began.connect(hide)
+	_play.end_requested.connect(_begin_play_exit)
+	get_parent().add_child(_play)
+	return true
+
+
+func _begin_play_exit() -> void:
+	if _play == null or _leaving_play:
+		return
+	_leaving_play = true
+	_play.freeze()
+	_finish_play_exit()
+
+
+func _finish_play_exit() -> void:
+	var now := Time.get_ticks_msec()
+	if _end_ack_due > 0 and now < _end_ack_due and _entry != null and _entry.ready():
+		return
+	if not _play.settle():
+		_retry_exit_at = now + BINDING_RETRY_MSEC
+		return
+	if _host and _end_ack_due == 0 and ready_binding() != null:
+		if send_game(_end_packet(END_NOTICE), true):
+			_end_ack_due = now + END_ACK_MSEC
+			_retry_exit_at = now + BINDING_RETRY_MSEC
+			return
+	_complete_play_exit()
+
+
+func _complete_play_exit() -> void:
+	_play.queue_free()
+	_play = null
+	_leaving_play = false
+	_returning = true
+	if _entry == null:
+		set_process(false)
+		_return_to_preparation()
+	elif not _closing:
+		_begin_close("Closing the private connection?")
+
+
+func _end_body(stage: int) -> PackedByteArray:
+	return PackedByteArray([stage]) + String(_binding.run_id).sha256_buffer()
+
+
+func _end_packet(stage: int) -> PackedByteArray:
+	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_END, _end_body(stage))
+
+
+func _receive_end(command: NativeSessionHost.Command, wire: ReplicationMessage) -> void:
+	if (_leaving_play and _end_ack_due > 0 and _binding.owns_reward_command(command)
+			and wire.body == _end_body(END_ACK)):
+		_end_ack_due = Time.get_ticks_msec()
+		_retry_exit_at = 0
+
+
+func _refresh_start() -> void:
+	var binding := ready_binding()
+	_launch.visible = _host and binding != null and _local_preparation != null
+	_launch.disabled = (not _launch.visible or _opening != null
+		or not binding.local_preparation_ready() or not binding.peer_preparation_ready())
+
+
+func _confirm_preparation() -> void:
+	var binding := ready_binding()
+	if binding == null or _local_preparation == null or _ready_button.disabled:
+		return
+	if _host:
+		if not binding.ready_host_preparation(_local_preparation):
+			return
+		_status.text = "Both preparations are ready." if binding.peer_preparation_ready() else "Waiting for the guest to be ready."
+	else:
+		var packet := binding.guest_preparation_packet(_local_preparation)
+		if packet.is_empty() or _send_guest_reliable(packet) != OK:
+			_begin_close("Your preparation could not be sent.")
+			return
+		_status.text = "Waiting for the host to confirm your preparation."
+	_ready_button.disabled = true
+	_refresh_start()
 
 
 func _start(hosting: bool) -> void:
@@ -125,6 +294,11 @@ func _start(hosting: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if _leaving_play and now >= _retry_exit_at:
+		_finish_play_exit()
+	if _retry_open_at > 0 and now >= _retry_open_at:
+		_open_shared_game()
 	if _entry == null:
 		return
 	if not _owns_profile():
@@ -132,10 +306,12 @@ func _process(_delta: float) -> void:
 	if _host:
 		var host_events := _entry.poll_host()
 		if not _closing:
-			if host_events.failure or not host_events.lost_seats.is_empty():
-				_begin_close("The private connection ended.")
-			elif host_events.departures > 0:
-				_begin_close("%s left the private room." % _peer_name)
+			if host_events.failure or not host_events.lost_seats.is_empty() or host_events.departures > 0:
+				if _play != null:
+					game_transport_failed()
+				else:
+					_begin_close("%s left the private room." % _peer_name if host_events.departures > 0
+						else "The private connection ended.")
 			elif not _ready_link and _entry.invitation_text().is_empty() and not _entry.ready():
 				_begin_close("The invitation expired. Start hosting again to issue a new one.")
 		if _prepare_binding():
@@ -143,11 +319,16 @@ func _process(_delta: float) -> void:
 	else:
 		var guest_events := _entry.poll_guest()
 		if not _closing and (guest_events.ended or guest_events.failure):
-			_begin_close("The private connection ended." if _ready_link else "The host did not admit this profile.")
+			if _play != null:
+				game_transport_failed()
+			else:
+				_begin_close("The private connection ended." if _ready_link else "The host did not admit this profile.")
 		if _prepare_binding():
 			_advance_guest_binding(guest_events.frames)
 	if not _entry.is_open():
 		_entry = null
+		if _play != null:
+			return
 		set_process(false)
 		if _returning:
 			_return_to_preparation()
@@ -182,6 +363,22 @@ func _advance_host_binding(commands: Array[NativeSessionHost.Command]) -> void:
 	for command: NativeSessionHost.Command in commands:
 		var grants := _binding.host_grants()
 		if grants != null:
+			var wire := ReplicationMessage.read(command.frame)
+			if wire != null and wire.kind == ReplicationMessage.Kind.RUN_PREPARATION:
+				var catalog := _local_preparation.catalog if _local_preparation != null else null
+				var reply := _binding.accept_guest_preparation(command, catalog)
+				if reply.is_empty() or _send_host_reliable(command.connection, reply) != OK:
+					_begin_close("The guest's preparation could not be confirmed.")
+					return
+				_status.text = ("Both preparations are ready." if _binding.local_preparation_ready()
+					else "Guest preparation is ready.")
+				_refresh_start()
+				continue
+			if _play != null and wire != null:
+				if wire.kind == ReplicationMessage.Kind.RUN_END:
+					_receive_end(command, wire)
+					continue
+				_play.host_input(command, wire)
 			var result := grants.receive(command)
 			if result != null and not result.reply.is_empty():
 				_send_host_reliable(command.connection, result.reply)
@@ -201,6 +398,29 @@ func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
 		if grants == null:
 			return
 		for frame: NativeSessionFrame in frames:
+			var wire := ReplicationMessage.read(frame)
+			if wire != null and wire.kind == ReplicationMessage.Kind.RUN_PREPARATION:
+				if not _binding.confirm_guest_preparation(frame):
+					_begin_close("The host confirmed a different preparation.")
+					return
+				_status.text = "Your preparation is ready."
+				continue
+			if wire != null and wire.kind == ReplicationMessage.Kind.RUN_END:
+				if _play != null and _binding.owns_reward_frame(frame) and wire.body == _end_body(END_NOTICE):
+					_play.host_ended()
+					send_game(_end_packet(END_ACK), true)
+				continue
+			if wire != null and wire.kind in [ReplicationMessage.Kind.BASELINE, ReplicationMessage.Kind.SNAPSHOT_PART,
+					ReplicationMessage.Kind.STATE, ReplicationMessage.Kind.VIEW, ReplicationMessage.Kind.VIEW_STATE,
+					ReplicationMessage.Kind.RUN_REWARD]:
+				if _play == null:
+					if not _binding.local_preparation_ready() or not wire.kind in [ReplicationMessage.Kind.BASELINE,
+							ReplicationMessage.Kind.SNAPSHOT_PART]:
+						continue
+					if not _make_play(_binding):
+						return
+				_play.receive(frame, wire)
+				continue
 			var result := grants.receive(frame)
 			if result != null and not result.reply.is_empty():
 				_send_guest_reliable(result.reply)
@@ -246,7 +466,13 @@ func _send_guest_reliable(payload: PackedByteArray) -> Error:
 
 func _show_connected() -> void:
 	_ready_link = true
-	_status.text = "Connected to %s." % _peer_name
+	_ready_button.visible = _local_preparation != null
+	_ready_button.disabled = not _ready_button.visible or _binding.local_preparation_ready()
+	if _host and _binding.peer_preparation_ready():
+		_status.text = "Both preparations are ready." if _binding.local_preparation_ready() else "Guest preparation is ready."
+	else:
+		_status.text = "Connected to %s." % _peer_name
+	_refresh_start()
 
 
 func _copy_invitation() -> void:
@@ -266,7 +492,11 @@ func _begin_close(message: String) -> void:
 	_pending_offer = null
 	_copy.disabled = true
 	_leave.disabled = true
+	_ready_button.disabled = true
 	_status.text = message
+	_launch.disabled = true
+	_retry_open_at = 0
+	_opening = null
 	_entry.close()
 
 
@@ -279,6 +509,13 @@ func _reset_controls() -> void:
 	_pending_offer = null
 	_retry_at = 0
 	_reliable_sequence = 0
+	_sequenced_sequence = 0
+	_retry_open_at = 0
+	_retry_exit_at = 0
+	_end_ack_due = 0
+	_opening = null
+	_launch.hide()
+	_launch.disabled = true
 	_host_button.disabled = false
 	_join_button.disabled = false
 	_fingerprint.editable = true
@@ -288,12 +525,15 @@ func _reset_controls() -> void:
 	_invitation.clear()
 	_copy.disabled = true
 	_leave.disabled = false
+	_ready_button.hide()
+	_ready_button.disabled = true
 
 
 func _return_to_preparation() -> void:
 	hide()
 	_profile = null
 	_identity = null
+	_local_preparation = null
 	returned.emit()
 
 

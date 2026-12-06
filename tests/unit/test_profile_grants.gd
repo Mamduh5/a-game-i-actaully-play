@@ -640,6 +640,79 @@ func test_solo_discovery_posts_once_with_its_source_and_recoverable_receipt() ->
 	assert_true(store.close())
 
 
+func test_different_discoveries_share_one_retained_group_and_reopen_exactly_once() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var folder := DirAccess.create_temp("agip-discovery-group")
+	var store := UnconfirmedStore.new()
+	var receiver := ProfileStore.new()
+	var local := _binding()
+	local.recipient = "alice"
+	local.recipient_key = _public(_issuer)
+	var remote := _binding()
+	assert_eq(store.open("alice", folder.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(receiver.open("bob", folder.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	store.persist = true
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, local, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, remote, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(receiver, remote, _guest).status, Commit.COMMITTED)
+	var hero := _entitlement(local, "familiar-3", 1)
+	var weapon := _entitlement(remote, "lance-1", 1)
+	var rune := _entitlement(local, "rune-3", 1)
+	for item: ProfileGrantSettlement.Entitlement in [hero, weapon, rune]:
+		item.kind = ProfileGrant.Kind.DISCOVERY
+	hero.award = "H06"
+	weapon.award = "W04"
+	rune.award = "R04"
+	var head := _frontier(local.run, 3)
+	var before := store.checkpoint()
+	var changed := _binding()
+	changed.recipient_key = _public(_outsider)
+	weapon.binding = changed
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(store, _issuer, [hero, weapon, rune], head).status, Commit.INVALID)
+	assert_eq(store.checkpoint(), before)
+	weapon.binding = remote
+	store.persist = false
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(store, _issuer, [hero, weapon, rune], head).status, Commit.MISSING)
+	assert_eq(store.checkpoint(), before)
+	assert_eq(store.balance("discovery/H06").sign_value, 0)
+	assert_eq(store.balance("discovery/R04").sign_value, 0)
+	assert_true(store.pending_grants().is_empty())
+	assert_true(store.verified_frontier(local.run).is_empty())
+	store.persist = true
+	var issued := ProfileGrantSettlement.issue_discovery_group(store, _issuer, [hero, weapon, rune], head)
+	assert_eq(issued.status, Commit.COMMITTED)
+	assert_eq(issued.generation, before.generation + 1)
+	assert_eq(store.balance("discovery/H06").native_at_scale(0), 1)
+	assert_eq(store.balance("discovery/R04").native_at_scale(0), 1)
+	assert_eq(store.balance("discovery/W04").sign_value, 0)
+	assert_eq(store.verified_frontier(local.run).get("operation"), issued.id)
+	assert_eq(store.pending_grants().size(), 1)
+	var bytes: PackedByteArray = store.pending_grants()[0].body
+	var applied := ProfileGrantSettlement.apply(receiver, remote, _guest, bytes)
+	assert_eq(applied.receipt.status, Commit.COMMITTED)
+	assert_eq(receiver.balance("discovery/W04").native_at_scale(0), 1)
+	assert_eq(receiver.balance("discovery/H06").sign_value, 0)
+	assert_true(receiver.close())
+	assert_true(store.close())
+	assert_eq(store.open("alice", folder.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(receiver.open("bob", folder.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var repeated := ProfileGrantSettlement.issue_discovery_group(store, _issuer, [weapon, rune, hero], head)
+	assert_eq(repeated.status, Commit.DUPLICATE)
+	assert_eq(repeated.generation, issued.generation)
+	rune.award = "R05"
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(store, _issuer, [weapon, rune, hero], head).status, Commit.CONFLICT)
+	var resend := ProfileGrantSettlement.apply(receiver, remote, _guest, bytes)
+	assert_eq(resend.receipt.status, Commit.DUPLICATE)
+	assert_eq(resend.acknowledgement, applied.acknowledgement)
+	assert_eq(ProfileGrantSettlement.acknowledge(store, remote, resend.acknowledgement).status, Commit.COMMITTED)
+	assert_true(store.pending_grants().is_empty())
+	assert_eq(receiver.balance("discovery/W04").native_at_scale(0), 1)
+	assert_eq(store.balance("discovery/R05").sign_value, 0)
+	assert_true(store.close())
+	assert_true(receiver.close())
+
+
 static func _grant_frame(payload: PackedByteArray,
 		kind: NativeSessionFrame.Kind = NativeSessionFrame.Kind.RELIABLE) -> NativeSessionFrame:
 	var packet := NativeSessionFrame.pack(kind, 3, 1, payload)

@@ -74,6 +74,76 @@ static func issue(store: ProfileStore, issuer: CryptoKey, entitlements: Array[En
 	return _issue_with_local(store, mutation, local) if local != null else store.commit_confirmed(mutation)
 
 
+## A closed group may contain different discoveries and recipients. The
+## exact run boundary owns one issuer receipt for the entire group.
+static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitlements: Array[Entitlement],
+		frontier: ProfileMutation.Frontier) -> ProfileStore.Receipt:
+	if (store == null or issuer == null or frontier == null or frontier.tick < 1 or frontier.epoch < 1
+			or not ProfileGrant.valid_field(frontier.run) or frontier.image.is_empty()
+			or frontier.image.size() > ProfileMutation.MAX_BYTES or entitlements.is_empty()
+			or entitlements.size() > ProfileMutation.MAX_ITEMS):
+		return _invalid()
+	var signer_fingerprint := ProfileGrant.fingerprint(issuer)
+	if signer_fingerprint.is_empty() or issuer.is_public_only():
+		return _invalid()
+	var mutation := ProfileMutation.new()
+	mutation.id = "discovery-group/" + JSON.stringify([signer_fingerprint, frontier.run,
+		str(frontier.epoch), str(frontier.tick)]).sha256_text()
+	mutation.frontier = frontier
+	var previous := store.lookup(mutation.id)
+	if previous.status not in [ProfileStore.CommitResult.MISSING, ProfileStore.CommitResult.COMMITTED]:
+		return previous
+	var local_accounts: Dictionary[String, Quantity] = {}
+	for entitlement: Entitlement in entitlements:
+		if not _add_discovery(store, issuer, entitlement, mutation, local_accounts, previous):
+			return _invalid()
+	return store.commit_confirmed(mutation)
+
+
+static func _add_discovery(store: ProfileStore, issuer: CryptoKey, entitlement: Entitlement,
+		mutation: ProfileMutation, local_accounts: Dictionary[String, Quantity], previous: ProfileStore.Receipt) -> bool:
+	if entitlement == null or entitlement.binding == null or entitlement.kind != ProfileGrant.Kind.DISCOVERY:
+		return false
+	var bound := entitlement.binding
+	if bound.run != mutation.frontier.run:
+		return false
+	var retained := store.grant_binding(bound.run, bound.recipient)
+	if retained == null or not bound.is_valid() or retained.fields() != bound.fields():
+		return false
+	if mutation.rules.is_empty():
+		mutation.rules = bound.rules
+		mutation.catalog = bound.catalog
+	elif mutation.rules != bound.rules or mutation.catalog != bound.catalog:
+		return false
+	var bytes := ProfileGrant.sign_authorization(retained, issuer, entitlement.occurrence,
+		entitlement.kind, entitlement.award, entitlement.amount)
+	var grant := ProfileGrant.open_authorization(bytes, retained)
+	if grant == null:
+		return false
+	mutation.claims.append("discovery-issue/" + grant.key)
+	if bound.recipient != store.identity():
+		var queued := ProfileMutation.Grant.new()
+		queued.key = grant.key
+		queued.recipient = bound.recipient
+		queued.envelope = bytes
+		mutation.grants.append(queued)
+		return true
+	if ProfileGrant.fingerprint(bound.recipient_key) != ProfileGrant.fingerprint(issuer):
+		return false
+	var account := "discovery/" + grant.award
+	if not local_accounts.has(account):
+		var current := store.balance(account)
+		if current == null or (current.sign_value != 0 and current.compare(Quantity.from_count(1)) != 0):
+			return false
+		local_accounts[account] = current
+		if (previous.balances.has(account) if previous.status == ProfileStore.CommitResult.COMMITTED
+				else current.sign_value == 0):
+			mutation.claims.append(account)
+			mutation.deltas[account] = grant.amount
+	mutation.claims.append_array(grant.application(true).claims)
+	return true
+
+
 static func _issue_with_local(store: ProfileStore, mutation: ProfileMutation, local: ProfileGrant) -> ProfileStore.Receipt:
 	var application := local.application()
 	mutation.deltas = application.deltas

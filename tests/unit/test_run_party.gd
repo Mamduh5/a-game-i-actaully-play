@@ -471,6 +471,7 @@ func test_connected_spectator_retains_personal_reward_and_can_follow_a_living_te
 	assert_not_null(run.hit(ENEMY, GUEST, 1, 100))
 	assert_true(run.party.close_tick(1))
 	assert_false(run.party.can_control(GUEST))
+	assert_true(run.party.can_choose_reward(GUEST))
 	var corpse := RecipientView.Scope.new()
 	corpse.seat = GUEST
 	corpse.realm = run.view(GUEST, 1).realm
@@ -488,6 +489,9 @@ func test_connected_spectator_retains_personal_reward_and_can_follow_a_living_te
 	assert_not_null(progression.offer(HOST, 1))
 	assert_not_null(progression.offer(REMOTE, 1))
 	assert_false(run.party.can_control(GUEST))
+	assert_true(run.party.set_guest_connected(GUEST, false, 2))
+	assert_false(run.party.can_choose_reward(GUEST))
+	assert_true(run.party.can_choose_reward(HOST))
 
 
 func test_personal_kill_assist_and_local_entitlement_use_different_facts() -> void:
