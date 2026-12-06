@@ -148,3 +148,7 @@ Pinned import, **801/801 GUT across 82 scripts with 46,738 assertions**, the **3
 | `gut.xml` | `1fcddfa7b9bb6ee9adf96e9ca1ce772a1bc51d97436f9b02ad2a458be7100859` |
 | `player-manifest.txt` | `5af1f02f013b48b9504e7c261aa2a5ec3f6166842dbf0a4cf77846eb0d537aba` |
 | `player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+
+## R159 Original earned guest application interrupted at COMMIT
+
+**IN PROGRESS.** Codex claims the ordinary two-process recipient crash control on `work/r159-wp23-guest-commit-crash` from `71d4155398f436b7823066a3275716c511e7a715`. Scope covers a normal authenticated fight, the first earned remote currency envelope, termination immediately before or after its recipient SQLite COMMIT, and original-envelope reconciliation after cold role reversal. Workspace `%LOCALAPPDATA%/AGIAP-QA/R159/guest-commit-crash-worktree`. Independent reviewer Antigravity/Gemini. This is WP23 receipt reconciliation. WP24 retains the live-run recovery prerequisite.
