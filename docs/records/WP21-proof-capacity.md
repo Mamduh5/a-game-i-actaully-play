@@ -1,5 +1,7 @@
 # WP21 bounded solo discovery proof capacity
 
+**Independent disposition.** R142 requires correction for `WP21-R142-F1`. R143 and R152 carry the same solo publication gate and require the corrected composition witness. [Finding and evidence](REVIEW-2026-12-06.md#late-solo-discoveries)
+
 **R142 REVIEW REQUIRED.** Codex releases `3e4dbeb9c68ae8c6532fd441768a84bb4c8b186f..d265845ae61d97a3ce425608dc23237c463e0c6b` (tree `cbefb76f7d2e5acd0dc628e8077348e18de8fe6b`) on `work/r142-wp21-proof-capacity` to Antigravity/Gemini. R113 is the exact base and retains its independent gate.
 
 The uncorrected native control `7f05b2e4412eac58b9f24085ec912ad2382bdfd5` sent ordinary viewport movement inputs in the Ancient Worldtree room. It retained 1,179,776 uncompressed bytes by tick 5,777, then held the Spear discovery at tick 5,868 because the old proof had exceeded the profile mutation budget. The encounter had no simulation fault. The profile and original refusal are retained.
