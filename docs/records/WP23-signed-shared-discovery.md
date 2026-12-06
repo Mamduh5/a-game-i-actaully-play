@@ -216,3 +216,5 @@ Reproduce with `.qa-evidence/R170/verify_exact.ps1 -Project <exact-checkout> -Ou
 The branch and integrated merge retain the source. The regeneration cache is the only ignored checkout artifact. The separate output directory retains the replay evidence.
 
 Storage worktree closed 19c44948dcecdd02428f8c54f308e28cbe4244c5 C:\Users\Thirth try\AppData\Local\AGIAP-QA\R170\earned-reconnect-worktree
+
+The managed checkout retired after its cache inventory moved into disposable job `8cde64abce4a4190beb194ea1f1f52f3` and the normal Git removal check passed. The separate inventory `retirement-cache-manifest.json` has SHA-256 `d760f088435309dcdea89d31a27d39a6d419b6af74a85e9788895bec9bb44859`. The measured free-space increase on C was 24,580,096 bytes.
