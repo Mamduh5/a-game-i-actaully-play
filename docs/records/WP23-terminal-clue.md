@@ -21,3 +21,5 @@ The first launcher exited before enrollment with Windows error 193. The second l
 Storage job closed f00247621ccd40648d69e9b777d0aacc complete
 
 Storage job closed 9ae63170bcd24049a6eeaeacdabb047f complete
+
+The inspected cleanup manifest removed both empty reservations and recorded zero logical bytes. Concurrent verification was writing on C: during the two preflights. Free space moved from 10,448,338,944 to 10,448,019,456 bytes on C: and held at 3,839,111,168 bytes on D:. The cleanup receipt is `%LOCALAPPDATA%/AGIP-Storage/cleanup-b32b81cf1b484ffdb6edd8a6c0df5bc9.json`.

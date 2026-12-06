@@ -1,0 +1,5 @@
+# R165 shared starter play and signed discovery integration
+
+**IN PROGRESS.** Codex is composing the reviewed R112, R114, R115 and R117 room contracts, R118 signed discovery issue, and the production codec and focused test from R150. The integration branch is `work/r165-shared-starter-integration` from the R163 combat candidate `8827176fe225f5787d60f0de5c11afb088b8cc18`. Antigravity/Gemini retains review of material composition changes. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R165/shared-starter-worktree`. [Independent room dispositions](REVIEW-2026-12-06.md#shared-room-entry-terrain-and-choices) · [Recipient codec disposition](REVIEW-2026-12-06.md#wildborn-recipient-continuity)
+
+The scope is the first playable shared starter room and immediate signed local discoveries. The selected ranges precede the solo publication change under review at R162. Verify both native assignments, real viewport input, frozen choices, terrain disclosure, original-profile discovery and acknowledgement, custody and cold exit on the composed tree. The Wildborn population, terminal departure and later M4 settlement work retain their package and review gates.
