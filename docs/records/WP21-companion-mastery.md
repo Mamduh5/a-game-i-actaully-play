@@ -34,3 +34,7 @@ Rehearsal `f64567b8052a1e85fb351cd214480e53246e7356` · **APPROVED WITH NON-BLOC
 ## Dev integration writer claim
 
 **INTEGRATED** at `e69f69596f78a18d36b9c0d965d1842606512f3e` after the exact merged tests and native Familiar, Convergent Aim and Peak Performance receipts passed. Signed publication and ordinary H06 acquisition retain their gates. [Merged regression](DEV-INTEGRATION-R19.md#wp21-companion-mastery-integration)
+
+## R158 Summoner discovery and ownership through ordinary play
+
+**IN PROGRESS.** Codex claims the ordinary solo H06 path on `work/r158-wp21-summoner-career` from `71d4155398f436b7823066a3275716c511e7a715`. Exercise the existing approved Companion Mastery producer through a normal earned Familiar offer, the personal receipt, the live Equipment purchase and prepared ownership after cold reopen. Scope covers the development witness and any defect found in this path. Workspace `%LOCALAPPDATA%/AGIAP-QA/R158/summoner-career-worktree`. Independent reviewer Antigravity/Gemini. The cumulative room candidate retains its own review gate. Signed cooperative H06 and evolved-family eligibility retain separate scopes.
