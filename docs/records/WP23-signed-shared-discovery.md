@@ -196,3 +196,23 @@ Reproduce with workstation-local `.qa-evidence/R161/verify_exact.ps1 -Project <e
 The `be172f0` draft export caught an inferred balance type before launching a profile. The original diagnostic is retained in `%LOCALAPPDATA%/AGIAP-QA/R161/be172f0/dispatch-export.log`, SHA-256 `470ec2a06b28d5204018653a2ac4b52ae58dc2df12c821af66617e68c0ea022f`. The failed export job contains only empty temporary directories after its owner exited.
 
 Storage job closed f553ec0dc8d14b24977a4a01ce9b0177 complete
+
+## R170 Integration of the original two-award reconnect witness
+
+**INTEGRATED** on `dev` at `caebc82f2624d10fee1831c35cb4445c0bcea8e6`. Codex verified `77219e5fc8c76f1ea08415f52fc6d1e00594818d..19c44948dcecdd02428f8c54f308e28cbe4244c5` (tree `e39fd0ae7bfb78bac1af756e47b8d36698cd8374`). The three Dev fixture files match the approved R149 source. Native import and the exact Windows Dev replay passed against the room with R169 integrated. The [R169 GUT and Player audit](DEV-INTEGRATION-R169.md) apply to these identical GUT, production and Player export inputs. [Independent R149 disposition](REVIEW-2026-12-06.md#original-earned-currency-commit-boundaries)
+
+The two original guest applications worth twelve and three were already recorded before reconnect. Both later room role assignments preserved the original application generations and confirmed the original issuer acknowledgements at generations 19 and 20. Both cold wallets stayed at 21. The new result is byte-identical to the independent R149 result. Separate copies protected the retained source profiles and the verifier rechecked their hashes after exercise.
+
+Reproduce with `.qa-evidence/R170/verify_exact.ps1 -Project <exact-checkout> -Output <fresh-directory> -Role reviewer`. Its SHA-256 is `cc3e09671374deb2d14258646507beca3815c7880c24773d215c6939c9917a22`. The replay uses the protected job `ccfff560b07c4371be88d8e5ec948f1c` and the original R147 host-seeded receipt inputs documented above.
+
+| File under `%LOCALAPPDATA%/AGIAP-QA/R170/19c4494/` | SHA-256 |
+| --- | --- |
+| `dispatch-source.json` | `1ad718ff426488440b36d8901a950a7feb67d18f72294b623c549fe6c86c1500` |
+| `earned-input.json` | `094cabe6b7223e9da27b6b21d62d847e830cc4cd7c383d5541765c9a854b5a1b` |
+| `earned-reconnect.json` | `a834d3073141e3b4192117b59eb2b8cfcd86fdec31cc05ebcaf04abbd442b781` |
+| `after-alice.log` | `a9da87de8d01e4a6ac91ba633d9102be3bc371e80b08392fd5b6d0a5ce60662a` |
+| `after-bob.log` | `c8ccdd3419b787197cd0059552998b09860f2de60f1c2d343045a57f667eb020` |
+
+The branch and integrated merge retain the source. The regeneration cache is the only ignored checkout artifact. The separate output directory retains the replay evidence.
+
+Storage worktree closed 19c44948dcecdd02428f8c54f308e28cbe4244c5 C:\Users\Thirth try\AppData\Local\AGIAP-QA\R170\earned-reconnect-worktree

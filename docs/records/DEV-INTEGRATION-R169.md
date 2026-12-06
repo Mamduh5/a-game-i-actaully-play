@@ -31,3 +31,5 @@ Reproduce with `.qa-evidence/R169/verify_exact.ps1 -Project <exact-checkout> -Ou
 The verified candidate and writer history remain reachable from the integrated merge and the writer branch. The source checkout has only the regenerable Godot cache outside Git. Required evidence remains in the separate R169 result directories.
 
 Storage worktree closed 526b9f60cab51f9b488fab3c0b4c5721e9cbf78c C:\Users\Thirth try\AppData\Local\AGIAP-QA\R169\room-currency-worktree
+
+The managed checkout retired after its exact cache inventory was moved into disposable job `4f2ac092cb2d4d75b58e266b864c0ef5` and verified for normal Git removal. The separate inventory `retirement-cache-manifest.json` has SHA-256 `40f4b694e8b97d2402a148867bf99b8dae2d525339db92577fcb6ad5d53abfb2`. The measured free-space increase on C was 21,028,864 bytes.
