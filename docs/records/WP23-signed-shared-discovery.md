@@ -2,6 +2,8 @@
 
 **R118 APPROVED FOR INTEGRATION** in its signed shared discovery scope. Fresh Windows role reversal and cold reads reproduced the original recipient and issuer acknowledgement. [Independent disposition](REVIEW-2026-12-06.md#shared-discovery-and-career-evidence)
 
+**R149, R157, R159 and R161 APPROVED FOR INTEGRATION** in their stated currency scopes. The R153 and R156 currency and recipe checks carry forward through R157. [Currency wait and repair](REVIEW-2026-12-06.md#room-currency-deadline-and-partial-repair) · [Cold reconciliation and crash boundaries](REVIEW-2026-12-06.md#original-earned-currency-commit-boundaries)
+
 **Writer handoff.** Codex releases `94aa3b0d8808b946f95d0ab1b75f8c376537e065..0b9f99ba32e07dd236b9538daa42ff8549ec775e` (tree `5382b500feea954ac3b7c7ef7b98b03b67c09de6`) on `work/r118-wp23-shared-discovery` to Antigravity/Gemini or the assigned non-writer. The branch uses the verified R108 opening, the original retained grant bindings, existing discovery predicates and the admitted host's profile. The solo and normal room-to-play consumers retain their independent checkpoints. [WP23](WP23.md) · [M4](../IMPLEMENTATION_PLAN.md#m4) · [Profile transaction](../TDS.md#tds-save)
 
 ## Closed tick and original receivers
