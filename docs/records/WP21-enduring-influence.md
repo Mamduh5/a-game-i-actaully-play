@@ -51,3 +51,7 @@ The 75-file `evidence.sha256` under `.qa-evidence/R17-R18-integration/enduring-i
 ## R20 integration on dev
 
 **INTEGRATED.** The approved Enduring Influence authenticated witness entered `dev` at `888810c6c0ea3d28b5c06a914d4fbb97589d948f` with the [recorded writer regressions](DEV-INTEGRATION-R20.md#writer-regression-evidence). The [integration map](DEV-INTEGRATION-R20.md#integration-on-dev) links the verified composition to the exact independent source disposition. The package retains its remaining acceptance conditions.
+
+## Ordinary opening eligibility
+
+At `f6abff756f49d3c0186e47b1ed06af862fcb31d2`, the normal solo and shared starter openings place enemies from the same authored population. Starter and follow-up enemies have at most 40 maximum HP. The strongest Wildborn in this population is the 72-HP Dreadstalker. `WorldActivity._spawn()` initializes their maximum HP from the authored rules. The Enduring Influence predicate requires an opponent with at least 150 maximum HP that survives 210 continuous closed ticks of the owner's starter Bleed. The ordinary starter route needs an eligible authored opponent before it can qualify the P16 discovery, purchase and later acquisition. The controlled authenticated witness establishes the predicate. [C10 acceptance](C10.md)
