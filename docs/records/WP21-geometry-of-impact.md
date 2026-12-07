@@ -2,7 +2,7 @@
 
 ## R200 controlled signed settlement
 
-**R200 APPROVED FOR INTEGRATION** (`d5493653`, Dev witness). Antigravity/Gemini independently passed all four rendered force and resting loopback rooms (`force-host`, `force-guest`, `resting-host`, `resting-guest`) with cold personal settlement and observer lock; authored room route stays on `R199`. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+**R200 INTEGRATED** at `d315a14f` (`d5493653`, Dev witness). Antigravity/Gemini independently passed all four rendered force and resting loopback rooms (`force-host`, `force-guest`, `resting-host`, `resting-guest`) with cold personal settlement and observer lock; authored room route stays on `R199`. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions) · [R206 verification](DEV-INTEGRATION-R206.md)
 
 **Writer handoff.** Codex releases `fb8365ec5497644f596d7c302a0ad88ebb18045d..d549365350dd5b1ca5a79c6a73eb860151e69678` (tree `862f2534f063832620d0e37ed463a20246501d27`) on `work/r200-wp21-signed-impact-course` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R200/impact-course-worktree`.
 
@@ -71,7 +71,7 @@ Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` 
 
 ## R198 ordinary Geometry of Impact career
 
-**R198 APPROVED FOR INTEGRATION** (`8dd7a846`, Dev witness). Antigravity/Gemini independently passed headless and rendered wall impacts (`Quillstorm` tick 421, `Dreadstalker` tick 661), cold replay, 30-common purchase, and live rank-one Ricochet Shard hit. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+**R198 INTEGRATED** at `d315a14f` (`8dd7a846`, Dev witness). Antigravity/Gemini independently passed headless and rendered wall impacts (`Quillstorm` tick 421, `Dreadstalker` tick 661), cold replay, 30-common purchase, and live rank-one Ricochet Shard hit. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions) · [R206 verification](DEV-INTEGRATION-R206.md)
 
 **Writer handoff.** Codex releases `3fcb037709aa25c5c189bb9a4c712f051ead3021..8dd7a8466d60138e20adc56d61f89c1d1b5e3cc0` (tree `bb19651dbe7191d31bd677559f06e80ce0ed4c21`) on `work/r198-wp21-impact-career` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R198/impact-career-worktree`. [P13](../GDS.md#catalog-p13) · [WP21](../IMPLEMENTATION_PLAN.md#wp21)
 
