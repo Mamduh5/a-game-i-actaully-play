@@ -3,6 +3,8 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 
 const BEFORE_LOSS := "guest-recovery-observing"
 const AFTER_RETURN := "guest-recovery-settled"
+const PROCESS_LOSS := "process-loss"
+const PROCESS_READY := "host-process-loss-ready"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 
@@ -29,15 +31,14 @@ func _run() -> void:
 		_report_interruption(store, args[2], "cold")
 		get_tree().quit(0 if store.close() else 2)
 		return
+	if args.size() == 7 and args[0] == "read-process-loss":
+		get_tree().quit(0 if await _read_process_loss(args) else 2)
+		return
 	await super._run()
 
 
 func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String) -> bool:
-	var protector := ProfileWindowsProtection.new(get_tree())
-	var custody := ProfileIdentityCustody.bind(profile, protector.protect, protector.unprotect)
-	if custody == null:
-		return false
-	var identity := await custody.open_identity(0, 0, false)
+	var identity := await _cold_identity(profile)
 	if identity == null:
 		return false
 	var head := profile.checkpoint()
@@ -55,9 +56,50 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String) 
 	return not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty() and unchanged
 
 
+func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
+	var protector := ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(profile, protector.protect, protector.unprotect)
+	return await custody.open_identity(0, 0, false) if custody != null else null
+
+
+func _read_process_loss(args: PackedStringArray) -> bool:
+	var profile := ProfileStore.new()
+	if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
+		return false
+	var head := profile.checkpoint()
+	var run := StringName(args[2])
+	var identity := await _cold_identity(profile)
+	if identity == null:
+		profile.close()
+		return false
+	var key := identity.signing_key()
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var old := profile.verified_frontier(String(run))
+	var detached := SharedStarterOpening.rebuild_for_replay(profile, catalog, run, args[3], key)
+	var parked := SharedAdmissionSuffix.read_parked(profile, run, args[4].to_int(), args[5].to_int(), args[6].to_int())
+	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, args[3], key,
+		args[4].to_int(), args[5].to_int(), args[6].to_int())
+	var sealed := (detached != null and detached.next_tick() == 1 and not detached.close_tick()
+		and detached.view_for(SharedStarterOpening.HOST) == null)
+	var cold := {"run": run, "issuer": ProfileGrant.fingerprint(key), "old_tick": old.get("tick", -1),
+		"missing_suffix": parked.is_empty(), "refused": recovered.is_empty() and sealed,
+		"unchanged": profile.checkpoint() == head,
+		"possible_exposure": ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE,
+		"common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0),
+		"victory": profile.lookup_claim(RunVictoryPayout.receipt_id(String(run))).status == ProfileStore.CommitResult.COMMITTED,
+		"interruption": SharedRunInterruption.confirmed_cut(profile, String(run))}
+	print("WP24_CRASH_COLD ", JSON.stringify(cold))
+	return profile.close() and cold["refused"] and cold["missing_suffix"] and cold["unchanged"]
+
+
 func _after_host_play(authority: StarterEncounter) -> bool:
-	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(BEFORE_LOSS)), 4000):
+	var ready := _folder.path_join(BEFORE_LOSS)
+	if not await _until(func() -> bool: return (FileAccess.file_exists(ready)
+			and not FileAccess.get_file_as_string(ready).is_empty()), 4000):
 		return _fail_recovery("guest observation")
+	if _drop == PROCESS_LOSS:
+		return await _arm_process_loss(authority)
 	var connection := _panel.game_connection()
 	var generation := _panel.game_generation()
 	var run := _play._binding.run_id
@@ -101,6 +143,33 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	return passed and await _capture("host-recovered.png")
 
 
+func _arm_process_loss(authority: StarterEncounter) -> bool:
+	var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(BEFORE_LOSS)))
+	if not received is Dictionary:
+		return _fail_recovery("read the guest publication")
+	var observation := SharedRecoveryFrame.new()
+	observation.epoch = int(received["epoch"])
+	observation.tick = int(received["tick"])
+	observation.baseline = int(received["baseline"])
+	observation.digest = String(received["digest"]).hex_decode()
+	var profile: ProfileStore = _app._profile
+	var run := _play._binding.run_id
+	if (received["run"] != String(run) or observation.tick <= 0
+			or not _play._published_frontiers.contains(observation)
+			or not authority.flush_ordinary_currency(profile.identity())):
+		return _fail_recovery("confirm the observed frontier and settled host earnings before process loss")
+	var armed := {"run": run, "pid": OS.get_process_id(), "generation": _panel.game_generation(),
+		"epoch": observation.epoch, "observed": observation.tick, "digest": observation.digest.hex_encode(),
+		"closed": authority.next_tick() - 1, "issuer": ProfileGrant.fingerprint(_play._binding._signer),
+		"common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0)}
+	print("WP24_CRASH_ARMED ", JSON.stringify(armed))
+	if not _write(PROCESS_READY, "ready"):
+		return _fail_recovery("publish the process-loss signal")
+	await get_tree().create_timer(12.0).timeout
+	return _fail_recovery("wait for external host process termination")
+
+
 func _expire_host(run: StringName, tick: int, authority: StarterEncounter) -> bool:
 	_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
 	var store: ProfileStore = _app._profile
@@ -136,12 +205,21 @@ func _before_guest_exit() -> bool:
 	if closed == null or closed.state.acknowledged <= 0 or _play._observed_frontier == null:
 		return _fail_recovery("initial movement frontier")
 	var baseline := closed.state.baseline
-	if not _write(BEFORE_LOSS, "ready") or not await _until(func() -> bool: return _play._suspended, 3500):
+	var ready := "ready"
+	var wait_msec := 3500
+	if _drop == PROCESS_LOSS:
+		var published := _play._observed_frontier
+		ready = JSON.stringify({"run": run, "epoch": published.epoch, "tick": published.tick,
+			"baseline": published.baseline, "digest": published.digest.hex_encode()})
+		wait_msec = 35000
+	if not _write(BEFORE_LOSS, ready) or not await _until(func() -> bool: return _play._suspended, wait_msec):
 		return _fail_recovery("host loss did not suspend")
 	var held := _play._view.tick
 	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
 			or not await _capture("guest-suspended.png")):
 		return _fail_recovery("input while suspended")
+	if _drop == PROCESS_LOSS:
+		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == "expire-listener":
 		_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
 		var store: ProfileStore = _app._profile
@@ -167,6 +245,19 @@ func _before_guest_exit() -> bool:
 		"old_baseline": baseline, "new_baseline": current.state.baseline,
 		"acknowledged": _play._movement.confirmed_scope().state.acknowledged}))
 	return passed and await _capture("guest-recovered.png") and _write(AFTER_RETURN, "ready")
+
+
+func _expire_after_process_loss(run: StringName, before: int, held: int, generation: int) -> bool:
+	var deadline := _panel._link_recovery.deadline()
+	_panel._poll_live_recovery(deadline + 1)
+	var passed := (_play._ending and not _play._network and not _play._router.is_processing_input()
+		and not _play._end.disabled and _play._status.text.begins_with("Run interrupted")
+		and before <= held and held == _play._view.tick)
+	print("WP24_CRASH_GUEST ", JSON.stringify({"passed": passed, "run": run, "generation": generation,
+		"observed": before, "held": held, "after": _play._view.tick,
+		"verdict": _play._status.text, "deadline": deadline}))
+	_report_interruption(_app._profile, String(run), "guest")
+	return passed and await _capture("guest-interrupted.png")
 
 
 static func _report_interruption(store: ProfileStore, run: String, role: String) -> void:
