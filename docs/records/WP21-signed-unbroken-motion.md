@@ -2,9 +2,25 @@
 
 **CURRENT-DEV GUEST VERIFICATION PENDING.** R189 integrated the approved Dev fixtures at `9a32720`. The fresh host-learner arm reached the original signed receipt. Ten guest-learner attempts did not earn it. Preserve the independent R184 pass and repeat the ordinary guest acquisition on the current composition. [R189 evidence](DEV-INTEGRATION-R189.md)
 
-**R192 IN PROGRESS.** Codex owns the Dev-only signed P17 pilot and native retest from the R189 gameplay baseline on `work/r192-wp21-guest-motion-witness`. Read visible windups and drive them through ordinary viewport inputs. Retain host observations of accepted strikes, evasions and settlement independently of the pilot and repeat cold recipient isolation in both assignments. Antigravity/Gemini reviews the recovered evidence. [Unbroken Motion rule](../GDS.md#catalog-p17)
+**R192 REVIEW REQUIRED.** Codex releases the Dev-only correction `3517247acfe6b829d3bd299e95f93bc1132cb64e..7fbaaf1700a36705b0889d868ada5a7b2ad23057` (tree `ff11e243ed3258d93ce8d0414871f4417d2d101f`) on `work/r192-wp21-guest-motion-witness`. Antigravity/Gemini reviews the corrected pilot and original-recipient evidence. [R192 retest](#r192-current-dev-guest-retargeting) · [Unbroken Motion rule](../GDS.md#catalog-p17)
 
 **R184 APPROVED FOR INTEGRATION.** The two-role signed receipt and original solo career witness passed in their Dev scope. [Independent disposition](REVIEW-2026-12-07.md#independent-ordinary-careers-and-personal-recipes)
+
+## R192 current-dev guest retargeting
+
+The pilot issues one direction choice per advancing recipient view tick. It retains an escape through release and looks for another visible windup when earlier attempts age out of the 180-tick window. The host records accepted strike and evasion counts independently of the viewport driver. Production rules and the signed receipt path match the R191 integration.
+
+The host learner qualified on the third fresh room at tick 131 with 94,172 quanta of eligible ground travel. The guest learner qualified on the first fresh room at tick 471 with 93,830 quanta. The two actual guest evasions occupied ticks 341–373 and 407–439, with original Sword strikes at 411 and 471. Cold reopen confirmed one discovery on Alice alone in each assignment and the original guest application and issuer acknowledgement at generation 13. The two unsuccessful host attempts remain in the log and earned no signed claim.
+
+Pinned cold import and the exact Dev dispatcher passed. Production, test, Player export presets, assets, dependencies and build tooling match the R191 834-case GUT and Player checks. Reproduce with `.qa-evidence/R189/build_candidate.py` in `dispatch-only` mode and `.qa-evidence/R189/verify_candidate.py` with `signed-unbroken-motion`. The native exit passed and storage finalization rejected a shared staging hardlink. The profiles and inputs remain held in job `dfcdc82bb4ce405683f31a6bb47a52f0` for review. Later staging uses managed copies. [R191 verification](DEV-INTEGRATION-R191.md)
+
+| Evidence under `.qa-evidence/R192/` | SHA-256 |
+|---|---|
+| `7fbaaf1/dispatch-source.json` | `935ff730b93431a76d6154281ac292332e43d1e19afb8c7c67281e1bba60668e` |
+| `native/signed-unbroken-motion/unbroken-motion-room.json` | `48ff1dbb03da7651a4873e996516dad2693432c76128c43d715ca5d0a23ebbae` |
+| `native/signed-unbroken-motion/driver.log` | `8764affc75d164269e08d91e1b7e060d17ba7e00d5b61c3df722d1efd285c367` |
+
+Storage job closed dfcdc82bb4ce405683f31a6bb47a52f0 failed
 
 **R184 REVIEW REQUIRED.** Codex releases `79df6a673f5769fb9952464d8136c2199282f7b2..d4a0721dedac4f24ca20970413edce56f78662f2` (tree `5cc8cc0b0c4934b27ccdab3a94644d5979fb1b78`) to Antigravity/Gemini. The worktree is `%LOCALAPPDATA%/AGIAP-QA/R184/unbroken-motion-worktree` on `work/r184-wp21-signed-unbroken-motion`. The candidate changes only Dev fixtures. Production, GUT and Windows Player build inputs match R183 and retain its review requirements. [R183 production and package evidence](DEV-COMPOSITION-R183.md) · [R148 and R151 independent disposition](REVIEW-2026-12-06.md#shared-discovery-and-career-evidence)
 
