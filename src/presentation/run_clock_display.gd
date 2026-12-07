@@ -77,10 +77,7 @@ func _show_tier() -> void:
 	var remaining := RunParty.ticks_until_collapse_tier(_tick)
 	@warning_ignore("integer_division")
 	var countdown := _as_minutes(1 + (remaining - 1) / RunParty.LOGICAL_HZ)
-	var title := "Collapse tier %d" % _tier
-	if not _notice.is_stopped():
-		title += " begins"
-	_tier_label.text = "%s\nNext tier in %s" % [title, countdown]
+	_tier_label.text = "Collapse tier %d · Next %s" % [_tier, countdown]
 
 
 static func _as_minutes(seconds: int) -> String:
