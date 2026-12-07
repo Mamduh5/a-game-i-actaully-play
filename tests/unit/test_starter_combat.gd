@@ -3243,6 +3243,123 @@ func test_spinning_blade_applies_compatible_runes_once_and_keeps_them_off_the_ec
 		assert_false(arena.kernel.is_chilled(replacement, 25))
 
 
+func test_spinning_blade_force_follows_opposite_orbital_headings_and_stays_off_echo() -> void:
+	for arm: String in ["equipped", "resisted", "clipped", "unequipped"]:
+		var rune := &"" if arm == "unequipped" else &"R03"
+		var arena := Arena.new(&"W01", &"H01", false, rune)
+		var orbit := _make_orbit(arena, 3, 1)
+		var first := &"first"
+		var second := &"second"
+		var replacement := &"replacement"
+		var opposite := &"opposite-replacement"
+		var resistance := 1.0 if arm == "resisted" else 0.0
+		assert_true(arena.add(first, 42, 0, 500, HOSTILE, true, &"", resistance))
+		assert_true(arena.add(second, -42, 0, 500, HOSTILE, true, &"", resistance))
+		if arm == "clipped":
+			var edge := RealmOutline.Edge.new()
+			edge.first = RealmSweep.Point.new(30, 12)
+			edge.last = RealmSweep.Point.new(55, 12)
+			assert_true(arena.geometry.add_segment(&"push-wall", 0, edge, BLOCKER, false))
+		var price: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(3)}
+		assert_true(orbit.advance(1, price))
+		var contacts := arena.settle(1, orbit.observe)
+		assert_eq(contacts.size(), 2, arm)
+		assert_eq(arena.hp(first).native_at_scale(0), 488, arm)
+		assert_eq(arena.hp(second).native_at_scale(0), 488, arm)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 7, arm)
+		var right := arena.geometry.circle_center(first, 0)
+		var left := arena.geometry.circle_center(second, 0)
+		match arm:
+			"equipped":
+				assert_gt(right.y, 19.0)
+				assert_lt(left.y, -19.0)
+			"clipped":
+				assert_almost_eq(right.y, 9.0, 0.01)
+				assert_lt(left.y, -19.0)
+			_:
+				assert_eq(right.y, 0.0, arm)
+				assert_eq(left.y, 0.0, arm)
+
+		assert_true(arena.move(first, 100, 0))
+		assert_true(arena.move(second, -100, 0))
+		assert_true(arena.geometry.commit_circle_pose(HERO, 0, RealmSweep.Point.new(0, 120)))
+		for tick: int in range(2, 26):
+			if tick == 3:
+				assert_true(arena.add(replacement, 42, 0, 500))
+				assert_true(arena.add(opposite, -42, 0, 500))
+			assert_true(orbit.advance(tick, price))
+			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+				assert_true(hit.target in [replacement, opposite], arm)
+				assert_eq(hit.origin.source_slot, WeaponEchoStrike.ORBIT_COPY_SLOT, arm)
+		assert_eq(arena.hp(replacement).add(arena.hp(opposite)).native_at_scale(0), 994, arm)
+		assert_eq(arena.geometry.circle_center(replacement, 0).y, 0.0, arm)
+		assert_eq(arena.geometry.circle_center(opposite, 0).y, 0.0, arm)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4, arm)
+
+
+func test_spinning_blade_relay_uses_the_settled_displacement_of_its_original_hit() -> void:
+	for resistance: float in [0.0, 1.0]:
+		var arena := Arena.new(&"W01", &"H01", false, &"R02", &"R03")
+		var orbit := _make_orbit(arena, 1)
+		assert_true(arena.add(&"primary", 42, 0, 500, HOSTILE, true, &"", resistance))
+		assert_true(arena.add(&"first", 75, -25, 500))
+		assert_true(arena.add(&"second", 47, 62, 500))
+		assert_true(orbit.advance(1))
+		var hits := arena.settle(1, orbit.observe)
+		assert_eq(arena.hp(&"primary").native_at_scale(0), 490)
+		assert_eq(arena.hp(&"first").native_at_scale(0), 490)
+		assert_eq(arena.hp(&"second").native_at_scale(0), 490 if resistance == 0 else 500)
+		for hit: CombatKernel.Hit in hits:
+			if hit.family == &"RP03.storm_relay":
+				assert_eq(hit.target, &"second")
+				assert_almost_eq(hit.arc_start.y, arena.geometry.circle_center(&"primary", 0).y, 0.001)
+
+
+func test_spinning_blade_inherits_one_lightning_arc_and_keeps_it_off_the_echo() -> void:
+	for arm: String in ["equipped", "covered", "unequipped"]:
+		var rune := &"" if arm == "unequipped" else &"R02"
+		var arena := Arena.new(&"W01", &"H01", false, rune)
+		var orbit := _make_orbit(arena, 3, 1)
+		var original := &"original"
+		var secondary := &"secondary"
+		var replacement := &"replacement"
+		var price: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(3)}
+		assert_true(arena.add(original, 42, 0, 500))
+		assert_true(arena.geometry.add_circle(original, 1, RealmSweep.Point.new(-42, 0), 3.0, HOSTILE))
+		assert_true(arena.add(secondary, 72, 8, 500))
+		if arm == "covered":
+			assert_true(arena.wall(58, -12, 18))
+		assert_true(orbit.advance(1, price))
+		var initial := arena.settle(1, orbit.observe)
+		assert_eq(initial.filter(func(hit: CombatKernel.Hit) -> bool: return hit.family == SpinningBlade.ID).size(), 1, arm)
+		var arcs := initial.filter(func(hit: CombatKernel.Hit) -> bool: return hit.family == &"R02.lightning")
+		assert_eq(arcs.size(), 1 if arm == "equipped" else 0, arm)
+		if not arcs.is_empty():
+			var arc: CombatKernel.Hit = arcs.front()
+			assert_eq(arc.target, secondary)
+			assert_eq(arc.origin.owner, HERO)
+			assert_gt(arc.parent, 0, "Lightning is a child of the original Blade debit.")
+		assert_eq(arena.hp(original).native_at_scale(0), 488, arm)
+		var expected_hp := 490 if arm == "equipped" else 500
+		assert_eq(arena.hp(secondary).native_at_scale(0), expected_hp, arm)
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 7, arm)
+
+		assert_true(arena.move(original, 100, 0))
+		assert_true(arena.geometry.commit_circle_pose(original, 1, RealmSweep.Point.new(-100, 0)))
+		assert_true(arena.geometry.commit_circle_pose(HERO, 0, RealmSweep.Point.new(0, 120)))
+		for tick: int in range(2, 26):
+			if tick == 3:
+				assert_true(arena.add(replacement, 42, 0, 500))
+			assert_true(orbit.advance(tick, price))
+			for hit: CombatKernel.Hit in arena.settle(tick, orbit.observe):
+				assert_eq(hit.target, replacement, arm)
+				assert_eq(hit.origin.source_slot, WeaponEchoStrike.ORBIT_COPY_SLOT, arm)
+				assert_eq(tick, 25, arm)
+		assert_eq(arena.hp(replacement).native_at_scale(0), 494, arm)
+		assert_eq(arena.hp(secondary).native_at_scale(0), expected_hp, "The Echo earns only its ordinary damage.")
+		assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 4, arm)
+
+
 func test_spinning_blade_fidelity_counts_both_debits_but_reserves_one_copy_per_revolution() -> void:
 	var arena := Arena.new(&"W01")
 	var orbit := _make_orbit(arena, 1, 3)

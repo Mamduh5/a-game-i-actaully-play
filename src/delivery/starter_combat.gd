@@ -324,28 +324,9 @@ func try_weapon(tick: int, targeting: PlayerTargeting, candidates: Array[PlayerT
 	_apply_contact_statuses(action, action.components[0].categories)
 	if _weapon.delivery == StarterWeapon.Delivery.WHIP:
 		action.retraction_distance = _force_strength(_weapon.retraction_distance)
-	if _lightning_equipped:
-		action.lightning_reach = StarterCombatRules.expanded_distance(_rules.lightning_reach, spatial_rank)
-		action.lightning_reference_reach = _rules.lightning_reach if spatial_rank == 5 else 0.0
-		action.lightning_targets = _hostiles
-		action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
-		if _flame_equipped:
-			action.flashfire_damage = Quantity.from_count(_rules.flashfire_damage)
-			action.flashfire_radius = _rules.flashfire_radius
-		if _frost_equipped:
-			action.conductive_rime_damage = Quantity.from_count(_rules.conductive_rime_damage)
-		action.storm_relay = _force_equipped
-		if _bleed_equipped:
-			action.rupture_per_stack = _rules.rupture_per_stack
+	_apply_contact_lightning(action, spatial_rank)
 	if _force_equipped:
-		if _bleed_equipped:
-			var lingering := _lingering_rank()
-			action.wake_targets = _hostiles
-			action.wake_radius = _rules.wake_radius
-			action.wake_period = _rules.wake_period
-			action.wake_duration = StarterCombatRules.lingering_duration(_rules.wake_duration, lingering)
-			action.wake_damage = _rules.wake_damage
-			action.wake_final_resonance = lingering == 5
+		_apply_contact_force_effects(action)
 		var force := _force_strength(_rules.force_distance)
 		if _weapon.delivery in [StarterWeapon.Delivery.ARROW, StarterWeapon.Delivery.THRUST,
 				StarterWeapon.Delivery.DAGGERS, StarterWeapon.Delivery.BEAM, StarterWeapon.Delivery.CHAKRAM]:
@@ -433,6 +414,11 @@ func spinning_blade_action(source: CombatantState, tick: int, rank: int,
 	action.outer_edge = outer_edge
 	BattleTempo.snapshot_peak_damage(action.components[0], peak_damage)
 	_apply_contact_statuses(action, action.components[0].categories)
+	_apply_contact_lightning(action, _spatial_reach_rank())
+	if _force_equipped:
+		_apply_contact_force_effects(action)
+		# Each certified blade contact supplies its own direction at admission.
+		action.displacement = RealmSweep.Point.new(_force_strength(_rules.force_distance), 0.0)
 	return action
 
 
@@ -449,6 +435,35 @@ func _apply_contact_statuses(action: CombatAction, bonuses: Array[QuantityFormul
 		if _flame_equipped:
 			action.thermal_shock_damage = _rules.thermal_shock_damage
 			action.thermal_shock_cooldown_ticks = _rules.thermal_shock_cooldown_ticks
+
+
+func _apply_contact_lightning(action: CombatAction, spatial_rank: int) -> void:
+	if not _lightning_equipped:
+		return
+	action.lightning_reach = StarterCombatRules.expanded_distance(_rules.lightning_reach, spatial_rank)
+	action.lightning_reference_reach = _rules.lightning_reach if spatial_rank == 5 else 0.0
+	action.lightning_targets = _hostiles
+	action.lightning_damage = Quantity.from_count(_rules.lightning_damage)
+	if _flame_equipped:
+		action.flashfire_damage = Quantity.from_count(_rules.flashfire_damage)
+		action.flashfire_radius = _rules.flashfire_radius
+	if _frost_equipped:
+		action.conductive_rime_damage = Quantity.from_count(_rules.conductive_rime_damage)
+	if _bleed_equipped:
+		action.rupture_per_stack = _rules.rupture_per_stack
+
+
+func _apply_contact_force_effects(action: CombatAction) -> void:
+	action.storm_relay = _lightning_equipped
+	if not _bleed_equipped:
+		return
+	var lingering := _lingering_rank()
+	action.wake_targets = _hostiles
+	action.wake_radius = _rules.wake_radius
+	action.wake_period = _rules.wake_period
+	action.wake_duration = StarterCombatRules.lingering_duration(_rules.wake_duration, lingering)
+	action.wake_damage = _rules.wake_damage
+	action.wake_final_resonance = lingering == 5
 
 
 func _advance_weapon_echoes(tick: int, candidates: Array[PlayerTargeting.Candidate]) -> bool:
