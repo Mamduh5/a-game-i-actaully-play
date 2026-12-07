@@ -23,6 +23,21 @@ class SourcePressure:
 		result.frequency_basis_points_per_tier = frequency_basis_points_per_tier
 		return result
 
+class PopulationLimit:
+	var base_living: int
+	var maximum_living: int
+	var added_living_per_tier: int
+
+	func is_valid() -> bool:
+		return base_living > 0 and maximum_living >= base_living and added_living_per_tier >= 0
+
+	func copy() -> PopulationLimit:
+		var result := PopulationLimit.new()
+		result.base_living = base_living
+		result.maximum_living = maximum_living
+		result.added_living_per_tier = added_living_per_tier
+		return result
+
 class SpawnSite:
 	var id: StringName
 	var realm: StringName
@@ -40,6 +55,7 @@ class Schedule:
 	var next: int
 	var members: Array[StringName] = []
 	var announced: RealmSweep.Point
+	var population_full := false
 
 class GroundTravel:
 	var first_tick: int
@@ -83,6 +99,9 @@ var _arena_phase := false
 var _party_hp: Quantity
 var _party_damage: Quantity
 var _party_reinforcement: Quantity
+var _world_population: PopulationLimit
+var _regional_population: Dictionary[StringName, PopulationLimit] = {}
+var _ordinary_spawn_regions: Dictionary[StringName, StringName] = {}
 var _world_hp: QuantityFraction
 var _world_tier: int
 
@@ -103,6 +122,23 @@ func enable_enemy_scaling(initialized_players: int) -> bool:
 	_party_damage = one.add(extra.multiply(Quantity.from_count(1, 1)))
 	_party_reinforcement = one.add(extra.multiply(Quantity.from_count(25, 2)))
 	_world_hp = QuantityFraction.from_amount(one)
+	return true
+
+
+## Install authored allowances before placing the starting population.
+func configure_population_limits(world: PopulationLimit, regions: Dictionary[StringName, PopulationLimit]) -> bool:
+	if (_party_reinforcement == null or _world_population != null or _tick != 0
+			or _frame != null or not _enemies.is_empty() or not _sites.is_empty()
+			or not _fault.is_empty() or world == null or not world.is_valid()):
+		return false
+	var retained: Dictionary[StringName, PopulationLimit] = {}
+	for region: StringName in regions:
+		var limit := regions[region]
+		if region not in WorldTopology.REGIONS or limit == null or not limit.is_valid():
+			return false
+		retained[region] = limit.copy()
+	_world_population = world.copy()
+	_regional_population = retained
 	return true
 
 
@@ -131,6 +167,7 @@ func enter_arena() -> bool:
 	_enemies.clear()
 	_sites.clear()
 	_defeated_lives.clear()
+	_ordinary_spawn_regions.clear()
 	_arena_phase = true
 	return true
 
@@ -154,7 +191,8 @@ func track_player(id: StringName, close_call_margin: float = 0.0) -> bool:
 
 
 func introduce_enemy(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point) -> bool:
-	return _frame == null and _fault.is_empty() and _spawn(id, realm, rules, at)
+	return (_frame == null and _fault.is_empty() and (_tick == 0 or not _budgeted_ordinary(realm, rules))
+		and _spawn(id, realm, rules, at))
 
 
 func track_guardian(id: StringName) -> bool:
@@ -197,6 +235,8 @@ func schedule_spawn(site: SpawnSite) -> bool:
 			or _frame != null or not _fault.is_empty()):
 		return false
 	var saved := SpawnSite.new()
+	if _budgeted_ordinary(site.realm, site.rules) and site.warning_ticks == 0:
+		return false
 	saved.id = site.id
 	saved.realm = site.realm
 	saved.rules = site.rules.copy()
@@ -726,9 +766,12 @@ func snapshot() -> Dictionary:
 			_enemies[subject.id].state() if _enemies.has(subject.id) else [], cap]
 	var sites: Dictionary[StringName, int] = {}
 	var announcements: Dictionary[StringName, Array] = {}
+	var blocked: Array[StringName] = []
 	for id: StringName in _sorted(_sites.keys()):
 		var plan := _sites[id]
 		sites[id] = plan.next
+		if plan.population_full:
+			blocked.append(id)
 		if plan.announced != null:
 			announcements[id] = [plan.site.realm, plan.announced.x, plan.announced.y,
 				plan.site.rules.radius, plan.next - plan.site.warning_ticks, plan.next]
@@ -736,6 +779,9 @@ func snapshot() -> Dictionary:
 		"defeated_lives": _defeated_lives.duplicate()}
 	if not announcements.is_empty():
 		result["spawn_warnings"] = announcements
+	if _world_population != null:
+		result["ordinary_spawn_regions"] = _ordinary_spawn_regions.duplicate()
+		result["population_blocked"] = blocked
 	return result
 
 
@@ -778,7 +824,8 @@ func _spawn_due(tick: int) -> void:
 		if site.warning_ticks > 0 and tick == plan.next - site.warning_ticks:
 			if _site_has_capacity(plan):
 				var location := _draw_spawn_position(site)
-				if _spawn_clearance(site.realm, location, site.rules.radius):
+				plan.population_full = not _population_has_capacity(site, location)
+				if not plan.population_full and _spawn_clearance(site.realm, location, site.rules.radius):
 					plan.announced = location
 			continue
 		if plan.next != tick:
@@ -787,11 +834,16 @@ func _spawn_due(tick: int) -> void:
 		plan.next = tick + delay if delay <= RunAuthority.MAX_TICK - tick else -1
 		var point := plan.announced
 		plan.announced = null
-		if not _site_has_capacity(plan):
+		var missed_warning := plan.population_full
+		plan.population_full = false
+		if missed_warning or not _site_has_capacity(plan):
 			_frame.spawns.append([id, &"full"])
 			continue
 		if site.warning_ticks == 0:
 			point = _draw_spawn_position(site)
+		if point != null and not _population_has_capacity(site, point):
+			_frame.spawns.append([id, &"full"])
+			continue
 		var spawned := StringName("spawn/%d:%s/%d" % [id.length(), id, tick])
 		if point != null and _spawn(spawned, site.realm, site.rules, point):
 			plan.members.append(spawned)
@@ -817,9 +869,40 @@ func _site_has_capacity(plan: Schedule) -> bool:
 func _site_limit(site: SpawnSite) -> int:
 	if site.pressure == null:
 		return site.limit
-	var growth := Quantity.from_count(site.pressure.added_living_per_tier).multiply(Quantity.from_count(_world_tier))
-	var allowance := Quantity.from_count(site.limit).add(growth).multiply(_party_reinforcement)
-	var ceiling := site.pressure.maximum_living
+	return _population_capacity(site.limit, site.pressure.maximum_living, site.pressure.added_living_per_tier)
+
+
+func _budgeted_ordinary(realm: StringName, rules: WorldEnemy.Rules) -> bool:
+	return (_world_population != null and realm == WorldTopology.OVERWORLD and rules != null
+		and rules.rank == WorldEnemy.Rank.ORDINARY and not rules.hunter)
+
+
+func _population_has_capacity(site: SpawnSite, point: RealmSweep.Point) -> bool:
+	if not _budgeted_ordinary(site.realm, site.rules):
+		return true
+	var region := _realms[site.realm].spawn_region(point)
+	var local: PopulationLimit = _regional_population.get(region)
+	var regional_limit := Quantity.INT_MAX if local == null else _population_capacity(
+		local.base_living, local.maximum_living, local.added_living_per_tier)
+	var world_limit := _population_capacity(_world_population.base_living,
+		_world_population.maximum_living, _world_population.added_living_per_tier)
+	var living := 0
+	var regional_living := 0
+	for member: StringName in _ordinary_spawn_regions:
+		var actor := _kernel.actor_vitals(member)
+		if actor == null or actor.hp.sign_value <= 0:
+			continue
+		living += 1
+		if _ordinary_spawn_regions[member] == region:
+			regional_living += 1
+		if living >= world_limit or regional_living >= regional_limit:
+			return false
+	return true
+
+
+func _population_capacity(base: int, ceiling: int, added_per_tier: int) -> int:
+	var growth := Quantity.from_count(added_per_tier).multiply(Quantity.from_count(_world_tier))
+	var allowance := Quantity.from_count(base).add(growth).multiply(_party_reinforcement)
 	if allowance.compare(Quantity.from_count(ceiling)) >= 0:
 		return ceiling
 	# A fractional allowance does not authorize a whole additional enemy.
@@ -891,6 +974,8 @@ func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: Real
 		geometry.remove_mutable(id, 0)
 		return false
 	_enemies[id] = enemy
+	if _budgeted_ordinary(realm, rules):
+		_ordinary_spawn_regions[id] = _realms[realm].spawn_region(at)
 	return true
 
 

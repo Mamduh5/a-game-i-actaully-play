@@ -1250,6 +1250,80 @@ func test_source_pressure_keeps_its_party_factor_warning_and_independent_limits(
 	assert_eq(observer.world._site_period(retained), 12)
 
 
+func test_warned_overworld_sources_share_world_and_assigned_region_capacity() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	assert_true(room.world.enable_enemy_scaling(2))
+	var overworld := WorldExploration.create(WorldTopology.generate(122), [Hero])
+	assert_true(room.world.register_realm(overworld))
+	var primeval := overworld.module_center(WorldTopology.ANCHORS[0])
+	var runic := overworld.module_center(WorldTopology.ANCHORS[1])
+	var forgotten := overworld.module_center(WorldTopology.ANCHORS[2])
+	var world_limit := WorldActivity.PopulationLimit.new()
+	world_limit.base_living = 2
+	world_limit.maximum_living = 3
+	world_limit.added_living_per_tier = 1
+	var regional_limit := WorldActivity.PopulationLimit.new()
+	regional_limit.base_living = 1
+	regional_limit.maximum_living = 2
+	regional_limit.added_living_per_tier = 1
+	assert_true(room.world.configure_population_limits(world_limit,
+		{&"primeval_wilds": regional_limit, &"runic_expanse": regional_limit}))
+	world_limit.base_living = 3
+	regional_limit.base_living = 2
+	var resident := RealmSweep.Point.new(primeval.x - 35, primeval.y)
+	assert_true(room.world.introduce_enemy(Enemy, WorldTopology.OVERWORLD, room.rules_for(Enemy), resident))
+	var moved := RealmSweep.Point.new(forgotten.x - 35, forgotten.y)
+	assert_true(overworld.geometry().commit_circle_pose(Enemy, 0, moved))
+	assert_eq(overworld.spawn_region(moved), &"forgotten_lands")
+
+	var ids: Array[StringName] = [&"primeval", &"a_runic", &"b_forgotten", &"c_hunter", &"d_trial"]
+	var hunter_at := RealmSweep.Point.new(runic.x + 40, runic.y)
+	var locations: Array[RealmSweep.Point] = [primeval, runic, forgotten, hunter_at, room.point(26, 0)]
+	var sources: Array[WorldActivity.SpawnSite] = []
+	for index: int in ids.size():
+		var site := WorldActivity.SpawnSite.new()
+		site.id = ids[index]
+		site.realm = Realm if index == 4 else WorldTopology.OVERWORLD
+		site.rules = room.rules_for(site.id, [], index == 3)
+		site.positions = [locations[index]]
+		site.first_tick = 4
+		site.period = 8
+		site.limit = 2
+		if index == 0:
+			assert_false(room.world.schedule_spawn(site), "A budgeted ordinary source must warn.")
+		site.warning_ticks = 2
+		assert_true(room.world.schedule_spawn(site))
+		sources.append(site)
+
+	assert_not_null(room.world.advance(1))
+	assert_not_null(room.world.advance(2))
+	var warned := room.world.snapshot()
+	assert_eq(warned["ordinary_spawn_regions"], {Enemy: &"primeval_wilds"})
+	assert_eq(warned["population_blocked"], [&"primeval"])
+	assert_false(warned["spawn_warnings"].has(&"primeval"))
+	assert_true(warned["spawn_warnings"].has(&"a_runic"))
+	assert_true(warned["spawn_warnings"].has(&"b_forgotten"))
+	assert_not_null(room.world.advance(3))
+	var due := room.world.advance(4)
+	assert_not_null(due)
+	if due == null:
+		return
+	assert_eq(due.spawns, [[&"a_runic", &"spawn/7:a_runic/4"], [&"b_forgotten", &"full"],
+		[&"c_hunter", &"spawn/8:c_hunter/4"], [&"d_trial", &"spawn/7:d_trial/4"], [&"primeval", &"full"]])
+	var settled := room.world.snapshot()
+	assert_eq(settled["ordinary_spawn_regions"], {Enemy: &"primeval_wilds", &"spawn/7:a_runic/4": &"runic_expanse"})
+	assert_eq(settled["opportunities"][&"b_forgotten"], 12)
+	assert_true(room.world.has_enemy(Enemy))
+	assert_false(room.world.introduce_enemy(&"unwarned", WorldTopology.OVERWORLD, room.rules_for(Enemy), forgotten))
+	assert_false(room.world._population_has_capacity(sources[0], primeval))
+	# The same living population fits at tier one without retiring an actor or
+	# moving the skipped opportunity forward.
+	room.world._world_tier = 1
+	assert_true(room.world._population_has_capacity(sources[0], primeval))
+	assert_eq(room.world.snapshot()["opportunities"][&"primeval"], 12)
+
+
 func test_collapse_preserves_wounds_barrier_and_committed_damage() -> void:
 	var room := Room.new()
 	assert_true(room.enter(null, 100))
