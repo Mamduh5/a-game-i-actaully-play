@@ -6,6 +6,7 @@ extends RefCounted
 enum ReopenStatus { UNAVAILABLE, CLEAR, POSSIBLE_EXPOSURE }
 
 const Commit := ProfileStore.CommitResult
+const OPENING_CLAIM_PREFIX := "ordinary-opening/"
 
 var _profile: ProfileStore
 var _identity: String
@@ -30,16 +31,18 @@ static func reopen_status(profile: ProfileStore) -> ReopenStatus:
 
 
 static func prepare(profile: ProfileStore, run: String, rules: String, catalog: String,
-		opening: ProfileMutation.Frontier = null) -> ProfileOrdinarySession:
+		opening: ProfileMutation.Frontier = null, retain_opening: bool = false) -> ProfileOrdinarySession:
 	if (profile == null or not ProfileMutation.valid_id(run)
 			or not ProfileMutation.valid_id(rules) or not ProfileMutation.valid_id(catalog)):
 		return null
 	if (opening != null and (opening.run != run or opening.epoch <= 0 or opening.tick != 0
 			or opening.image.is_empty() or opening.image.size() > ProfileMutation.MAX_BYTES)):
 		return null
+	if retain_opening and (opening == null or opening.image.size() > ProfileMutation.MAX_OCCURRENCE_BYTES):
+		return null
 	# Later authority commits can replace the frontier projection. The original
 	# opening claim still owns the run and fences both entry signatures.
-	var opening_claim := "ordinary-opening/" + run.sha256_text()
+	var opening_claim := OPENING_CLAIM_PREFIX + run.sha256_text()
 	if profile.lookup_claim(opening_claim).status != Commit.MISSING:
 		return null
 	var previous := profile.frontier(run)
@@ -72,8 +75,32 @@ static func prepare(profile: ProfileStore, run: String, rules: String, catalog: 
 		session._start.frontier = retained
 		# The receipt belongs to this attempt. The claim arbitrates all attempts for the run.
 		session._start.claims.append(opening_claim)
+		if retain_opening:
+			session._start.durable_occurrence = retained.image
 	session._finish = _marker(id + "/settled", rules, catalog)
 	return session
+
+
+## Read the original receipt independently of the latest run projection.
+static func original_opening(profile: ProfileStore, run: String, rules: String,
+		catalog: String, epoch: int) -> Dictionary:
+	if profile == null or not ProfileMutation.valid_id(run) or epoch <= 0:
+		return {}
+	var claim := OPENING_CLAIM_PREFIX + run.sha256_text()
+	var receipt := profile.lookup_claim(claim)
+	if (receipt.status != Commit.COMMITTED or not is_opening_operation(receipt.id, profile.identity(), run, rules, catalog)
+			or profile.sole_committed_claim(receipt) != claim):
+		return {}
+	var retained := profile.committed_occurrence(receipt)
+	if retained.is_empty():
+		# Historical receipts have only the digest. The original projection is
+		# usable for as long as it is still the exact opening operation.
+		var saved := profile.verified_frontier(run)
+		return saved if saved.get("operation") == receipt.id and saved.get("tick") == 0 and saved.get("epoch") == epoch else {}
+	var image: PackedByteArray = retained["bytes"]
+	if retained["frontier"] != [run, str(epoch), "0", ProfileMutation.sha256(image)]:
+		return {}
+	return {"image": image, "operation": receipt.id, "epoch": epoch, "tick": 0}
 
 
 static func is_opening_operation(operation: String, profile: String, run: String, rules: String, catalog: String) -> bool:

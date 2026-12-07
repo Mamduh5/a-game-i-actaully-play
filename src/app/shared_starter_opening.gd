@@ -21,6 +21,74 @@ static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparatio
 			or setup.initial_realms != {HOST: REGION, GUEST: REGION} or not connection_current.is_valid()
 			or not connection_current.call()):
 		return null
+	var version := SoloStarterRun.OPENING_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
+	var encounter := _assemble_encounter(setup, host, guest, accounts, version)
+	if encounter == null or (discoveries != null and not encounter.bind_shared_discoveries(discoveries)):
+		return null
+	var opening := SharedStarterOpening.new()
+	opening._encounter = encounter
+	opening._profile = profile
+	opening._connection_current = connection_current
+	return opening
+
+
+## Rebuild the pristine recipe on the original issuer's store for recovery proof.
+## The result stays unopened. Live admission still needs a proved recovery frontier.
+static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog, run_id: StringName,
+		guest_profile: String, issuer: CryptoKey) -> StarterEncounter:
+	if profile == null or catalog == null or guest_profile == profile.identity():
+		return null
+	var run := String(run_id)
+	var saved := ProfileOrdinarySession.original_opening(profile, run, String(SoloStarterRun.RULES),
+		String(catalog.revision), 1)
+	if saved.is_empty():
+		return null
+	var envelope: Variant = bytes_to_var(saved["image"])
+	if (not envelope is Array or envelope.size() != 5 or envelope[0] != 1
+			or envelope[1] != Engine.get_version_info()["hash"]
+			or not envelope[2] is PackedByteArray or not envelope[3] is PackedByteArray):
+		return null
+	var recipe: Variant = bytes_to_var(envelope[2])
+	if (not recipe is Array or recipe.size() != 3 or recipe[0] != RECIPE or recipe[1] != RECIPE_VERSION
+			or not recipe[2] is int or recipe[2] < SoloStarterRun.WILDBORN_FULL_VERSION
+			or recipe[2] > SoloStarterRun.OPENING_VERSION):
+		return null
+	var prepared: Variant = bytes_to_var(envelope[3])
+	if (not prepared is Dictionary or not prepared.get("identity") is Dictionary
+			or not prepared["identity"].get("seed") is int or not prepared.get("preparation") is Dictionary):
+		return null
+	var host := RunPreparation.reopen(catalog, prepared["preparation"].get(HOST))
+	var guest := RunPreparation.reopen(catalog, prepared["preparation"].get(GUEST))
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = run_id
+	setup.authority_id = HOST
+	setup.epoch = 1
+	setup.seed = prepared["identity"]["seed"]
+	setup.rules_revision = SoloStarterRun.RULES
+	setup.catalog_revision = catalog.revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {HOST: REGION, GUEST: REGION}
+	var local := profile.grant_binding(run, profile.identity())
+	var remote := profile.grant_binding(run, guest_profile)
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		HOST: OrdinaryCurrency.begin(profile, local, issuer, StarterEncounter.COMMON_CURRENCY),
+		GUEST: OrdinaryCurrency.begin(profile, remote, issuer, StarterEncounter.COMMON_CURRENCY),
+	}
+	var version: int = recipe[2]
+	var encounter := _assemble_encounter(setup, host, guest, accounts, version)
+	# The canonical envelope covers the original recipients and prepared queues.
+	if encounter == null or not encounter.matches_shared_opening(saved["image"]):
+		return null
+	if version >= SoloStarterRun.WILDBORN_DISCOVERY_VERSION:
+		var discoveries := SharedStarterDiscoveries.create(profile, issuer, catalog, local, remote)
+		if discoveries == null or not encounter.bind_shared_discoveries(discoveries):
+			return null
+	return encounter
+
+
+static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,
+		accounts: Dictionary[StringName, OrdinaryCurrency], version: int) -> StarterEncounter:
 	var seats: Array[StringName] = [HOST, GUEST]
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), seats)
 	var progression := PartyProgression.begin(setup, {HOST: host, GUEST: guest})
@@ -41,19 +109,12 @@ static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparatio
 	var arrivals: Dictionary[StringName, RealmSweep.Point] = {
 		HOST: RealmSweep.Point.new(128, 128), GUEST: RealmSweep.Point.new(128, 90),
 	}
-	var version := SoloStarterRun.OPENING_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
 	if (encounter == null or arena == null or not encounter.configure_normal_gateway(arena, arrivals)
 			or not encounter.bind_enemy_currency(accounts)
 			or not SoloStarterRun.populate_starter_world(encounter, floor, center, direction, 3, version)
 			or not encounter.require_shared_opening(var_to_bytes([RECIPE, RECIPE_VERSION, version]))):
 		return null
-	if discoveries != null and not encounter.bind_shared_discoveries(discoveries):
-		return null
-	var opening := SharedStarterOpening.new()
-	opening._encounter = encounter
-	opening._profile = profile
-	opening._connection_current = connection_current
-	return opening
+	return encounter
 
 
 ## Publish the authority only after the current original room confirms its opening receipt.

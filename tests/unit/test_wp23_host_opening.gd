@@ -74,6 +74,8 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	room.current = false
 	assert_null(opening.open(), "an expired room cannot retry a staged opening")
 	assert_true(store.frontier(run).is_empty())
+	assert_true(ProfileOrdinarySession.original_opening(store, run, String(setup.rules_revision),
+		String(setup.catalog_revision), setup.epoch).is_empty())
 	assert_eq(store.checkpoint().generation, before)
 	room.current = true
 	store.hide_opening_receipt = true
@@ -97,11 +99,15 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	assert_null(encounter._seats[HOST].unified_offensive)
 	assert_null(encounter._seats[GUEST].unified_offensive)
 	assert_eq(store.lookup_claim(opening_claim).status, Commit.COMMITTED)
+	var original := ProfileOrdinarySession.original_opening(store, run, String(setup.rules_revision),
+		String(setup.catalog_revision), setup.epoch)
+	assert_eq(original, saved)
 	assert_eq(store.checkpoint().generation, before + 1)
 	assert_same(opening.open(), encounter)
 	assert_eq(store.verified_frontier(run), saved, "exact retry keeps the original tick-zero receipt")
 	assert_not_null(encounter.view_for(HOST))
 	assert_not_null(encounter.view_for(GUEST))
+	var initial := encounter.checkpoint()
 	while encounter.next_tick() <= 90 and encounter.reward_ordinals(GUEST).is_empty():
 		if not encounter.close_tick():
 			break
@@ -127,9 +133,67 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		assert_not_null(encounter.reward_offer(HOST, 1))
 	assert_true(encounter.settle_orderly_quit())
 	assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 3, 1, &""), RunAuthority.Admission.INACTIVE)
+	var advance := ProfileMutation.new()
+	advance.id = "advanced-shared-opening"
+	advance.rules = String(setup.rules_revision)
+	advance.catalog = String(setup.catalog_revision)
+	advance.frontier = encounter._progression.frontier(encounter.next_tick() - 1)
+	assert_eq(store.commit_confirmed(advance).status, Commit.COMMITTED)
+	var unrelated := _binding(setup, "carol", issuer, guest_key)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, unrelated, issuer).status, Commit.COMMITTED)
 	assert_true(store.close())
 	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
-	assert_eq(store.verified_frontier(run), saved)
+	assert_eq(store.verified_frontier(run).get("operation"), advance.id)
+	assert_eq(ProfileOrdinarySession.original_opening(store, run, String(setup.rules_revision),
+		String(setup.catalog_revision), setup.epoch), original)
+	var generation: int = store.checkpoint().generation
+	var rebuilt := SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", issuer)
+	assert_not_null(rebuilt)
+	if rebuilt != null:
+		assert_true(rebuilt.matches_shared_opening(original.image))
+		assert_eq(rebuilt.checkpoint(), initial)
+		assert_null(rebuilt.view_for(HOST))
+		assert_false(rebuilt.begin_ordinary_session(store), "the original opening claim still owns live admission")
+		assert_false(rebuilt.close_tick())
+	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "carol", issuer))
+	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", guest_key))
+	assert_eq(store.checkpoint().generation, generation)
+	assert_true(store.close())
+
+
+func test_legacy_receipt_requires_the_original_projection() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var directory := DirAccess.create_temp("agip-legacy-room-opening")
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var opening := ProfileMutation.Frontier.new()
+	opening.run = "legacy-room-opening"
+	opening.epoch = 1
+	opening.image = PackedByteArray([1, 2, 3])
+	var rules := String(SoloStarterRun.RULES)
+	var catalog := String(ROSTER.compile().revision)
+	var session := ProfileOrdinarySession.prepare(store, opening.run, rules, catalog, opening)
+	assert_not_null(session)
+	if session == null:
+		store.close()
+		return
+	assert_true(session.open())
+	assert_eq(ProfileOrdinarySession.original_opening(store, opening.run, rules, catalog, 1),
+		store.verified_frontier(opening.run))
+	assert_true(ProfileOrdinarySession.original_opening(store, opening.run, rules, catalog, 2).is_empty())
+	assert_true(ProfileOrdinarySession.original_opening(store, opening.run, "other-rules", catalog, 1).is_empty())
+	assert_true(session.settle())
+	var successor := ProfileMutation.new()
+	successor.id = "legacy-room-successor"
+	successor.rules = rules
+	successor.catalog = catalog
+	successor.frontier = opening
+	opening.tick = 1
+	assert_eq(store.commit_confirmed(successor).status, Commit.COMMITTED)
+	assert_eq(store.verified_frontier(opening.run).get("operation"), successor.id)
+	assert_true(ProfileOrdinarySession.original_opening(store, opening.run, rules, catalog, 1).is_empty(),
+		"having identical bytes at a later tick cannot replace the provenance of the opening")
 	assert_true(store.close())
 
 
