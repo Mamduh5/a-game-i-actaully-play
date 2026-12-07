@@ -1,6 +1,8 @@
 extends "res://dev/fixtures/wp23_private_room_probe.gd"
 ## Drive the normal room, viewport input router and reward controls in two processes.
 
+const GUEST_EXIT_READY := "guest-before-exit"
+
 var _play: SharedStarterPlay
 var _start_at: RealmSweep.Point
 var _order: String
@@ -72,6 +74,11 @@ func _host() -> bool:
 		var last := authority.next_tick()
 		if not await _until(func() -> bool: return authority.next_tick() > last + 3, 5000):
 			return false
+	elif _order == "host-first" and not await _until(
+			func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_EXIT_READY)), 10000):
+		print("WP23_GUEST_EXIT_WAIT ", JSON.stringify({"tick": authority.next_tick() - 1,
+			"guest_ack": authority.movement_acknowledgement(guest)}))
+		return false
 	print("WP23_NORMAL_PLAY host-draining")
 	_press(_play._end)
 	if not await _until(_back_at_preparation, 8500):
@@ -101,17 +108,41 @@ func _guest() -> bool:
 		return false
 	if not await _before_guest_exit():
 		return false
-	var tick := _play._view.tick
-	var ack := _play._movement.confirmed_scope().state.acknowledged
+	if not await _until(_has_confirmed_guest_movement, 6500):
+		print("WP23_GUEST_MOVEMENT_WAIT ", JSON.stringify(_guest_frontier()))
+		return false
+	var confirmed := _guest_frontier()
+	print("WP23_GUEST_MOVEMENT_CONFIRMED ", JSON.stringify(confirmed))
+	if _order == "host-first" and not _write(GUEST_EXIT_READY, JSON.stringify(confirmed)):
+		return false
 	if _order == "host-first" and not await _until(func() -> bool:
 			return is_instance_valid(_play) and _play._host_finished, 8500):
 		return false
+	var host_ended := _play._host_finished
 	_press(_play._end)
 	if not await _until(_back_at_preparation, 8500):
 		return false
 	print("WP23_NORMAL_PLAY ", JSON.stringify({"role": _role, "order": _order,
-		"tick": tick, "run": run_id, "ack": ack}))
-	return ack > 0
+		"tick": confirmed["view"], "run": run_id, "ack": confirmed["ack"], "host_ended": host_ended}))
+	return host_ended == (_order == "host-first")
+
+
+func _has_confirmed_guest_movement() -> bool:
+	if not is_instance_valid(_play) or not _play._network or _play._ending or _play._movement.needs_baseline():
+		return false
+	var scope := _play._movement.confirmed_scope()
+	var recipient := _play._replica._latest
+	return (scope != null and recipient != null and scope.state.acknowledged > 0
+		and recipient.epoch == scope.state.epoch and recipient.baseline == scope.state.baseline
+		and recipient.tick >= scope.state.tick and _play._view.tick == recipient.tick)
+
+
+func _guest_frontier() -> Dictionary:
+	var scope := _play._movement.confirmed_scope()
+	return {"view": _play._view.tick, "movement": scope.state.tick if scope != null else -1,
+		"epoch": scope.state.epoch if scope != null else -1,
+		"ack": scope.state.acknowledged if scope != null else -1,
+		"baseline": scope.state.baseline if scope != null else -1}
 
 
 func _visible_play() -> bool:
