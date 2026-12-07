@@ -148,6 +148,19 @@ func verified_frontier(run_id: String) -> Dictionary:
 	return saved if not fields.is_empty() and fields[8] == expected else {}
 
 
+## Locate projections by their latest operation. Callers still verify each image.
+func frontier_keys(operation_prefix: String, before_generation: int, limit: int) -> Array:
+	if (not _available() or not ProfileMutation.valid_id(operation_prefix)
+			or before_generation < 0 or limit < 1 or limit > 64):
+		return []
+	var sql := ("SELECT f.run_id, r.generation FROM frontiers f JOIN receipts r ON f.operation=r.operation "
+		+ "WHERE r.operation>=? AND r.operation<? AND (?=0 OR r.generation<?) "
+		+ "ORDER BY r.generation DESC LIMIT ?")
+	# Operation IDs contain only printable ASCII. DEL bounds the prefix range.
+	var values := [operation_prefix, operation_prefix + String.chr(127), before_generation, before_generation, limit]
+	return _db.get(&"query_result") if _query(_db, sql, values) else []
+
+
 func grant(key: String) -> Dictionary:
 	return _grant(_db, key) if _available() and ProfileMutation.valid_id(key) else {}
 

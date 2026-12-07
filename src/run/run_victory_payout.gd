@@ -7,6 +7,7 @@ const RARE := ProfileShop.RARE
 const RECEIPT_PREFIX := "creator-victory/"
 const COMBINED_FRONTIER := 2
 const SOLO_CONTEXT_FRONTIER := 3
+const RECORDS_PER_PAGE := 12
 
 var _profile: ProfileStore
 var _profile_connection: int
@@ -95,6 +96,21 @@ static func receipt_id(run: String) -> String:
 	return RECEIPT_PREFIX + run.sha256_text()
 
 
+static func solo_victory_page(profile: ProfileStore, before_generation: int = 0) -> Dictionary:
+	var records: Array[Dictionary] = []
+	var older := 0
+	if profile != null:
+		var rows := profile.frontier_keys(RECEIPT_PREFIX, before_generation, RECORDS_PER_PAGE + 1)
+		if rows.size() > RECORDS_PER_PAGE:
+			older = rows[RECORDS_PER_PAGE - 1]["generation"]
+		for index: int in mini(rows.size(), RECORDS_PER_PAGE):
+			var run: String = rows[index]["run_id"]
+			var context := solo_victory_context(profile, run)
+			if not context.is_empty():
+				records.append(context)
+	return {"records": records, "older": older}
+
+
 ## Read a settled solo build from the original confirmed terminal projection.
 static func solo_victory_context(profile: ProfileStore, run: String) -> Dictionary:
 	if profile == null or not ProfileMutation.valid_id(run):
@@ -126,6 +142,17 @@ static func solo_victory_context(profile: ProfileStore, run: String) -> Dictiona
 			or not context.get("powers") is Array or context["powers"].size() > RunRewardQueue.POWER_SLOTS
 			or not context.get("upgrades") is Dictionary or not context.get("overflow") is Dictionary):
 		return {}
+	for rune: Variant in context["runes"]:
+		if not rune is StringName:
+			return {}
+	for power: Variant in context["powers"]:
+		if (not power is Array or power.size() != 3 or not power[0] is StringName
+				or not power[1] is int or not power[2] is StringName):
+			return {}
+	for bonuses: Dictionary in [context["upgrades"], context["overflow"]]:
+		for stat: Variant in bonuses:
+			if not stat is StringName or not bonuses[stat] is int:
+				return {}
 	return context
 
 

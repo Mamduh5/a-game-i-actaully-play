@@ -458,6 +458,7 @@ func test_solo_victory_retains_the_applied_build_with_a_late_recipe() -> void:
 		"powers": [[TEST_BASE, 5, TEST_RECIPE]], "overflow": {&"overflow.damage": 300}}
 	assert_eq(progression.reward_queue(SEAT).pending_ordinals(), [8])
 	assert_eq(RunVictoryPayout.solo_victory_context(store, run), {})
+	assert_eq(RunVictoryPayout.solo_victory_page(store)["records"], [])
 
 	# Exercise the existing fallback when a new recipe shares the terminal cut.
 	live._replay_inputs._through = tick - 1
@@ -485,6 +486,7 @@ func test_solo_victory_retains_the_applied_build_with_a_late_recipe() -> void:
 	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
 	var head := store.checkpoint()
 	assert_eq(RunVictoryPayout.solo_victory_context(store, run), expected)
+	assert_eq(RunVictoryPayout.solo_victory_page(store), {"records": [expected], "older": 0})
 	assert_eq(store.balance(RunVictoryPayout.COMMON).native_at_scale(0), 12)
 	assert_eq(store.balance(RunVictoryPayout.RARE).native_at_scale(0), 2)
 	var discovery := SoloStarterRun.read_discovery_settlement(store, catalog, live._setup.run_id, victory.id)
@@ -494,6 +496,52 @@ func test_solo_victory_retains_the_applied_build_with_a_late_recipe() -> void:
 	assert_eq(RunVictoryPayout.solo_victory_context(store, String(other._setup.run_id)), {})
 	assert_eq(RunVictoryPayout.solo_victory_context(store, run), expected)
 	assert_true(other.authority.settle_orderly_quit())
+
+	# Add enough completed cuts to cross a page boundary. One has the legacy
+	# terminal format and one contains an unusable build row.
+	for index: int in RunVictoryPayout.RECORDS_PER_PAGE:
+		var id := "solo-fixture-record-%d" % index
+		var receipt := ProfileMutation.new()
+		receipt.id = RunVictoryPayout.receipt_id(id)
+		receipt.rules = victory.rules
+		receipt.catalog = victory.catalog
+		receipt.claims.append(receipt.id)
+		receipt.frontier = ProfileMutation.Frontier.new()
+		receipt.frontier.run = id
+		receipt.frontier.epoch = 2
+		receipt.frontier.tick = tick + index + 1
+		var context := expected.duplicate(true)
+		context["arena_ticks"] += index + 1
+		var terminal := [RunVictoryPayout.RECEIPT_PREFIX, 1, id, receipt.rules, receipt.catalog,
+			2, receipt.frontier.tick, &"final-creator", 1]
+		if index > 0:
+			if index == 1:
+				context["powers"] = [[TEST_BASE]]
+			terminal[1] = RunVictoryPayout.SOLO_CONTEXT_FRONTIER
+			terminal.append(context)
+		receipt.frontier.image = var_to_bytes(terminal)
+		assert_eq(store.commit_confirmed(receipt).status, COMMIT.COMMITTED)
+	var profile_before_browsing := store.checkpoint()
+	var newest := RunVictoryPayout.solo_victory_page(store)
+	assert_eq(newest["records"].size(), RunVictoryPayout.RECORDS_PER_PAGE - 2)
+	assert_eq(newest["records"].front()["arena_ticks"], 900 + RunVictoryPayout.RECORDS_PER_PAGE)
+	assert_gt(newest["older"], 0)
+	assert_eq(RunVictoryPayout.solo_victory_page(store, newest["older"]), {"records": [expected], "older": 0})
+	var panel: ProfileCodexPanel = autofree(preload("res://src/presentation/profile_codex_panel.tscn").instantiate())
+	add_child(panel)
+	assert_true(panel.show_profile(ProfileProgression.open(store, catalog), catalog, ROSTER.display_names, store))
+	panel._tabs.current_tab = panel._record_tab
+	assert_eq(panel._entries.item_count, RunVictoryPayout.RECORDS_PER_PAGE - 2)
+	assert_true(panel._newer.disabled)
+	panel._older.pressed.emit()
+	assert_eq(panel._entries.item_count, 1)
+	assert_string_contains(panel._requirements.text, "Rank 5")
+	assert_string_contains(panel._requirements.text, "Maximum HP +5.00%")
+	assert_string_contains(panel._requirements.text, "Damage +3.00%")
+	assert_true(panel._older.disabled)
+	panel._newer.pressed.emit()
+	assert_eq(panel._entries.item_count, RunVictoryPayout.RECORDS_PER_PAGE - 2)
+	assert_eq(store.checkpoint(), profile_before_browsing)
 	assert_true(store.close())
 
 

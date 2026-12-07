@@ -15,17 +15,30 @@ const EQUIPMENT_TABS: Array[CatalogEntry.Kind] = [
 @onready var _status: Label = %CodexKnowledge
 @onready var _requirements: Label = %CodexRequirements
 @onready var _back: Button = %BackFromCodex
+@onready var _record_navigation: HBoxContainer = %RecordNavigation
+@onready var _newer: Button = %NewerRecords
+@onready var _older: Button = %OlderRecords
 var _progression: ProfileProgression
 var _catalog: DefinitionCatalog
 var _names: Dictionary[StringName, String]
+var _record_profile: ProfileStore
+var _record_tab: int
+var _record_history: Array[int] = [0]
+var _older_records: int
+var _records: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	for title: String in ["Heroes", "Weapons", "Runes", "Powers", "Recipes"]:
 		_tabs.add_tab(title)
+	_record_tab = _tabs.tab_count
+	_tabs.add_tab("Records")
+	_tabs.set_tab_hidden(_record_tab, true)
 	_tabs.tab_changed.connect(_populate)
 	_entries.item_selected.connect(_inspect)
 	_back.pressed.connect(back_requested.emit)
+	_newer.pressed.connect(_change_record_page.bind(false))
+	_older.pressed.connect(_change_record_page.bind(true))
 
 
 ## A separate instance serves the live encounter and leaves the ground visible.
@@ -42,12 +55,15 @@ func configure_recipe_sidebar() -> void:
 
 
 func show_profile(progression: ProfileProgression, catalog: DefinitionCatalog,
-		display_names: Dictionary[StringName, String]) -> bool:
+		display_names: Dictionary[StringName, String], record_profile: ProfileStore = null) -> bool:
 	if progression == null or not progression.ready() or catalog == null or not catalog.is_valid():
 		return false
 	_progression = progression
 	_catalog = catalog
 	_names = display_names
+	_record_profile = record_profile
+	_record_history.assign([0])
+	_tabs.set_tab_hidden(_record_tab, _record_profile == null)
 	_populate(_tabs.current_tab)
 	show()
 	if _tabs.visible:
@@ -86,6 +102,10 @@ func _populate(tab: int, keep_selected: StringName = &"") -> void:
 		return
 	_entries.clear()
 	_set_inspection("", "")
+	_record_navigation.hide()
+	if tab == _record_tab:
+		_populate_records()
+		return
 	var recipes := tab == EQUIPMENT_TABS.size()
 	if recipes:
 		for kind: CatalogEntry.Kind in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
@@ -116,6 +136,9 @@ func _add_entry(id: StringName, title: String) -> void:
 
 
 func _inspect(index: int) -> void:
+	if _tabs.current_tab == _record_tab:
+		_inspect_record(_records[index])
+		return
 	var id: StringName = _entries.get_item_metadata(index)
 	if _tabs.current_tab != EQUIPMENT_TABS.size():
 		var access := _access_text(id)
@@ -133,6 +156,79 @@ func _inspect(index: int) -> void:
 		ProfileProgression.Knowledge.IDENTIFIED: stage = "Recipe identified"
 		ProfileProgression.Knowledge.VERIFIED: stage = "Personally verified"
 	_set_inspection(_recipe_title(recipe, kind), stage, _recipe_requirements(recipe))
+
+
+func _populate_records() -> void:
+	var page := RunVictoryPayout.solo_victory_page(_record_profile, _record_history.back())
+	_records = page["records"]
+	_older_records = page["older"]
+	_newer.disabled = _record_history.size() == 1
+	_older.disabled = _older_records == 0
+	_record_navigation.visible = not (_newer.disabled and _older.disabled)
+	for record: Dictionary in _records:
+		var elapsed := RunClockDisplay.elapsed(record["world_ticks"] + record["arena_ticks"])
+		_entries.add_item("%s · %s" % [_display(record["hero"]), elapsed])
+	if _records.is_empty():
+		_set_inspection("No settled solo victories on this page." if _record_navigation.visible
+			else "No solo victory records yet.", "")
+	else:
+		_entries.select(0)
+		_inspect_record(_records.front())
+
+
+func _change_record_page(older: bool) -> void:
+	if _tabs.current_tab != _record_tab:
+		return
+	if older and _older_records > 0:
+		_record_history.append(_older_records)
+	elif not older and _record_history.size() > 1:
+		_record_history.pop_back()
+	else:
+		return
+	_populate(_record_tab)
+	if _entries.item_count > 0:
+		_entries.grab_focus()
+	else:
+		_tabs.grab_focus()
+
+
+func _inspect_record(record: Dictionary) -> void:
+	var title := "%s · %s" % [_display(record["hero"]), _display(record["weapon"])]
+	var mode := "Normal Mode" if record["challenge"] == &"normal" else String(record["challenge"])
+	var status := "Solo victory · %s · Level %d" % [mode, record["level"]]
+	var details := PackedStringArray([
+		"World time · %s" % RunClockDisplay.elapsed(record["world_ticks"]),
+		"Final arena time · %s" % RunClockDisplay.elapsed(record["arena_ticks"]),
+	])
+	var runes := PackedStringArray()
+	for rune: StringName in record["runes"]:
+		if not rune.is_empty():
+			runes.append(_display(rune))
+	if not runes.is_empty():
+		details.append("Runes · " + ", ".join(runes))
+	for power: Array in record["powers"]:
+		var line := "%s · Rank %d" % [_display(power[0]), power[1]]
+		if not power[2].is_empty() and power[2] != power[0]:
+			line += " · " + _display(power[2])
+		details.append(line)
+	_append_record_bonuses(details, record["upgrades"], "Permanent upgrades")
+	_append_record_bonuses(details, record["overflow"], "Run bonuses")
+	_set_inspection(title, status, "\n".join(details))
+
+
+static func _append_record_bonuses(lines: PackedStringArray, bonuses: Dictionary, title: String) -> void:
+	if bonuses.is_empty():
+		return
+	var names: PackedStringArray = []
+	var stats := bonuses.keys()
+	stats.sort()
+	for id: StringName in stats:
+		var stat := StringName(String(id).trim_prefix("overflow."))
+		if stat == &"max_hp":
+			stat = &"maximum_hp"
+		var label: String = ProfileUpgradePanel.LABELS.get(stat, String(stat).capitalize())
+		names.append("%s +%.2f%%" % [label, float(bonuses[id]) / 100.0])
+	lines.append("%s · %s" % [title, ", ".join(names)])
 
 
 func _access_text(id: StringName) -> String:
