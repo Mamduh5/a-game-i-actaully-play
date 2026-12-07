@@ -24,7 +24,27 @@ Build with `.qa-evidence/R189/build_candidate.py` using `dispatch-only`. Run `.q
 
 ## R199 signed Geometry of Impact
 
-**IN PROGRESS.** Codex owns the normal private-room P13 witness on `work/r199-wp21-signed-impact`, using the exact R194 common signed-room fixture and the R198 visible pilot. The rehearsal starts at `5a998b48e633c4a56cda6a000a73473c2721c685`. Verify both learner roles, the original issuer and recipient receipts, and the observer's locked preparation after cold reopen. The rehearsal uses Dev fixtures. R194, R198 and R199 retain their independent review requirements.
+**REVIEW REQUIRED.** Codex releases `2d28f157372e190be89f99d99af48e3f73a1b5ed..9af065d03537eadfb1d04e07ea708d2968250790` (tree `d6b0d02c67b3d641e020b5d5679056122f4852d9`) to Antigravity/Gemini. Use `work/r199-wp21-signed-impact-current` in `.qa-evidence/R199/current-dev-worktree`. The original rehearsal `work/r199-wp21-signed-impact` from `5a998b48e633c4a56cda6a000a73473c2721c685` used the R194 signed-room fixture and the R198 visible pilot. The final scope adds Dev verification around the existing playable rule. The runtime, tests, dependencies, project and Windows Player inputs match verified R209. [R209 verification](DEV-INTEGRATION-R209.md)
+
+The exact recipe-12 Windows Dev export passed both rendered learner roles in job `5ad6c5108373423ea621c1ddbb598c35`. Alice hosting earned the claim at tick 633 after original Sword and Force impacts on Thornback at 453 and Dreadstalker at 633. With Bob hosting, Alice earned the guest claim at tick 604 after Thornback at 210 and Prowler at 604. Each pair used distinct original activations and hostile lives. The guest claim matched the original issuer's signed outbox entry, the recipient application and the durable acknowledgement. Both cold earners retained exactly one discovery and the cold observers remained locked. The guest capture shows the learner still active in the authored room after the award.
+
+The solo regression on the same export passed in both display modes in job `b15329c7cfe0403fa019d6289d1a7d66`. The headless learner earned contact at 421 and 481, and the rendered learner at 421 and 541. Both cold-reopened the original claim, spent 30 common exactly once and landed a live rank-one Ricochet Shard hit.
+
+The earlier recipe-12 trial at `076db171` reproduced the fixed starting movement leaving the scaled opening enemy alive. The pilot now uses ordinary approach movement to earn the shared choice. The follow-up `8bd355a5` reached authored combat and exposed a fixture error converting fractional scaled HP to whole-number evidence. The final pilot compares exact quantities. Jobs `63b38ed515094911a3e3222227d5436b` and `3689688ca64a42d088818f7bcfd3b930` retain the earlier logs. The final host and guest paths succeeded on attempts two and three respectively. The prior failed authored trials remain diagnostic evidence.
+
+| Evidence under `.qa-evidence/R199/` | SHA-256 |
+|---|---|
+| `build-9af065d0/dispatch-source.json` | `427f149ecd13f4eaa5462639052e2c3410b966d4c65baa75be491903c68312c3` |
+| `native-9af065d0/signed-geometry-impact/geometry-of-impact-room.json` | `299baa2959b4cf2a1c72ed69c49af3b5f1b83e6f1a6eb02ceec4db1fb45d009e` |
+| `native-9af065d0/signed-geometry-impact/rooms/host/2/host-impact.png` | `12d053fdaab486749bdd91e133154c18905cc022b0a8c5ba5d5c46fcdb2fcb4c` |
+| `native-9af065d0/signed-geometry-impact/rooms/guest/3/guest-impact.png` | `8dc6607c6a427f9d5d147894f7cf97ca5ca0b52382d04ba302335dad34a16b42` |
+| `native-9af065d0/signed-geometry-impact/rooms/guest/3/guest-cold.log` | `39b6d071f2e915d2aaed50a3bb02c2e263d6893c790bf9ed96ec2a6be1824e56` |
+| `native-9af065d0/signed-geometry-impact/rooms/guest/3/host-cold.log` | `6a8ae57dc2c73cea8a00d527d28d14c5f0318b9723c28c2008172a7aa976d857` |
+| `solo-9af065d0/impact-career.json` | `f6f6de3486447b94706507045bd1911e41a1db371966f05e0c8b04512c2d54ab` |
+
+Repeat `.qa-evidence/R189/build_candidate.py <checkout> <build> <full-sha> dispatch-only` and the managed `signed-geometry-impact` case of `.qa-evidence/R189/verify_candidate.py`. Use fresh profiles and retain individual attempts. Challenge the distinct-life rule, actual original Sword debit and guest application acknowledgement. Repeat `.qa-evidence/R198/verify_impact.py <checkout> <build> <fresh-output> <full-sha>` for the ordinary solo control.
+
+### Earlier authored trials
 
 Six authenticated host-learner attempts on `4c6c8a3b` ended without P13. The solo pilot assumed nearby wall segments were visible. The room discloses terrain through explored 32-unit cells, so the pilot has to approach the perimeter to find those edges. Codex ended the remaining diagnostic attempts and retained job `8e18a8885e264196ab52b248821ff133`. Its `.qa-evidence/R199/native-4c6c8a3/signed-geometry-impact/driver.log` hashes to `323084aa92a2e995a54f74d5ac73d0caf7adef794d950a172cff697601738287`.
 
@@ -47,10 +67,6 @@ The exact Dev candidate `5564a35e480d308764751f7b2a98ed22783d61d5` aimed deliber
 The follow-up `15bd62facee961f4c18393f02ee1a429fa62db2a` allowed shallow visible contacts to guide target selection and kept previously observed targets available as a fallback. Its four rendered attempts earned zero certified contacts. One host run still had a full-health Quillstorm in view at the deadline. The retest remains diagnostic and makes no P13 closure claim. Job `08c4fa199be24d4e9e3b83a61275b62c` retains the native logs. The earlier `5564a35e` results remain the stronger authored trial for a learner route that preserves the two eligible targets and reaches the second alignment.
 
 Exact Dev candidate `fcade379716af9b205ec441610ec0fb0d4d52c7b` used the learner as the scout and modeled authored resistance when testing a push line. The host learner earned and cold-reopened one P13 claim after Sword activations at ticks 413 and 463 pushed Thornback into Ancient Worldtree and Prowler into Ancient Foundry. The cold guest observer stayed locked. Guest attempt two certified one genuine Thornback contact at 238 while four other viable Wildborn remained visible. The three guest-learner attempts produced no signed award. Job `235b6f28eff243489b85633132288b9f` retains the complete mixed result. The partial matrix under `.qa-evidence/R199/native-fcade379/signed-geometry-impact/geometry-of-impact-room.json` hashes to `1e33c79986e3e3125c206e14caabea96c84f83972fbccfdd351871e1ce7e7fd6`.
-
-Codex continues R199 on the live recipe-12 composition from `2d28f157372e190be89f99d99af48e3f73a1b5ed` using `work/r199-wp21-signed-impact-current` in `.qa-evidence/R199/current-dev-worktree`. The scope remains the Dev pilot and its native receipt checks. Preserve the original earn, issue, apply and observer checks, and use the realized guest terrain and approved party-scaled enemies for the second alignment. [R209 integration](DEV-INTEGRATION-R209.md)
-
-Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` and `signed-geometry-impact` in managed storage. The next authored route needs to keep two eligible opponents alive long enough to align each original push against a visible solid. Preserve guest-role replication, the physical threshold and separate seat ownership.
 
 | Evidence under `.qa-evidence/R199/` | SHA-256 |
 |---|---|
