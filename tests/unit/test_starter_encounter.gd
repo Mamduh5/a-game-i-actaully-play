@@ -1174,6 +1174,70 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 	assert_true(store.close())
 
 
+func test_warned_reinforcement_enters_the_encounter_and_awards_the_original_spawn() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	assert_true(encounter.enable_world_scaling())
+	var population := WorldActivity.PopulationLimit.new()
+	population.base_living = 2
+	population.maximum_living = 3
+	population.added_living_per_tier = 1
+	assert_true(encounter.configure_world_population(population, {}))
+	var source := WorldActivity.SpawnSite.new()
+	source.id = &"front"
+	source.realm = REALM
+	source.rules = _foe()
+	source.rules.foes.clear()
+	source.rules.hp = Quantity.from_count(10)
+	source.first_tick = 4
+	source.period = 16
+	source.warning_ticks = 2
+	source.limit = 1
+	source.positions = [RealmSweep.Point.new(110, 128)]
+	assert_false(encounter.schedule_reinforcement(source, 7, 100))
+
+	var scratch := DirAccess.create_temp("agip-reinforcement-occurrence")
+	var root := scratch.get_current_dir()
+	var store := ProfileStore.new()
+	assert_eq(store.open("issuer", root), ProfileStore.OpenResult.OPENED)
+	var key := Crypto.new().generate_rsa(2048)
+	var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+	assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
+	assert_true(encounter.schedule_reinforcement(source, 7, 100))
+	assert_false(encounter.schedule_reinforcement(source, 70, 1000))
+	assert_true(encounter.begin_ordinary_session(store))
+	assert_true(encounter.close_tick())
+	assert_true(encounter.close_tick())
+	var warned := encounter.view_for(SEAT)
+	assert_true(warned.others.is_empty())
+	assert_eq(warned.threats.size(), 1)
+	if not warned.threats.is_empty():
+		assert_eq(warned.threats[0].impact_tick, 4)
+		assert_eq(warned.threats[0].center.x, 110.0)
+	assert_true(encounter.close_tick())
+	assert_true(encounter.close_tick())
+	var spawn := &"spawn/5:front/4"
+	var presented := encounter.view_for(SEAT).others
+	assert_eq(presented.map(func(fighter: StarterEncounter.Fighter) -> StringName: return fighter.id), [spawn])
+	assert_true(encounter.view_for(SEAT).threats.is_empty())
+	assert_eq(_submit(encounter, 1, PlayerCommand.new(PlayerCommand.MANUAL, 110, 128)), RunAuthority.Admission.QUEUED)
+	assert_true(encounter.close_tick())
+	assert_eq(_eliminations(encounter), [spawn])
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(encounter.reward_offer(SEAT, 1).earned_at, 5)
+	assert_eq(ordinary.pending_amount().native_at_scale(0), 7)
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.reward_ordinals(SEAT), [1])
+	assert_eq(ordinary.pending_amount().native_at_scale(0), 7)
+	assert_true(encounter.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("issuer", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	assert_true(store.close())
+
+
 func test_reward_is_frozen_until_one_valid_choice_reaches_the_bound_seats_combat_queue() -> void:
 	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
 	var foe := _foe()
