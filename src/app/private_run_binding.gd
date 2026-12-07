@@ -114,6 +114,22 @@ func confirm_interruption(epoch: int, tick: int) -> bool:
 		and SharedRunInterruption.confirm(_profile, String(_run_id), _signer, _entry.generation, epoch, tick))
 
 
+func retain_parked_admission(suffix: SharedAdmissionSuffix) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
+		return false
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation)
+	if frontier == null:
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = frontier.run
+	mutation.rules = _local.rules
+	mutation.catalog = _local.catalog
+	mutation.claims.append(mutation.id)
+	mutation.frontier = frontier
+	var receipt := _profile.commit_confirmed(mutation)
+	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+
+
 func ready_host_preparation(preparation: RunPreparation) -> bool:
 	if (host_grants() == null or _frozen_host != null or preparation == null
 			or String(preparation.catalog_revision) != _local.catalog):

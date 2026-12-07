@@ -6,6 +6,7 @@ extends RefCounted
 const FORMAT := &"shared-admission-suffix"
 const VERSION := 1
 const MAX_FRAMES := 600
+const PARKED_PREFIX := "parked-host-admission/"
 
 var _source: RunAuthority
 var _start_tick: int
@@ -54,6 +55,37 @@ func image() -> PackedByteArray:
 	if _frames.is_empty():
 		return PackedByteArray()
 	return var_to_bytes([FORMAT, VERSION, _start_tick, _start_digest, _end_digest, _frames])
+
+
+## Retain only a segment that ends at the actual parked authority cut.
+func parked_frontier(run: StringName, generation: int) -> ProfileMutation.Frontier:
+	var cut := _shared_checkpoint(_source)
+	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
+			or _frames.is_empty() or cut["tick"] != _start_tick + _frames.size()
+			or _checkpoint_digest(cut) != _end_digest):
+		return null
+	var frontier := ProfileMutation.Frontier.new()
+	frontier.epoch = cut.get("world_epoch", cut["identity"]["epoch"])
+	frontier.tick = cut["tick"]
+	frontier.run = parked_operation(run, generation, frontier.epoch, frontier.tick)
+	frontier.image = image()
+	return frontier
+
+
+static func parked_operation(run: StringName, generation: int, epoch: int, tick: int) -> String:
+	return PARKED_PREFIX + "%s/%d/%d/%d" % [String(run).sha256_text(), generation, epoch, tick]
+
+
+static func read_parked(profile: ProfileStore, run: StringName, generation: int, epoch: int, tick: int) -> Dictionary:
+	if (profile == null or not ProfileMutation.valid_id(String(run)) or generation <= 0
+			or epoch <= 0 or tick <= 0 or tick > RunAuthority.MAX_TICK):
+		return {}
+	var operation := parked_operation(run, generation, epoch, tick)
+	var saved := profile.verified_frontier(operation)
+	if saved.get("operation") != operation or saved.get("epoch") != epoch or saved.get("tick") != tick:
+		return {}
+	var claim := profile.lookup_claim(operation)
+	return saved if claim.status == ProfileStore.CommitResult.COMMITTED and claim.id == operation else {}
 
 
 ## Use an independently proved image digest and coverage boundary. Discard

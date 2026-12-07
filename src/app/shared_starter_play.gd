@@ -50,6 +50,9 @@ var _network := true
 var _guest_removed := false
 var _ending := false
 var _interruption_pending := false
+var _admission_suffix: SharedAdmissionSuffix
+var _parked_admission_saved := false
+var _admission_retry_at: int
 var _host_finished := false
 var _host_recipe_choice_pending := false
 var _suspended := false
@@ -129,6 +132,7 @@ func _draw() -> void:
 
 
 func start_host() -> void:
+	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
 	_publish_host(true)
 
 
@@ -152,6 +156,9 @@ func begin_link_recovery(park_authority: bool) -> bool:
 	_recovery_acknowledged = false
 	if _authority != null and not park_authority and not _suspended:
 		return true
+	if not _suspended:
+		_parked_admission_saved = false
+		_admission_retry_at = 0
 	_suspended = true
 	_suspend_controls()
 	if _authority == null:
@@ -380,9 +387,15 @@ func _advance_host() -> void:
 		return
 	_authority.service_ordinary_currency()
 	if _suspended:
-		if _authority.has_unpublished_tick() and not _authority.close_tick():
-			_retry_at = now + RETRY_MSEC
-			return
+		if _authority.has_unpublished_tick():
+			if not _authority.close_tick():
+				_retry_at = now + RETRY_MSEC
+				return
+			_capture_closed_admission()
+		if (not _parked_admission_saved and _admission_suffix != null
+				and _authority.fault().is_empty() and now >= _admission_retry_at):
+			_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix)
+			_admission_retry_at = now + RETRY_MSEC
 		_advance_host_recovery()
 		return
 	_advance_host_recovery()
@@ -413,6 +426,7 @@ func _advance_host() -> void:
 			if not notice.is_empty() and notice != _sent_storage_wait and _room.send_game(notice, true):
 				_sent_storage_wait = notice
 		return
+	_capture_closed_admission()
 	_sent_storage_wait.clear()
 	if _host_recipe_choice_pending:
 		_host_recipe_choice_pending = false
@@ -423,6 +437,11 @@ func _advance_host() -> void:
 				return
 	_refresh_rewards()
 	_publish_host(false)
+
+
+func _capture_closed_admission() -> void:
+	if _admission_suffix == null or not _admission_suffix.append_closed_frame():
+		_admission_suffix = SharedAdmissionSuffix.begin(_authority)
 
 
 func _advance_host_recovery() -> void:

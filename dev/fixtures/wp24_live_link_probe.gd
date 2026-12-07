@@ -9,6 +9,15 @@ var _drop := OS.get_environment("AGIP_WP24_DROP")
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 6 and args[0] == "read-parked":
+		var profile := ProfileStore.new()
+		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
+			get_tree().quit(2)
+			return
+		var saved := _parked_evidence(profile, StringName(args[2]), args[3].to_int(), args[4].to_int(), args[5].to_int())
+		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
+		get_tree().quit(0 if not saved.is_empty() and profile.close() else 2)
+		return
 	if args.size() == 3 and args[0] == "read-interruption":
 		var store := ProfileStore.new()
 		if store.open(args[1]) != ProfileStore.OpenResult.OPENED:
@@ -46,6 +55,12 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _fail_recovery("ordinary guest loss stopped healthy host")
 	if _drop == "expire-listener":
 		return await _expire_host(run, tick, authority)
+	if parked:
+		var profile: ProfileStore = _app._profile
+		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
+		if saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint())):
+			return _fail_recovery("retain the exact parked admission cut")
+		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
 	if not await _until(func() -> bool:
 		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
 			and _play._network and authority.next_tick() - 1 > sampled), 12000):
@@ -135,6 +150,28 @@ static func _report_interruption(store: ProfileStore, run: String, role: String)
 		"clear": ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR,
 		"common": store.balance(ProfileShop.COMMON).native_at_scale(0),
 		"rare": store.balance(ProfileShop.RARE).native_at_scale(0)}))
+
+
+static func _parked_evidence(profile: ProfileStore, run: StringName, generation: int, epoch: int, tick: int) -> Dictionary:
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	if saved.is_empty():
+		return {}
+	var fields: Variant = bytes_to_var(saved["image"])
+	if not fields is Array or fields.size() != 6 or fields[0] != SharedAdmissionSuffix.FORMAT:
+		return {}
+	var first: int = fields[2]
+	var frames: Array = fields[5]
+	if frames.size() != tick - first:
+		return {}
+	var active := 0
+	for index: int in frames.size():
+		var frame: Dictionary = frames[index]
+		if frame["tick"] != first + index + 1 or frame["run"] != run:
+			return {}
+		active += int(not frame["accepted"].is_empty())
+	return {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
+		"frames": frames.size(), "active": active, "end_digest": fields[4],
+		"image_digest": ProfileMutation.sha256(saved["image"])}
 
 
 func _move_after_return() -> void:

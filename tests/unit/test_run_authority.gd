@@ -418,20 +418,26 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	var profile := ProfileStore.new()
 	var root := scratch.get_current_dir()
 	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
-	var retained := ProfileMutation.Frontier.new()
-	retained.run = "recovery-proof/run"
-	retained.epoch = setup.epoch
-	retained.tick = 3
-	retained.image = bytes
+	assert_null(suffix.parked_frontier(&"another-run", 1))
+	var retained := suffix.parked_frontier(&"run", 1)
+	assert_not_null(retained)
+	if retained == null:
+		profile.close()
+		return
+	assert_eq(retained.tick, 3)
+	assert_eq(retained.image, bytes)
 	var mutation := ProfileMutation.new()
-	mutation.id = "test/shared-admission-suffix"
+	mutation.id = retained.run
 	mutation.rules = String(setup.rules_revision)
 	mutation.catalog = String(setup.catalog_revision)
 	mutation.frontier = retained
+	mutation.claims.append(mutation.id)
 	assert_eq(profile.commit_confirmed(mutation).status, ProfileStore.CommitResult.COMMITTED)
 	assert_true(profile.close())
 	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
-	var saved := profile.verified_frontier(retained.run)
+	var saved := SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick)
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 2, setup.epoch, retained.tick), {})
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick + 1), {})
 	assert_eq(saved.get("image"), bytes)
 	if saved.is_empty():
 		profile.close()
@@ -456,6 +462,8 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_eq(recovered.closed_result(), source.closed_result())
 	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-b"], 9007199254740993)
 	assert_false(recovered.close_tick())
+	assert_true(source.close_tick())
+	assert_null(suffix.parked_frontier(&"run", 1), "An older segment cannot testify to the newer parked cut.")
 	assert_true(profile.close())
 
 
