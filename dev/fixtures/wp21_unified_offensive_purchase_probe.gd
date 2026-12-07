@@ -1,12 +1,15 @@
 extends "res://dev/fixtures/wp21_unified_offensive_probe.gd"
-## Continue the same native profile from discovery to paid access and live rank one.
+## Continue a native profile from personal discovery to paid access and live rank one.
 
 const COMMON := ProfileShop.COMMON
 const PRICE := 30
 const SWORD := &"W01"
 
+var _power: StringName
+
 
 func _exercise() -> void:
+	_power = MomentumCharge.ID if "momentum" in OS.get_cmdline_user_args() else DISCOVERY
 	var shell := SHELL.instantiate()
 	get_tree().root.add_child(shell)
 	await get_tree().process_frame
@@ -27,7 +30,7 @@ func _purchase_power(shell: Node) -> void:
 	var profile: ProfileStore = shell._profile
 	var shop: ProfileShop = shell._shop
 	var progression: ProfileProgression = shell._progression
-	if not progression.has_discovery(DISCOVERY) or shop.equipment_access(DISCOVERY) != ProfileProgression.Access.DISCOVERED:
+	if not progression.has_discovery(_power) or shop.equipment_access(_power) != ProfileProgression.Access.DISCOVERED:
 		_fail("cold discovery before purchase")
 		return
 	var opening_generation: int = profile.checkpoint().generation
@@ -68,7 +71,7 @@ func _purchase_power(shell: Node) -> void:
 	_click(shop_panel._buy.get_global_rect().get_center())
 	await get_tree().process_frame
 	var paid: int = profile.checkpoint().generation
-	if (shop.equipment_access(DISCOVERY) != ProfileProgression.Access.OWNED
+	if (shop.equipment_access(_power) != ProfileProgression.Access.OWNED
 			or shop_panel._rank.text != "Owned" or _balance(profile) != funded - PRICE or paid != before + 1
 			or not _purchase_refused(shop_panel, profile)):
 		_fail("exactly one debit and permanent ownership")
@@ -76,15 +79,16 @@ func _purchase_power(shell: Node) -> void:
 	await _capture("owned.png")
 	var result := {"opening": opening, "opening_generation": opening_generation, "shortfall": shortfall,
 		"before": funded, "paid_balance": _balance(profile), "price": PRICE, "generation": paid,
-		"discovery": progression.has_discovery(DISCOVERY), "owned": true, "duplicate_disabled": true}
-	_finish("WP21_P18_PURCHASE ", result, profile)
+		"discovery": progression.has_discovery(_power), "owned": true, "duplicate_disabled": true}
+	var marker := "WP21_P17_PURCHASE " if _power == MomentumCharge.ID else "WP21_P18_PURCHASE "
+	_finish(marker, result, profile)
 
 
 func _learn_power(shell: Node) -> void:
 	var profile: ProfileStore = shell._profile
 	var shop: ProfileShop = shell._shop
 	var progression: ProfileProgression = shell._progression
-	if shop.equipment_access(DISCOVERY) != ProfileProgression.Access.OWNED or not progression.has_discovery(DISCOVERY):
+	if shop.equipment_access(_power) != ProfileProgression.Access.OWNED or not progression.has_discovery(_power):
 		_fail("ownership and discovery in a new native process")
 		return
 	var generation: int = profile.checkpoint().generation
@@ -99,8 +103,8 @@ func _learn_power(shell: Node) -> void:
 			_fail("start with the purchased candidate")
 			return
 		var queue: RunRewardQueue = _run.authority._seats[PLAYER].powers
-		if queue._preparation.candidates()[0] != DISCOVERY or queue.rank(DISCOVERY) != 0:
-			_fail("run preparation preserved the P18 nomination at rank zero")
+		if queue._preparation.candidates()[0] != _power or queue.rank(_power) != 0:
+			_fail("run preparation preserved the power nomination at rank zero")
 			return
 		if not await _until(_run, func() -> bool: return _run._reward_button.visible, 140):
 			_fail("earn the first ordinary reward")
@@ -109,24 +113,29 @@ func _learn_power(shell: Node) -> void:
 		if offer == null:
 			_fail("earned reward missing")
 			return
-		if offer.options.get(DISCOVERY) == 1:
+		if offer.options.get(_power) == 1:
 			if not await _choose_rank_one(queue):
-				_fail("choose P18 from the ordinary reward cards")
+				_fail("choose the power from the ordinary reward cards")
 				return
-			var burst := await _play_with_converging_strikes()
+			var burst := {}
+			if _power == MomentumCharge.ID:
+				burst = await _play_with_momentum()
+			else:
+				burst = await _play_with_converging_strikes()
 			if not burst.is_empty():
 				var run_id := String(_run._setup.run_id)
 				if not await _settle(shell, _run):
 					_fail("settle the acquired-power run")
 					return
-				_finish("WP21_P18_LEARN ", {"run": run_id, "attempts": attempt + 1,
-					"cold_balance": cash, "cold_generation": generation, "nominated": DISCOVERY,
-					"earned_at": offer.earned_at, "rank": queue.rank(DISCOVERY), "burst": burst}, profile)
+				var marker := "WP21_P17_LEARN " if _power == MomentumCharge.ID else "WP21_P18_LEARN "
+				_finish(marker, {"run": run_id, "attempts": attempt + 1,
+					"cold_balance": cash, "cold_generation": generation, "nominated": _power,
+					"earned_at": offer.earned_at, "rank": queue.rank(_power), "burst": burst}, profile)
 				return
 		if not await _settle(shell, _run):
 			_fail("settle an ordinary attempt")
 			return
-	_fail("no live rank-one convergence within 20 ordinary attempts")
+	_fail("no live rank-one power hit within 20 ordinary attempts")
 
 
 func _purchase_refused(panel: ProfileUpgradePanel, profile: ProfileStore) -> bool:
@@ -140,7 +149,7 @@ func _equipment(shell: Node) -> ProfileUpgradePanel:
 	await get_tree().process_frame
 	var panel: ProfileUpgradePanel = shell._upgrade_panel
 	for index: int in panel._branches.item_count:
-		if panel._branches.get_item_metadata(index) == DISCOVERY:
+		if panel._branches.get_item_metadata(index) == _power:
 			panel._branches.select(index)
 			panel._branches.item_selected.emit(index)
 			return panel if panel.visible else null
@@ -156,7 +165,7 @@ func _candidate_option(shell: Node, nominate: bool) -> bool:
 	var slot: OptionButton = editor._candidates[0]
 	var option := -1
 	for index: int in slot.item_count:
-		if slot.get_item_metadata(index) == DISCOVERY and not slot.is_item_disabled(index):
+		if slot.get_item_metadata(index) == _power and not slot.is_item_disabled(index):
 			option = index
 			break
 	if nominate and option >= 0:
@@ -174,12 +183,12 @@ func _candidate_option(shell: Node, nominate: bool) -> bool:
 func _choose_rank_one(queue: RunRewardQueue) -> bool:
 	_click(_run._reward_button.get_global_rect().get_center())
 	await get_tree().process_frame
-	var card := _button(_run._reward_panel, "%s · Rank 1" % REPLAY_ROSTER.display_names[DISCOVERY])
+	var card := _button(_run._reward_panel, "%s · Rank 1" % REPLAY_ROSTER.display_names[_power])
 	if card == null or not card.is_visible_in_tree():
 		return false
 	await _capture("reward.png")
 	_click(card.get_global_rect().get_center())
-	return await _until(_run, func() -> bool: return queue.rank(DISCOVERY) == 1, 15)
+	return await _until(_run, func() -> bool: return queue.rank(_power) == 1, 15)
 
 
 func _play_with_converging_strikes() -> Dictionary:
@@ -207,7 +216,7 @@ func _play_with_converging_strikes() -> Dictionary:
 				if target not in ELITES or outcome.get("owner") != PLAYER or not outcome.get("damage"):
 					continue
 				var family: StringName = outcome["family"]
-				if family == DISCOVERY:
+				if family == _power:
 					var sources: Dictionary = contacts.get(target, {})
 					var weapon: int = sources.get(SWORD, -200)
 					var manual: int = sources.get(StarterCombatRules.SIPHON, -200)
@@ -231,6 +240,65 @@ func _play_with_converging_strikes() -> Dictionary:
 			_move(_run, Pilot._escape(_run, view, actor, goal) if horizon > view.tick else goal)
 		await get_tree().physics_frame
 	return {}
+
+
+func _play_with_momentum() -> Dictionary:
+	var anchor := _run._floor.module_center(WorldTopology.ANCHORS[0])
+	var center := Vector2(anchor.x, anchor.y)
+	if not await _walk_near(center + Vector2(-78.0, -82.0), 100):
+		return {}
+	var view := _run.authority.view_for(PLAYER)
+	var full := _charge(view)
+	if full < 1.0:
+		if not await _walk_near(center + Vector2(-78.0, 76.0), 125):
+			return {}
+		view = _run.authority.view_for(PLAYER)
+		full = _charge(view)
+	if full != 1.0:
+		return {}
+	var charged := view.tick
+	await _capture("meter.png")
+	var paid := -1
+	var released := -1
+	var observed := charged - 1
+	var heading := Vector2.ZERO
+	for attempt: int in 170:
+		view = _run.authority.view_for(PLAYER)
+		if view == null or view.defeated or not _run.authority.fault().is_empty():
+			return {}
+		var closed := _run.authority.next_tick() - 1
+		if closed > observed:
+			observed = closed
+			var outcomes: Array = _run.authority.closed_result().outcomes
+			for cue: StarterCombat.Cue in view.cues:
+				if cue.id == MomentumCharge.ID and released < 0 and cue.heading != null:
+					released = view.tick
+					heading = Vector2(cue.heading.x, cue.heading.y)
+					break
+			for outcome: Dictionary in outcomes:
+				if outcome.get("seat") == PLAYER and outcome.get("weapon") == SWORD and paid < 0:
+					paid = closed
+				if (outcome.get("family") == MomentumCharge.ID and outcome.get("owner") == PLAYER
+						and outcome.get("damage") and paid >= charged and released >= paid and _charge(view) < 1.0):
+					var contact := {"target": outcome["target"], "tick": closed, "full": charged,
+						"sword": paid, "release": released, "heading": [heading.x, heading.y], "spent": _charge(view)}
+					await _capture("wave.png")
+					return contact
+		if attempt % 4 == 0:
+			var rear := _foe_at(_run.authority, SoloStarterRun.OPENING_ENEMIES[1])
+			if not rear.is_finite():
+				break
+			_move(_run, rear)
+		await get_tree().physics_frame
+	print("WP21_P17_WAVE_CONTROL ", JSON.stringify({"full": charged, "sword": paid, "release": released, "tick": observed}))
+	return {}
+
+
+static func _charge(view: StarterEncounter.View) -> float:
+	for cue: StarterCombat.Cue in view.cues:
+		if cue.id == MomentumCharge.METER:
+			return cue.radius
+	return 0.0
 
 
 func _settle(shell: Node, run: SoloStarterRun) -> bool:
