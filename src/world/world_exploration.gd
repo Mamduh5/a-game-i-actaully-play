@@ -127,6 +127,10 @@ func module_at(point: RealmSweep.Point) -> StringName:
 	return _layout.module_at(point)
 
 
+func spawn_region(at: RealmSweep.Point) -> StringName:
+	return _layout.primary_region_at(at) if _layout.realm == WorldTopology.OVERWORLD else &""
+
+
 func module_center(id: StringName) -> RealmSweep.Point:
 	return _layout.center(id)
 

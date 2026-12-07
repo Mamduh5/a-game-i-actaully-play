@@ -44,6 +44,10 @@ class Room:
 
 	func add(id: StringName, x: float, foes: Array[StringName] = [], hunter: bool = false,
 			pursuit_ticks: int = 30) -> bool:
+		return world.introduce_enemy(id, Realm, rules_for(id, foes, hunter, pursuit_ticks), point(x, 0))
+
+	func rules_for(id: StringName, foes: Array[StringName] = [], hunter: bool = false,
+			pursuit_ticks: int = 30) -> WorldEnemy.Rules:
 		var rules := WorldEnemy.Rules.new()
 		rules.faction = id
 		rules.family = &"fixture"
@@ -62,7 +66,7 @@ class Room:
 			rules.stride = 8.0
 			rules.attack_range = 8.0
 			rules.pursuit_ticks = pursuit_ticks
-		return world.introduce_enemy(id, Realm, rules, point(x, 0))
+		return rules
 
 	func hit(source: StringName, target_life: int, ordinal: int, commit_tick: int, due: int,
 			chill: CombatChillLedger.Application = null, contact: RealmGeometry.Contact = null,
@@ -1131,6 +1135,80 @@ func test_world_health_samples_are_detached_and_refresh_after_cap_change() -> vo
 	assert_eq(observed[0], Realm)
 	assert_eq(observed[2], "20")
 	assert_eq(observed[8], ["30", 0])
+
+
+func test_collapse_preserves_wounds_barrier_and_committed_damage() -> void:
+	var room := Room.new()
+	assert_true(room.enter(null, 100))
+	assert_true(room.world.enable_enemy_scaling(2))
+	assert_true(room.add(Enemy, 30, [WorldEnemy.PARTY]))
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(0), 15)
+	var boundary := RunParty.COLLAPSE_TICK
+	var site := WorldActivity.SpawnSite.new()
+	site.id = &"wave"
+	site.realm = Realm
+	site.rules = room.rules_for(&"reinforcement")
+	site.positions = [room.point(-40, 20)]
+	site.first_tick = boundary
+	site.period = 60
+	site.limit = 1
+	assert_true(room.world.schedule_spawn(site))
+	# Set the cursor immediately before the boundary. This is a synthetic
+	# time control and the windup, hit and spawn use consecutive world steps.
+	room.world._tick = boundary - 2
+	assert_true(room.hit(Hero, 1, 1, boundary - 1, boundary - 1, null, null, 3))
+	assert_not_null(room.world.advance(boundary - 1))
+	var wounded := room.kernel.actor_vitals(Enemy)
+	assert_eq(wounded.hp.native_at_scale(0), 12)
+	assert_eq(wounded.maximum.native_at_scale(6), 44_999_333)
+	var grant := CombatAction.BarrierGrant.new()
+	grant.id = &"existing_barrier"
+	grant.mask = CombatAction.Damage.PHYSICAL
+	grant.capacity = Quantity.from_count(7)
+	assert_not_null(room.kernel._actors[Enemy].grant_barrier(grant, CombatInstant.at_tick(boundary - 1)))
+	var first := room.world.advance(boundary)
+	assert_not_null(first)
+	var grown := room.kernel.actor_snapshot(Enemy)
+	assert_eq(grown.hp.amount.native_at_scale(0), 12)
+	assert_eq(grown.barriers[0].pool.amount.native_at_scale(0), 7)
+	assert_eq(grown.max_hp.native_at_scale(0), 63)
+	assert_eq(first.spawns.size(), 1)
+	var late := room.kernel.actor_vitals(first.spawns[0][1])
+	assert_eq(late.hp.native_at_scale(0), 63)
+	assert_eq(late.maximum.native_at_scale(0), 63)
+	assert_not_null(room.world.advance(boundary + 1))
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(6), 91_200_098)
+	for tick: int in range(boundary + 2, boundary + 6):
+		assert_not_null(room.world.advance(tick))
+	assert_eq(room.kernel.actor_vitals(Hero).hp.native_at_scale(6), 80_200_098)
+
+
+func test_enemy_keeps_its_spawn_region_and_initialized_party_factor() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	assert_true(room.world.enable_enemy_scaling(4))
+	var world_map := WorldTopology.generate(122)
+	var overworld := WorldExploration.create(world_map, [Hero])
+	assert_true(room.world.register_realm(overworld))
+	var foundry := overworld.module_center(WorldTopology.ANCHORS[1])
+	var origin := RealmSweep.Point.new(foundry.x + 24.0, foundry.y)
+	assert_eq(overworld.spawn_region(origin), &"runic_expanse")
+	assert_true(room.world.introduce_enemy(Enemy, WorldTopology.OVERWORLD, room.rules_for(Enemy), origin))
+	assert_true(room.world.introduce_enemy(Attacker, WorldTopology.OVERWORLD,
+		room.rules_for(Attacker, [], true), RealmSweep.Point.new(foundry.x - 24.0, foundry.y)))
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(2), 3_125)
+	assert_eq(room.kernel.actor_vitals(Attacker).hp.native_at_scale(0), 25)
+	var first_region := overworld.module_center(WorldTopology.ANCHORS[0])
+	assert_eq(overworld.spawn_region(first_region), &"primeval_wilds")
+	assert_true(overworld.geometry().commit_circle_pose(Enemy, 0, first_region))
+	assert_false(room.world.enable_enemy_scaling(1))
+	var second_tier := RunParty.COLLAPSE_TICK + WorldActivity.TIER_TICKS
+	room.world._tick = second_tier - 1
+	assert_not_null(room.world.advance(second_tier))
+	assert_eq(room.kernel.actor_vitals(Enemy).maximum.native_at_scale(2), 18_375)
+	assert_eq(room.kernel.actor_vitals(Enemy).hp.native_at_scale(2), 3_125)
+	assert_eq(room.kernel.actor_vitals(Attacker).maximum.native_at_scale(0), 147)
+	assert_eq(room.kernel.actor_vitals(Attacker).hp.native_at_scale(0), 25)
 
 
 func test_committed_strike_rechecks_aim_point_after_blocker_changes() -> void:

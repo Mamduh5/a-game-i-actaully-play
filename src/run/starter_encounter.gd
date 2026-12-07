@@ -392,6 +392,11 @@ func enable_unified_offensive() -> bool:
 	return true
 
 
+func enable_world_scaling() -> bool:
+	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
+		and _activity.enable_enemy_scaling(_party.initialized_seats().size()))
+
+
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		common_reward: int = 0, experience_reward: int = 0) -> bool:
 	if (_party == null or _host_opening != null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0

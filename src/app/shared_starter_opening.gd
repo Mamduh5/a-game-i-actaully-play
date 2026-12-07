@@ -41,7 +41,7 @@ static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparatio
 	var arrivals: Dictionary[StringName, RealmSweep.Point] = {
 		HOST: RealmSweep.Point.new(128, 128), GUEST: RealmSweep.Point.new(128, 90),
 	}
-	var version := SoloStarterRun.WILDBORN_DISCOVERY_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
+	var version := SoloStarterRun.OPENING_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
 	if (encounter == null or arena == null or not encounter.configure_normal_gateway(arena, arrivals)
 			or not encounter.bind_enemy_currency(accounts)
 			or not SoloStarterRun.populate_starter_world(encounter, floor, center, direction, 3, version)

@@ -19,7 +19,9 @@ const WILDBORN_MIXED_VERSION := 7
 const WILDBORN_QUILLS_VERSION := 8
 const WILDBORN_FULL_VERSION := 9
 const WILDBORN_DISCOVERY_VERSION := 10
-const OPENING_VERSION := WILDBORN_DISCOVERY_VERSION
+# Recipe 11 is reserved by the independent Transmutation candidate.
+const WORLD_SCALING_VERSION := 12
+const OPENING_VERSION := WORLD_SCALING_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -146,7 +148,7 @@ static func _rebuild_saved_opening(profile: ProfileStore, catalog: DefinitionCat
 		bytes: PackedByteArray, detached: bool) -> SoloStarterRun:
 	var image: Variant = bytes_to_var(bytes)
 	if (not image is Array or image.size() != 8 or not image[0] is int
-			or image[0] < LEGACY_OPENING_VERSION or image[0] > OPENING_VERSION
+			or image[0] < LEGACY_OPENING_VERSION or (image[0] > WILDBORN_DISCOVERY_VERSION and image[0] != WORLD_SCALING_VERSION)
 			or image[1] != Engine.get_version_info()["hash"] or image[2] != profile.identity()
 			or image[3] != run_id or image[4] != RULES or image[5] != catalog.revision or not image[6] is int):
 		return null
@@ -357,6 +359,8 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 
 static func populate_starter_world(encounter: StarterEncounter, floor: WorldExploration, center: RealmSweep.Point,
 		followup_direction: Vector2i, common_reward: int, version: int) -> bool:
+	if version == WORLD_SCALING_VERSION and not encounter.enable_world_scaling():
+		return false
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
 			or not encounter.place_enemy(OPENING_ENEMIES[1], _enemy(40, 12),
@@ -387,11 +391,12 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
 	var members: Array[StringName] = []
-	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	var full := version >= WILDBORN_FULL_VERSION
+	if full or version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION]:
 		members.append_array(WildbornBites.PACK)
-	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	if full or version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION]:
 		members.append_array(WildbornPounces.PAIR)
-	if version in [WILDBORN_QUILLS_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	if full or version == WILDBORN_QUILLS_VERSION:
 		members.append_array(WildbornQuills.PAIR)
 	return members
 

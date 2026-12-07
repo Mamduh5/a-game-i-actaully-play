@@ -195,6 +195,12 @@ func module_at(point: RealmSweep.Point) -> StringName:
 	return _cells.get(Vector2i(floori(point.x / MODULE_SIZE), floori(point.y / MODULE_SIZE)), &"")
 
 
+## A transition uses its first authored region for actors introduced there.
+func primary_region_at(point: RealmSweep.Point) -> StringName:
+	var item: Module = _modules.get(module_at(point))
+	return item.regions[0] if item != null and not item.regions.is_empty() else &""
+
+
 func center(id: StringName) -> RealmSweep.Point:
 	var item: Module = _modules.get(id)
 	if item == null:
