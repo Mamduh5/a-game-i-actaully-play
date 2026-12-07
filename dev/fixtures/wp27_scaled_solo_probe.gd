@@ -25,9 +25,9 @@ func _read_back() -> void:
 	if profile.open(PROFILE_ID) != ProfileStore.OpenResult.OPENED:
 		_fail("cold reopen")
 		return
-	var balance := profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
+	var balance: int = profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var saved := profile.close()
-	var passed := balance == 6 and clear and saved
+	var passed: bool = balance == 6 and clear and saved
 	print("WP23_SOLO_READ ", JSON.stringify({"passed": passed, "balance": balance, "clear": clear}))
 	get_tree().quit(0 if passed else 1)
