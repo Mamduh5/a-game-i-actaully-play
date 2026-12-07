@@ -202,7 +202,10 @@ func resync_request() -> PackedByteArray:
 func advance() -> bool:
 	if _needs_baseline or not _confirmed.permits_prediction:
 		return false
-	if _playback.tick - _confirmed.tick >= MAX_PREDICTION_STEPS or not _step(_playback, _confirmed.speed, _pending):
+	# Wait for another authoritative tick when the prediction window is full.
+	if _playback.tick - _confirmed.tick >= MAX_PREDICTION_STEPS:
+		return false
+	if not _step(_playback, _confirmed.speed, _pending):
 		_needs_baseline = true
 		return false
 	return true

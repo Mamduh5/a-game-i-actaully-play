@@ -1,0 +1,164 @@
+extends "res://dev/fixtures/wp23_shared_play_probe.gd"
+## Drive a controlled Creator through the normal room and original profile binding.
+
+const TerminalProbe := preload("res://dev/fixtures/wp23_terminal_victory_probe.gd")
+const HOST := SharedStarterOpening.HOST
+const GUEST := SharedStarterOpening.GUEST
+const CREATOR := &"fixture/creator"
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 5 and args[0] == "cold":
+		_cold(args[1], args[2], args[3], args[4] == "host")
+		return
+	super._ready()
+
+
+func _after_host_play(authority: StarterEncounter) -> bool:
+	var floor := authority._floor
+	var gate := floor.module_center(WorldTopology.GATEWAY)
+	var opening_tick := RunParty.COLLAPSE_TICK
+	if not await _until(func() -> bool: return authority._kernel.pending_count() == 0, 2500):
+		return _failed("quiet opening boundary")
+	if (not floor.geometry().commit_circle_pose(HOST, 0, gate)
+			or not TerminalProbe._stage_collapse(authority, opening_tick - 1)):
+		return _failed("stage the authored gateway")
+	_play._local_sequence += 1
+	var run := _panel.ready_binding().run_id
+	var command := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
+	var intent := RunIntent.new(run, 1, WorldTopology.OVERWORLD, HOST, opening_tick,
+		_play._local_sequence, command.action, command)
+	if (authority.submit(HOST, intent) != RunAuthority.Admission.QUEUED or not await _until(func() -> bool:
+			return _play._view.realm == RunSetup.FINAL_REALM, 5000)):
+		return _failed("enter the final arena through the normal gateway")
+	if not await _until(func() -> bool:
+		var preparation := authority.arena_preparation(authority._progression)
+		return (preparation != null and preparation.remaining_ticks == 0
+			and authority.next_tick() % SharedStarterPlay.SNAPSHOT_PERIOD != 0), 18000):
+		return _failed("wait for preparation and an off-cadence terminal tick")
+	var arena := authority._geometry
+	var tick := authority.next_tick()
+	var armed := (TerminalProbe._spawn(authority, arena, CREATOR, 155, 5)
+		and authority.configure_creator_victory(CREATOR, _app._profile, Quantity.from_count(70),
+			Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100))
+		and TerminalProbe._strike(authority._kernel, arena, HOST, CREATOR, tick))
+	if not armed:
+		return _failed("arm and defeat the controlled Creator")
+	if not await _until(func() -> bool: return authority._party.terminal == CombatKernel.Terminal.VICTORY, 4000):
+		return _failed("settle victory")
+	var store: ProfileStore = _app._profile
+	var frontier := store.verified_frontier(String(run))
+	var operation := RunVictoryPayout.receipt_id(String(run))
+	var receipt := store.lookup(operation)
+	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
+	if (frontier.get("operation") != operation or frontier.get("tick") != tick
+			or receipt.status != ProfileStore.CommitResult.COMMITTED or rare != 5
+			or ProfileOrdinarySession.reopen_status(store) != ProfileOrdinarySession.ReopenStatus.CLEAR):
+		return _failed("verify committed issuer frontier before displaying victory")
+	print("WP23_VICTORY_AUTHORITY ", JSON.stringify({"run": run, "tick": tick, "epoch": frontier.epoch,
+		"receipt": operation, "rare": rare, "status": _play._status.text}))
+	if not _write("victory-cut", str(tick)):
+		return false
+	if not _shows_victory() or not await _capture("host-victory.png"):
+		return _failed("present the settled host victory")
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("guest-victory")), 12000):
+		return _failed("the original guest presents victory and confirms the payout")
+	var keys: Array = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join("guest-victory")))
+	if keys.size() != 2 or not await _until(func() -> bool: return _acknowledged(store, keys, operation), 5000):
+		return _failed("the original issuer confirms receipt of the award")
+	print("WP23_VICTORY_ACK ", JSON.stringify({"keys": keys, "issuer": operation}))
+	return authority.next_tick() == tick + 1
+
+
+func _before_guest_exit() -> bool:
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("victory-cut")), 23000):
+		return _failed("authority victory cut arrived")
+	if not await _until(_shows_victory, 4000):
+		print("WP23_VICTORY_MISSED ", JSON.stringify({"tick": _play._view.tick, "status": _play._status.text}))
+		return false
+	var tick := FileAccess.get_file_as_string(_folder.path_join("victory-cut")).to_int()
+	var scope := _play._movement.confirmed_scope()
+	if (_play._view.tick != tick or _play._view.realm != RunSetup.FINAL_REALM or scope == null
+			or scope.state.tick != tick or scope.state.epoch != _play._view.epoch
+			or _play._panel.visible or _play._reward.visible or _play._router.is_processing_input()
+			or not await _capture("guest-victory.png")):
+		return _failed("matching terminal view and final movement baseline")
+	var baseline := scope.state.baseline
+	var request := PackedByteArray()
+	request.resize(16)
+	if not _play._room.send_game(ReplicationMessage.pack(ReplicationMessage.Kind.RESYNC, request), true):
+		return _failed("ask the authenticated authority for a full baseline")
+	if not await _until(func() -> bool:
+		var current := _play._movement.confirmed_scope()
+		return current != null and current.state.baseline > baseline and current.state.tick == tick and _shows_victory(), 5000):
+		return _failed("same settled victory after resync")
+	var store: ProfileStore = _app._profile
+	if not await _until(func() -> bool: return store.balance(ProfileShop.RARE).native_at_scale(0) == 5, 5500):
+		return _failed("original recipient applied the rare payout")
+	var run := String(_panel.ready_binding().run_id)
+	var keys := _payout_keys(store.grant_binding(run, store.identity()), RunVictoryPayout.receipt_id(run))
+	if keys.size() != 2 or not _applied(store, keys) or not _write("guest-victory", JSON.stringify(keys)):
+		return false
+	print("WP23_VICTORY_GUEST ", JSON.stringify({"tick": tick, "epoch": _play._view.epoch, "keys": keys,
+		"baseline": baseline, "resync_baseline": _play._movement.confirmed_scope().state.baseline,
+		"rare": store.balance(ProfileShop.RARE).native_at_scale(0)}))
+	return await _until(func() -> bool: return _play._host_finished, 8500) and _shows_victory()
+
+
+func _shows_victory() -> bool:
+	return _play._view.terminal == CombatKernel.Terminal.VICTORY and _play._status.text.ends_with("\nVictory")
+
+
+func _failed(step: String) -> bool:
+	print("WP23_VICTORY_FAILED ", step, " ", _play._status.text)
+	return false
+
+
+static func _payout_keys(binding: ProfileGrant.Binding, operation: String) -> Array[String]:
+	var keys: Array[String] = []
+	if binding == null:
+		return keys
+	var fields := binding.fields()
+	for account: String in [ProfileShop.COMMON, ProfileShop.RARE]:
+		keys.append(ProfileGrant._identity([fields[4], fields[0], operation, str(ProfileGrant.Kind.CURRENCY),
+			account, fields[3], fields[5]]))
+	return keys
+
+
+static func _acknowledged(store: ProfileStore, keys: Array, operation: String) -> bool:
+	for key: String in keys:
+		var grant := store.grant(key)
+		var acknowledgement: Variant = grant.get("ack_op")
+		if grant.get("issue_op") != operation or not acknowledgement is String or acknowledgement.is_empty():
+			return false
+		if store.lookup(acknowledgement).status != ProfileStore.CommitResult.COMMITTED:
+			return false
+	return true
+
+
+static func _applied(store: ProfileStore, keys: Array) -> bool:
+	for key: String in keys:
+		if store.lookup("apply/" + key).status != ProfileStore.CommitResult.COMMITTED:
+			return false
+	return true
+
+
+func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
+	var store := ProfileStore.new()
+	if store.open(profile) != ProfileStore.OpenResult.OPENED:
+		get_tree().quit(1)
+		return
+	var operation := RunVictoryPayout.receipt_id(run)
+	var keys := _payout_keys(store.grant_binding(run, recipient), operation)
+	var common: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
+	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
+	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
+	var passed := keys.size() == 2 and common >= 170 and rare == 5 and clear
+	if host:
+		passed = passed and _acknowledged(store, keys, operation) and store.verified_frontier(run).get("operation") == operation
+	else:
+		passed = passed and _applied(store, keys)
+	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": "host" if host else "guest",
+		"keys": keys, "common": common, "rare": rare, "clear": clear, "passed": passed}))
+	get_tree().quit(0 if store.close() and passed else 1)

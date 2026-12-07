@@ -56,7 +56,7 @@ func belongs_to(run: String) -> bool:
 
 
 func confirm(epoch: int, tick: int, opening: PackedByteArray, authority: Dictionary, progression: PackedByteArray,
-		closed_inputs: Array, facts: Array[Dictionary]) -> bool:
+		closed_inputs: Array, facts: Array[Dictionary], victory: ProfileMutation = null) -> bool:
 	if (_host == null or not belongs_to(_host.run) or epoch < 1 or tick < 1 or opening.is_empty() or authority.is_empty()
 			or progression.is_empty() or facts.is_empty()):
 		return false
@@ -72,7 +72,7 @@ func confirm(epoch: int, tick: int, opening: PackedByteArray, authority: Diction
 	frontier.tick = tick
 	frontier.image = var_to_bytes([FRONTIER_VERSION, ProfileMutation.sha256(opening), authority,
 		progression, closed_inputs, facts])
-	var receipt := ProfileGrantSettlement.issue_discovery_group(_profile, _issuer, awards, frontier)
+	var receipt := ProfileGrantSettlement.issue_discovery_group(_profile, _issuer, awards, frontier, victory)
 	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
 
 

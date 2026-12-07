@@ -12,6 +12,7 @@ const RAZOR_XP := 150
 
 static func rules(elite: bool) -> WorldEnemy.Rules:
 	var result := WorldEnemy.Rules.new()
+	result.rank = WorldEnemy.Rank.ELITE if elite else WorldEnemy.Rank.ORDINARY
 	result.faction = &"wildborn"
 	result.foes = [WorldEnemy.PARTY, &"runebound", &"hollow_legion"]
 	result.family = &"wildborn/double_bite" if elite else &"wildborn/bite"

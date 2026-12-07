@@ -11,6 +11,7 @@ const DREADSTALKER_XP := 170
 
 static func rules(elite: bool) -> WorldEnemy.Rules:
 	var result := WorldEnemy.Rules.new()
+	result.rank = WorldEnemy.Rank.ELITE if elite else WorldEnemy.Rank.ORDINARY
 	result.faction = &"wildborn"
 	result.foes = [WorldEnemy.PARTY, &"runebound", &"hollow_legion"]
 	result.family = &"wildborn/intercepting_pounce" if elite else &"wildborn/stalking_pounce"

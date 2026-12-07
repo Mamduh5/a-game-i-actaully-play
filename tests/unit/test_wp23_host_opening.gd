@@ -91,6 +91,11 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	var saved := store.verified_frontier(run)
 	assert_eq(saved.get("tick"), 0)
 	assert_eq(saved.get("epoch"), setup.epoch)
+	var envelope: Array = bytes_to_var(saved["image"])
+	assert_eq(bytes_to_var(envelope[2]), [SharedStarterOpening.RECIPE, SharedStarterOpening.RECIPE_VERSION,
+		SoloStarterRun.WILDBORN_FULL_VERSION])
+	assert_null(encounter._seats[HOST].unified_offensive)
+	assert_null(encounter._seats[GUEST].unified_offensive)
 	assert_eq(store.lookup_claim(opening_claim).status, Commit.COMMITTED)
 	assert_eq(store.checkpoint().generation, before + 1)
 	assert_same(opening.open(), encounter)

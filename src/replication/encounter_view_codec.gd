@@ -95,14 +95,24 @@ static func fields(view: StarterEncounter.View, visible: Dictionary) -> Dictiona
 		for at: RealmSweep.Point in source:
 			row.append(_coordinates(at))
 		points.append(row)
-	return {"seat": String(view.player.id), "selected": String(view.selected) if visible.has(String(view.selected)) else "",
+	var fields := {"seat": String(view.player.id), "selected": String(view.selected) if visible.has(String(view.selected)) else "",
 		"ready": view.manual_ready, "defeated": view.defeated, "cleared": view.cleared,
 		"roster": roster, "barrier": QuantityCodec.encode(view.barrier).hex_encode(),
 		"cues": effects, "points": points, "links": links}
+	if view.terminal == CombatKernel.Terminal.VICTORY:
+		if view.defeated or view.realm != RunSetup.FINAL_REALM:
+			return {}
+		fields["victory"] = true
+	return fields
 
 
 static func read(fields_value: Variant, sample: RecipientView.Snapshot) -> StarterEncounter.View:
-	if not fields_value is Dictionary or fields_value.size() != 10:
+	if not fields_value is Dictionary:
+		return null
+	var victory: bool = fields_value.has("victory")
+	if (fields_value.size() != (11 if victory else 10)
+			or (victory and (not fields_value["victory"] is bool or not fields_value["victory"]
+				or sample.realm != String(RunSetup.FINAL_REALM)))):
 		return null
 	var seat: Variant = fields_value.get("seat")
 	var selected: Variant = fields_value.get("selected")
@@ -111,13 +121,17 @@ static func read(fields_value: Variant, sample: RecipientView.Snapshot) -> Start
 			or not selected is String or (not selected.is_empty() and (selected == seat or not sample.actors.has(selected)))
 			or not roster is Dictionary or roster.size() != sample.actors.size() or roster.size() > MAX_RECORDS
 			or not fields_value.get("ready") is bool or not fields_value.get("defeated") is bool
-			or not fields_value.get("cleared") is bool):
+			or not fields_value.get("cleared") is bool or (victory and fields_value["defeated"])):
 		return null
 	var view := StarterEncounter.View.new()
 	view.tick = sample.tick
 	view.selected = StringName(selected)
 	view.manual_ready = fields_value["ready"]
 	view.defeated = fields_value["defeated"]
+	if victory:
+		view.terminal = CombatKernel.Terminal.VICTORY
+	elif view.defeated:
+		view.terminal = CombatKernel.Terminal.DEFEAT
 	view.cleared = fields_value["cleared"]
 	view.barrier = _amount(fields_value.get("barrier"))
 	if view.barrier == null:

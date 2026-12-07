@@ -33,6 +33,7 @@ var _last_release: int
 
 static func rules(elite: bool) -> WorldEnemy.Rules:
 	var result := WorldEnemy.Rules.new()
+	result.rank = WorldEnemy.Rank.ELITE if elite else WorldEnemy.Rank.ORDINARY
 	result.faction = &"wildborn"
 	result.foes = [WorldEnemy.PARTY, &"runebound", &"hollow_legion"]
 	result.family = &"wildborn/staggered_volley" if elite else &"wildborn/quill_volley"

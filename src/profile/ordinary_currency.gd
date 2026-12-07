@@ -123,6 +123,25 @@ func original_binding_digest() -> String:
 	return ProfileMutation.retain_binding(retained).record().sha256_text()
 
 
+## A terminal award uses the same original recipient as ordinary settlement.
+func append_victory_currency(mutation: ProfileMutation, amounts: Dictionary[String, Quantity]) -> bool:
+	if not issued_by(_store):
+		return false
+	if is_local_recipient():
+		mutation.deltas.assign(amounts)
+		return true
+	if original_binding_digest().is_empty():
+		return false
+	for account_id: String in amounts:
+		var bytes := ProfileGrant.sign_authorization(_binding, _signer, mutation.id,
+			ProfileGrant.Kind.CURRENCY, account_id, amounts[account_id])
+		var grant := ProfileGrant.open_authorization(bytes, _binding)
+		if grant == null:
+			return false
+		mutation.grants.append(_outbox_entry(grant, bytes))
+	return true
+
+
 ## Use the run's paired currency recipients to prepare a discrete award. A
 ## released placement uses one ledger transaction for every eligible profile.
 func draft_container_pickup(realm: StringName, stock: WorldExploration.ContainerContents,

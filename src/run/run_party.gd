@@ -60,9 +60,20 @@ var _terminal: CombatKernel.Terminal
 var _terminal_tick: int
 var _currency_authority: WeakRef
 var _settlement_pending := false
+var _victory_payout: RunVictoryPayout
+var _victory_creator: StringName
+var _victory_request: ProfileMutation
+var _victory_prepared := false
 
 var terminal: CombatKernel.Terminal:
-	get: return CombatKernel.Terminal.ACTIVE if _settlement_pending else _terminal
+	get:
+		if _settlement_pending:
+			return CombatKernel.Terminal.ACTIVE
+		if _victory_prepared:
+			var authority := _currency_authority.get_ref() as RunAuthority
+			if authority == null or authority.victory_award_pending():
+				return CombatKernel.Terminal.ACTIVE
+		return _terminal
 
 var defeated: bool:
 	get: return terminal == CombatKernel.Terminal.DEFEAT
@@ -132,6 +143,26 @@ func attach_currency_authority(authority: RunAuthority) -> bool:
 			or _terminal != CombatKernel.Terminal.ACTIVE or not authority.belongs_to(_run, _epoch)):
 		return false
 	_currency_authority = weakref(authority)
+	return true
+
+
+## Only the authored actor in the entered final arena can arm this payout.
+func configure_creator_victory(creator: StringName, payout: RunVictoryPayout) -> bool:
+	if (_victory_payout != null or payout == null or _currency_authority == null
+			or _currency_authority.get_ref() == null or not _kernel.arena_started()
+			or not has_realm(RunSetup.FINAL_REALM)):
+		return false
+	var actor := _kernel.actor_snapshot(creator)
+	if (actor == null or not actor.is_alive() or actor.realm != RunSetup.FINAL_REALM
+			or actor.provenance != CombatOrigin.Provenance.SPAWN):
+		return false
+	var eligible: Array[StringName] = []
+	for member: Member in _members.values():
+		eligible.append(member.actor)
+	if not _kernel.configure_terminal(creator, eligible):
+		return false
+	_victory_creator = creator
+	_victory_payout = payout
 	return true
 
 
@@ -406,7 +437,17 @@ func _stage_terminal(result: CombatKernel.Terminal, tick: int) -> void:
 func _close_terminal() -> bool:
 	if _settlement_pending:
 		var authority := _currency_authority.get_ref() as RunAuthority
-		if authority == null or not authority.settle_terminal_currency():
+		if authority == null:
+			return false
+		if _terminal == CombatKernel.Terminal.VICTORY and _victory_payout != null and not _victory_prepared:
+			if _victory_request == null:
+				var creator := _kernel.actor_snapshot(_victory_creator)
+				if _kernel.terminal == CombatKernel.Terminal.VICTORY and creator != null and not creator.is_alive():
+					_victory_request = _victory_payout.draft(_victory_creator, creator.life, _epoch, _terminal_tick)
+			_victory_prepared = authority._settle_victory_award(_victory_payout, _victory_request)
+			if not _victory_prepared:
+				return false
+		if not authority.settle_terminal_currency():
 			return false
 		_settlement_pending = false
 	_tick = _terminal_tick

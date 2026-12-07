@@ -50,6 +50,7 @@ class Seat:
 	var tether: ArcaneTether
 	var piercing_mastery: PiercingMastery
 	var companion_mastery: CompanionMastery
+	var unified_offensive: UnifiedOffensive
 	var impact_mastery: GeometryOfImpact
 	var tempo := BattleTempo.new()
 	var tempo_bonus: int
@@ -112,6 +113,7 @@ class View:
 	var barrier: Quantity
 	var selected: StringName
 	var manual_ready: bool
+	var terminal: CombatKernel.Terminal
 	var defeated: bool
 	var cleared: bool
 
@@ -132,8 +134,11 @@ var _enemy_experience: Dictionary[StringName, Quantity] = {}
 var _pending_pickups: Array[ContainerPickup] = []
 var _progression: PartyProgression
 var _pending_reward: Dictionary = {}
+var _solo_discovery_gate: Callable
 var _shared_discoveries: SharedStarterDiscoveries
-var _shared_terminal_pending := false
+var _terminal_receipt_pending := false
+var _terminal_payout: RunVictoryPayout
+var _terminal_award: ProfileMutation
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
@@ -356,6 +361,18 @@ func configure_normal_gateway(arena: RealmGeometry, arrivals: Dictionary[StringN
 	return true
 
 
+## The final encounter supplies its Creator actor and authored payout when ready.
+func configure_creator_victory(creator: StringName, profile: ProfileStore, common: Quantity,
+		rare: Quantity, bonus_account: String, bonus: Quantity) -> bool:
+	var preparation := arena_preparation(_progression)
+	if (preparation == null or preparation.remaining_ticks != 0 or _ordinary_session == null
+			or not _ordinary_session.is_open() or not _ordinary_session.uses(profile)):
+		return false
+	var payout := RunVictoryPayout.prepare(profile, _identity, _party.host_seat(),
+		_earning_accounts, common, rare, bonus_account, bonus)
+	return _party.configure_creator_victory(creator, payout)
+
+
 func configure_solo_observatory(arrivals: Dictionary[StringName, RealmSweep.Point]) -> bool:
 	if (_identity.get("role") != RunSetup.Role.SOLO or _normal_gateway == null or _observatory_gateway != null
 			or next_tick() != 1 or has_unpublished_tick()):
@@ -364,6 +381,15 @@ func configure_solo_observatory(arrivals: Dictionary[StringName, RealmSweep.Poin
 		return true
 	_observatory_gateway = RunObservatoryGateway.register(self, _party, _floor, _final_floor, arrivals, _progression)
 	return _observatory_gateway != null
+
+
+func enable_unified_offensive() -> bool:
+	if _seats.is_empty() or _host_opening != null or next_tick() != 1 or has_unpublished_tick():
+		return false
+	for id: StringName in _seats:
+		var seat := _seats[id]
+		seat.unified_offensive = UnifiedOffensive.new(id, seat.weapon.id)
+	return true
 
 
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
@@ -467,24 +493,28 @@ func replay_local_reward(bound_seat: StringName, value: Variant) -> bool:
 ## Compare the closed inputs, progression and observed finish of a solo proof.
 func solo_replay_witness() -> String:
 	var saved := checkpoint()
-	if (saved.is_empty() or _identity["role"] != RunSetup.Role.SOLO
-			or _progression == null or not _fault.is_empty()):
+	return "" if saved.is_empty() else _solo_witness(saved, closed_result())
+
+
+func _solo_witness(saved: Dictionary, observation: Dictionary) -> String:
+	if (_identity["role"] != RunSetup.Role.SOLO or _progression == null or not _fault.is_empty()):
 		return ""
-	var progress := _progression.frontier(_closed_tick)
-	var view := view_for(_party.host_seat())
-	if progress == null or view == null or view.player == null:
+	var progress := _progression.frontier(saved["tick"])
+	var seat := _party.host_seat()
+	var pose := _geometry.circle_center(seat, 0)
+	var actor := _kernel.actor_snapshot(seat)
+	if progress == null or pose == null or actor == null:
 		return ""
-	var pose := view.player.at
-	var observation := closed_result()
 	var outcomes: Array[Dictionary] = []
 	for outcome: Dictionary in observation["outcomes"]:
 		# Detached discovery replay cannot settle profile currency. The
 		# original pickup receipt stays in the ordinary ledger.
 		if not (outcome.has("container") and outcome.has("issued")):
 			outcomes.append(outcome)
-	observation["outcomes"] = outcomes
-	return ProfileMutation.sha256(var_to_bytes([saved, progress.image, observation,
-		pose.x, pose.y, QuantityCodec.encode(view.player.hp), QuantityCodec.encode(view.barrier)]))
+	var witnessed := observation.duplicate()
+	witnessed["outcomes"] = outcomes
+	return ProfileMutation.sha256(var_to_bytes([saved, progress.image, witnessed,
+		pose.x, pose.y, QuantityCodec.encode(actor.hp.amount), QuantityCodec.encode(_total_barrier(actor))]))
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
@@ -559,7 +589,7 @@ func pending_seat_currency(id: StringName) -> Quantity:
 
 
 func can_open_earning_group() -> bool:
-	return (_party != null and not _party.defeated and _fault.is_empty()
+	return (_party != null and _party.terminal == CombatKernel.Terminal.ACTIVE and _fault.is_empty()
 		and (_earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
 
 
@@ -569,7 +599,7 @@ func _supports_action(action: StringName) -> bool:
 
 
 func settle_orderly_quit() -> bool:
-	if _closing != null and _closing.resolved and not close_tick():
+	if (_party.settlement_pending or (_closing != null and _closing.resolved)) and not close_tick():
 		return false
 	if not _pending_pickups.is_empty() and (not close_tick() or not _pending_pickups.is_empty()):
 		return false
@@ -577,35 +607,100 @@ func settle_orderly_quit() -> bool:
 
 
 func settle_terminal_currency() -> bool:
-	if _resolving and _shared_discoveries != null:
+	if _resolving and _has_discovery_writer():
 		# Keep the activity marker open while a terminal discovery awaits its receipt.
-		_shared_terminal_pending = true
+		_terminal_receipt_pending = true
 		return flush_ordinary_currency()
 	return super.settle_terminal_currency()
 
 
+func _has_discovery_writer() -> bool:
+	return (_shared_discoveries != null
+		or (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid()))
+
+
+func _settle_victory_award(payout: RunVictoryPayout, mutation: ProfileMutation) -> bool:
+	if not _resolving or not _has_discovery_writer():
+		return super._settle_victory_award(payout, mutation)
+	_victory_write_pending = true
+	_seal_ordinary_session()
+	if (mutation == null or not belongs_to(StringName(mutation.frontier.run), mutation.frontier.epoch)
+			or not flush_ordinary_currency()):
+		return false
+	_terminal_payout = payout
+	_terminal_award = mutation
+	return true
+
+
+func victory_award_pending() -> bool:
+	return super.victory_award_pending() or _terminal_receipt_pending
+
+
 func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
-	if _shared_discoveries != null and _fault.is_empty():
-		var facts: Array[Dictionary] = []
-		for outcome: Dictionary in closing.outcomes:
-			if outcome.has("discovery"):
-				facts.append(outcome["discovery"])
-			var seat: Seat = _seats.get(outcome.get("seat", &""))
-			if (seat != null and outcome.get("selection") == RunRewardQueue.Selection.APPLIED
-					and seat.powers.has_acquired_form(outcome["choice"])):
-				facts.append({"owner": outcome["seat"], "recipe": outcome["choice"],
-					"ordinal": outcome["reward"], "tick": tick})
-		if not facts.is_empty():
-			var progress := _progression.frontier(tick)
-			if progress == null or not flush_ordinary_currency():
+	if not closing.important_grants_confirmed:
+		if _fault.is_empty():
+			if _shared_discoveries != null and not _confirm_shared_discovery(tick, closing):
 				return false
-			var input := [closing.accepted, closing.conflicts, closing.overflowed, closing.watermarks]
-			if not _shared_discoveries.confirm(_epoch, tick, _host_opening.image, _checkpoint_at(tick),
-					progress.image, input, facts):
+			if (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid()
+					and not _confirm_solo_discovery(tick, closing)):
 				return false
-	if _shared_terminal_pending:
-		_shared_terminal_pending = not super.settle_terminal_currency()
-	return not _shared_terminal_pending
+		elif _terminal_award != null:
+			return false
+		closing.important_grants_confirmed = true
+		_terminal_payout = null
+		_terminal_award = null
+		_victory_write_pending = false
+	if _terminal_receipt_pending:
+		_terminal_receipt_pending = not super.settle_terminal_currency()
+	return not _terminal_receipt_pending
+
+
+func _confirm_solo_discovery(tick: int, closing: ClosingTick) -> bool:
+	if _terminal_award != null:
+		return _settle_solo_discovery(tick, closing)
+	for outcome: Dictionary in closing.outcomes:
+		var fact: Variant = outcome.get("discovery")
+		if fact is Dictionary and fact.get("owner") == _party.host_seat():
+			return _settle_solo_discovery(tick, closing)
+		if outcome.get("seat") == _party.host_seat() and _acquired_recipe(outcome):
+			return _settle_solo_discovery(tick, closing)
+	return true
+
+
+func _acquired_recipe(outcome: Dictionary) -> bool:
+	var seat: Seat = _seats.get(outcome.get("seat", &""))
+	return (seat != null and outcome.get("selection") == RunRewardQueue.Selection.APPLIED
+		and seat.powers.has_acquired_form(outcome["choice"]))
+
+
+func _settle_solo_discovery(tick: int, closing: ClosingTick) -> bool:
+	var observation := _observation_at(tick, closing.accepted.duplicate(true),
+		closing.conflicts.duplicate(true), closing.overflowed.duplicate(), closing.outcomes)
+	if not _pending_reward.is_empty():
+		observation["reward_request"] = _pending_reward.duplicate()
+	var witness := func() -> String: return _solo_witness(_checkpoint_at(tick), observation)
+	return bool(_solo_discovery_gate.call(_epoch, observation, witness, _terminal_award))
+
+
+func _confirm_shared_discovery(tick: int, closing: ClosingTick) -> bool:
+	var facts: Array[Dictionary] = []
+	for outcome: Dictionary in closing.outcomes:
+		if outcome.has("discovery"):
+			facts.append(outcome["discovery"])
+		if _acquired_recipe(outcome):
+			facts.append({"owner": outcome["seat"], "recipe": outcome["choice"],
+				"ordinal": outcome["reward"], "tick": tick})
+	if not facts.is_empty():
+		var progress := _progression.frontier(tick)
+		if progress == null or not flush_ordinary_currency():
+			return false
+		var input := [closing.accepted, closing.conflicts, closing.overflowed, closing.watermarks]
+		if not _shared_discoveries.confirm(_epoch, tick, _host_opening.image, _checkpoint_at(tick),
+				progress.image, input, facts, _terminal_award):
+			return false
+	elif _terminal_award != null:
+		return _terminal_payout.confirm(_terminal_award)
+	return true
 
 
 func close_tick() -> bool:
@@ -618,7 +713,7 @@ func close_tick() -> bool:
 		_pending_reward = {}
 	var interactions := _gateway_inputs
 	_gateway_inputs = []
-	if _fault.is_empty() and not _party.defeated:
+	if _fault.is_empty() and _party.terminal == CombatKernel.Terminal.ACTIVE:
 		for intent: RunIntent in interactions:
 			var result := GatewayResult.REFUSED
 			if intent.tick < RunParty.COLLAPSE_TICK and _observatory_gateway != null:
@@ -734,6 +829,11 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 					if not impact_fact.is_empty():
 						outcome["discovery"] = impact_fact
 				outcomes.append(outcome)
+				if owner != null and owner.unified_offensive != null and _activity.elite_or_boss(hit.target):
+					var fact := owner.unified_offensive.observe(hit, closed.due, _kernel.actor_vitals(hit.source),
+						_kernel.actor_vitals(hit.target))
+					if not fact.is_empty():
+						outcomes.append({"discovery": fact})
 				if _seats.has(hit.source) and _enemies.has(hit.target):
 					var attacker: Seat = _seats[hit.source]
 					var fact := attacker.rhythm.observe(hit, closed.due)
@@ -1150,16 +1250,15 @@ func view_for(id: StringName) -> View:
 	if _observatory_gateway != null and view.tick < RunParty.COLLAPSE_TICK:
 		view.observatory = _observatory_gateway.view_for(id)
 	view.player = _fighter(id, false)
+	view.terminal = _party.terminal
 	view.defeated = _party.defeated
 	view.manual_ready = (not seat.manual.is_empty() and _party.can_control(id) and seat.vault == null
 		and (seat.guardian == null or seat.guardian.ready_at(view.tick + 1))
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
-	view.barrier = Quantity.from_count(0)
+	view.barrier = _total_barrier(actor)
 	var momentum := seat.combat.momentum_meter(view.tick)
 	if momentum != null:
 		view.cues.append(momentum)
-	for barrier: CombatantState.Barrier in actor.barriers:
-		view.barrier = view.barrier.add(barrier.pool.amount)
 	view.cleared = not _enemies.is_empty()
 	for enemy: StringName in _enemies:
 		var target := _fighter(enemy, true)
@@ -1251,6 +1350,13 @@ func view_for(id: StringName) -> View:
 			if _visible(pose, stock):
 				view.cues.append(_object_cue(WorldObjectField.CURRENCY_CUE, stock, 4.0, view.tick))
 	return view
+
+
+static func _total_barrier(actor: CombatantState) -> Quantity:
+	var total := Quantity.from_count(0)
+	for barrier: CombatantState.Barrier in actor.barriers:
+		total = total.add(barrier.pool.amount)
+	return total
 
 
 func _fighter(id: StringName, enemy: bool) -> Fighter:

@@ -61,7 +61,7 @@ func configure(room: PrivateRoomPanel, binding: PrivateRunBinding, catalog: Defi
 		_rewards = SharedRunRewards.guest(binding)
 	else:
 		_rewards = SharedRunRewards.host(binding, authority)
-		_bridge = HostMovementBridge.new(authority)
+		_bridge = HostMovementBridge.new(authority, true)
 		_host_scope = StarterRecipientMovement.new(authority, HOST)
 		_guest_scope = StarterRecipientMovement.new(authority, GUEST)
 	return _rewards != null
@@ -117,7 +117,7 @@ func disconnect_peer() -> void:
 	_network = false
 	if _authority == null:
 		freeze()
-		if not _host_finished:
+		if not _host_finished and not _terminal_visible():
 			_status.text = "Connection to the host ended."
 		_end.text = "Return to preparation"
 		_end.disabled = false
@@ -127,7 +127,8 @@ func host_ended() -> void:
 	_host_finished = true
 	_network = false
 	freeze()
-	_status.text = "The host ended the run."
+	if not _terminal_visible():
+		_status.text = "The host ended the run."
 	_end.text = "Return to preparation"
 	_end.disabled = false
 
@@ -150,7 +151,8 @@ func settle() -> bool:
 
 
 func host_input(command: NativeSessionHost.Command, wire: ReplicationMessage) -> void:
-	if _ending or not _network or not _binding.owns_reward_command(command):
+	if (_ending or not _network or not _binding.owns_reward_command(command)
+			or (_terminal_visible() and wire.kind != Message.RESYNC)):
 		return
 	match wire.kind:
 		Message.MOVEMENT:
@@ -216,7 +218,11 @@ func _advance_host() -> void:
 	if _view == null:
 		_publish_host(true)
 		return
-	if _view.defeated or not _authority.fault().is_empty():
+	if _terminal_visible():
+		if _network and _resend:
+			_publish_host(false)
+		return
+	if not _authority.fault().is_empty():
 		return
 	if not _authority.has_unpublished_tick():
 		if not _network and not _guest_removed:
@@ -250,13 +256,17 @@ func _publish_host(first: bool) -> void:
 	if view == null:
 		return
 	_serial += 1
-	var local_terrain := _host_scope.sample(_serial)
+	var local_terrain := _host_scope.sample(view, _serial)
 	if local_terrain != null:
 		_present(view, _authority.recipient_terrain_cells(HOST), _host_scope.disclosed_edges,
 			local_terrain.snapshot.baseline)
-	if not _network or (not first and not _resend and view.tick % SNAPSHOT_PERIOD != 0 and view.epoch == _guest_epoch):
+	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
+	if not _network or (not terminal and not first and not _resend
+			and view.tick % SNAPSHOT_PERIOD != 0 and view.epoch == _guest_epoch):
 		return
-	var remote := _guest_scope.sample(_serial, _resend)
+	# A settled result stops the tick loop. Send its final scope and view reliably.
+	var recipient := _authority.view_for(GUEST)
+	var remote := _guest_scope.sample(recipient, _serial, _resend or terminal)
 	if remote == null:
 		_room.game_transport_failed()
 		return
@@ -274,13 +284,14 @@ func _publish_host(first: bool) -> void:
 			_sent_offers.clear()
 	elif not _room.send_game(ReplicationMessage.pack(Message.STATE, remote.snapshot.pack())):
 		return
-	var recipient := _authority.view_for(GUEST)
 	var packed := RecipientView.pack_encounter(recipient, remote.snapshot, recipient.realm,
 		_authority.party_statuses(), _authority.recipient_exploration(GUEST))
-	if remote.baseline != null or recipient.defeated:
+	if remote.baseline != null:
 		if not _send_reliable_batch(ReplicationChunks.split(Message.VIEW, _serial, packed)):
 			return
 	elif not _room.send_game(ReplicationMessage.pack(Message.VIEW_STATE, packed)):
+		return
+	if terminal:
 		return
 	for ordinal: int in _rewards.guest_ordinals():
 		if not _sent_offers.has(ordinal):
@@ -300,7 +311,7 @@ func _send_reliable_batch(packets: Array[PackedByteArray]) -> bool:
 
 
 func _advance_guest() -> void:
-	if not _network:
+	if not _network or _terminal_visible():
 		return
 	if _storage_wait != null:
 		_router.clear_focus()
@@ -326,6 +337,10 @@ func _advance_guest() -> void:
 	_present_guest()
 
 
+func _terminal_visible() -> bool:
+	return _view != null and _view.terminal != CombatKernel.Terminal.ACTIVE
+
+
 func _present_guest() -> void:
 	var scope := _movement.confirmed_scope()
 	if scope == null:
@@ -334,9 +349,10 @@ func _present_guest() -> void:
 	var view := _replica.encounter_view(GUEST, render_tick)
 	if view == null:
 		return
-	if _storage_wait != null and (view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
+	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
+	if _storage_wait != null and (terminal or view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
 		_storage_wait = null
-	if _storage_wait == null and not _movement.needs_baseline() and not view.defeated:
+	if _storage_wait == null and not _movement.needs_baseline() and not terminal:
 		var predicted := _movement.draw_position(0.35)
 		if predicted != null:
 			view.player = view.player.at_pose(predicted)
@@ -347,7 +363,7 @@ func _present_guest() -> void:
 
 func _receive_storage_wait(bytes: PackedByteArray) -> void:
 	var notice := SharedStorageWait.read(bytes, _binding.run_id)
-	if (notice == null or _view == null or _view.defeated or notice.epoch != _view.epoch
+	if (notice == null or _view == null or _terminal_visible() or notice.epoch != _view.epoch
 			or notice.tick < _view.tick):
 		return
 	_storage_wait = notice
@@ -378,9 +394,15 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 		SoloStarterRun._amount(view.player.maximum), SoloStarterRun._amount(view.barrier)]
 	if _authority != null and not _network:
 		_status.text += "\nGuest disconnected"
-	if view.defeated:
-		_status.text += "\nDefeated"
+	var terminal := _terminal_visible()
+	if terminal:
+		_status.text += "\nVictory" if view.terminal == CombatKernel.Terminal.VICTORY else "\nDefeated"
 		_end.text = "Return to preparation"
+		_router.clear_focus()
+		_router.set_process_input(false)
+		_router.set_process_unhandled_input(false)
+		_reward.hide()
+		_panel.hide()
 	elif _authority != null and not _authority.fault().is_empty():
 		_status.text += "\nRun interrupted"
 		_end.text = "Return to preparation"
@@ -388,8 +410,8 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 		_status.text += "\nEncounter cleared"
 	if not visible:
 		show()
-		_router.set_process_input(true)
-		_router.set_process_unhandled_input(true)
+		_router.set_process_input(not terminal)
+		_router.set_process_unhandled_input(not terminal)
 		began.emit()
 
 
@@ -411,6 +433,8 @@ func _receive_reward(frame: NativeSessionFrame) -> void:
 
 
 func _ordinals() -> Array[int]:
+	if _terminal_visible():
+		return []
 	return _authority.reward_ordinals(HOST) if _authority != null else _guest_offers.keys()
 
 

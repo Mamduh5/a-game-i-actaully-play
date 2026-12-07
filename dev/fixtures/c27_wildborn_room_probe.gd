@@ -36,7 +36,7 @@ func _play_and_choose(label: String) -> bool:
 			return _failed("opening recipe")
 		var opening: Array = bytes_to_var(envelope[2])
 		_recipe = opening[2]
-		if _recipe != SoloStarterRun.WILDBORN_FULL_VERSION:
+		if _recipe != SoloStarterRun.WILDBORN_DISCOVERY_VERSION:
 			return _failed("Wildborn recipe")
 	var start := _position()
 	var module_size := float(WorldTopology.MODULE_SIZE)
@@ -63,7 +63,7 @@ func _walk(target: Vector2, deadline_msec: int) -> bool:
 			return true
 		_click_at(target, MOUSE_BUTTON_RIGHT)
 		await get_tree().create_timer(0.16).timeout
-	return false
+	return not _play._ending and _position().distance_to(target) < 7.0
 
 
 func _fight(label: String, direction: Vector2) -> bool:
@@ -73,7 +73,12 @@ func _fight(label: String, direction: Vector2) -> bool:
 	var ready := false
 	var peer := "guest" if label == "host" else "host"
 	var awards := {}
-	while Time.get_ticks_msec() < deadline and not _play._ending:
+	while Time.get_ticks_msec() < deadline:
+		# The guest can receive the departure between publishing readiness and observing the host marker.
+		if ready and FileAccess.file_exists(_folder.path_join(peer + "-wildborn-ready")):
+			return _record(label, awards)
+		if _play._ending:
+			break
 		var view := _play._view
 		if view.defeated:
 			return _failed("fight ended")
@@ -93,9 +98,6 @@ func _fight(label: String, direction: Vector2) -> bool:
 			if not _write(label + "-wildborn-ready", "ready"):
 				return false
 			ready = true
-		# Keep the room open until both rendered observers have their evidence.
-		if ready and FileAccess.file_exists(_folder.path_join(peer + "-wildborn-ready")):
-			return _record(label, awards)
 		var at := _position()
 		var target := Pilot._visible_target(view, awards)
 		if view.manual_ready and target.is_finite() and at.distance_to(target) < 80.0:

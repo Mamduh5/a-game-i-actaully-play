@@ -34,10 +34,15 @@ func shock_damage(rank_at_group_open: int) -> Quantity:
 
 
 func compatible(hit: CombatKernel.Hit) -> bool:
-	if hit.parent != 0 or hit.stage != CombatAction.Stage.PRIMARY or not hit.dealt_hostile_damage():
+	return is_original_source(hit, _weapon)
+
+
+static func is_original_source(hit: CombatKernel.Hit, weapon: StringName) -> bool:
+	if (hit.origin == null or hit.parent != 0 or hit.stage != CombatAction.Stage.PRIMARY
+			or not hit.dealt_hostile_damage()):
 		return false
 	var slot := hit.origin.source_slot
-	if hit.family == _weapon:
+	if hit.family == weapon:
 		return slot == 0
 	match hit.family:
 		SpinningBlade.ID: return slot == SpinningBlade.SLOT

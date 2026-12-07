@@ -5,6 +5,8 @@ extends RefCounted
 const MAX_ID_BYTES := 512
 const MAX_BYTES := 1024 * 1024
 const MAX_ITEMS := 64
+const MAX_OCCURRENCE_BYTES := 64 * 1024
+const OCCURRENCE_REQUEST := 3
 
 class Frontier:
 	var run: String
@@ -26,6 +28,8 @@ var grants: Array[Grant] = []
 var acknowledgements: Dictionary[String, String] = {}
 var frontier: Frontier
 var grant_binding: ProfileGrant.Binding
+## Immutable source bytes for an important award whose frontier can advance.
+var durable_occurrence: PackedByteArray
 
 
 static func retain_binding(binding: ProfileGrant.Binding) -> ProfileMutation:
@@ -64,7 +68,10 @@ func record() -> String:
 			return ""
 		unique_claims[claim] = true
 	var grant_digests := {}
-	var payload_size := 0
+	if (not durable_occurrence.is_empty() and (durable_occurrence.size() > MAX_OCCURRENCE_BYTES
+			or frontier == null or unique_claims.is_empty() or grant_binding != null)):
+		return ""
+	var payload_size := durable_occurrence.size() * 2
 	for grant: Grant in grants:
 		if (grant == null or not valid_id(grant.key) or not valid_id(grant.recipient)
 				or grant.envelope.is_empty() or grant_digests.has(grant.key) or acknowledgements.has(grant.key)):
@@ -95,7 +102,29 @@ func record() -> String:
 		request.append(bound)
 	elif id.begins_with(ProfileGrant.BINDING_PREFIX):
 		return ""
+	elif not durable_occurrence.is_empty():
+		request[0] = OCCURRENCE_REQUEST
+		request.append(durable_occurrence.hex_encode())
 	return JSON.stringify(request, "", true)
+
+
+## Decode bounded occurrence bytes from an immutable receipt request.
+static func read_occurrence(request: Array) -> PackedByteArray:
+	if (request.size() != 10 or request[0] != OCCURRENCE_REQUEST
+			or not request[5] is Dictionary or request[5].is_empty()
+			or not request[8] is Array or request[8].size() != 4):
+		return PackedByteArray()
+	var value: Variant = request[9]
+	if (not value is String or value.is_empty() or value.length() % 2 != 0
+			or value.length() > MAX_OCCURRENCE_BYTES * 2):
+		return PackedByteArray()
+	var bytes: PackedByteArray = value.hex_decode()
+	return bytes if bytes.hex_encode() == value else PackedByteArray()
+
+
+static func is_standard_request(request: Variant) -> bool:
+	return (request is Array and ((request.size() == 9 and request[0] == 1)
+		or not read_occurrence(request).is_empty()))
 
 
 static func valid_id(value: String) -> bool:

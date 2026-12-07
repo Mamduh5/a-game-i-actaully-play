@@ -122,6 +122,97 @@ func test_important_issue_applies_once_after_reopen_and_ack_compacts_exact_recei
 	assert_true(guest.close())
 
 
+func test_terminal_and_shared_discovery_commit_as_one_original_frontier() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-terminal-discovery")
+	var host := UnconfirmedStore.new()
+	assert_eq(host.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var recipient := _binding()
+	var local := _binding()
+	local.recipient = "alice"
+	local.recipient_key = local.issuer
+	host.persist = true
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, recipient, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, local, _issuer).status, Commit.COMMITTED)
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = StringName(local.run)
+	setup.rules_revision = StringName(local.rules)
+	setup.catalog_revision = StringName(local.catalog)
+	setup.initial_realms = {&"host": &"overworld", &"guest": &"overworld"}
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		&"host": OrdinaryCurrency.begin(host, local, _issuer, ProfileShop.COMMON),
+		&"guest": OrdinaryCurrency.begin(host, recipient, _issuer, ProfileShop.COMMON),
+	}
+	var payout := RunVictoryPayout.prepare(host, setup.identity(), &"host", accounts,
+		Quantity.from_count(70), Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100))
+	var victory := payout.draft(&"creator", 1, 2, 17)
+	var frontier := _frontier(local.run, 17)
+	var awards: Array[ProfileGrantSettlement.Entitlement] = []
+	for binding: ProfileGrant.Binding in [local, recipient]:
+		var personal := _entitlement(binding, "aligned-activation", 1)
+		personal.kind = ProfileGrant.Kind.DISCOVERY
+		personal.award = "W04"
+		awards.append(personal)
+	var local_recipe := _entitlement(local, "closed-recipe/17/5", 1)
+	local_recipe.kind = ProfileGrant.Kind.RECIPE
+	local_recipe.award = "E07A"
+	awards.append(local_recipe)
+	var guest_recipe := _entitlement(recipient, "closed-recipe/17/9", 1)
+	guest_recipe.kind = ProfileGrant.Kind.RECIPE
+	guest_recipe.award = "F06"
+	awards.append(guest_recipe)
+	var local_claim := ProfileProgression.verified_recipe_claim(&"E07A")
+	var guest_claim := ProfileProgression.verified_recipe_claim(&"F06")
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(host, _issuer, awards, frontier, victory).status, Commit.INVALID)
+	frontier.epoch = 2
+	host.persist = false
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(host, _issuer, awards, frontier, victory).status, Commit.MISSING)
+	assert_true(host.verified_frontier(local.run).is_empty())
+	assert_true(host.pending_grants().is_empty())
+	assert_eq(host.balance(ProfileShop.COMMON).native_at_scale(0), 0)
+	assert_eq(host.lookup_claim("discovery/W04").status, Commit.MISSING)
+	assert_eq(host.lookup_claim(local_claim).status, Commit.MISSING)
+	assert_eq(host.lookup_claim(guest_claim).status, Commit.MISSING)
+	host.persist = true
+	var saved := ProfileGrantSettlement.issue_discovery_group(host, _issuer, awards, frontier, victory)
+	assert_eq(saved.status, Commit.COMMITTED)
+	assert_eq(saved.id, RunVictoryPayout.receipt_id(local.run))
+	assert_eq(ProfileGrantSettlement.issue_discovery_group(host, _issuer, awards, frontier, victory).status, Commit.DUPLICATE)
+	assert_true(host.close())
+	assert_eq(host.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var verified := host.verified_frontier(local.run)
+	assert_eq(verified.get("operation"), saved.id)
+	assert_eq(RunVictoryPayout.discovery_image(verified.image), frontier.image)
+	assert_eq(bytes_to_var(verified.image)[2], victory.frontier.image)
+	assert_eq(host.balance(ProfileShop.COMMON).native_at_scale(0), 170)
+	assert_eq(host.balance(ProfileShop.RARE).native_at_scale(0), 5)
+	assert_eq(host.lookup_claim("discovery/W04").generation, saved.generation)
+	assert_eq(host.lookup_claim(local_claim).generation, saved.generation)
+	assert_eq(host.lookup_claim(guest_claim).status, Commit.MISSING)
+	var recipe_envelope: PackedByteArray
+	var signed: Dictionary[String, int] = {}
+	for row: Dictionary in host.pending_grants():
+		var grant := ProfileGrant.open_authorization(row.body, recipient)
+		assert_not_null(grant)
+		signed[grant.award] = grant.amount.native_at_scale(0)
+		if grant.kind == ProfileGrant.Kind.RECIPE:
+			recipe_envelope = row.body
+	assert_eq(signed, {ProfileShop.COMMON: 170, ProfileShop.RARE: 5, "W04": 1, "F06": 1})
+	assert_true(host.close())
+	var guest := ProfileStore.new()
+	assert_eq(guest.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(guest, recipient, _guest).status, Commit.COMMITTED)
+	var applied := ProfileGrantSettlement.apply(guest, recipient, _guest, recipe_envelope)
+	assert_eq(applied.receipt.status, Commit.COMMITTED)
+	assert_eq(guest.lookup_claim(guest_claim).generation, applied.receipt.generation)
+	assert_eq(guest.lookup_claim(local_claim).status, Commit.MISSING)
+	assert_eq(guest.balance(ProfileShop.COMMON).sign_value, 0)
+	assert_eq(ProfileGrantSettlement.apply(guest, recipient, _guest, recipe_envelope).receipt.status, Commit.DUPLICATE)
+	assert_true(guest.close())
+
+
 func test_receipts_keep_out_of_order_gaps_and_reject_changed_grant_or_ack() -> void:
 	if not OS.has_feature("windows"):
 		return

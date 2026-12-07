@@ -7,6 +7,7 @@ const REMOTE := &"remote"
 const FIRST := &"overworld"
 const SECOND := &"observatory"
 const ENEMY := &"enemy"
+const CREATOR := &"creator"
 const BLOCKERS := 2
 const Commit := ProfileStore.CommitResult
 
@@ -17,6 +18,23 @@ class UnconfirmedStore extends ProfileStore:
 		if persist:
 			super._commit_io()
 		return false
+
+class TerminalStore extends ProfileStore:
+	var block_victory := false
+	var lose_victory_response := false
+	var _writing_victory: bool
+
+	func commit(mutation: ProfileMutation) -> ProfileStore.Receipt:
+		_writing_victory = mutation != null and mutation.id.begins_with(RunVictoryPayout.RECEIPT_PREFIX)
+		return super.commit(mutation)
+
+	func _commit_io() -> bool:
+		if not _writing_victory:
+			return super._commit_io()
+		if block_victory:
+			return false
+		var committed := super._commit_io()
+		return committed and not lose_victory_response
 
 class Scenario:
 	var setup := RunSetup.new()
@@ -456,6 +474,107 @@ func test_terminal_result_waits_for_ordinary_currency_flush_before_publication()
 		assert_eq(store.balance("currency/permanent").native_at_scale(0), 7)
 		assert_eq(store.checkpoint()["generation"], 1)
 		assert_true(store.close())
+
+
+func test_creator_victory_waits_for_one_durable_roster_payout_and_reconciles_an_absent_guest() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var run := Scenario.new([HOST, GUEST])
+	var scratch := DirAccess.create_temp("agip-creator-victory")
+	var store := TerminalStore.new()
+	var guest := ProfileStore.new()
+	assert_eq(store.open("host", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("guest", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var signer := Crypto.new().generate_rsa(2048)
+	var recipient := Crypto.new().generate_rsa(2048)
+	var paired := ProfileGrant.Binding.new()
+	paired.run = String(run.setup.run_id)
+	paired.rules = String(run.setup.rules_revision)
+	paired.catalog = String(run.setup.catalog_revision)
+	paired.recipient = "guest"
+	paired.issuer = signer
+	paired.recipient_key = recipient
+	assert_eq(ProfileGrantSettlement.retain_original_binding(store, paired, signer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(guest, paired, recipient).status, Commit.COMMITTED)
+	var guest_earnings := OrdinaryCurrency.begin(store, paired, signer, ProfileShop.COMMON)
+	var local := ProfileGrant.Binding.restore(paired.record())
+	local.recipient = "host"
+	local.recipient_key = signer
+	var host_earnings := OrdinaryCurrency.begin(store, local, signer, ProfileShop.COMMON)
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {HOST: host_earnings, GUEST: guest_earnings}
+	var authority := RunAuthority.new()
+	assert_true(authority.start(run.setup, run.setup.authority_id))
+	assert_true(authority.attach_ordinary_currency(host_earnings))
+	assert_true(authority.attach_ordinary_currency(guest_earnings))
+	assert_true(authority.begin_ordinary_session(store))
+	assert_true(run.party.attach_currency_authority(authority))
+	var payout := RunVictoryPayout.prepare(store, run.setup.identity(), HOST, accounts,
+		Quantity.from_count(70), Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100))
+	assert_not_null(payout)
+	assert_false(run.party.configure_creator_victory(ENEMY, payout), "An ordinary enemy cannot arm final victory.")
+	assert_not_null(run.hit(ENEMY, GUEST, 1, 100))
+	assert_true(run.party.close_tick(1))
+	assert_true(run.party.set_guest_connected(GUEST, false, 2))
+	var arena := RealmGeometry.new(RunSetup.FINAL_REALM)
+	var arrivals: Dictionary[StringName, RealmSweep.Point] = {HOST: RealmSweep.Point.new(0, 0),
+		GUEST: RealmSweep.Point.new(10, 0)}
+	assert_true(run.party.enter_gateway(run.party.stage_gateway(HOST, 1, arena, arrivals), 2))
+	authority._epoch = 2 # The isolated party test mirrors the authority's gateway publication.
+	run.realms[RunSetup.FINAL_REALM] = arena
+	run.add_actor(CREATOR, RunSetup.FINAL_REALM, CombatOrigin.Provenance.SPAWN, 100)
+	assert_true(run.party.configure_creator_victory(CREATOR, payout))
+	assert_false(run.party.configure_creator_victory(CREATOR, payout))
+	assert_eq(host_earnings.accrue("fixture-ordinary", Quantity.from_count(7)), OrdinaryCurrency.Eligibility.QUEUED)
+	for pair: Array in [[HOST, CREATOR], [CREATOR, HOST]]:
+		var attack := run.kernel.commit(run.action(pair[0], 2, 100))
+		assert_eq(run.admit(attack, pair[1], 2, true), CombatRootQueue.Result.ACCEPTED)
+		assert_true(run.kernel.finish_delivery(attack))
+	assert_eq(run.resolve(2).terminal, CombatKernel.Terminal.VICTORY)
+	assert_false(run.view(HOST, 2).alive)
+	assert_false(run.view(GUEST, 2).connected)
+	store.block_victory = true
+	assert_false(run.party.close_tick(2))
+	assert_eq(run.party.closed_tick, 1)
+	assert_eq(run.party.terminal, CombatKernel.Terminal.ACTIVE)
+	assert_false(authority.settle_orderly_quit())
+	assert_false(authority.settle_terminal_currency())
+	assert_false(authority.can_open_earning_group())
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 7)
+	assert_eq(store.balance(ProfileShop.RARE).native_at_scale(0), 0)
+	assert_true(store.pending_grants().is_empty())
+	assert_eq(store.lookup(RunVictoryPayout.receipt_id(paired.run)).status, Commit.MISSING)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
+	store.block_victory = false
+	store.lose_victory_response = true
+	assert_true(run.party.close_tick(2))
+	assert_eq(run.party.terminal, CombatKernel.Terminal.VICTORY)
+	assert_false(run.party.close_tick(3))
+	assert_true(store.close())
+	assert_true(guest.close())
+	assert_eq(store.open("host", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("guest", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var frontier := store.verified_frontier(paired.run)
+	assert_eq(frontier.get("operation"), RunVictoryPayout.receipt_id(paired.run))
+	assert_eq([frontier.get("epoch"), frontier.get("tick")], [2, 2])
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 177)
+	assert_eq(store.balance(ProfileShop.RARE).native_at_scale(0), 5)
+	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
+	var pending := store.pending_grants()
+	assert_eq(pending.size(), 2)
+	for row: Dictionary in pending:
+		var grant := ProfileGrant.open_authorization(row.body, paired)
+		assert_eq(grant.occurrence, RunVictoryPayout.receipt_id(paired.run))
+		var applied := ProfileGrantSettlement.apply(guest, paired, recipient, row.body)
+		assert_eq(applied.receipt.status, Commit.COMMITTED)
+		var replay := ProfileGrantSettlement.apply(guest, paired, recipient, row.body)
+		assert_eq(replay.receipt.status, Commit.DUPLICATE)
+		assert_eq(replay.receipt.generation, applied.receipt.generation)
+		assert_eq(ProfileGrantSettlement.acknowledge(store, paired, replay.acknowledgement).status, Commit.COMMITTED)
+	assert_true(store.pending_grants().is_empty())
+	assert_eq(guest.balance(ProfileShop.COMMON).native_at_scale(0), 170)
+	assert_eq(guest.balance(ProfileShop.RARE).native_at_scale(0), 5)
+	assert_true(store.close())
+	assert_true(guest.close())
 
 
 func test_connected_spectator_retains_personal_reward_and_can_follow_a_living_teammate() -> void:

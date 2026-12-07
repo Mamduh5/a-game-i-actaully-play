@@ -7,9 +7,11 @@ const PARTY := &"party"
 const MAX_PREDICTION_TRAVEL := 30.0
 
 enum Interception { NONE, HIT, FAULT }
+enum Rank { ORDINARY, ELITE, BOSS }
 
 class Rules:
 	var faction: StringName
+	var rank: Rank
 	var foes: Array[StringName] = []
 	var family: StringName
 	var hp: Quantity
@@ -39,6 +41,7 @@ class Rules:
 
 	func is_valid() -> bool:
 		return (not faction.is_empty() and faction != PARTY and not family.is_empty()
+			and rank in Rank.values()
 			and hp != null and hp.sign_value > 0 and damage != null and damage.sign_value > 0
 			and damage_kind in CombatAction.Damage.values() and radius > 0.0 and is_finite(radius)
 			and is_finite(displacement_resistance) and displacement_resistance >= 0.0 and displacement_resistance <= 1.0
@@ -58,6 +61,7 @@ class Rules:
 	func copy() -> Rules:
 		var captured := Rules.new()
 		captured.faction = faction
+		captured.rank = rank
 		captured.foes = foes.duplicate()
 		captured.family = family
 		captured.hp = hp
@@ -558,6 +562,10 @@ func state() -> Array:
 
 func faction() -> StringName:
 	return _rules.faction
+
+
+func rank() -> Rank:
+	return _rules.rank
 
 
 func start_reanimated_life(ready_at: int) -> void:

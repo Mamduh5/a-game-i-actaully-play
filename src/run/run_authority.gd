@@ -26,6 +26,7 @@ class SeatInputs:
 	var published_movement: int
 
 class ClosingTick:
+	var important_grants_confirmed := false
 	var accepted: Array[Dictionary] = []
 	var conflicts: Array[Dictionary] = []
 	var overflowed: Array[StringName] = []
@@ -61,6 +62,7 @@ var _host_opening: ProfileMutation.Frontier
 var _exit := Exit.ACTIVE
 var _ordinary_ending := false
 var _ordinary_settled := false
+var _victory_write_pending := false
 var _resolving := false
 var _closing: ClosingTick
 var _gateway: PendingGateway
@@ -225,7 +227,8 @@ func prepare_orderly_suspension() -> Dictionary:
 ## Fence every account before flushing the first, so a partial success
 ## cannot admit new earnings before the remaining accounts settle.
 func _settle_exit(requested: Exit) -> bool:
-	if _identity.is_empty() or _resolving or (_exit == Exit.QUIT and requested != Exit.QUIT):
+	if (_identity.is_empty() or _resolving or _victory_write_pending or (_ordinary_ending and _closing != null)
+			or (_exit == Exit.QUIT and requested != Exit.QUIT)):
 		return false
 	_exit = requested
 	return _close_ordinary_session()
@@ -233,14 +236,32 @@ func _settle_exit(requested: Exit) -> bool:
 
 ## The party calls this only after combat or survival has decided a terminal result.
 func settle_terminal_currency() -> bool:
-	return not _identity.is_empty() and _close_ordinary_session()
+	return not _identity.is_empty() and not _victory_write_pending and _close_ordinary_session()
 
 
-func _close_ordinary_session() -> bool:
+func _settle_victory_award(payout: RunVictoryPayout, mutation: ProfileMutation) -> bool:
+	_victory_write_pending = true
+	_seal_ordinary_session()
+	if (mutation == null or not belongs_to(StringName(mutation.frontier.run), mutation.frontier.epoch)
+			or not flush_ordinary_currency() or not payout.confirm(mutation)):
+		return false
+	_victory_write_pending = false
+	return true
+
+
+func victory_award_pending() -> bool:
+	return _victory_write_pending
+
+
+func _seal_ordinary_session() -> void:
 	if not _ordinary_ending:
 		_ordinary_ending = true
 		for earnings: OrdinaryCurrency in _ordinary_currency:
 			earnings.end_earning()
+
+
+func _close_ordinary_session() -> bool:
+	_seal_ordinary_session()
 	if not _ordinary_settled:
 		_ordinary_settled = flush_ordinary_currency() and (_ordinary_session == null or _ordinary_session.settle())
 	return _ordinary_settled
@@ -646,15 +667,21 @@ func _publish(
 ) -> void:
 	for inputs: SeatInputs in _inputs.values():
 		inputs.published_movement = inputs.primary.through
-	_observation = {
-		"tick": _closed_tick,
+	_observation = _observation_at(_closed_tick, accepted, conflicts, overflowed, outcomes)
+
+
+func _observation_at(tick: int, accepted: Array[Dictionary], conflicts: Array[Dictionary],
+		overflowed: Array[StringName], outcomes: Array[Dictionary]) -> Dictionary:
+	var observation := {
+		"tick": tick,
 		"accepted": accepted,
 		"conflicts": conflicts,
 		"overflowed": overflowed,
 		"outcomes": outcomes.duplicate(true),
 	}
 	if _epoch != _identity["epoch"]:
-		_observation["world_epoch"] = _epoch
+		observation["world_epoch"] = _epoch
+	return observation
 
 
 ## Rules supply supported semantic actions and resolve a whole canonical batch.

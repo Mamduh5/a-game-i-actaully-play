@@ -77,7 +77,7 @@ static func issue(store: ProfileStore, issuer: CryptoKey, entitlements: Array[En
 ## A closed group can contain discoveries and recipes for different recipients.
 ## The exact run boundary owns one issuer receipt for the entire group.
 static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitlements: Array[Entitlement],
-		frontier: ProfileMutation.Frontier) -> ProfileStore.Receipt:
+		frontier: ProfileMutation.Frontier, victory: ProfileMutation = null) -> ProfileStore.Receipt:
 	if (store == null or issuer == null or frontier == null or frontier.tick < 1 or frontier.epoch < 1
 			or not ProfileGrant.valid_field(frontier.run) or frontier.image.is_empty()
 			or frontier.image.size() > ProfileMutation.MAX_BYTES or entitlements.is_empty()
@@ -86,10 +86,16 @@ static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitl
 	var signer_fingerprint := ProfileGrant.fingerprint(issuer)
 	if signer_fingerprint.is_empty() or issuer.is_public_only():
 		return _invalid()
-	var mutation := ProfileMutation.new()
-	mutation.id = "discovery-group/" + JSON.stringify([signer_fingerprint, frontier.run,
-		str(frontier.epoch), str(frontier.tick)]).sha256_text()
-	mutation.frontier = frontier
+	var mutation: ProfileMutation
+	if victory == null:
+		mutation = ProfileMutation.new()
+		mutation.id = "discovery-group/" + JSON.stringify([signer_fingerprint, frontier.run,
+			str(frontier.epoch), str(frontier.tick)]).sha256_text()
+		mutation.frontier = frontier
+	else:
+		mutation = RunVictoryPayout.with_discovery(victory, frontier)
+		if mutation == null:
+			return _invalid()
 	var previous := store.lookup(mutation.id)
 	if previous.status not in [ProfileStore.CommitResult.MISSING, ProfileStore.CommitResult.COMMITTED]:
 		return previous

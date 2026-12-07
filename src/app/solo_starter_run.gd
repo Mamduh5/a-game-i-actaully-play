@@ -7,6 +7,7 @@ signal end_requested
 const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
+const DISCOVERY_SETTLEMENT := "solo-discovery-settlement-v1"
 # Bump when the opening image format or generated encounter recipe changes.
 const LEGACY_OPENING_VERSION := 1
 const OPENING_SUPPLY_VERSION := 2
@@ -17,7 +18,8 @@ const WILDBORN_POUNCES_VERSION := 6
 const WILDBORN_MIXED_VERSION := 7
 const WILDBORN_QUILLS_VERSION := 8
 const WILDBORN_FULL_VERSION := 9
-const OPENING_VERSION := WILDBORN_FULL_VERSION
+const WILDBORN_DISCOVERY_VERSION := 10
+const OPENING_VERSION := WILDBORN_DISCOVERY_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -79,7 +81,12 @@ class CollapseMap extends Node2D:
 var authority: StarterEncounter
 var _setup: RunSetup
 var _opening_image: PackedByteArray
-var _replay_inputs := SoloReplayInputs.new()
+var _replay_inputs: SoloReplayInputs
+var _discovery_commit: ProfileMutation
+var _profile_connection: int
+var _discovery_wait_since := -1
+var _discovery_fault_time: int
+var _missing_discovery_proof := false
 var _floor: WorldExploration
 var _arena: RealmGeometry
 var _profile: ProfileStore
@@ -175,15 +182,71 @@ static func replay_discoveries(profile: ProfileStore, catalog: DefinitionCatalog
 	var saved := profile.verified_frontier(String(run_id))
 	if saved.is_empty():
 		return {}
-	var proof := SoloReplayInputs.restore_image(saved.image, saved.tick)
+	var proof := SoloReplayInputs.restore_image(RunVictoryPayout.discovery_image(saved.image), saved.tick)
 	if proof.is_empty() or not _matches_committed_opening(profile, catalog, run_id, proof[1]):
 		return {}
 	var detached := _rebuild_saved_opening(profile, catalog, run_id, proof[1], true)
 	if detached == null:
 		return {}
-	var result := SoloReplayInputs.replay(detached.authority, run_id, SEAT, saved.epoch, saved.tick, proof)
+	var result := SoloReplayInputs.replay(detached.authority, run_id, SEAT, saved.epoch, saved.tick, proof, catalog)
 	detached.free()
 	return result
+
+
+## Read a bounded adjudication from the original solo transaction.
+## The immutable request identifies the cut and the claims prove personal settlement.
+static func read_discovery_settlement(profile: ProfileStore, catalog: DefinitionCatalog,
+		run: StringName, operation: String) -> Dictionary:
+	if profile == null or catalog == null or not ProfileMutation.valid_id(String(run)):
+		return {}
+	var saved := profile.committed_occurrence(profile.lookup(operation))
+	if saved.is_empty():
+		return {}
+	var payload: Variant = bytes_to_var(saved.bytes)
+	var cut: Array = saved.frontier
+	if (not payload is Array or payload.size() != 6 or payload[0] != DISCOVERY_SETTLEMENT
+			or not payload[1] is PackedByteArray or not payload[2] is int or payload[2] <= 0
+			or not payload[3] is int or payload[3] <= 0 or payload[3] > RunAuthority.MAX_TICK
+			or cut[0] != String(run) or cut[1] != str(payload[2]) or cut[2] != str(payload[3])
+			or not payload[4] is String or not ProfileMutation.valid_digest(payload[4])
+			or not payload[5] is Array or payload[5].is_empty() or payload[5].size() > ProfileMutation.MAX_ITEMS
+			or not _matches_committed_opening(profile, catalog, run, payload[1])):
+		return {}
+	var epoch: int = payload[2]
+	var tick: int = payload[3]
+	if (operation != _discovery_operation(String(run), epoch, tick)
+			and operation != RunVictoryPayout.receipt_id(String(run))):
+		return {}
+	var progression := ProfileProgression.open(profile, catalog)
+	var claims: Array[String] = []
+	for fact: Variant in payload[5]:
+		if not fact is Dictionary or fact.get("owner") != SEAT:
+			return {}
+		if fact.has("recipe") and (fact.has("discovery") or fact.get("tick") != tick
+				or not fact.get("ordinal") is int or fact["ordinal"] <= 0):
+			return {}
+		var claim := _claim_for_fact(progression, fact)
+		if claim.is_empty() or claim in claims:
+			return {}
+		var receipt := profile.lookup_claim(claim)
+		if receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.id != operation:
+			return {}
+		claims.append(claim)
+	return {"tick": tick, "epoch": epoch, "witness": payload[4], "facts": payload[5]}
+
+
+static func _claim_for_fact(progression: ProfileProgression, fact: Dictionary) -> String:
+	var recipe: Variant = fact.get("recipe", &"")
+	var discovery: Variant = fact.get("discovery", &"")
+	if not recipe is StringName or not discovery is StringName:
+		return ""
+	if not recipe.is_empty():
+		return progression.recipe_claim(recipe, ProfileProgression.Knowledge.VERIFIED)
+	return progression.discovery_claim(discovery)
+
+
+static func _discovery_operation(run: String, epoch: int, tick: int) -> String:
+	return "solo-discovery/%s/%d/%d" % [run, epoch, tick]
 
 
 static func _matches_committed_opening(profile: ProfileStore, catalog: DefinitionCatalog,
@@ -278,9 +341,12 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	run._arena = arena
 	run._profile = profile
 	run._catalog = preparation.catalog
+	run._replay_inputs = SoloReplayInputs.new(run._catalog)
 	if profile != null:
 		run._opening_image = _encode_opening(profile, setup, preparation, version)
 		run._progression = ProfileProgression.open(profile, preparation.catalog)
+		run._profile_connection = profile.open_connection_id()
+		encounter._solo_discovery_gate = run._confirm_discoveries
 	run._earnings = earnings
 	run._followup_direction = followup_direction
 	run._wildborn_members = _wildborn_members_for(version)
@@ -316,16 +382,16 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 		return false
 	if WildbornQuills.THORNBACK in members and not WildbornQuills.populate(encounter, center, common_reward):
 		return false
-	return true
+	return version < WILDBORN_DISCOVERY_VERSION or encounter.enable_unified_offensive()
 
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
 	var members: Array[StringName] = []
-	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION]:
+	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
 		members.append_array(WildbornBites.PACK)
-	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION]:
+	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
 		members.append_array(WildbornPounces.PAIR)
-	if version in [WILDBORN_QUILLS_VERSION, WILDBORN_FULL_VERSION]:
+	if version in [WILDBORN_QUILLS_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
 		members.append_array(WildbornQuills.PAIR)
 	return members
 
@@ -513,6 +579,109 @@ func freeze_for_exit() -> void:
 	_status.text = "Saving earned currency…"
 
 
+## This callback receives only the encounter's resolved solo batch.
+func _confirm_discoveries(epoch: int, observation: Dictionary, witness: Callable,
+		victory: ProfileMutation = null) -> bool:
+	var settled := _settle_discoveries(epoch, observation, witness, victory)
+	if settled:
+		_discovery_fault_time = discovery_fault_usec()
+		_discovery_wait_since = -1
+	elif _discovery_wait_since < 0:
+		_discovery_wait_since = Time.get_ticks_usec()
+	return settled
+
+
+func _settle_discoveries(epoch: int, observation: Dictionary, witness: Callable,
+		victory: ProfileMutation) -> bool:
+	if _missing_discovery_proof or _profile.open_connection_id() != _profile_connection:
+		return false
+	if _discovery_commit == null:
+		var claims: Array[String] = []
+		var earned: Array[Dictionary] = []
+		for fact: Dictionary in SoloReplayInputs.facts_for(observation, SEAT, _catalog):
+			var discovery: StringName = fact.get("discovery", &"")
+			var claim := _claim_for_fact(_progression, fact)
+			if claim.is_empty() or claim in claims:
+				continue
+			var local := _profile.lookup_claim(claim).status
+			var signed := (ProfileStore.CommitResult.MISSING if discovery.is_empty()
+				else _profile.lookup_claim("discovery/" + String(discovery)).status)
+			if local == ProfileStore.CommitResult.COMMITTED or signed == ProfileStore.CommitResult.COMMITTED:
+				continue
+			if local != ProfileStore.CommitResult.MISSING or signed != ProfileStore.CommitResult.MISSING:
+				return false
+			claims.append(claim)
+			earned.append(fact)
+		if claims.is_empty():
+			if victory == null:
+				return true
+			_discovery_commit = victory
+		else:
+			_discovery_commit = _draft_discoveries(epoch, observation, witness, claims, earned, victory)
+			if _discovery_commit == null:
+				return false
+	var receipt := _profile.commit_confirmed(_discovery_commit)
+	if receipt.status not in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]:
+		return false
+	_discovery_commit = null
+	_saved = _profile.balance(StarterEncounter.COMMON_CURRENCY)
+	return true
+
+
+func _draft_discoveries(epoch: int, observation: Dictionary, witness: Callable, claims: Array[String],
+		earned: Array[Dictionary], victory: ProfileMutation) -> ProfileMutation:
+	if not authority.flush_ordinary_currency(_profile.identity()):
+		return null
+	var digest: String = witness.call()
+	if not ProfileMutation.valid_digest(digest):
+		_missing_discovery_proof = true
+		return null
+	var image := _replay_inputs.stage(_opening_image, epoch, observation, SEAT, digest)
+	var tick: int = observation["tick"]
+	if not image.is_empty():
+		var replayable := _discovery_mutation(epoch, tick, image, claims, victory)
+		if replayable == null or not replayable.record().is_empty():
+			return replayable
+	elif not _replay_inputs.capacity_exhausted():
+		_missing_discovery_proof = true
+		return null
+	# Keep the authoritative occurrence and the exact new claims when the
+	# replay prefix or combined terminal mutation exceeds its storage budget.
+	image = var_to_bytes([DISCOVERY_SETTLEMENT, _opening_image, epoch, tick, digest, earned])
+	var settlement := _discovery_mutation(epoch, tick, image, claims, victory)
+	if settlement != null:
+		settlement.durable_occurrence = image
+		if not settlement.record().is_empty():
+			return settlement
+	_missing_discovery_proof = true
+	return null
+
+
+func _discovery_mutation(epoch: int, tick: int, image: PackedByteArray, claims: Array[String],
+		victory: ProfileMutation) -> ProfileMutation:
+	var frontier := ProfileMutation.Frontier.new()
+	frontier.run = String(_setup.run_id)
+	frontier.epoch = epoch
+	frontier.tick = tick
+	frontier.image = image
+	if victory != null:
+		var combined := RunVictoryPayout.with_discovery(victory, frontier)
+		if combined != null:
+			combined.claims.append_array(claims)
+		return combined
+	var mutation := ProfileMutation.new()
+	mutation.id = _discovery_operation(frontier.run, epoch, tick)
+	mutation.rules = String(_setup.rules_revision)
+	mutation.catalog = String(_setup.catalog_revision)
+	mutation.claims = claims
+	mutation.frontier = frontier
+	return mutation
+
+
+func discovery_fault_usec() -> int:
+	return _discovery_fault_time + (Time.get_ticks_usec() - _discovery_wait_since if _discovery_wait_since >= 0 else 0)
+
+
 func _physics_process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if now < _retry_at:
@@ -536,7 +705,12 @@ func _physics_process(_delta: float) -> void:
 	if not authority.close_tick():
 		_router.clear_focus()
 		_retry_at = now + 125
-		_status.text = "Saving earned currency. Play will resume after storage recovers."
+		if _missing_discovery_proof:
+			_status.text = "The discovery could not be saved because its run record is incomplete."
+		elif _discovery_wait_since >= 0:
+			_status.text = "Saving a discovery. Play will resume after storage recovers."
+		else:
+			_status.text = "Saving earned currency. Play will resume after storage recovers."
 		return
 	_replay_inputs.capture(authority, SEAT)
 	_refresh_rewards()
@@ -570,17 +744,28 @@ func _present() -> void:
 		_collapse_map.display(view.gateway, point, _floor.view(SEAT)["explored"], _floor.collapse_connections())
 	else:
 		_collapse_map.hide()
-	if view.defeated:
+	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
+	if terminal:
 		_saved = _profile.balance(StarterEncounter.COMMON_CURRENCY)
 	var pending := _earnings.pending_amount()
 	var waiting := "  ·  %s pending" % _amount(pending) if pending != null and pending.sign_value > 0 else ""
 	_status.text = "HP %s / %s    Barrier %s\nCommon currency  %s%s" % [
 		_amount(view.player.hp), _amount(view.player.maximum), _amount(view.barrier), _amount(_saved), waiting]
-	if not authority.fault().is_empty() or view.defeated or view.cleared:
-		var verdict := "Run interrupted" if not authority.fault().is_empty() else ("Defeated" if view.defeated else "Encounter cleared")
-		_status.text += "\n" + verdict
+	var interrupted := not authority.fault().is_empty()
+	if terminal or interrupted:
+		var verdict := "Victory" if view.terminal == CombatKernel.Terminal.VICTORY else "Defeated"
+		_status.text += "\n" + ("Run interrupted" if interrupted else verdict)
 		_end.text = "Return to preparation"
-		_finished = view.defeated or not authority.fault().is_empty()
+		_finished = true
+		_router.clear_focus()
+		_router.set_process_input(false)
+		_router.set_process_unhandled_input(false)
+		_reward_button.hide()
+		_reward_panel.hide()
+		return
+	if view.cleared:
+		_status.text += "\nEncounter cleared"
+		_end.text = "Return to preparation"
 	elif opening_encounter_cleared():
 		if _floor.module_at(view.player.at) == WorldTopology.ANCHORS[0]:
 			if not authority.enemies_defeated(FOLLOWUP_ENEMIES):
@@ -606,9 +791,6 @@ func _present() -> void:
 	if view.preparation != null:
 		var seconds := ceili(float(view.preparation.remaining_ticks) / 60.0)
 		_status.text += "\nFinal arena · Preparing for %d s" % seconds if seconds > 0 else "\nFinal arena · Preparation complete"
-	if _finished:
-		_reward_button.hide()
-		_reward_panel.hide()
 
 
 func opening_encounter_cleared() -> bool:

@@ -126,13 +126,15 @@ func encounter_view(seat: StringName, render_tick: int, predicted: RealmSweep.Po
 	view.tick = source.tick
 	view.epoch = _latest.epoch
 	view.realm = StringName(_latest.realm)
-	view.player = source.player.at_pose(predicted if predicted != null else source.player.at)
+	var terminal := source.terminal != CombatKernel.Terminal.ACTIVE
+	view.player = source.player.at_pose(predicted if not terminal and predicted != null else source.player.at)
 	for fighter: StarterEncounter.Fighter in source.others:
-		view.others.append(fighter.at_pose(actor_pose(String(fighter.id), render_tick)))
+		view.others.append(fighter.at_pose(fighter.at if terminal else actor_pose(String(fighter.id), render_tick)))
 	view.barrier = source.barrier
 	view.selected = source.selected
 	view.manual_ready = source.manual_ready
 	view.defeated = source.defeated
+	view.terminal = source.terminal
 	view.cleared = source.cleared
 	for warning: WorldEnemy.Threat in source.threats:
 		var copy := WorldEnemy.Threat.new()

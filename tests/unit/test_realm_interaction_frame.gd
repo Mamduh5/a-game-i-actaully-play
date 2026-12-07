@@ -7,7 +7,7 @@ const SEAT := &"guest"
 
 class MovingRun extends RunAuthority:
 	func _supports_action(action: StringName) -> bool:
-		return action == PlayerCommand.MOVE_TO
+		return action in [PlayerCommand.MOVE_TO, PlayerCommand.MANUAL]
 
 
 func test_guest_click_uses_the_reliable_confirmed_scope_without_predicting_it() -> void:
@@ -132,6 +132,53 @@ func test_reliable_combat_points_preserve_scope_and_keep_legacy_interaction_byte
 		if kind == PlayerCommand.TARGET:
 			assert_true(bridge.bind(2, 7, 4, RUN, 6, INSIDE, SEAT, 1))
 			assert_null(bridge.read_interaction(received))
+
+
+func test_room_admits_delayed_combat_across_only_contiguous_baselines_in_the_same_visit() -> void:
+	var authority := MovingRun.new()
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = RUN
+	setup.epoch = 5
+	setup.authority_id = &"host"
+	setup.rules_revision = &"V42.6/R1"
+	setup.catalog_revision = &"fixture"
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {&"host": OUTSIDE, SEAT: OUTSIDE}
+	assert_true(authority.start(setup, &"host"))
+	var bridge := HostMovementBridge.new(authority, true)
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, OUTSIDE, SEAT, 8))
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, OUTSIDE, SEAT, 9))
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, OUTSIDE, SEAT, 10))
+	var manual := _interaction(PlayerCommand.MANUAL, 8, 1)
+	assert_eq(bridge.submit_interaction(manual), RunAuthority.Admission.QUEUED)
+	assert_true(authority.close_tick())
+	assert_not_null(bridge.read_interaction(_interaction(PlayerCommand.TARGET, 9, 2)))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.INTERACT, 9, 2)))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.MANUAL, 7, 2)))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.MANUAL, 11, 2)))
+
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, OUTSIDE, SEAT, 11))
+	assert_eq(bridge.submit_interaction(manual), RunAuthority.Admission.STALE_SEQUENCE,
+		"The original reliable sequence stays retired after refreshing the terrain.")
+
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, OUTSIDE, SEAT, 13))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.MANUAL, 12, 2)),
+		"A skipped baseline does not acquire permission.")
+	assert_true(bridge.bind(2, 7, 4, RUN, 5, INSIDE, SEAT, 14))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.MANUAL, 13, 2)))
+	assert_true(bridge.bind(2, 8, 4, RUN, 5, INSIDE, SEAT, 15))
+	var replaced := _interaction(PlayerCommand.MANUAL, 14, 2)
+	replaced.connection = 8
+	assert_null(bridge.read_interaction(replaced))
+	assert_null(bridge.read_interaction(_interaction(PlayerCommand.MANUAL, 15, 2)))
+
+
+static func _interaction(kind: StringName, baseline: int, sequence: int) -> NativeSessionHost.Command:
+	var point := PlayerCommand.new(kind, 64.0, 18.0)
+	var wire := ReplicationMessage.pack(ReplicationMessage.Kind.INTERACTION,
+		RealmInteractionFrame.pack(5, baseline, point))
+	return _receipt(NativeSessionFrame.Kind.RELIABLE, wire, 4, sequence)
 
 
 static func _snapshot(baseline: int) -> MovementSnapshot:

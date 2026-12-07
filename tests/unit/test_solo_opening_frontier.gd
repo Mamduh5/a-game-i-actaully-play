@@ -466,6 +466,8 @@ func test_wildborn_opening_adds_the_pack_only_to_the_new_recipe() -> void:
 		if run == null:
 			continue
 		autofree(run)
+		assert_not_null(run.authority._seats[SoloStarterRun.SEAT].unified_offensive,
+			"Fresh solo openings enable their authored discovery tracker.")
 		var core := run._floor.module_center(WorldTopology.ANCHORS[0])
 		var approach := WildbornBites.approach_from(core)
 		assert_ne(approach, run._followup_direction)
@@ -510,7 +512,7 @@ func test_wildborn_replay_keeps_each_recipe_population() -> void:
 	var catalog := ROSTER.compile()
 	var cards: Array[StringName] = [&"P04", &"", &"", &"", &"", &"", &"", &"", &"", &""]
 	var prep := RunPreparation.select(catalog, &"H02", &"W02", [&"R01", &"R03"], cards, {})
-	for version: int in [4, 5, 6, 7, 8, 9]:
+	for version: int in [4, 5, 6, 7, 8, 9, 10]:
 		var setup := SoloStarterRun._opening_setup(StringName("wildborn-recipe-%d" % version), 304, catalog.revision)
 		var run := SoloStarterRun._assemble_opening(store, prep, setup, version)
 		assert_not_null(run)
@@ -530,13 +532,14 @@ func test_wildborn_replay_keeps_each_recipe_population() -> void:
 			return
 		autofree(restored)
 		assert_eq(restored.opening_frontier().image, image.image)
+		assert_eq(restored.authority._seats[SoloStarterRun.SEAT].unified_offensive != null, version == 10)
 		var geometry := restored._floor.geometry()
 		for id: StringName in WildbornBites.PACK:
-			assert_eq(geometry.circle_center(id, 0) != null, version in [5, 7, 9])
+			assert_eq(geometry.circle_center(id, 0) != null, version in [5, 7, 9, 10])
 		for id: StringName in WildbornPounces.PAIR:
-			assert_eq(geometry.circle_center(id, 0) != null, version in [6, 7, 9])
+			assert_eq(geometry.circle_center(id, 0) != null, version in [6, 7, 9, 10])
 		for id: StringName in WildbornQuills.PAIR:
-			assert_eq(geometry.circle_center(id, 0) != null, version in [8, 9])
+			assert_eq(geometry.circle_center(id, 0) != null, version in [8, 9, 10])
 	assert_true(store.close())
 
 

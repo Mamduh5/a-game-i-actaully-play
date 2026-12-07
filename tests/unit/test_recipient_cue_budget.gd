@@ -118,6 +118,43 @@ func test_mixed_catalytic_blade_and_collision_rows_preserve_the_fitting_prefix()
 	assert_eq(_view.cues, [catalyst, sword, blade, burst])
 
 
+func test_terminal_snapshot_distinguishes_encounter_clear_defeat_and_final_victory() -> void:
+	_view.cleared = true
+	var active := RecipientView.read(_pack())
+	assert_not_null(active)
+	if active != null:
+		assert_eq(active.encounter.terminal, CombatKernel.Terminal.ACTIVE)
+		assert_true(active.encounter.cleared)
+	_view.defeated = true
+	var defeat := RecipientView.read(_pack())
+	assert_not_null(defeat)
+	if defeat != null:
+		assert_eq(defeat.encounter.terminal, CombatKernel.Terminal.DEFEAT)
+	_view.defeated = false
+	_view.terminal = CombatKernel.Terminal.VICTORY
+	_view.realm = REALM
+	assert_true(_pack().is_empty(), "Victory is restricted to the final realm")
+	_view.realm = RunSetup.FINAL_REALM
+	_scope.realm = _view.realm
+	_actors[0].realm = _view.realm
+	var bytes := _pack()
+	var victory := RecipientView.read(bytes)
+	assert_not_null(victory)
+	if victory == null:
+		return
+	assert_eq(victory.encounter.terminal, CombatKernel.Terminal.VICTORY)
+	assert_false(victory.encounter.defeated)
+	var wire: Dictionary = JSON.parse_string(bytes.get_string_from_utf8())
+	wire.encounter.defeated = true
+	assert_null(RecipientView.read(JSON.stringify(wire).to_utf8_buffer()), "Conflicting results are invalid")
+	wire.encounter.defeated = false
+	wire.encounter.victory = false
+	assert_null(RecipientView.read(JSON.stringify(wire).to_utf8_buffer()), "The victory marker is affirmative")
+	wire.encounter.victory = true
+	wire.realm = String(REALM)
+	assert_null(RecipientView.read(JSON.stringify(wire).to_utf8_buffer()), "Victory cannot be received in the overworld")
+
+
 func _pack(limit: int = ReplicationMessage.MAX_BODY) -> PackedByteArray:
 	return RecipientView.pack(_scope, 1, 1, _view.tick, 1, "0", {SEAT: &"living"},
 		_actors, _warnings, null, limit, &"", {}, _view)

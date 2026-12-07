@@ -1,6 +1,6 @@
 class_name HostMovementBridge
 extends RefCounted
-## Maps the admitted native connection to a run seat and one permitted baseline.
+## Binds native commands to one authenticated seat and current realm visit.
 
 class Binding:
 	var active: bool
@@ -11,6 +11,7 @@ class Binding:
 	var realm: StringName
 	var seat: StringName
 	var baseline: int
+	var first_combat_baseline: int
 
 class BoundInteraction:
 	var run: StringName
@@ -23,10 +24,12 @@ class BoundInteraction:
 
 var _seats: Dictionary[int, Binding] = {}
 var _interaction_authority: RunAuthority
+var _carry_combat_inputs: bool
 
 
-func _init(interaction_authority: RunAuthority = null) -> void:
+func _init(interaction_authority: RunAuthority = null, carry_combat_inputs: bool = false) -> void:
 	_interaction_authority = interaction_authority
+	_carry_combat_inputs = carry_combat_inputs
 
 
 ## Install from the host owner after acknowledged admission or a new baseline.
@@ -50,8 +53,14 @@ func bind(native_seat: int, connection: int, generation: int, run: StringName, e
 	scope.realm = realm
 	scope.seat = seat
 	scope.baseline = baseline
+	scope.first_combat_baseline = baseline
 	if old != null and old.active:
-		_retire_interactions(old)
+		var same_visit := (_carry_combat_inputs and connection == old.connection and generation == old.generation
+			and run == old.run and epoch == old.epoch and realm == old.realm and seat == old.seat)
+		if not same_visit:
+			_retire_interactions(old)
+		elif baseline - old.baseline == 1:
+			scope.first_combat_baseline = old.first_combat_baseline
 	_seats[native_seat] = scope
 	return true
 
@@ -108,14 +117,20 @@ func read_interaction(received: NativeSessionHost.Command) -> BoundInteraction:
 	if wire == null or wire.kind != ReplicationMessage.Kind.INTERACTION:
 		return null
 	var message := RealmInteractionFrame.read(wire.body)
-	if message == null or message.epoch != scope.epoch or message.baseline != scope.baseline:
+	if message == null or message.epoch != scope.epoch:
+		return null
+	# Combat points are checked against live authority geometry. Carry their
+	# reliable sequence across contiguous terrain baselines in the same visit.
+	var combat := message.command.action in [PlayerCommand.MANUAL, PlayerCommand.TARGET]
+	var oldest := scope.first_combat_baseline if combat else scope.baseline
+	if message.baseline < oldest or message.baseline > scope.baseline:
 		return null
 	var clicked := BoundInteraction.new()
 	clicked.run = scope.run
 	clicked.epoch = scope.epoch
 	clicked.realm = scope.realm
 	clicked.seat = scope.seat
-	clicked.baseline = scope.baseline
+	clicked.baseline = message.baseline
 	clicked.sequence = received.frame.sequence
 	clicked.command = message.command
 	return clicked

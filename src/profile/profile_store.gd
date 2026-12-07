@@ -269,6 +269,15 @@ func sole_committed_claim(receipt: Receipt) -> String:
 	return claim if claim is String and ProfileMutation.valid_id(claim) else ""
 
 
+## Read the original occurrence even after a later operation advances the projection.
+func committed_occurrence(receipt: Receipt) -> Dictionary:
+	var fields := _committed_request(receipt)
+	if fields.is_empty():
+		return {}
+	var bytes := ProfileMutation.read_occurrence(fields)
+	return {} if bytes.is_empty() else {"bytes": bytes, "frontier": fields[8]}
+
+
 func _committed_request(receipt: Receipt) -> Array:
 	if (receipt == null or receipt.status != CommitResult.COMMITTED or not _available()
 			or not ProfileMutation.valid_id(receipt.id) or not ProfileMutation.valid_digest(receipt.digest)):
@@ -278,7 +287,7 @@ func _committed_request(receipt: Receipt) -> Array:
 	if row == null or not row.get("request") is String or row.request.sha256_text() != receipt.digest:
 		return []
 	var fields: Variant = JSON.parse_string(row.request)
-	return fields if fields is Array and fields.size() == 9 and fields[0] == 1 and fields[1] == receipt.id else []
+	return fields if ProfileMutation.is_standard_request(fields) and fields[1] == receipt.id else []
 
 
 func commit(mutation: ProfileMutation) -> Receipt:
@@ -714,7 +723,7 @@ static func _replay_request(body: String, receipt: Receipt, history: Dictionary)
 	if receipt.grant_binding != null:
 		return true # _decode_receipt validated the binding-only request.
 	var request: Variant = JSON.parse_string(body)
-	if (not request is Array or request.size() != 9 or request[0] != 1 or request[1] != receipt.id
+	if (not ProfileMutation.is_standard_request(request) or request[1] != receipt.id
 			or not request[2] is String or not request[3] is String or not ProfileMutation.valid_id(receipt.id)
 			or not ProfileMutation.valid_id(request[2]) or not ProfileMutation.valid_id(request[3])):
 		return false

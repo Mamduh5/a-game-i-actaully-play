@@ -244,6 +244,25 @@ func test_motion_lock_and_forced_correction_supersede_unacknowledged_movement() 
 			assert_eq(MovementFrame.read(guest.issue(_axis(-1.0)).slice(ReplicationMessage.HEADER_SIZE)).sequence, 2)
 
 
+func test_full_prediction_window_accepts_the_next_snapshot_on_the_same_baseline() -> void:
+	var guest := GuestMovement.new()
+	assert_eq(guest.install_baseline(&"core", _state(1, 1, 1, 0, 0, 0.0), []), Acceptance.APPLIED)
+	assert_false(guest.issue(_axis(1.0)).is_empty())
+	for step: int in GuestMovement.MAX_PREDICTION_STEPS:
+		assert_true(guest.advance())
+	var full := guest.position().x
+	assert_false(guest.advance())
+	assert_false(guest.needs_baseline())
+	assert_true(guest.resync_request().is_empty())
+	var next := _state(1, 1, 2, 1, 1, 1.0)
+	next.movement = _axis(1.0)
+	assert_eq(guest.receive(next), Acceptance.APPLIED)
+	assert_eq(guest.pending_count(), 0)
+	assert_eq(guest.position().x, full)
+	assert_true(guest.advance())
+	assert_eq(guest.position().x, full + 1.0)
+
+
 func test_prediction_repeats_complete_intent_and_replays_until_host_ack() -> void:
 	var guest := GuestMovement.new()
 	var original := _state(1, 1, 1, 0, 0, 0.0)

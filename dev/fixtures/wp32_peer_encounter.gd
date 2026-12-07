@@ -425,7 +425,7 @@ func _send_baseline() -> bool:
 
 func _publish_generated_terrain(view: StarterEncounter.View, reliable: bool, reset: bool = false) -> bool:
 	_terrain_serial += 1
-	var sample := _recipient.sample(_terrain_serial, reset)
+	var sample := _recipient.sample(view, _terrain_serial, reset)
 	if sample == null:
 		return false
 	var new_baseline := sample.baseline

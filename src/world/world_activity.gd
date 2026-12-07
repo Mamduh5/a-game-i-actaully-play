@@ -133,6 +133,11 @@ func has_enemy(id: StringName) -> bool:
 	return _enemies.has(id)
 
 
+func elite_or_boss(id: StringName) -> bool:
+	var enemy: WorldEnemy = _enemies.get(id)
+	return enemy != null and enemy.rank() in [WorldEnemy.Rank.ELITE, WorldEnemy.Rank.BOSS]
+
+
 func reanimate(id: StringName, life: int, fraction: Quantity, recovery_ticks: int) -> bool:
 	if (_kernel == null or _kernel.arena_started() or _frame != null or not _fault.is_empty() or _tick == 0 or not _enemies.has(id)
 			or _defeated_lives.get(id, 0) != life or recovery_ticks <= 0

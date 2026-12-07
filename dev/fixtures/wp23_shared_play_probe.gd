@@ -64,6 +64,8 @@ func _host() -> bool:
 		return false
 	if not _write("host-played", "ready"):
 		return false
+	if not await _after_host_play(authority):
+		return false
 	if _order == "guest-first":
 		if not await _until(func() -> bool: return authority.party_statuses().get(guest) == &"disconnected", 8000):
 			return false
@@ -97,6 +99,8 @@ func _guest() -> bool:
 	if not await _play_and_choose("guest") or not await _until(
 			func() -> bool: return FileAccess.file_exists(_folder.path_join("host-played")), 8000):
 		return false
+	if not await _before_guest_exit():
+		return false
 	var tick := _play._view.tick
 	var ack := _play._movement.confirmed_scope().state.acknowledged
 	if _order == "host-first" and not await _until(func() -> bool:
@@ -112,6 +116,14 @@ func _guest() -> bool:
 
 func _visible_play() -> bool:
 	return _panel._play != null and _panel._play.visible and _panel._play._view != null and not _panel.visible
+
+
+func _after_host_play(_authority: StarterEncounter) -> bool:
+	return true
+
+
+func _before_guest_exit() -> bool:
+	return true
 
 
 func _play_and_choose(label: String) -> bool:
@@ -133,7 +145,7 @@ func _play_and_choose(label: String) -> bool:
 	_press(_play._reward)
 	if not _play._panel.visible or not await _capture(label + "-reward.png"):
 		return false
-	var choice: Button = get_viewport().gui_get_focus_owner() as Button
+	var choice := _initial_reward_card()
 	if choice == null or not _play._panel.is_ancestor_of(choice):
 		return false
 	_press(choice)
@@ -163,6 +175,10 @@ func _play_and_choose(label: String) -> bool:
 		await get_tree().create_timer(0.10).timeout
 	return true
 
+
+
+func _initial_reward_card() -> Button:
+	return get_viewport().gui_get_focus_owner() as Button
 
 
 func _opening_manual_complete() -> bool:
