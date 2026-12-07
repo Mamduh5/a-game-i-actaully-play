@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/wp23_signed_impact_course.gd" id="1_probe"]
+
+[node name="SignedImpactCourse" type="Node"]
+script = ExtResource("1_probe")
