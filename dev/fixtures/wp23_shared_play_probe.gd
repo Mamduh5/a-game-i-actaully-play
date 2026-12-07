@@ -76,7 +76,8 @@ func _host() -> bool:
 			return false
 	elif _order == "host-first" and not _play._terminal_visible():
 		var guest_ready := _folder.path_join(GUEST_EXIT_READY)
-		if not await _until(func() -> bool: return FileAccess.file_exists(guest_ready), 10000):
+		if not await _until(func() -> bool:
+				return FileAccess.file_exists(guest_ready) and not FileAccess.get_file_as_string(guest_ready).is_empty(), 10000):
 			print("WP23_GUEST_EXIT_WAIT ", JSON.stringify({"tick": authority.next_tick() - 1,
 				"guest_ack": authority.movement_acknowledgement(guest)}))
 			return false
