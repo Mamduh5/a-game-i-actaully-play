@@ -8,7 +8,7 @@ const SEAT := &"solo"
 const REALM := WorldTopology.OVERWORLD
 const RULES := &"V42.6/R1"
 const DISCOVERY_SETTLEMENT := "solo-discovery-settlement-v1"
-# Bump when the opening image format or generated encounter recipe changes.
+# Bump when a new opening changes the reproduced encounter or its rules.
 const LEGACY_OPENING_VERSION := 1
 const OPENING_SUPPLY_VERSION := 2
 const REGIONAL_OBJECTS_VERSION := 3
@@ -19,7 +19,8 @@ const WILDBORN_MIXED_VERSION := 7
 const WILDBORN_QUILLS_VERSION := 8
 const WILDBORN_FULL_VERSION := 9
 const WILDBORN_DISCOVERY_VERSION := 10
-const OPENING_VERSION := WILDBORN_DISCOVERY_VERSION
+const TRANSMUTATION_RESONANCE_VERSION := 11
+const OPENING_VERSION := TRANSMUTATION_RESONANCE_VERSION
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -318,6 +319,7 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 	build.powers = progression.reward_queue(SEAT)
 	build.start = RealmSweep.Point.new(center.x - 78.0, center.y)
 	build.maximum_hp = Quantity.from_count(100)
+	build.transmutation_resonance = version >= TRANSMUTATION_RESONANCE_VERSION
 	var encounter := StarterEncounter.assemble(setup, SEAT, floor, {SEAT: build}, progression)
 	var arena := _preparation_floor()
 	var arrivals: Dictionary[StringName, RealmSweep.Point] = {SEAT: RealmSweep.Point.new(128, 128)}
@@ -387,11 +389,11 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
 	var members: Array[StringName] = []
-	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	if version in [WILDBORN_BITES_VERSION, WILDBORN_MIXED_VERSION] or version >= WILDBORN_FULL_VERSION:
 		members.append_array(WildbornBites.PACK)
-	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	if version in [WILDBORN_POUNCES_VERSION, WILDBORN_MIXED_VERSION] or version >= WILDBORN_FULL_VERSION:
 		members.append_array(WildbornPounces.PAIR)
-	if version in [WILDBORN_QUILLS_VERSION, WILDBORN_FULL_VERSION, WILDBORN_DISCOVERY_VERSION]:
+	if version == WILDBORN_QUILLS_VERSION or version >= WILDBORN_FULL_VERSION:
 		members.append_array(WildbornQuills.PAIR)
 	return members
 

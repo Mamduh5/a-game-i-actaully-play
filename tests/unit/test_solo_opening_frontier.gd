@@ -335,6 +335,55 @@ func test_legacy_opening_retains_its_original_object_layout_on_rebuild() -> void
 	assert_true(store.close())
 
 
+func test_transmutation_uses_the_closed_opening_recipe_on_rebuild() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-transmutation-opening-recipe")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var hero := StarterCombatRules.ALCHEMIST
+	var power := StarterCombatRules.LINGERING_ESSENCE
+	var cards: Array[StringName] = []
+	cards.resize(RunPreparation.CANDIDATE_SLOTS)
+	cards.fill(&"")
+	cards[0] = power
+	var prep := RunPreparation.select(catalog, hero, &"W01", [&"R04", &"R05"], cards,
+		{hero: true, power: true, &"R04": true, &"R05": true})
+	assert_not_null(prep)
+	if prep == null:
+		return
+	var versions := [SoloStarterRun.WILDBORN_DISCOVERY_VERSION, SoloStarterRun.OPENING_VERSION]
+	var images: Dictionary[int, PackedByteArray] = {}
+	for version: int in versions:
+		var id := StringName("transmutation-recipe-%d" % version)
+		var setup := SoloStarterRun._opening_setup(id, 3207, catalog.revision)
+		var run := SoloStarterRun._assemble_opening(store, prep, setup, version)
+		assert_not_null(run)
+		if run == null:
+			return
+		autofree(run)
+		var opening := run.opening_frontier()
+		images[version] = opening.image
+		assert_true(run.authority.begin_ordinary_session(store, opening))
+		assert_true(run.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	for version: int in versions:
+		var id := StringName("transmutation-recipe-%d" % version)
+		var run := SoloStarterRun.rebuild_opening(store, catalog, id)
+		assert_not_null(run)
+		if run == null:
+			continue
+		autofree(run)
+		var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
+		assert_eq(run.opening_frontier().image, images[version])
+		assert_eq(seat.combat._transmutation_resonance, version == SoloStarterRun.OPENING_VERSION)
+		assert_not_null(run._floor.geometry().circle_center(WildbornQuills.THORNBACK, 0))
+	assert_true(store.close())
+
+
 func test_regional_openings_place_visible_variants_in_their_own_anchor_and_leave_routes() -> void:
 	if not OS.has_feature("windows"):
 		return

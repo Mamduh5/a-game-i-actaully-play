@@ -151,6 +151,7 @@ var _linked_lives: Dictionary[StringName, int] = {}
 var _last_observed_group: CombatInstant
 var _rewards: RunRewardQueue
 var _transmutation_cooldown: int
+var _transmutation_resonance: bool
 var _momentum: MomentumCharge
 var _blade_counter_life: int
 var _blade_counter: int
@@ -163,7 +164,8 @@ var resonance: int:
 
 static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, preparation: RunPreparation,
 		kernel: CombatKernel, geometry: RealmGeometry, actor: StringName, targets: int, hostiles: int,
-		blockers: int, rewards: RunRewardQueue = null, objects: WorldObjectField = null) -> StarterCombat:
+		blockers: int, rewards: RunRewardQueue = null, objects: WorldObjectField = null,
+		transmutation_resonance: bool = true) -> StarterCombat:
 	if (rules == null or not rules.is_valid_for(catalog) or preparation == null
 			or preparation.catalog_revision != catalog.revision or kernel == null or geometry == null
 			or hostiles <= 0 or (hostiles & targets) != hostiles or blockers <= 0 or (blockers & targets) != 0
@@ -198,6 +200,7 @@ static func create(rules: StarterCombatRules, catalog: DefinitionCatalog, prepar
 	result._rules.harmonic_cooldown = RunPreparation.rate_period(rules.harmonic_cooldown, recovery)
 	result._rules.fracture_cooldown = RunPreparation.rate_period(rules.fracture_cooldown, recovery)
 	result._transmutation_cooldown = RunPreparation.rate_period(CombatTransmutation.COOLDOWN, recovery)
+	result._transmutation_resonance = transmutation_resonance
 	result._hero = preparation.hero
 	if result._hero == StarterCombatRules.ALCHEMIST:
 		var damage := Quantity.from_count(rules.catalytic_reaction_damage)
@@ -673,7 +676,8 @@ func _lingering_rank() -> int:
 
 func _place_transmutation(tick: int, source: CombatantState, start: RealmSweep.Point, at: RealmSweep.Point) -> Attempt:
 	var id := CombatTransmutation.ID
-	var duration := StarterCombatRules.lingering_duration(CombatTransmutation.LIFETIME, _lingering_rank())
+	var lingering := _lingering_rank()
+	var duration := StarterCombatRules.lingering_duration(CombatTransmutation.LIFETIME, lingering)
 	if (at == null or not is_finite(at.x) or not is_finite(at.y)
 			or (at.x - start.x) ** 2 + (at.y - start.y) ** 2 > CombatTransmutation.REACH ** 2
 			or tick > RunAuthority.MAX_TICK - maxi(duration, _transmutation_cooldown)
@@ -686,7 +690,8 @@ func _place_transmutation(tick: int, source: CombatantState, start: RealmSweep.P
 		return Attempt.REJECTED
 	var action := _action(source, tick, 1, id, CombatTransmutation.ISOLATED_DAMAGE,
 		_transmutation_cooldown, CombatAction.Damage.MAGICAL)
-	return Attempt.COMMITTED if _kernel.place_transmutation(action, at, _hostiles, duration) else Attempt.FAULT
+	var resonant := _transmutation_resonance and lingering == 5
+	return Attempt.COMMITTED if _kernel.place_transmutation(action, at, _hostiles, duration, resonant) else Attempt.FAULT
 
 
 func _spatial_reach_rank() -> int:

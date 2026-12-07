@@ -279,6 +279,7 @@ class Group:
 	var bloodfire_ranks: Dictionary[StringName, int] = {}
 	var expired_bloodfire: Array[BloodfireField] = []
 	var expired_wakes: Array[Wake] = []
+	var expired_transmutations: Array[CombatTransmutation] = []
 	var convergence_ranks: Dictionary[StringName, int] = {}
 	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
@@ -789,18 +790,22 @@ func bloodfire_cues(actor: StringName, realm: StringName) -> Array[FieldCue]:
 	return result
 
 
-func place_transmutation(action: CombatAction, center: RealmSweep.Point, hostiles: int, duration: int) -> bool:
+func place_transmutation(action: CombatAction, center: RealmSweep.Point, hostiles: int, duration: int,
+		resonance: bool = false) -> bool:
 	var source := _activation_source(action)
 	if (source == null or not source.controller.is_empty() or not _catalytic_damage.has(source.owner)
 			or action.family != CombatTransmutation.ID
 			or action.hp_cost != null or center == null or not is_finite(center.x) or not is_finite(center.y)
-			or hostiles <= 0 or has_transmutation(source.owner)):
+			or hostiles <= 0 or has_transmutation(source.owner)
+			or (resonance and action.components.size() != 1)):
 		return false
 	var placed := CombatTransmutation.new()
 	placed.action = action.copy()
 	placed.realm = source.realm
 	placed.center = PlayerControlState.copy_point(center)
 	placed.hostiles = hostiles
+	if resonance:
+		placed.resonance_visit = source.realm_visit
 	placed.cadence = CombatDeliverySchedule.create(action.origin.committed_at, duration, CombatTransmutation.PERIOD)
 	if placed.cadence == null:
 		return false
@@ -1740,6 +1745,8 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 					return _interrupt(&"bloodfire_resonance")
 				if not _group.expired_wakes.is_empty() and not _resonate_wakes(_group):
 					return _interrupt(&"wake_resonance")
+				if not _group.expired_transmutations.is_empty() and not _resonate_transmutations(_group):
+					return _interrupt(&"transmutation_resonance")
 			if _group.pending.is_empty() and not _group.bleed_expiry_settled:
 				if not _group.bleeds.is_empty() and not _advance_bleeds(_group, true):
 					return _interrupt(&"bleed_expiry")
@@ -2154,12 +2161,28 @@ func _advance_transmutation(group: Group) -> bool:
 		if expiry != null and not field.cadence.settle(expiry):
 			return false
 		if field.cadence.end_reason == CombatDeliverySchedule.End.NATURAL:
+			if field.resonance_visit >= 0:
+				group.expired_transmutations.append(field)
 			group.transmutations.remove_at(index)
 	return true
 
 
-func _pulse_transmutation(group: Group, field: CombatTransmutation) -> bool:
-	var floor := _geometry[field.realm]
+func _resonate_transmutations(group: Group) -> bool:
+	for field: CombatTransmutation in group.expired_transmutations:
+		var source: CombatantState = group.actors.get(field.action.source)
+		if (source == null or not source.is_alive() or source.life != field.action.source_life
+				or source.realm != field.realm or source.realm_visit != field.resonance_visit):
+			continue
+		if not _pulse_transmutation(group, field, true):
+			return false
+	group.expired_transmutations.clear()
+	return true
+
+
+func _pulse_transmutation(group: Group, field: CombatTransmutation, resonance: bool = false) -> bool:
+	var floor: RealmGeometry = _geometry[field.realm]
+	if resonance:
+		floor = group.geometry.get(field.realm, floor)
 	var coverage := floor.certify_circle_snapshot(field.realm, field.center, CombatTransmutation.RADIUS,
 		field.hostiles, field.action.source)
 	if coverage == null or not coverage.unresolved.is_empty():
@@ -2176,23 +2199,34 @@ func _pulse_transmutation(group: Group, field: CombatTransmutation) -> bool:
 			return false
 		if sight.contacts.is_empty():
 			reached[target.id] = contact.shape
-			field.mark(target)
+			if not resonance:
+				field.mark(target)
 	var targets := reached.keys()
 	targets.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	if targets.size() == 1:
-		_transmutation_isolated(group, field, group.actors[targets[0]], reached[targets[0]])
-		return true
-	return _propagate_transmutation(group, field, targets)
+		return _transmutation_isolated(group, field, group.actors[targets[0]], reached[targets[0]], resonance)
+	return resonance or _propagate_transmutation(group, field, targets)
 
 
-static func _transmutation_isolated(group: Group, field: CombatTransmutation, target: CombatantState, shape: int) -> void:
+static func _transmutation_isolated(group: Group, field: CombatTransmutation, target: CombatantState,
+		shape: int, resonance: bool) -> bool:
 	var now := group.receipt.due
 	var origin := field.action.origin
 	if (_transmutation_burn(group, target, origin, true) == null
 			or target.chill == null or not target.chill.owned_at(origin, now, true)):
-		return
+		return true
 	var impact := Impact.new()
 	impact.action = field.action
+	if resonance:
+		var part := field.action.components[0].copy()
+		part.base = CombatBurn.scaled_resonance(part.base, now.completed_ticks_since(origin.committed_at))
+		if part.base == null:
+			return false
+		impact.action = CombatAction.new()
+		impact.action.source = field.action.source
+		impact.action.source_life = field.action.source_life
+		impact.action.family = CombatBurn.FINAL_RESONANCE
+		impact.action.components = [part]
 	impact.origin = origin
 	impact.root_occurrence = origin.occurrence_key()
 	impact.target = target.id
@@ -2201,6 +2235,7 @@ static func _transmutation_isolated(group: Group, field: CombatTransmutation, ta
 	impact.shape = shape
 	impact.hostile = true
 	group.pending.append(impact)
+	return true
 
 
 static func _propagate_transmutation(group: Group, field: CombatTransmutation, targets: Array[StringName]) -> bool:

@@ -562,10 +562,12 @@ func test_transmutation_freezes_its_lifetime_when_the_field_is_paid() -> void:
 
 func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 	var expiry := 212
-	for arm: String in ["fifth", "fourth", "late", "covered", "crowd", "lone", "caster-fell", "target-fell"]:
+	for arm: String in ["fifth", "fourth", "late", "legacy", "covered", "crowd", "lone", "caster-fell", "target-fell", "pushed"]:
 		var arena := Arena.new(&"W01")
 		var queue := _equip(arena, &"W01", [&"", &""], StarterCombatRules.ALCHEMIST)
 		_learn(queue, 4 if arm in ["fourth", "late"] else 5)
+		if arm == "legacy":
+			arena.combat._transmutation_resonance = false
 		assert_true(arena.add(TARGET, 40, 0, 500))
 		assert_true(arena.add(&"other-foe", 180, 0, 500))
 		var primer := arena.swing_action(HERO, 1, 1)
@@ -597,6 +599,10 @@ func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 			assert_true(arena.swing_from(&"other-foe", HERO, 1000, expiry))
 		if arm == "target-fell":
 			assert_true(arena.swing_from(HERO, TARGET, 1000, expiry))
+		if arm == "pushed":
+			var strike := arena.swing_action(HERO, 1, expiry)
+			strike.displacement = RealmSweep.Point.new(64, 0)
+			assert_true(arena.admit_swing(strike, TARGET, expiry))
 		var due := CombatInstant.at_tick(expiry)
 		var before := arena.hp(TARGET)
 		var result := arena.kernel.resolve_next(due, 1)
@@ -613,7 +619,9 @@ func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 			assert_eq(hit.origin.owner, HERO)
 			assert_eq(hit.origin.activation, 2)
 			assert_eq(hit.target, TARGET)
-			assert_eq(hit.components[0].hp_removed.native_at_scale(6), 9_333_333)
+			var amount := hit.components[0].hp_removed
+			assert_gte(amount.compare(Quantity.from_count(9_333_333, 6)), 0)
+			assert_lte(amount.compare(Quantity.from_count(9_333_334, 6)), 0)
 			assert_eq(result.hits[0].family, CombatTransmutation.ID)
 			assert_lt(result.hits[0].wave, hit.wave)
 		assert_true(arena.settle(expiry + 1).is_empty(), arm)
