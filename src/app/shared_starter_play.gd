@@ -197,6 +197,8 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 						_router.clear_focus()
 		Message.VIEW, Message.VIEW_STATE:
 			_receive_view(frame)
+		Message.ROOM_STATE:
+			_receive_room_state(wire.body)
 		Message.RUN_REWARD:
 			_receive_reward(frame)
 		Message.RUN_STORAGE_WAIT:
@@ -204,7 +206,25 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 
 
 func _receive_view(frame: NativeSessionFrame) -> void:
-	var read := _replica.receive_frame(frame)
+	_apply_view(_replica.receive_frame(frame))
+
+
+func _receive_room_state(bytes: PackedByteArray) -> void:
+	var sample := RecipientView.read_room_state(bytes)
+	if sample == null or sample.view.encounter.player.id != GUEST:
+		return
+	var scope := _movement.confirmed_scope()
+	if (scope != null and scope.state.epoch == sample.movement.epoch
+			and scope.state.baseline == sample.movement.baseline and String(scope.realm) != sample.view.realm):
+		return
+	match _movement.receive(sample.movement):
+		GuestMovement.Acceptance.APPLIED:
+			_apply_view(_replica.receive_snapshot(sample.view))
+		GuestMovement.Acceptance.NEED_BASELINE:
+			_request_current_baseline()
+
+
+func _apply_view(read: GuestReplica.Acceptance) -> void:
 	if read == GuestReplica.Acceptance.APPLIED:
 		_present_guest()
 	elif read == GuestReplica.Acceptance.NEED_BASELINE:
@@ -305,14 +325,12 @@ func _publish_host(first: bool) -> void:
 		if _guest_epoch != remote.snapshot.epoch:
 			_guest_epoch = remote.snapshot.epoch
 			_sent_offers.clear()
-	elif not _room.send_game(ReplicationMessage.pack(Message.STATE, remote.snapshot.pack())):
-		return
 	var packed := RecipientView.pack_encounter(recipient, remote.snapshot, recipient.realm,
 		_authority.party_statuses(), _authority.recipient_exploration(GUEST))
 	if remote.baseline != null:
 		if not _send_reliable_batch(ReplicationChunks.split(Message.VIEW, _serial, packed)):
 			return
-	elif not _room.send_game(ReplicationMessage.pack(Message.VIEW_STATE, packed)):
+	elif not _send_live_sample(remote.snapshot, packed):
 		return
 	if terminal:
 		return
@@ -321,6 +339,15 @@ func _publish_host(first: bool) -> void:
 			if not _room.send_game(_rewards.packet_for_guest(ordinal), true):
 				return
 			_sent_offers[ordinal] = true
+
+
+func _send_live_sample(state: MovementSnapshot, view: PackedByteArray) -> bool:
+	var paired := RecipientView.pack_room_state(state, view)
+	if not paired.is_empty():
+		return _room.send_game(paired)
+	# Preserve a full view at the existing packet limit.
+	return (_room.send_game(ReplicationMessage.pack(Message.STATE, state.pack()))
+		and _room.send_game(ReplicationMessage.pack(Message.VIEW_STATE, view)))
 
 
 func _send_reliable_batch(packets: Array[PackedByteArray]) -> bool:

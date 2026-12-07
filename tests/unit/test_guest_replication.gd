@@ -584,6 +584,58 @@ func test_encounter_warning_round_trip_preserves_pounce_direction_and_circular_t
 			assert_eq(threat.origin.x, -23.125)
 
 
+func test_private_room_applies_movement_and_view_from_the_same_sequenced_sample() -> void:
+	var play := SharedStarterPlay.new()
+	add_child_autofree(play)
+	play.set_physics_process(false)
+	var baseline := _state(1, 2, 3, 6, 0, 0.0)
+	assert_eq(play._movement.install_baseline(&"core", baseline, []), Acceptance.APPLIED)
+	assert_true(play._replica.install_scope(&"core", baseline))
+	assert_false(play._movement.issue(_axis(1.0)).is_empty())
+
+	var movement := _state(1, 2, 4, 9, 1, 2.0)
+	var view := StarterEncounter.View.new()
+	view.tick = movement.tick
+	view.player = StarterEncounter.Fighter.new()
+	view.player.id = SharedStarterOpening.GUEST
+	view.player.at = movement.position
+	view.player.radius = movement.radius
+	view.player.hp = Quantity.from_count(100)
+	view.player.maximum = view.player.hp
+	view.barrier = Quantity.from_count(0)
+	var party: Dictionary[StringName, StringName] = {SharedStarterOpening.GUEST: &"living"}
+	var encoded := RecipientView.pack_encounter(view, movement, &"core", party, null)
+	var payload := RecipientView.pack_room_state(movement, encoded)
+	assert_false(payload.is_empty())
+	assert_null(ReplicationMessage.read(_reliable_frame(payload)))
+	var frame := NativeSessionFrame.new()
+	frame.kind = NativeSessionFrame.Kind.SEQUENCED
+	frame.payload = payload
+	var wire := ReplicationMessage.read(frame)
+	assert_not_null(wire)
+	if wire == null:
+		return
+	assert_eq(wire.kind, ReplicationMessage.Kind.ROOM_STATE)
+	play._receive_room_state(wire.body)
+	assert_eq(play._view.tick, movement.tick)
+	assert_eq(play._movement.confirmed_scope().state.tick, movement.tick)
+	assert_eq(play._movement.confirmed_scope().state.acknowledged, 1)
+	assert_eq(play._movement.pending_count(), 0)
+
+	var later := _state(1, 2, 5, 12, 1, 5.0)
+	assert_null(RecipientView.read_room_state(later.pack() + encoded))
+	view.tick = later.tick
+	view.player.at = later.position
+	var other_realm := RecipientView.pack_encounter(view, later, &"wrong", party, null)
+	play._receive_room_state(later.pack() + other_realm)
+	assert_eq(play._movement.confirmed_scope().state.tick, movement.tick)
+	assert_eq(play._view.tick, movement.tick)
+	assert_true(RecipientView.pack_room_state(later, PackedByteArray()).is_empty())
+	var too_large := PackedByteArray()
+	too_large.resize(ReplicationMessage.MAX_BODY - MovementSnapshot.SIZE + 1)
+	assert_true(RecipientView.pack_room_state(later, too_large).is_empty())
+
+
 static func _state(epoch: int, baseline: int, serial: int, tick: int, ack: int, x: float) -> MovementSnapshot:
 	var state := MovementSnapshot.new()
 	state.epoch = epoch
