@@ -9,6 +9,20 @@ const TIER_TICKS := 120 * RunParty.LOGICAL_HZ
 
 enum MotionResult { BOUNDARY, CONTACT, FAULT }
 
+class SourcePressure:
+	var maximum_living: int
+	var added_living_per_tier: int
+	var minimum_period: int
+	var frequency_basis_points_per_tier: int
+
+	func copy() -> SourcePressure:
+		var result := SourcePressure.new()
+		result.maximum_living = maximum_living
+		result.added_living_per_tier = added_living_per_tier
+		result.minimum_period = minimum_period
+		result.frequency_basis_points_per_tier = frequency_basis_points_per_tier
+		return result
+
 class SpawnSite:
 	var id: StringName
 	var realm: StringName
@@ -19,6 +33,7 @@ class SpawnSite:
 	var limit: int
 	## A zero duration preserves the reference fixtures' original schedule.
 	var warning_ticks: int
+	var pressure: SourcePressure
 
 class Schedule:
 	var site: SpawnSite
@@ -67,6 +82,7 @@ var _terminal: CombatKernel.Terminal
 var _arena_phase := false
 var _party_hp: Quantity
 var _party_damage: Quantity
+var _party_reinforcement: Quantity
 var _world_hp: QuantityFraction
 var _world_tier: int
 
@@ -85,6 +101,7 @@ func enable_enemy_scaling(initialized_players: int) -> bool:
 	var one := Quantity.from_count(1)
 	_party_hp = one.add(extra.multiply(Quantity.from_count(5, 1)))
 	_party_damage = one.add(extra.multiply(Quantity.from_count(1, 1)))
+	_party_reinforcement = one.add(extra.multiply(Quantity.from_count(25, 2)))
 	_world_hp = QuantityFraction.from_amount(one)
 	return true
 
@@ -187,6 +204,14 @@ func schedule_spawn(site: SpawnSite) -> bool:
 	saved.period = site.period
 	saved.limit = site.limit
 	saved.warning_ticks = site.warning_ticks
+	if site.pressure != null:
+		if (_party_reinforcement == null or site.rules.hunter or site.rules.rank != WorldEnemy.Rank.ORDINARY
+				or site.warning_ticks == 0 or site.pressure.maximum_living < site.limit
+				or site.pressure.added_living_per_tier < 0
+				or site.pressure.minimum_period <= site.warning_ticks or site.pressure.minimum_period > site.period
+				or site.pressure.frequency_basis_points_per_tier < 0):
+			return false
+		saved.pressure = site.pressure.copy()
 	for point: RealmSweep.Point in site.positions:
 		if _realms[site.realm].module_at(point).is_empty():
 			return false
@@ -758,7 +783,8 @@ func _spawn_due(tick: int) -> void:
 			continue
 		if plan.next != tick:
 			continue
-		plan.next = tick + site.period if site.period <= RunAuthority.MAX_TICK - tick else -1
+		var delay := _site_period(site)
+		plan.next = tick + delay if delay <= RunAuthority.MAX_TICK - tick else -1
 		var point := plan.announced
 		plan.announced = null
 		if not _site_has_capacity(plan):
@@ -777,14 +803,37 @@ func _spawn_due(tick: int) -> void:
 
 
 func _site_has_capacity(plan: Schedule) -> bool:
+	var limit := _site_limit(plan.site)
 	var living := 0
 	for member: StringName in plan.members:
 		var actor := _kernel.actor_snapshot(member)
 		if actor != null and actor.is_alive():
 			living += 1
-			if living >= plan.site.limit:
+			if living >= limit:
 				return false
 	return true
+
+
+func _site_limit(site: SpawnSite) -> int:
+	if site.pressure == null:
+		return site.limit
+	var growth := Quantity.from_count(site.pressure.added_living_per_tier).multiply(Quantity.from_count(_world_tier))
+	var allowance := Quantity.from_count(site.limit).add(growth).multiply(_party_reinforcement)
+	var ceiling := site.pressure.maximum_living
+	if allowance.compare(Quantity.from_count(ceiling)) >= 0:
+		return ceiling
+	# A fractional allowance does not authorize a whole additional enemy.
+	return int(Quantity.outward_ratio(allowance, Quantity.from_count(1), 0)[0].native_at_scale(0))
+
+
+func _site_period(site: SpawnSite) -> int:
+	if site.pressure == null:
+		return site.period
+	var growth := Quantity.from_count(site.pressure.frequency_basis_points_per_tier, 4).multiply(Quantity.from_count(_world_tier))
+	var frequency := Quantity.from_count(1).add(growth).multiply(_party_reinforcement)
+	# Make an opportunity eligible at the first full tick within the rate limit.
+	var delay := Quantity.outward_ratio(Quantity.from_count(site.period), frequency, 0)[1]
+	return maxi(site.pressure.minimum_period, int(delay.native_at_scale(0)))
 
 
 func _draw_spawn_position(site: SpawnSite) -> RealmSweep.Point:

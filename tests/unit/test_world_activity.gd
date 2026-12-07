@@ -1201,6 +1201,55 @@ func test_warned_reinforcement_waits_for_its_exact_clear_opportunity() -> void:
 	assert_eq(room.world.snapshot()["opportunities"][site.id], 22)
 
 
+func test_source_pressure_keeps_its_party_factor_warning_and_independent_limits() -> void:
+	var observer := Room.new()
+	var headless := Room.new()
+	var boundary := RunParty.COLLAPSE_TICK
+	var site := WorldActivity.SpawnSite.new()
+	site.id = &"tier_source"
+	site.realm = Realm
+	site.rules = observer.rules_for(&"reinforcement")
+	site.positions = [observer.point(24, 0)]
+	site.first_tick = boundary - 1
+	site.period = 20
+	site.limit = 4
+	site.warning_ticks = 2
+	site.pressure = WorldActivity.SourcePressure.new()
+	site.pressure.maximum_living = 7
+	site.pressure.added_living_per_tier = 1
+	site.pressure.minimum_period = 12
+	site.pressure.frequency_basis_points_per_tier = 2500
+	for room: Room in [observer, headless]:
+		assert_true(room.enter())
+		assert_false(room.world.schedule_spawn(site), "pressure needs the initialized party")
+		assert_true(room.world.enable_enemy_scaling(2))
+		assert_true(room.world.schedule_spawn(site))
+		room.world._tick = boundary - 4
+	site.pressure.maximum_living = 4
+	site.pressure.minimum_period = 20
+	var retained := observer.world._sites[site.id].site
+	assert_eq(observer.world._site_limit(retained), 5)
+	assert_eq(observer.world._site_period(retained), 16, "25% more frequent means one opportunity every 16 ticks")
+	for tick: int in range(boundary - 3, boundary + 16):
+		var visible := observer.world.advance(tick)
+		var unseen := headless.world.advance(tick)
+		assert_eq(visible.spawns, unseen.spawns)
+		assert_eq(observer.world.snapshot(), headless.world.snapshot())
+		var warnings := observer.world.threats(Realm)
+		if tick == boundary - 3:
+			assert_eq(warnings.size(), 1)
+			assert_eq(warnings[0].impact_tick, boundary - 1)
+		if tick == boundary:
+			assert_eq(observer.world.snapshot()["opportunities"][site.id], boundary + 15)
+			assert_eq(observer.world._site_limit(retained), 6, "a 6.25 allowance fits six whole enemies")
+			assert_eq(observer.world._site_period(retained), 13, "the two rate factors multiply before rounding up")
+	assert_eq(observer.world.snapshot()["opportunities"][site.id], boundary + 28)
+	# A synthetic high-tier arithmetic cut challenges the separate authored limits.
+	observer.world._world_tier = 1_280_000_000_000_000
+	assert_eq(observer.world._site_limit(retained), 7)
+	assert_eq(observer.world._site_period(retained), 12)
+
+
 func test_collapse_preserves_wounds_barrier_and_committed_damage() -> void:
 	var room := Room.new()
 	assert_true(room.enter(null, 100))
