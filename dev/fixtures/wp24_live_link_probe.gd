@@ -22,6 +22,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		_panel._next_recovery_attempt = Time.get_ticks_msec() + 800
 	else:
 		_panel._entry.drop_guest_link()
+		if _drop == "late-guest" and not _sample_late_guest_wait():
+			return _fail_recovery("guest-only elapsed time closed the healthy listener")
 	await get_tree().create_timer(0.2).timeout
 	var sampled := authority.next_tick() - 1
 	if parked and (sampled != tick or not _play._suspended or _play._router.is_processing_input()):
@@ -40,6 +42,20 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
 		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
 	return passed and await _capture("host-recovered.png")
+
+
+func _sample_late_guest_wait() -> bool:
+	var entry := _panel._entry
+	var window := _panel._link_recovery
+	var elapsed := RunRecoveryWindow.RETURN_MSEC + 1
+	_panel._poll_live_recovery(window._last_sample + elapsed)
+	var listening := _panel._entry == entry and entry.is_open() and not _panel._closing
+	print("WP24_LATE_GUEST_WAIT ", JSON.stringify({"elapsed": elapsed, "listening": listening,
+		"closing": _panel._closing, "host_suspended": _play._suspended}))
+	if listening:
+		# Only this sampled callback uses the advanced test clock.
+		window._last_sample = Time.get_ticks_msec()
+	return listening and not _play._suspended
 
 
 func _before_guest_exit() -> bool:
