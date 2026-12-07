@@ -554,13 +554,14 @@ func world_scope(seat: StringName) -> StringName:
 	return _realms.get(seat, &"")
 
 
-func detach_shared_guest() -> bool:
+func set_shared_guest_connected(connected: bool) -> bool:
 	if _host_opening == null or _party == null or has_unpublished_tick() or _resolving:
 		return false
 	var guest := SharedStarterOpening.GUEST
-	if not _party.set_guest_connected(guest, false, next_tick()):
+	if not _party.set_guest_connected(guest, connected, next_tick()):
 		return false
-	retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	if not connected:
+		retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
 	return true
 
 

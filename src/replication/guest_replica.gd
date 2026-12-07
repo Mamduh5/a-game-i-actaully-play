@@ -11,6 +11,7 @@ var _baseline_tick: int
 var _wanted_epoch: int
 var _wanted_baseline: int
 var _latest: RecipientView.Snapshot
+var _publication: SharedRecoveryFrame
 var _previous: RecipientView.Snapshot
 var _view_parts := ReplicationChunks.new()
 
@@ -29,6 +30,7 @@ func install_scope(realm: StringName, state: MovementSnapshot) -> bool:
 	_wanted_epoch = _epoch
 	_wanted_baseline = _baseline
 	_latest = null
+	_publication = null
 	_previous = null
 	return true
 
@@ -50,10 +52,10 @@ func receive_frame(frame: NativeSessionFrame) -> Acceptance:
 
 
 func _receive_view(bytes: PackedByteArray) -> Acceptance:
-	return receive_snapshot(RecipientView.read(bytes))
+	return receive_snapshot(RecipientView.read(bytes), bytes)
 
 
-func receive_snapshot(sample: RecipientView.Snapshot) -> Acceptance:
+func receive_snapshot(sample: RecipientView.Snapshot, bytes: PackedByteArray = PackedByteArray()) -> Acceptance:
 	if sample == null:
 		return Acceptance.INVALID
 	if sample.epoch < _wanted_epoch or (sample.epoch == _wanted_epoch and sample.baseline < _wanted_baseline):
@@ -62,6 +64,7 @@ func receive_snapshot(sample: RecipientView.Snapshot) -> Acceptance:
 		_wanted_epoch = sample.epoch
 		_wanted_baseline = sample.baseline
 		_latest = null
+		_publication = null
 		_previous = null
 		return Acceptance.NEED_BASELINE
 	if sample.realm != _realm:
@@ -70,7 +73,16 @@ func receive_snapshot(sample: RecipientView.Snapshot) -> Acceptance:
 		return Acceptance.STALE
 	_previous = _latest
 	_latest = sample
+	_publication = SharedRecoveryFrame.publication(sample.epoch, sample.tick, sample.baseline, bytes)
 	return Acceptance.APPLIED
+
+
+func latest_publication() -> SharedRecoveryFrame:
+	return _publication
+
+
+func discard_partial_view() -> void:
+	_view_parts = ReplicationChunks.new()
 
 
 func explored_cells() -> Array[Vector2i]:

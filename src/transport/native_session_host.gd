@@ -37,7 +37,13 @@ func _init(authority: NativeAdmission, generation: int, admission_timeout_ms: in
 func listen(address: String, port: int, private_key: CryptoKey, certificate: X509Certificate) -> Error:
 	if _closing or _admission_timeout <= 0 or _generation <= 0:
 		return ERR_INVALID_PARAMETER
-	return _link.listen(address, port, private_key, certificate)
+	if _link.is_open():
+		return ERR_ALREADY_IN_USE
+	var link := NativeDtlsLink.new()
+	var opened := link.listen(address, port, private_key, certificate)
+	if opened == OK:
+		_link = link
+	return opened
 
 
 func is_open() -> bool:
@@ -46,9 +52,18 @@ func is_open() -> bool:
 
 func request_close() -> void:
 	_closing = true
+	park_link()
+
+
+## Retain the original admission owner and connection counter across socket loss.
+func park_link() -> void:
 	for connection: int in _peers.keys():
 		_drop(connection)
 	_link.request_close()
+
+
+func disconnect_peer(connection: int) -> void:
+	_drop(connection)
 
 
 func pump() -> Batch:
@@ -74,7 +89,7 @@ func pump() -> Batch:
 				_drop(connection)
 				batch.rejected += 1
 			NativeDtlsLink.EventKind.FAILURE:
-				request_close()
+				park_link()
 				batch.failure = true
 				batch.commands.clear()
 				batch.admitted.clear()
