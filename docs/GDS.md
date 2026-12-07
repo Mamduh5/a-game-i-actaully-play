@@ -1377,6 +1377,8 @@ Main weapon is one source; each independent power and compatible damaging hero a
 
 **Discovery - Unified Offensive:** damage an elite/boss with at least three distinct eligible owned sources within a defined window, achievable with main weapon plus starter-pool independent powers/hero delivery.
 
+**WP21 provisional Unified Offensive under OWNER-T04.** Three original eligible sources must debit hostile HP or barrier on the same elite or boss life within 42 logical ticks of the earliest counted contact, inclusive. Use the existing Converging Strikes source identities and each seat's own contacts. Repeated parts of a source, Rune effects and Echo copies provide no additional source. Genuine contacts may resolve in the same combat group. A credited third hit can be lethal. The new starter opening records this rule with authored Wildborn elite ranks. Tune the window in `UnifiedOffensive` after owner playtesting. [Native integration](records/DEV-INTEGRATION-R189.md)
+
 ### 9.1 Expanded power availability
 
 All six expanded discovery requirements are followed by permanent-currency ownership, with explicitly designated direct-unlock exceptions. Discovery survives defeat, but permanent ownership does not grant the power during an active run. It becomes eligible for subsequent prepared candidate pools and must be acquired/ranked each run. Base unlock does not reveal Evolution recipes automatically. Existing wildcard discovery remains supported without silently overriding a fully prepared pool.
