@@ -136,6 +136,8 @@ func _guest() -> bool:
 func _has_confirmed_guest_movement() -> bool:
 	if not is_instance_valid(_play) or not _play._network or _play._ending or _play._movement.needs_baseline():
 		return false
+	if _play._movement.view_ahead(_play._view.tick, SharedStarterPlay.MOVEMENT_VIEW_GAP):
+		return false
 	var scope := _play._movement.confirmed_scope()
 	var recipient := _play._replica._latest
 	return (scope != null and recipient != null and scope.state.acknowledged > 0

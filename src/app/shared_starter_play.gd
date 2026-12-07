@@ -207,11 +207,18 @@ func _receive_view(frame: NativeSessionFrame) -> void:
 	var read := _replica.receive_frame(frame)
 	if read == GuestReplica.Acceptance.APPLIED:
 		_present_guest()
-	elif read == GuestReplica.Acceptance.NEED_BASELINE and Time.get_ticks_msec() >= _resync_at:
-		var request := PackedByteArray()
-		request.resize(16)
-		_resync_at = Time.get_ticks_msec() + RETRY_MSEC
-		_room.send_game(ReplicationMessage.pack(Message.RESYNC, request), true)
+	elif read == GuestReplica.Acceptance.NEED_BASELINE:
+		_request_current_baseline()
+
+
+func _request_current_baseline() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _resync_at:
+		return
+	var request := PackedByteArray()
+	request.resize(16)
+	_resync_at = now + RETRY_MSEC
+	_room.send_game(ReplicationMessage.pack(Message.RESYNC, request), true)
 
 
 func _physics_process(_delta: float) -> void:
@@ -332,6 +339,12 @@ func _advance_guest() -> void:
 	if _storage_wait != null:
 		_router.clear_focus()
 		return
+	# A view can arrive while movement states on the same scope are delayed.
+	# Recover the confirmed pose without sending a stop for an accepted destination.
+	if _view != null and _movement.view_ahead(_view.tick, MOVEMENT_VIEW_GAP):
+		_request_current_baseline()
+		_router.discard_pending_actions()
+		return
 	var now := Time.get_ticks_msec()
 	if _movement.needs_baseline():
 		if _guest_epoch > 0 and now >= _resync_at:
@@ -368,11 +381,8 @@ func _present_guest() -> void:
 	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
 	if _storage_wait != null and (terminal or view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
 		_storage_wait = null
-	# A recipient view can arrive while successive replaceable movement states
-	# are lost. Recover the pose and input acknowledgement from one full cut.
-	if not terminal:
-		_movement.observe_view_tick(view.tick, MOVEMENT_VIEW_GAP)
-	if _storage_wait == null and not _movement.needs_baseline() and not terminal:
+	if (_storage_wait == null and not _movement.needs_baseline() and not terminal
+			and not _movement.view_ahead(view.tick, MOVEMENT_VIEW_GAP)):
 		var predicted := _movement.draw_position(0.35)
 		if predicted != null:
 			view.player = view.player.at_pose(predicted)

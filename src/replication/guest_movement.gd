@@ -228,10 +228,9 @@ func needs_baseline() -> bool:
 	return _needs_baseline
 
 
-## The room calls this only for a view on the installed recipient scope.
-func observe_view_tick(tick: int, tolerance: int) -> void:
-	if _confirmed != null and tick - _confirmed.tick > tolerance:
-		_needs_baseline = true
+## Use a view on the installed recipient scope to detect missing movement samples.
+func view_ahead(tick: int, tolerance: int) -> bool:
+	return _confirmed != null and tick - _confirmed.tick > tolerance
 
 
 func pending_count() -> int:

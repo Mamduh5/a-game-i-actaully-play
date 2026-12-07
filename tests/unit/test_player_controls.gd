@@ -129,6 +129,18 @@ func test_precision_interaction_redirects_one_eligible_opportunity() -> void:
 	assert_eq(targeting.attack_target(origin, 10, candidates), &"enemy")
 
 
+func test_same_scope_recovery_clears_discrete_actions_and_keeps_a_queued_destination() -> void:
+	var router := PlayerInputRouter.new()
+	add_child_autofree(router)
+	var destination := PlayerCommand.new(PlayerCommand.MOVE_TO, 26.0, 12.0)
+	router._pending = [PlayerCommand.new(PlayerCommand.MANUAL, 8.0, 10.0), destination]
+	router._aim = PlayerCommand.new(PlayerCommand.AIM, 18.0, 24.0)
+	router.discard_pending_actions()
+	assert_eq(router.drain(), [destination])
+	router.discard_pending_actions()
+	assert_true(router.drain().is_empty())
+
+
 func test_viewport_press_ownership_survives_panel_drag_closure_and_remap() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 300)

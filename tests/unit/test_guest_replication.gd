@@ -263,27 +263,25 @@ func test_full_prediction_window_accepts_the_next_snapshot_on_the_same_baseline(
 	assert_eq(guest.position().x, full + 1.0)
 
 
-func test_guest_requests_a_baseline_when_movement_stalls_behind_the_recipient_view() -> void:
+func test_view_gap_detection_keeps_pending_movement_for_the_recovery_baseline() -> void:
 	var guest := GuestMovement.new()
 	var tolerance := SharedStarterPlay.MOVEMENT_VIEW_GAP
 	assert_eq(guest.install_baseline(&"core", _state(1, 1, 1, 5, 0, 0.0), []), Acceptance.APPLIED)
-	assert_false(guest.issue(_axis(1.0)).is_empty())
-	guest.observe_view_tick(5 + tolerance, tolerance)
+	var destination := PlayerCommand.new(PlayerCommand.MOVE_TO, 24.0, 0.0)
+	var pending := guest.issue(destination)
+	assert_false(pending.is_empty())
+	assert_false(guest.view_ahead(5 + tolerance, tolerance))
+	assert_true(guest.view_ahead(6 + tolerance, tolerance))
 	assert_false(guest.needs_baseline())
-	guest.observe_view_tick(6 + tolerance, tolerance)
-	assert_true(guest.needs_baseline())
-	assert_false(guest.advance())
-	assert_true(guest.latest_packet().is_empty())
-	var request := guest.resync_request()
-	assert_eq(int(request[1]), ReplicationMessage.Kind.RESYNC)
-	var body := request.slice(ReplicationMessage.HEADER_SIZE)
-	assert_eq([body.decode_s64(0), body.decode_s64(8)], [1, 1])
-	assert_eq(guest.receive(_state(1, 1, 2, 6, 1, 1.0)), Acceptance.NEED_BASELINE)
+	assert_eq(guest.latest_packet(), pending)
 	var recovered := _state(1, 2, 3, 7 + tolerance, 1, 2.0)
+	recovered.movement = destination
 	assert_eq(guest.install_baseline(&"core", recovered, []), Acceptance.APPLIED)
 	assert_eq(guest.confirmed_scope().state.acknowledged, 1)
 	assert_eq(guest.pending_count(), 0)
-	assert_false(guest.needs_baseline())
+	assert_false(guest.view_ahead(recovered.tick, tolerance))
+	assert_true(guest.advance())
+	assert_gt(guest.position().x, recovered.position.x)
 
 
 func test_prediction_repeats_complete_intent_and_replays_until_host_ack() -> void:
