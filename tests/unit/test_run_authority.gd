@@ -373,6 +373,108 @@ func test_detached_replay_requires_complete_canonical_shared_frames() -> void:
 	assert_eq(copy.checkpoint(), source.checkpoint())
 
 
+func test_shared_admission_suffix_replays_the_verified_native_profile_image() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	assert_true(source.close_tick())
+	var opening := source.checkpoint()
+	var suffix := SharedAdmissionSuffix.begin(source)
+	var missed := SharedAdmissionSuffix.begin(source)
+	assert_false(suffix.append_closed_frame())
+	assert_true(suffix.image().is_empty())
+
+	var tap := RunIntent.new(&"run", 2, &"side", &"seat-b", 2, 9007199254740993, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 2, 7))
+	tap.reliable = true
+	assert_eq(source.submit(tap.seat_id, tap), Admission.QUEUED)
+	movement.tick = 2
+	movement.sequence = 4
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	source.hold = true
+	assert_false(source.close_tick())
+	assert_false(suffix.append_closed_frame())
+	source.hold = false
+	assert_true(source.close_tick())
+	assert_true(suffix.append_closed_frame())
+	var first_image := suffix.image()
+	var first_end := source.checkpoint()
+	assert_false(suffix.append_closed_frame())
+	assert_true(source.close_tick())
+	assert_true(suffix.append_closed_frame())
+	assert_false(missed.append_closed_frame(), "An idle tick cannot cover a missed frame.")
+	assert_true(missed.image().is_empty())
+	var bytes := suffix.image()
+	assert_ne(bytes, first_image)
+
+	var scratch := DirAccess.create_temp("agip-shared-admission-suffix")
+	var profile := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var retained := ProfileMutation.Frontier.new()
+	retained.run = "recovery-proof/run"
+	retained.epoch = setup.epoch
+	retained.tick = 3
+	retained.image = bytes
+	var mutation := ProfileMutation.new()
+	mutation.id = "test/shared-admission-suffix"
+	mutation.rules = String(setup.rules_revision)
+	mutation.catalog = String(setup.catalog_revision)
+	mutation.frontier = retained
+	assert_eq(profile.commit_confirmed(mutation).status, ProfileStore.CommitResult.COMMITTED)
+	assert_true(profile.close())
+	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var saved := profile.verified_frontier(retained.run)
+	assert_eq(saved.get("image"), bytes)
+	if saved.is_empty():
+		profile.close()
+		return
+	var digest := ProfileMutation.sha256(saved["image"])
+	var recovered := ReplayRules.new()
+	assert_true(recovered.restore(setup, &"original", opening, true))
+	assert_false(SharedAdmissionSuffix.replay(recovered, first_image, ProfileMutation.sha256(first_image), saved["tick"]))
+	var changed := bytes.duplicate()
+	changed[changed.size() - 1] = changed[changed.size() - 1] ^ 1
+	assert_false(SharedAdmissionSuffix.replay(recovered, changed, digest, saved["tick"]))
+	assert_eq(recovered.checkpoint(), opening)
+	var prefix := ReplayRules.new()
+	assert_true(prefix.restore(setup, &"original", opening, true))
+	assert_true(SharedAdmissionSuffix.replay(prefix, first_image, ProfileMutation.sha256(first_image), 2))
+	assert_eq(prefix.checkpoint(), first_end)
+	assert_false(SharedAdmissionSuffix.replay(prefix, bytes, digest, saved["tick"]))
+	assert_eq(prefix.checkpoint(), first_end)
+	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"]))
+	assert_eq(recovered.checkpoint(), source.checkpoint())
+	assert_eq(recovered.closed_input_frame(), source.closed_input_frame())
+	assert_eq(recovered.closed_result(), source.closed_result())
+	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-b"], 9007199254740993)
+	assert_false(recovered.close_tick())
+	assert_true(profile.close())
+
+
+func test_shared_admission_suffix_keeps_completed_bytes_when_its_segment_fills() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var suffix := SharedAdmissionSuffix.begin(source)
+	for _step: int in SharedAdmissionSuffix.MAX_FRAMES:
+		assert_true(source.close_tick())
+		assert_true(suffix.append_closed_frame())
+	var filled := suffix.image()
+	assert_false(filled.is_empty())
+	assert_true(source.close_tick())
+	assert_false(suffix.append_closed_frame())
+	assert_eq(suffix.image(), filled)
+
+
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:
 	var with_rewards := RunRandom.new(426001)
 	var world_only := RunRandom.new(426001)
