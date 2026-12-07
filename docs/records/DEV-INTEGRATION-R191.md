@@ -19,3 +19,5 @@ Pinned cold import, **834/834 GUT across 82 scripts with 50,831 assertions**, an
 The native runner finished and retained the four matrices, logs and renders. Storage finalization held its shared dispatcher staging files. The exact alias manifest `staging-link-plan.json` has SHA-256 `710debeda9f1366be5cb84386d8fec12fc2547e27d6b6aafe8514d7aec502c9d`. Each of the twelve aliases points to a verified retained R191 dispatcher file. The source checkout retains a shared link to the verified SQLite export.
 
 Storage job closed 4bf2eb708ef9494893407dfcadd8a19a complete
+
+The managed cleanup plan `storage-cleanup-plan.json` (`f05b8a66fbb325bf1381ce6a0b37a5f38498f281e3bf397b60e9ce528aa6ee9c`) retired one job and 2,054,802 logical bytes after the alias removal. Free space increased by 2,400,256 bytes on D and 53,248 bytes on C between preflights. The recorded result is `storage-cleanup-result.json` (`f33e2ac660f94698fd1934a87b68273240f9a515fc91c6dbf0ba1a0cf2e827ef`).
