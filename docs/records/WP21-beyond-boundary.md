@@ -1,5 +1,25 @@
 # WP21 Beyond the Boundary discovery
 
+## R194 signed Spatial Reach
+
+**REVIEW REQUIRED.** Codex releases `ef41ddceac196ee5d74579a0be1b4b7682567073..021885ec7f978f5bbbfeeaf4ee3ff9ee7964cbaf` (tree `87831f91d1c0404c438bbcfcb691a07fa85d12d9`) to Antigravity/Gemini on `work/r194-wp21-signed-spatial-reach`. The managed checkout is `.qa-evidence/R194/spatial-room-worktree`. The witness uses ordinary preparation, authored Wildborn, closed Staff damage and the original profile grant. The shared Dev discovery recorder also serves the existing P18 witness. [Ordinary career](WP21-spatial-reach-career.md) · [WP21](WP21.md)
+
+In the host learner room, a Staff sigil committed at 145 and damaged a Dreadstalker, Fangling and Razorfang at 169. In the guest learner room, the sigil committed at 217 and damaged two Fanglings and a Razorfang at 241. The host applied its local discovery in the closed transaction. The guest applied the original signed grant and the issuer acknowledged it at generation 12. Both observers reopened locked with no discovery receipt. The learners reopened with the original claim and no preparation entitlement before purchase. R188 supplies the separate earned purchase and live expanded-sigil career.
+
+The first guest learner run observed up to four pack members and timed out without a qualifying Staff placement. The next fresh guest run earned it. The original diagnostic and profile inputs are retained. The same exact export repeated both normal signed P18 career arms after the recorder refactor, with the original profile facts and cold custody. Pinned Godot 4.7 cold import and the exact Windows Dev dispatcher passed. Production, test, tool, asset and Player inputs match the R191 834-case GUT and Player audit and boot. [R191 verification](DEV-INTEGRATION-R191.md)
+
+Reproduce with `.qa-evidence/R189/build_candidate.py` in `dispatch-only` mode, then `.qa-evidence/R189/verify_candidate.py` with `signed-spatial-reach` and `signed-unified-offensive`. Use fresh reviewer profiles. Challenge the three distinct positive Staff contacts on the same closed instant and receipt, a mismatched recipient and the observer's cold candidate pool. The native room profiles and captures remain in managed job `715d6189f6d7462b840cc1a3cf99b8ac`.
+
+| Evidence under `.qa-evidence/R194/` | SHA-256 |
+|---|---|
+| `021885e/dispatch-source.json` | `e5754f07cef4cdc7515f5063835aef18b8e473ae02dcd14a2593fbb0c8ed4344` |
+| `verify_spatial_room.py` | `2b3b0875d86346d86b0695721d82c229e3f650ca80feea562f3a7f7e1e1ccaae` |
+| `native/signed-spatial-reach/spatial-reach-room.json` | `4e01b0005377f02ed4409e1ceaaadadc9f7b50610ee2a7351974f4bf818b3376` |
+| `native/signed-unified-offensive/unified-offensive-room.json` | `87b884cf140d68903e8d30c04b56e5c97bcef9abeb99c43cccae2d64ba79ba73` |
+| `native/signed-spatial-reach/rooms/host/1/host-boundary.png` | `67af8492f385b97b2ed721d858821e6fc227449c031e3e41dd7125ad4709f698` |
+| `native/signed-spatial-reach/rooms/guest/2/guest-boundary.png` | `9202dd56643f4463ae00c47e92bae8cdd1a0939bf5aa622f24620257950401f4` |
+| `native/signed-spatial-reach/rooms/guest/1/guest.log` | `6cdfac6ebbbf8cb26e3c1ea06653f043a2e699b8f9afbf1ca8788a0b3dc726aa` |
+
 ## Independent disposition (2026-11-30)
 
 **APPROVED WITH NON-BLOCKING LIMITATIONS** · temporary Codex reviewer · base `8c690f79beed63ec735a208b1c2ce61250eb35fc`, tested head `b4f4f7ba42e6d4899fe9867ab7514349b145c4e5`.
