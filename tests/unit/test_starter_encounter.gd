@@ -1238,6 +1238,56 @@ func test_warned_reinforcement_enters_the_encounter_and_awards_the_original_spaw
 	assert_true(store.close())
 
 
+func test_precommitted_staff_sigil_hits_a_reinforcement_on_its_arrival_tick() -> void:
+	if not OS.has_feature("windows"):
+		return
+	for arrival: int in [24, 25]:
+		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W03", true)
+		assert_true(encounter.enable_world_scaling())
+		var population := WorldActivity.PopulationLimit.new()
+		population.base_living = 3
+		population.maximum_living = 4
+		population.added_living_per_tier = 1
+		assert_true(encounter.configure_world_population(population, {}))
+		var anchor := _foe()
+		anchor.foes.clear()
+		anchor.hp = Quantity.from_count(500)
+		assert_true(encounter.place_enemy(&"anchor", anchor, RealmSweep.Point.new(110, 128), 0, 0))
+		var scratch := DirAccess.create_temp("agip-staff-reinforcement-arrival")
+		var store := ProfileStore.new()
+		assert_eq(store.open("issuer", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+		var key := Crypto.new().generate_rsa(2048)
+		var ordinary := OrdinaryCurrency.begin(store, _grant_binding(encounter, "issuer", key, key), key, CURRENCY)
+		assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
+		var source := WorldActivity.SpawnSite.new()
+		source.id = &"front"
+		source.realm = REALM
+		source.rules = _foe()
+		source.rules.foes.clear()
+		source.rules.hp = Quantity.from_count(10)
+		source.first_tick = arrival
+		source.period = 20
+		source.warning_ticks = 2
+		source.limit = 1
+		source.positions = [RealmSweep.Point.new(140, 128)]
+		assert_true(encounter.schedule_reinforcement(source, 7, 100))
+		assert_true(encounter.begin_ordinary_session(store))
+		for tick: int in range(1, 25):
+			assert_true(encounter.close_tick())
+		var anchor_before := encounter._kernel.actor_vitals(&"anchor").hp
+		assert_true(encounter.close_tick())
+		assert_eq(encounter._kernel.actor_vitals(&"anchor").hp.compare(anchor_before), -1)
+		var spawned := StringName("spawn/5:front/%d" % arrival)
+		assert_eq(_eliminations(encounter), [spawned], "paid Staff sigil on arrival tick %d" % arrival)
+		assert_eq(encounter.reward_ordinals(SEAT), [1])
+		assert_eq(ordinary.pending_amount().native_at_scale(0), 7)
+		assert_true(encounter.close_tick())
+		assert_eq(encounter.reward_ordinals(SEAT), [1])
+		assert_true(encounter.settle_orderly_quit())
+		assert_eq(store.balance(CURRENCY).native_at_scale(0), 7)
+		assert_true(store.close())
+
+
 func test_reward_is_frozen_until_one_valid_choice_reaches_the_bound_seats_combat_queue() -> void:
 	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
 	var foe := _foe()
