@@ -1,0 +1,5 @@
+# R209 world scaling and Collapse HUD integration
+
+**IN PROGRESS.** Codex owns the realized integration of independently approved R203 `8496a3b80e72ea0dd3dc749593caea26c312fbfb` with the landed WP23 room and current `dev`. The isolated branch is `work/r209-wp27-live-clock-scaling` in `.qa-evidence/R209/clock-scaling-integration-worktree`. Antigravity/Gemini supplied the R203 and R190 dispositions. Preserve the original room's recipe inspection, end controls and reliable view behavior alongside the reviewed HUD. Verify exact source scope, both native host assignments, historical recipe continuation and the realized room and settlement entry points. [Independent WP27 dispositions](REVIEW-2026-12-07-antigravity.md#wp27-scaling-and-clock-dispositions) · [WP23 realized verification](DEV-INTEGRATION-R205.md)
+
+The approved recipe 12 brings enemy scaling and the Collapse HUD into ordinary solo and co-op play. The combined recipe 13 with Transmutation remains in the independent R204 queue. [WP27 package record](WP27.md#r204-opening-recipe-composition-with-c10)
