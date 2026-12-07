@@ -139,7 +139,7 @@ func require_ordinary_opening() -> bool:
 func _require_host_opening(image: PackedByteArray) -> bool:
 	if (_identity.get("role") != RunSetup.Role.HOST or _closed_tick != 0 or _closing != null
 			or _exit != Exit.ACTIVE or _ordinary_session != null or _ordinary_opening_required
-			or image.is_empty() or image.size() > ProfileMutation.MAX_BYTES):
+			or image.is_empty() or image.size() > ProfileMutation.MAX_OCCURRENCE_BYTES):
 		return false
 	for input: SeatInputs in _inputs.values():
 		if not input.primary.pending.is_empty() or not input.reliable.pending.is_empty() or input.overflowed:
@@ -177,7 +177,8 @@ func begin_ordinary_session(profile: ProfileStore, opening: ProfileMutation.Fron
 		for earnings: OrdinaryCurrency in _ordinary_currency:
 			if not earnings.issued_by(profile) or earnings.oldest_eligible_usec() >= 0:
 				return false
-		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"], _identity["catalog"], opening)
+		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"],
+			_identity["catalog"], opening, _host_opening != null)
 		if _ordinary_session == null:
 			return false
 	return _ordinary_session.open()
