@@ -742,7 +742,8 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary,
 	_epoch = epoch
 	_early_gateway_tick = early_tick
 	_gateway_trial_outcomes.assign(trial_outcomes)
-	_realms.assign(realms)
+	for seat: StringName in _realms:
+		_realms[seat] = realms[seat]
 	_publish([], [], [], [])
 	return true
 

@@ -297,8 +297,7 @@ func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> 
 func test_detached_replay_requires_complete_canonical_shared_frames() -> void:
 	var setup := _setup()
 	setup.role = RunSetup.Role.HOST
-	setup.initial_realms[&"seat-b"] = &"side"
-	setup.initial_realms[&"seat-c"] = &"core"
+	setup.initial_realms = {&"seat-c": &"core", &"seat-b": &"side", &"seat-a": &"core"}
 	var source := ReplayRules.new()
 	assert_true(source.start(setup, &"original"))
 	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
@@ -326,6 +325,10 @@ func test_detached_replay_requires_complete_canonical_shared_frames() -> void:
 	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.QUEUED)
 	conflicting.command = PlayerCommand.new(PlayerCommand.INTERACT, 17, 7)
 	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.CONFLICT)
+	var remote_movement := movement.copy()
+	remote_movement.seat_id = &"seat-b"
+	remote_movement.realm_id = &"side"
+	assert_eq(source.submit(remote_movement.seat_id, remote_movement), Admission.QUEUED)
 	var excess := movement.copy()
 	excess.seat_id = &"seat-c"
 	for sequence: int in range(1, RunAuthority.MAX_OPEN_INTENTS_PER_SEAT + 1):
