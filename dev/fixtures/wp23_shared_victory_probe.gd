@@ -29,8 +29,13 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var command := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
 	var intent := RunIntent.new(run, 1, WorldTopology.OVERWORLD, HOST, opening_tick,
 		_play._local_sequence, command.action, command)
-	if (authority.submit(HOST, intent) != RunAuthority.Admission.QUEUED or not await _until(func() -> bool:
+	var admitted := authority.submit(HOST, intent)
+	if (admitted != RunAuthority.Admission.QUEUED or not await _until(func() -> bool:
 			return _play._view.realm == RunSetup.FINAL_REALM, 5000)):
+		print("WP23_VICTORY_GATEWAY_CUT ", JSON.stringify({"run": run, "admission": admitted,
+			"fault": authority.fault(), "activity_fault": authority._activity.fault(),
+			"closed": authority.next_tick() - 1, "party": authority.party_statuses(),
+			"outcomes": authority.closed_result().get("outcomes", [])}))
 		return _failed("enter the final arena through the normal gateway")
 	if not await _until(func() -> bool:
 		var preparation := authority.arena_preparation(authority._progression)
