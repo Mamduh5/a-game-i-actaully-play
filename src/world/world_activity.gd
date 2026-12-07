@@ -5,6 +5,7 @@ extends RefCounted
 
 const ACTORS := 2
 const GROUND_DISTANCE_SCALE := 1024
+const TIER_TICKS := 120 * RunParty.LOGICAL_HZ
 
 enum MotionResult { BOUNDARY, CONTACT, FAULT }
 
@@ -61,11 +62,28 @@ var _fault: StringName
 var _storage_wait: bool
 var _terminal: CombatKernel.Terminal
 var _arena_phase := false
+var _party_hp: Quantity
+var _party_damage: Quantity
+var _world_hp: QuantityFraction
+var _world_tier: int
 
 
 func _init(kernel: CombatKernel, seed_value: int) -> void:
 	_kernel = kernel
 	_random = RunRandom.new(seed_value)
+
+
+## The original initialized roster supplies the factors before the first spawn.
+func enable_enemy_scaling(initialized_players: int) -> bool:
+	if (initialized_players < 1 or _kernel == null or _kernel.arena_started() or _party_hp != null
+			or _tick != 0 or _frame != null or not _enemies.is_empty() or not _fault.is_empty()):
+		return false
+	var extra := Quantity.from_count(initialized_players - 1)
+	var one := Quantity.from_count(1)
+	_party_hp = one.add(extra.multiply(Quantity.from_count(5, 1)))
+	_party_damage = one.add(extra.multiply(Quantity.from_count(1, 1)))
+	_world_hp = QuantityFraction.from_amount(one)
+	return true
 
 
 func register_realm(exploration: WorldExploration, objects: WorldObjectField = null) -> bool:
@@ -195,6 +213,9 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 			return null
 		if _frame.terminal != CombatKernel.Terminal.ACTIVE:
 			return _finish_frame(tick)
+		if not _advance_enemy_scaling(tick):
+			_fault = &"world_scaling"
+			return null
 		for floor_state: WorldExploration in _realms.values():
 			if not floor_state.expire_formations(tick):
 				_fault = &"formation_expiry"
@@ -203,6 +224,8 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 			_fault = &"player_turn"
 			return null
 		_spawn_due(tick)
+		if not _fault.is_empty():
+			return null
 		var likeness := _subjects()
 		var ids := _sorted(_enemies.keys())
 		var due: Array[StringName] = []
@@ -666,6 +689,38 @@ func snapshot() -> Dictionary:
 		"defeated_lives": _defeated_lives.duplicate()}
 
 
+func _advance_enemy_scaling(tick: int) -> bool:
+	if _world_hp == null or _arena_phase:
+		return true
+	var tier := 0
+	if tick >= RunParty.COLLAPSE_TICK:
+		@warning_ignore("integer_division")
+		tier = 1 + (tick - RunParty.COLLAPSE_TICK) / TIER_TICKS
+		if tier == _world_tier:
+			return true
+	var factor := QuantityFormula.world_time_factor(Quantity.from_count(tick), true, RunParty.LOGICAL_HZ)
+	if factor == null:
+		return false
+	# Price every cap before applying any of them. Storage retries close the
+	# original tick and do not repeat new spawn opportunities.
+	var changes: Dictionary[StringName, CombatKernel.ActorVitals] = {}
+	for id: StringName in _enemies:
+		var actor := _kernel.actor_vitals(id)
+		var maximum := _enemies[id].maximum_hp(factor)
+		if actor == null or maximum == null:
+			return false
+		if actor.maximum.compare(maximum) != 0:
+			actor.maximum = maximum
+			changes[id] = actor
+	for id: StringName in changes:
+		var actor := changes[id]
+		if not _kernel.change_max_hp(id, actor.life, actor.maximum):
+			return false
+	_world_hp = factor
+	_world_tier = tier
+	return true
+
+
 func _spawn_due(tick: int) -> void:
 	for id: StringName in _sorted(_sites.keys()):
 		var plan := _sites[id]
@@ -687,6 +742,8 @@ func _spawn_due(tick: int) -> void:
 		if _spawn(spawned, site.realm, site.rules, point):
 			plan.members.append(spawned)
 			_frame.spawns.append([id, spawned])
+		elif not _fault.is_empty():
+			return
 		else:
 			_frame.spawns.append([id, &"no_clearance"])
 
@@ -705,6 +762,17 @@ func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: Real
 		var occupant := _kernel.actor_snapshot(contact.entity)
 		if occupant == null or occupant.is_alive():
 			return false
+	var tuned := rules
+	if _world_hp != null:
+		tuned = _scale_spawn_rules(rules, _realms[realm].spawn_region(at) if not rules.hunter else &"")
+		if tuned == null:
+			_fault = &"world_scaling"
+			return false
+	var enemy := WorldEnemy.new(id, tuned, _world_hp != null)
+	var maximum := enemy.maximum_hp(_world_hp)
+	if maximum == null:
+		_fault = &"world_scaling"
+		return false
 	if not geometry.add_circle(id, 0, at, rules.radius, ACTORS):
 		return false
 	var actor := CombatantState.new()
@@ -713,17 +781,33 @@ func _spawn(id: StringName, realm: StringName, rules: WorldEnemy.Rules, at: Real
 	actor.provenance = CombatOrigin.Provenance.SPAWN
 	actor.realm = realm
 	actor.life = 1
-	actor.max_hp = rules.hp
+	actor.max_hp = maximum
 	actor.displacement_resistance = rules.displacement_resistance
 	actor.effective_mass = rules.effective_mass
 	actor.ground_reachable = rules.ground_reachable
 	actor.slow_resistance_basis_points = rules.slow_resistance_basis_points
-	actor.hp = QuantityLayerLedger.Pool.new(rules.hp, QuantityErrorBounds.new())
+	actor.hp = QuantityLayerLedger.Pool.new(maximum, QuantityErrorBounds.new())
 	if not _kernel.add_actor(actor):
 		geometry.remove_mutable(id, 0)
 		return false
-	_enemies[id] = WorldEnemy.new(id, rules)
+	_enemies[id] = enemy
 	return true
+
+
+func _scale_spawn_rules(rules: WorldEnemy.Rules, region: StringName) -> WorldEnemy.Rules:
+	var tuned := rules.copy()
+	var region_hp := Quantity.from_count(1)
+	var region_damage := region_hp
+	match region:
+		&"runic_expanse":
+			region_hp = Quantity.from_count(125, 2)
+			region_damage = Quantity.from_count(115, 2)
+		&"forgotten_lands":
+			region_hp = Quantity.from_count(150, 2)
+			region_damage = Quantity.from_count(130, 2)
+	tuned.hp = rules.hp.multiply(_party_hp.multiply(region_hp))
+	tuned.damage = rules.damage.multiply(_party_damage.multiply(region_damage))
+	return tuned if tuned.hp != null and tuned.damage != null else null
 
 
 func _subjects() -> Dictionary[StringName, WorldEnemy.Subject]:
