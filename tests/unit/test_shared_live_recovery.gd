@@ -28,6 +28,24 @@ func test_first_return_fixes_sync_window_and_elapsed_time_never_rolls_back() -> 
 	assert_null(RunRecoveryWindow.begin(Quantity.INT_MAX))
 
 
+func test_healthy_host_waits_for_the_guest_and_bounds_each_admitted_sync() -> void:
+	var loss := 10_000
+	var guest_wait := RunRecoveryWindow.begin(loss, true)
+	assert_true(guest_wait.is_guest_link())
+	var late := loss + RunRecoveryWindow.RETURN_MSEC + 1
+	assert_true(guest_wait.check(late))
+	assert_true(guest_wait.authenticated_return(late))
+	var sync_deadline := late + RunRecoveryWindow.SYNC_MSEC
+	assert_eq(guest_wait.deadline(), sync_deadline)
+	assert_true(guest_wait.authenticated_return(sync_deadline))
+	assert_eq(guest_wait.deadline(), sync_deadline)
+	assert_false(guest_wait.check(sync_deadline + 1))
+	var host_loss := RunRecoveryWindow.begin(late)
+	assert_false(host_loss.is_guest_link())
+	assert_eq(host_loss.deadline(), late + RunRecoveryWindow.RETURN_MSEC)
+	assert_false(host_loss.authenticated_return(late + RunRecoveryWindow.RETURN_MSEC + 1))
+
+
 func test_only_the_original_exact_publication_matches_a_recovery_prefix() -> void:
 	var publication := SharedRecoveryFrame.publication(1, 87, 2, "disclosed view".to_utf8_buffer())
 	var history := SharedRecoveryFrame.History.new()

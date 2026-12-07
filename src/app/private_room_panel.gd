@@ -162,8 +162,8 @@ func _begin_link_recovery(park_host: bool) -> bool:
 		return false
 	if park_host:
 		_entry.park_host_link()
-	if _link_recovery == null:
-		_link_recovery = RunRecoveryWindow.begin(Time.get_ticks_msec())
+	if _link_recovery == null or _link_recovery.is_guest_link():
+		_link_recovery = RunRecoveryWindow.begin(Time.get_ticks_msec(), _host and not park_host)
 		_next_recovery_attempt = 0
 	return _link_recovery != null
 
@@ -190,6 +190,10 @@ func _poll_live_recovery(now: int) -> void:
 
 
 func _expire_link_recovery() -> void:
+	if _host and _link_recovery != null and _link_recovery.is_guest_link():
+		_entry.drop_guest_link()
+		if _begin_link_recovery(false):
+			return
 	_play.expire_link_recovery()
 	_begin_close("The original connection could not be restored.")
 
