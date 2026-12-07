@@ -2,7 +2,7 @@
 
 ## R194 signed Spatial Reach
 
-**R194 APPROVED FOR INTEGRATION** (`021885ec`, Dev witness). Antigravity/Gemini independently passed both authenticated Staff learner roles and the signed P18 repeat (non-blocking R177 script note recorded). [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+**R194 INTEGRATED** at `d315a14f` (`021885ec`, Dev witness). Antigravity/Gemini independently passed both authenticated Staff learner roles and the signed P18 repeat (non-blocking R177 script note recorded). [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions) · [R206 verification](DEV-INTEGRATION-R206.md)
 
 **Writer handoff.** Codex releases `ef41ddceac196ee5d74579a0be1b4b7682567073..021885ec7f978f5bbbfeeaf4ee3ff9ee7964cbaf` (tree `87831f91d1c0404c438bbcfcb691a07fa85d12d9`) to Antigravity/Gemini on `work/r194-wp21-signed-spatial-reach`. The managed checkout is `.qa-evidence/R194/spatial-room-worktree`. The witness uses ordinary preparation, authored Wildborn, closed Staff damage and the original profile grant. The shared Dev discovery recorder also serves the existing P18 witness. [Ordinary career](WP21-spatial-reach-career.md) · [WP21](WP21.md)
 

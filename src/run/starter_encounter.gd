@@ -331,6 +331,10 @@ func require_shared_opening(recipe: PackedByteArray) -> bool:
 	return _require_host_opening(var_to_bytes([1, Engine.get_version_info()["hash"], recipe, prepared.image, recipients]))
 
 
+func matches_shared_opening(image: PackedByteArray) -> bool:
+	return _host_opening != null and _host_opening.image == image
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))

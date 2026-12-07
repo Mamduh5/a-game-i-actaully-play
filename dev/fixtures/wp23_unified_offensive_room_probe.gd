@@ -3,7 +3,6 @@ extends "res://dev/fixtures/c27_wildborn_room_probe.gd"
 
 const ROSTER := preload("res://src/catalog/starter_roster.tres")
 const DISCOVERY := CombatConvergence.ID
-const ACCOUNT := "discovery/P18"
 const POWERS := [SketchFamiliar.FAMILY, SpinningBlade.ID, SpectralLance.FAMILY, RunicMines.FAMILY]
 const ELITES := [WildbornBites.RAZOR, WildbornPounces.DREADSTALKER, WildbornQuills.QUILLSTORM]
 const WITNESS := "unified-offensive.json"
@@ -86,25 +85,16 @@ func _walk(target: Vector2, deadline_msec: int) -> bool:
 
 
 func _fight(label: String, direction: Vector2) -> bool:
-	var store: ProfileStore = _app._profile
 	var deadline := Time.get_ticks_msec() + 22000
 	var manual_until := 0
 	var last_stall := -1
 	while Time.get_ticks_msec() < deadline and not _play._ending:
 		if not _witness_error.is_empty():
 			return _failed(_witness_error)
-		if _witness.is_empty() and FileAccess.file_exists(_folder.path_join(WITNESS)):
-			var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(WITNESS)))
-			if received is Dictionary and received.get("run") == String(_play._binding.run_id):
-				_witness = received
-		if not _witness.is_empty():
-			var local := _local_result(store, _witness.key, label, _earner_role)
-			if not local.is_empty() and (label == "guest" or _acknowledged(store)):
-				if not await _capture(label + "-unified.png"):
-					return false
-				print("WP23_P18_ROOM ", JSON.stringify({"role": label, "earner": _earner_role, "local": local,
-					"active": _active, "authority": _witness if label == "host" else {}}))
-				return true
+		_read_witness()
+		var local := _settled_result(label)
+		if not local.is_empty():
+			return await _capture_result(label, local, "unified")
 		var view := _play._view
 		if view == null or view.defeated:
 			return _failed("learner attempt ended before the signed discovery")
@@ -137,6 +127,37 @@ func _fight(label: String, direction: Vector2) -> bool:
 	return _failed("discovery deadline for %s, contacts %s" % [_active, _contacts])
 
 
+func _read_witness() -> void:
+	if _witness.is_empty() and FileAccess.file_exists(_folder.path_join(WITNESS)):
+		var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(WITNESS)))
+		if received is Dictionary and received.get("run") == String(_play._binding.run_id):
+			_witness = received
+
+
+func _settled_result(label: String) -> Dictionary:
+	if _witness.is_empty():
+		return {}
+	var store: ProfileStore = _app._profile
+	var local := _local_result(store, _witness.key, label, _earner_role)
+	return local if not local.is_empty() and (label == "guest" or _acknowledged(store)) else {}
+
+
+func _capture_result(label: String, local: Dictionary, image: String) -> bool:
+	if not await _capture("%s-%s.png" % [label, image]):
+		return false
+	print("WP23_%s_ROOM " % _discovery_id(), JSON.stringify({"role": label, "earner": _earner_role, "local": local,
+		"active": _active, "authority": _witness if label == "host" else {}}))
+	return true
+
+
+func _discovery_id() -> StringName:
+	return DISCOVERY
+
+
+func _eligible_discovery(fact: Dictionary, _outcomes: Array) -> bool:
+	return fact.get("target") in ELITES
+
+
 func _observe_closed_inputs() -> void:
 	super._observe_closed_inputs()
 	if not _watch_pack or not _witness.is_empty() or not is_instance_valid(_play) or _play._authority == null:
@@ -148,7 +169,8 @@ func _observe_closed_inputs() -> void:
 		return
 	_contact_tick = closed
 	var changed := false
-	for outcome: Dictionary in _play._authority.closed_result().outcomes:
+	var outcomes: Array = _play._authority.closed_result().outcomes
+	for outcome: Dictionary in outcomes:
 		var target: StringName = outcome.get("target", &"")
 		var family: StringName = outcome.get("family", &"")
 		if (target in ELITES and outcome.get("damage") and outcome.get("owner") == expected
@@ -157,7 +179,7 @@ func _observe_closed_inputs() -> void:
 			contacts[family] = closed
 			changed = true
 		var fact: Variant = outcome.get("discovery")
-		if not fact is Dictionary or fact.get("discovery") != DISCOVERY:
+		if not fact is Dictionary or fact.get("discovery") != _discovery_id():
 			continue
 		var run := String(_play._binding.run_id)
 		var frontier := store.verified_frontier(run)
@@ -165,9 +187,9 @@ func _observe_closed_inputs() -> void:
 		var occurrence := "mastery/" + ProfileMutation.sha256(var_to_bytes(fact))
 		var fields := binding.fields()
 		var key := ProfileGrant._identity([fields[4], run, occurrence, str(ProfileGrant.Kind.DISCOVERY),
-			String(DISCOVERY), fields[3], fields[5]])
+			String(_discovery_id()), fields[3], fields[5]])
 		var issued := store.lookup_claim("discovery-issue/" + key)
-		if (fact.get("owner") != expected or fact.get("target") not in ELITES
+		if (fact.get("owner") != expected or not _eligible_discovery(fact, outcomes)
 				or frontier.get("tick") != closed or frontier.get("operation") != issued.id
 				or issued.status != ProfileStore.CommitResult.COMMITTED):
 			print("WP23_P18_BOUNDARY ", JSON.stringify({"fact": fact, "closed": closed,
@@ -213,12 +235,14 @@ func _acknowledged(store: ProfileStore) -> bool:
 	return true
 
 
-static func _local_result(store: ProfileStore, key: String, label: String, earner: String) -> Dictionary:
+func _local_result(store: ProfileStore, key: String, label: String, earner: String) -> Dictionary:
+	var discovery := _discovery_id()
+	var account := "discovery/" + String(discovery)
 	var progression := ProfileProgression.open(store, ROSTER.compile())
-	var count: int = store.balance(ACCOUNT).native_at_scale(0)
+	var count: int = store.balance(account).native_at_scale(0)
 	var applied := store.lookup("apply/" + key)
-	var status := progression.access_to(DISCOVERY)
-	var eligible: bool = progression.preparation_unlocks().get(DISCOVERY, false)
+	var status := progression.access_to(discovery)
+	var eligible: bool = progression.preparation_unlocks().get(discovery, false)
 	var earned := label == earner
 	if (eligible or count != int(earned)
 			or status != (ProfileProgression.Access.DISCOVERED if earned else ProfileProgression.Access.LOCKED)):
@@ -227,7 +251,7 @@ static func _local_result(store: ProfileStore, key: String, label: String, earne
 			ProfileStore.CommitResult.COMMITTED if earned else ProfileStore.CommitResult.MISSING):
 		return {}
 	return {"profile": store.identity(), "count": count, "discovered": earned, "candidate_eligible": eligible,
-		"discovery_receipt": store.lookup_claim(ACCOUNT).id, "apply": applied.id if applied.status == ProfileStore.CommitResult.COMMITTED else "",
+		"discovery_receipt": store.lookup_claim(account).id, "apply": applied.id if applied.status == ProfileStore.CommitResult.COMMITTED else "",
 		"apply_digest": applied.digest}
 
 
@@ -241,7 +265,7 @@ func _cold(args: PackedStringArray) -> void:
 	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var ack := store.lookup("ack/" + args[3])
 	var ack_generation := ack.generation if ack.status == ProfileStore.CommitResult.COMMITTED else -1
-	print("WP23_P18_COLD ", JSON.stringify({"local": result, "run": args[2], "clear": clear,
+	print("WP23_%s_COLD " % _discovery_id(), JSON.stringify({"local": result, "run": args[2], "clear": clear,
 		"issue": issuer.digest, "ack_generation": ack_generation, "pending": store.pending_grants().size()}))
 	get_tree().quit(0 if clear and not result.is_empty() and store.close() else 1)
 

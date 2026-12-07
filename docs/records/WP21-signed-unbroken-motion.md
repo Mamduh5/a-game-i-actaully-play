@@ -2,7 +2,7 @@
 
 **CURRENT-DEV GUEST VERIFICATION PENDING.** R189 integrated the approved Dev fixtures at `9a32720`. The fresh host-learner arm reached the original signed receipt. Ten guest-learner attempts did not earn it. Preserve the independent R184 pass and repeat the ordinary guest acquisition on the current composition. [R189 evidence](DEV-INTEGRATION-R189.md)
 
-**R192 APPROVED FOR INTEGRATION** (`7fbaaf17`, Dev witness). Antigravity/Gemini independently passed both native signed roles (host attempt 2 tick 131, guest attempt 5 tick 503) with cold isolation and issuer acknowledgement. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+**R192 INTEGRATED** at `d315a14f` (`7fbaaf17`, Dev witness). Antigravity/Gemini independently passed both native signed roles (host attempt 2 tick 131, guest attempt 5 tick 503) with cold isolation and issuer acknowledgement. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions) · [R206 verification](DEV-INTEGRATION-R206.md)
 
 **Writer handoff.** Codex releases the Dev-only correction `3517247acfe6b829d3bd299e95f93bc1132cb64e..7fbaaf1700a36705b0889d868ada5a7b2ad23057` (tree `ff11e243ed3258d93ce8d0414871f4417d2d101f`) on `work/r192-wp21-guest-motion-witness`. Antigravity/Gemini reviews the corrected pilot and original-recipient evidence. [R192 retest](#r192-current-dev-guest-retargeting) · [Unbroken Motion rule](../GDS.md#catalog-p17)
 
