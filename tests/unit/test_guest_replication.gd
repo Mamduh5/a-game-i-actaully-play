@@ -263,6 +263,27 @@ func test_full_prediction_window_accepts_the_next_snapshot_on_the_same_baseline(
 	assert_eq(guest.position().x, full + 1.0)
 
 
+func test_guest_requests_a_baseline_when_movement_stalls_behind_the_recipient_view() -> void:
+	var guest := GuestMovement.new()
+	var tolerance := SharedStarterPlay.MOVEMENT_VIEW_GAP
+	assert_eq(guest.install_baseline(&"core", _state(1, 1, 1, 5, 0, 0.0), []), Acceptance.APPLIED)
+	assert_false(guest.issue(_axis(1.0)).is_empty())
+	guest.observe_view_tick(5 + tolerance, tolerance)
+	assert_false(guest.needs_baseline())
+	guest.observe_view_tick(6 + tolerance, tolerance)
+	assert_true(guest.needs_baseline())
+	assert_false(guest.advance())
+	assert_true(guest.latest_packet().is_empty())
+	var request := guest.resync_request()
+	assert_eq([request.decode_s64(0), request.decode_s64(8)], [1, 1])
+	assert_eq(guest.receive(_state(1, 1, 2, 6, 1, 1.0)), Acceptance.NEED_BASELINE)
+	var recovered := _state(1, 2, 3, 7 + tolerance, 1, 2.0)
+	assert_eq(guest.install_baseline(&"core", recovered, []), Acceptance.APPLIED)
+	assert_eq(guest.confirmed_scope().state.acknowledged, 1)
+	assert_eq(guest.pending_count(), 0)
+	assert_false(guest.needs_baseline())
+
+
 func test_prediction_repeats_complete_intent_and_replays_until_host_ack() -> void:
 	var guest := GuestMovement.new()
 	var original := _state(1, 1, 1, 0, 0, 0.0)

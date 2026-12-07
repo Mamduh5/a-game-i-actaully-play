@@ -74,11 +74,13 @@ func _host() -> bool:
 		var last := authority.next_tick()
 		if not await _until(func() -> bool: return authority.next_tick() > last + 3, 5000):
 			return false
-	elif _order == "host-first" and not await _until(
-			func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_EXIT_READY)), 10000):
-		print("WP23_GUEST_EXIT_WAIT ", JSON.stringify({"tick": authority.next_tick() - 1,
-			"guest_ack": authority.movement_acknowledgement(guest)}))
-		return false
+	elif _order == "host-first" and not _play._terminal_visible():
+		var guest_ready := _folder.path_join(GUEST_EXIT_READY)
+		if not await _until(func() -> bool: return FileAccess.file_exists(guest_ready), 10000):
+			print("WP23_GUEST_EXIT_WAIT ", JSON.stringify({"tick": authority.next_tick() - 1,
+				"guest_ack": authority.movement_acknowledgement(guest)}))
+			return false
+		print("WP23_GUEST_READY_BEFORE_END ", FileAccess.get_file_as_string(guest_ready))
 	print("WP23_NORMAL_PLAY host-draining")
 	_press(_play._end)
 	if not await _until(_back_at_preparation, 8500):
@@ -108,13 +110,16 @@ func _guest() -> bool:
 		return false
 	if not await _before_guest_exit():
 		return false
-	if not await _until(_has_confirmed_guest_movement, 6500):
-		print("WP23_GUEST_MOVEMENT_WAIT ", JSON.stringify(_guest_frontier()))
-		return false
+	var active := not _play._terminal_visible()
+	if active:
+		if not await _until(_has_confirmed_guest_movement, 6500):
+			print("WP23_GUEST_MOVEMENT_WAIT ", JSON.stringify(_guest_frontier()))
+			return false
 	var confirmed := _guest_frontier()
-	print("WP23_GUEST_MOVEMENT_CONFIRMED ", JSON.stringify(confirmed))
-	if _order == "host-first" and not _write(GUEST_EXIT_READY, JSON.stringify(confirmed)):
-		return false
+	if active:
+		print("WP23_GUEST_MOVEMENT_CONFIRMED ", JSON.stringify(confirmed))
+		if _order == "host-first" and not _write(GUEST_EXIT_READY, JSON.stringify(confirmed)):
+			return false
 	if _order == "host-first" and not await _until(func() -> bool:
 			return is_instance_valid(_play) and _play._host_finished, 8500):
 		return false
@@ -124,7 +129,7 @@ func _guest() -> bool:
 		return false
 	print("WP23_NORMAL_PLAY ", JSON.stringify({"role": _role, "order": _order,
 		"tick": confirmed["view"], "run": run_id, "ack": confirmed["ack"], "host_ended": host_ended}))
-	return host_ended == (_order == "host-first")
+	return confirmed["ack"] > 0 and host_ended == (_order == "host-first")
 
 
 func _has_confirmed_guest_movement() -> bool:

@@ -10,6 +10,7 @@ const HOST := SharedStarterOpening.HOST
 const GUEST := SharedStarterOpening.GUEST
 const Message := ReplicationMessage.Kind
 const SNAPSHOT_PERIOD := 3
+const MOVEMENT_VIEW_GAP := SNAPSHOT_PERIOD * 4
 const RETRY_MSEC := 250
 const NAMES := preload("res://src/catalog/starter_roster.tres")
 
@@ -367,6 +368,10 @@ func _present_guest() -> void:
 	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
 	if _storage_wait != null and (terminal or view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
 		_storage_wait = null
+	# A recipient view can arrive while successive replaceable movement states
+	# are lost. Recover the pose and input acknowledgement from one full cut.
+	if not terminal:
+		_movement.observe_view_tick(view.tick, MOVEMENT_VIEW_GAP)
 	if _storage_wait == null and not _movement.needs_baseline() and not terminal:
 		var predicted := _movement.draw_position(0.35)
 		if predicted != null:
