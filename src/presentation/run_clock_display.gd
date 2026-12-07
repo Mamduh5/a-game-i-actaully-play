@@ -80,7 +80,7 @@ func _show_tier() -> void:
 	var title := "Collapse tier %d" % _tier
 	if not _notice.is_stopped():
 		title += " begins"
-	_tier_label.text = "%s · Next %s" % [title, countdown]
+	_tier_label.text = "%s\nNext tier in %s" % [title, countdown]
 
 
 static func _as_minutes(seconds: int) -> String:

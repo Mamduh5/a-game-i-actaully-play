@@ -26,7 +26,7 @@ func _capture(filename: String) -> void:
 	var clock := _run._run_clock
 	if filename == "collapse.png":
 		_check("reveal", clock, clock._tick == 90_000 and clock._time_label.text == "Run time 25:00"
-			and clock._tier_label.visible and clock._tier_label.text == "Collapse tier 1 begins · Next 2:00"
+			and clock._tier_label.visible and clock._tier_label.text == "Collapse tier 1 begins\nNext tier in 2:00"
 			and not clock._notice.is_stopped())
 	elif filename == "preparation.png":
 		_check("arrival", clock, clock._time_label.text.begins_with("Run time 25:")
@@ -38,7 +38,7 @@ func _capture(filename: String) -> void:
 		await get_tree().create_timer(RunClockDisplay.NOTICE_SECONDS + 0.1, true, false, true).timeout
 		_check("steady", clock, clock._tier_label.visible and clock._notice.is_stopped()
 			and not clock._chime.playing and not clock._tier_label.has_theme_color_override("font_color")
-			and clock._tier_label.text.begins_with("Collapse tier 1 · Next "))
+			and clock._tier_label.text.begins_with("Collapse tier 1\nNext tier in "))
 		await super._capture("tier-steady.png")
 
 
