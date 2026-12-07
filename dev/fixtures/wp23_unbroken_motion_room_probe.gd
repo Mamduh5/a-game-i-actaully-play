@@ -11,7 +11,11 @@ var _earner_role: String
 var _witness: Dictionary = {}
 var _witness_error := false
 var _observed_tick := -1
+var _driven_tick := -1
 var _tried_evades: Array[int] = []
+var _escaped_windups: Array[int] = []
+var _evade: WorldEnemy.Threat
+var _motion_counts := Vector2i.ZERO
 var _core: Vector2
 var _start: Vector2
 var _hold := false
@@ -105,26 +109,39 @@ func _play_to_receipt() -> bool:
 			_move_to(_core + Vector2(-113, -104))
 		await get_tree().physics_frame
 	print("WP23_P17_FAILED ", JSON.stringify({"role": _role, "tick": _play._view.tick,
-		"at": str(_position(_play._view.player)), "evade_inputs": _tried_evades, "witness": _witness}))
+		"at": str(_position(_play._view.player)), "evade_inputs": _tried_evades,
+		"visible_escapes": _escaped_windups, "witness": _witness}))
 	return false
 
 
 func _drive(view: StarterEncounter.View) -> void:
+	if view.tick <= _driven_tick:
+		return
+	_driven_tick = view.tick
 	var at := _position(view.player)
+	if _evade != null:
+		if view.tick <= _evade.impact_tick:
+			return
+		if at.distance_to(Vector2(_evade.center.x, _evade.center.y)) > _evade.radius + view.player.radius:
+			_escaped_windups.append(_evade.start_tick)
+		_evade = null
 	var threat := _held_threat(view, at)
 	var foe := _nearest_starter(view, at)
 	if threat != null:
 		var escape := _escape(view, at, threat, foe)
 		if escape.is_finite():
 			_tried_evades.append(threat.impact_tick)
+			_evade = threat
 			_move_to(escape)
 		return
-	if not _tried_evades.is_empty() and view.tick < _tried_evades.back() or view.tick % 3 != 0:
+	if view.tick % 3 != 0:
 		return
 	if not foe.is_finite():
 		_move_to(_core + Vector2(55, 38))
 		return
-	if _tried_evades.size() >= 2 or view.tick < 22 and foe.distance_to(at) <= 90.0:
+	while not _escaped_windups.is_empty() and _escaped_windups[0] < view.tick - UnbrokenMotion.WINDOW:
+		_escaped_windups.pop_front()
+	if _escaped_windups.size() >= UnbrokenMotion.REQUIRED or view.tick < 22 and foe.distance_to(at) <= 90.0:
 		_move_to(foe)
 	else:
 		_move_to(foe + foe.direction_to(at) * 81.0)
@@ -192,6 +209,14 @@ func _observe_closed_inputs() -> void:
 		if fact is Dictionary and fact.get("discovery") == DISCOVERY:
 			_witness_error = not _record_discovery(tick, fact)
 			return
+	var seat := SharedStarterOpening.HOST if _earner_role == "host" else SharedStarterOpening.GUEST
+	var tracker: UnbrokenMotion = encounter._seats[seat].unbroken_motion
+	if tracker != null:
+		var counts := Vector2i(tracker._strikes.size(), tracker._evasions.size())
+		if counts != _motion_counts:
+			_motion_counts = counts
+			print("WP23_P17_OPEN_WINDOW ", JSON.stringify({"tick": tick, "earner": _earner_role,
+				"strikes": counts.x, "evasions": counts.y}))
 
 
 func _record_discovery(tick: int, fact: Dictionary) -> bool:
