@@ -2,6 +2,7 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 ## Observe the new maximum in each recipient's ordinary private-room view.
 
 const Primeval := preload("res://dev/fixtures/wp27_primeval_reinforcement_trial.gd")
+const WARNING_CAPTURED := "primeval-guest-warning-captured"
 const ARRIVAL_OBSERVED := "primeval-guest-observed"
 
 var _guest_arrival_confirmed := false
@@ -55,7 +56,7 @@ func _observe_primeval(role: String, recipe: int) -> bool:
 	if not await _until(func() -> bool: return Primeval.warning(_play._view) != null, 5000):
 		return _primeval_failure("receive the authored warning")
 	var shown := Primeval.warning(_play._view)
-	if not await _capture(role + "-primeval-warning.png"):
+	if not await _capture_warning(role):
 		return false
 	if not await _until(func() -> bool: return Primeval.arrival(_play._view) != null, 5000):
 		return _primeval_failure("receive the authored arrival")
@@ -66,6 +67,20 @@ func _observe_primeval(role: String, recipe: int) -> bool:
 		if not _guest_arrival_confirmed:
 			return _primeval_failure("confirm the guest arrival on an acknowledged scope")
 	return Primeval.report(role, recipe, shown, _play._view) and await _capture(role + "-primeval-arrival.png")
+
+
+func _capture_warning(role: String) -> bool:
+	if role == "guest":
+		return await _capture("guest-primeval-warning.png") and _write(WARNING_CAPTURED, "ready")
+	# Keep the warning observable while the guest renders and writes its evidence.
+	_play.set_physics_process(false)
+	_play._resend = true
+	_play._publish_host(true)
+	var captured := await _capture("host-primeval-warning.png")
+	var confirmed := captured and await _until(func() -> bool:
+		return not FileAccess.get_file_as_string(_folder.path_join(WARNING_CAPTURED)).is_empty(), 5000)
+	_play.set_physics_process(true)
+	return confirmed or _primeval_failure("confirm the guest warning capture before arrival")
 
 
 func _primeval_failure(stage: String) -> bool:

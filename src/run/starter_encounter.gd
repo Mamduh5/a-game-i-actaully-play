@@ -820,8 +820,8 @@ func _resolve_tick(_tick: int, accepted: Array[RunIntent], _streams: RunRandom) 
 
 func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	if _resolved_frame == null:
-		_resolved_frame = _activity.advance(tick, self, _play.bind(tick, _staged_inputs, outcomes),
-			_observe_wave, _admit_reinforcement)
+		_resolved_frame = _activity.advance(tick, self, _prepare_player_turn.bind(tick, _staged_inputs, outcomes),
+			_observe_wave, _admit_reinforcement, _play.bind(tick, _staged_inputs, outcomes))
 		if _resolved_frame == null and _activity.waiting_for_storage():
 			return false
 		_staged_inputs.clear()
@@ -942,7 +942,8 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	return true
 
 
-func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
+## Move before the announced position is checked for clearance.
+func _prepare_player_turn(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
 	if not _pending_reward.is_empty():
 		var seat: StringName = _pending_reward["seat"]
 		var ordinal: int = _pending_reward["ordinal"]
@@ -955,7 +956,6 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			outcomes.append(outcome)
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)
-	var targets: Dictionary[StringName, Array] = {}
 	for id: StringName in _seats:
 		var member := _seats[id]
 		member.tempo_bonus = 0
@@ -980,7 +980,14 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			return false
 		if before != null:
 			_activity.record_ground_step(id, before, at)
-		targets[id] = _targets(at, _seats[id], tick)
+	return true
+
+
+## Newly admitted bodies and their earning rules are available to every delivery.
+func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
+	var targets: Dictionary[StringName, Array] = {}
+	for id: StringName in _seats:
+		targets[id] = _targets(_geometry.circle_center(id, 0), _seats[id], tick)
 	if not _sample_enemy_earnings(CombatInstant.at_tick(tick)):
 		return false
 	if not _stage_container_pickups():

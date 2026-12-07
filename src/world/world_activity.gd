@@ -266,7 +266,7 @@ func schedule_spawn(site: SpawnSite) -> bool:
 ## A caller retains its open input cursor across a storage wait. Resume with
 ## the same tick to avoid redoing decisions, releases and spawn opportunities.
 func advance(tick: int, authority: RunAuthority = null, play: Callable = Callable(),
-		settled: Callable = Callable(), admit_spawn: Callable = Callable()) -> Frame:
+		settled: Callable = Callable(), admit_spawn: Callable = Callable(), after_arrivals: Callable = Callable()) -> Frame:
 	_storage_wait = false
 	if (_kernel == null or _kernel.arena_started() != _arena_phase or not _fault.is_empty()
 			or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
@@ -296,6 +296,9 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 			return null
 		_spawn_due(tick, admit_spawn)
 		if not _fault.is_empty():
+			return null
+		if after_arrivals.is_valid() and not after_arrivals.call():
+			_fault = &"player_turn"
 			return null
 		var likeness := _subjects()
 		var ids := _sorted(_enemies.keys())
