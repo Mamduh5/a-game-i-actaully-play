@@ -68,9 +68,10 @@ func _play(profile: BoundaryStore, mode: String, marker: String) -> bool:
 	var combined := mode.begins_with("combined-")
 	if combined and not Trial._learn_lance(progression.reward_queue(HOST)):
 		return false
+	var version := SoloStarterRun.WILDBORN_DISCOVERY_VERSION
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {
-		HOST: SharedStarterOpening._build(preparation, progression.reward_queue(HOST), gate, 0),
-		GUEST: SharedStarterOpening._build(preparation, progression.reward_queue(GUEST), gate, -38),
+		HOST: SharedStarterOpening._build(preparation, progression.reward_queue(HOST), gate, 0, version),
+		GUEST: SharedStarterOpening._build(preparation, progression.reward_queue(GUEST), gate, -38, version),
 	}
 	var encounter := StarterEncounter.assemble(setup, HOST, floor, builds, progression)
 	var arena := SoloStarterRun._preparation_floor()

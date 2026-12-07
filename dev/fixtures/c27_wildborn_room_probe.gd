@@ -36,7 +36,7 @@ func _play_and_choose(label: String) -> bool:
 			return _failed("opening recipe")
 		var opening: Array = bytes_to_var(envelope[2])
 		_recipe = opening[2]
-		if _recipe != SoloStarterRun.WILDBORN_DISCOVERY_VERSION:
+		if _recipe != SoloStarterRun.OPENING_VERSION:
 			return _failed("Wildborn recipe")
 	var start := _position()
 	var module_size := float(WorldTopology.MODULE_SIZE)
