@@ -263,6 +263,27 @@ func test_full_prediction_window_accepts_the_next_snapshot_on_the_same_baseline(
 	assert_eq(guest.position().x, full + 1.0)
 
 
+func test_view_gap_detection_keeps_pending_movement_for_the_recovery_baseline() -> void:
+	var guest := GuestMovement.new()
+	var tolerance := SharedStarterPlay.MOVEMENT_VIEW_GAP
+	assert_eq(guest.install_baseline(&"core", _state(1, 1, 1, 5, 0, 0.0), []), Acceptance.APPLIED)
+	var destination := PlayerCommand.new(PlayerCommand.MOVE_TO, 24.0, 0.0)
+	var pending := guest.issue(destination)
+	assert_false(pending.is_empty())
+	assert_false(guest.view_ahead(5 + tolerance, tolerance))
+	assert_true(guest.view_ahead(6 + tolerance, tolerance))
+	assert_false(guest.needs_baseline())
+	assert_eq(guest.latest_packet(), pending)
+	var recovered := _state(1, 2, 3, 7 + tolerance, 1, 2.0)
+	recovered.movement = destination
+	assert_eq(guest.install_baseline(&"core", recovered, []), Acceptance.APPLIED)
+	assert_eq(guest.confirmed_scope().state.acknowledged, 1)
+	assert_eq(guest.pending_count(), 0)
+	assert_false(guest.view_ahead(recovered.tick, tolerance))
+	assert_true(guest.advance())
+	assert_gt(guest.position().x, recovered.position.x)
+
+
 func test_prediction_repeats_complete_intent_and_replays_until_host_ack() -> void:
 	var guest := GuestMovement.new()
 	var original := _state(1, 1, 1, 0, 0, 0.0)
@@ -561,6 +582,58 @@ func test_encounter_warning_round_trip_preserves_pounce_direction_and_circular_t
 	for threat: WorldEnemy.Threat in next_display.threats:
 		if threat.impact_tick == line.impact_tick and threat.origin != null:
 			assert_eq(threat.origin.x, -23.125)
+
+
+func test_private_room_applies_movement_and_view_from_the_same_sequenced_sample() -> void:
+	var play := SharedStarterPlay.new()
+	add_child_autofree(play)
+	play.set_physics_process(false)
+	var baseline := _state(1, 2, 3, 6, 0, 0.0)
+	assert_eq(play._movement.install_baseline(&"core", baseline, []), Acceptance.APPLIED)
+	assert_true(play._replica.install_scope(&"core", baseline))
+	assert_false(play._movement.issue(_axis(1.0)).is_empty())
+
+	var movement := _state(1, 2, 4, 9, 1, 2.0)
+	var view := StarterEncounter.View.new()
+	view.tick = movement.tick
+	view.player = StarterEncounter.Fighter.new()
+	view.player.id = SharedStarterOpening.GUEST
+	view.player.at = movement.position
+	view.player.radius = movement.radius
+	view.player.hp = Quantity.from_count(100)
+	view.player.maximum = view.player.hp
+	view.barrier = Quantity.from_count(0)
+	var party: Dictionary[StringName, StringName] = {SharedStarterOpening.GUEST: &"living"}
+	var encoded := RecipientView.pack_encounter(view, movement, &"core", party, null)
+	var payload := RecipientView.pack_room_state(movement, encoded)
+	assert_false(payload.is_empty())
+	assert_null(ReplicationMessage.read(_reliable_frame(payload)))
+	var frame := NativeSessionFrame.new()
+	frame.kind = NativeSessionFrame.Kind.SEQUENCED
+	frame.payload = payload
+	var wire := ReplicationMessage.read(frame)
+	assert_not_null(wire)
+	if wire == null:
+		return
+	assert_eq(wire.kind, ReplicationMessage.Kind.ROOM_STATE)
+	play._receive_room_state(wire.body)
+	assert_eq(play._view.tick, movement.tick)
+	assert_eq(play._movement.confirmed_scope().state.tick, movement.tick)
+	assert_eq(play._movement.confirmed_scope().state.acknowledged, 1)
+	assert_eq(play._movement.pending_count(), 0)
+
+	var later := _state(1, 2, 5, 12, 1, 5.0)
+	assert_null(RecipientView.read_room_state(later.pack() + encoded))
+	view.tick = later.tick
+	view.player.at = later.position
+	var other_realm := RecipientView.pack_encounter(view, later, &"wrong", party, null)
+	play._receive_room_state(later.pack() + other_realm)
+	assert_eq(play._movement.confirmed_scope().state.tick, movement.tick)
+	assert_eq(play._view.tick, movement.tick)
+	assert_true(RecipientView.pack_room_state(later, PackedByteArray()).is_empty())
+	var too_large := PackedByteArray()
+	too_large.resize(ReplicationMessage.MAX_BODY - MovementSnapshot.SIZE + 1)
+	assert_true(RecipientView.pack_room_state(later, too_large).is_empty())
 
 
 static func _state(epoch: int, baseline: int, serial: int, tick: int, ack: int, x: float) -> MovementSnapshot:

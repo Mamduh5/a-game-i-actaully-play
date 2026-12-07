@@ -10,6 +10,7 @@ const HOST := SharedStarterOpening.HOST
 const GUEST := SharedStarterOpening.GUEST
 const Message := ReplicationMessage.Kind
 const SNAPSHOT_PERIOD := 3
+const MOVEMENT_VIEW_GAP := SNAPSHOT_PERIOD * 4
 const RETRY_MSEC := 250
 const NAMES := preload("res://src/catalog/starter_roster.tres")
 
@@ -28,6 +29,8 @@ var _router := PlayerInputRouter.new()
 var _panel := RunProgressionPanel.new()
 var _status := Label.new()
 var _reward := Button.new()
+var _recipes_button := Button.new()
+var _recipes: ProfileCodexPanel
 var _end := Button.new()
 var _view: StarterEncounter.View
 var _guest_offers: Dictionary[int, RunRewardQueue.Offer] = {}
@@ -47,6 +50,7 @@ var _network := true
 var _guest_removed := false
 var _ending := false
 var _host_finished := false
+var _host_recipe_choice_pending := false
 var _sent_storage_wait := PackedByteArray()
 var _storage_wait: SharedStorageWait
 
@@ -94,6 +98,12 @@ func _ready() -> void:
 	_reward.hide()
 	_reward.pressed.connect(_show_first_reward)
 	hud.add_child(_reward)
+	_recipes_button.name = &"InspectSharedRecipes"
+	_recipes_button.text = "Recipes"
+	_recipes_button.position = Vector2(680, 30)
+	_recipes_button.size = Vector2(142, 44)
+	_recipes_button.pressed.connect(_inspect_recipes.bind(hud))
+	hud.add_child(_recipes_button)
 	_panel.position = Vector2(840, 84)
 	_panel.hide()
 	_panel.offer_requested.connect(_show_reward)
@@ -139,8 +149,11 @@ func freeze() -> void:
 	_router.set_process_input(false)
 	_router.set_process_unhandled_input(false)
 	_end.disabled = true
+	_recipes_button.disabled = true
 	_reward.hide()
 	_panel.hide()
+	if _recipes != null:
+		_recipes.hide()
 
 
 func settle() -> bool:
@@ -184,6 +197,8 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 						_router.clear_focus()
 		Message.VIEW, Message.VIEW_STATE:
 			_receive_view(frame)
+		Message.ROOM_STATE:
+			_receive_room_state(wire.body)
 		Message.RUN_REWARD:
 			_receive_reward(frame)
 		Message.RUN_STORAGE_WAIT:
@@ -191,14 +206,39 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 
 
 func _receive_view(frame: NativeSessionFrame) -> void:
-	var read := _replica.receive_frame(frame)
+	_apply_view(_replica.receive_frame(frame))
+
+
+func _receive_room_state(bytes: PackedByteArray) -> void:
+	var sample := RecipientView.read_room_state(bytes)
+	if sample == null or sample.view.encounter.player.id != GUEST:
+		return
+	var scope := _movement.confirmed_scope()
+	if (scope != null and scope.state.epoch == sample.movement.epoch
+			and scope.state.baseline == sample.movement.baseline and String(scope.realm) != sample.view.realm):
+		return
+	match _movement.receive(sample.movement):
+		GuestMovement.Acceptance.APPLIED:
+			_apply_view(_replica.receive_snapshot(sample.view))
+		GuestMovement.Acceptance.NEED_BASELINE:
+			_request_current_baseline()
+
+
+func _apply_view(read: GuestReplica.Acceptance) -> void:
 	if read == GuestReplica.Acceptance.APPLIED:
 		_present_guest()
-	elif read == GuestReplica.Acceptance.NEED_BASELINE and Time.get_ticks_msec() >= _resync_at:
-		var request := PackedByteArray()
-		request.resize(16)
-		_resync_at = Time.get_ticks_msec() + RETRY_MSEC
-		_room.send_game(ReplicationMessage.pack(Message.RESYNC, request), true)
+	elif read == GuestReplica.Acceptance.NEED_BASELINE:
+		_request_current_baseline()
+
+
+func _request_current_baseline() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _resync_at:
+		return
+	var request := PackedByteArray()
+	request.resize(16)
+	_resync_at = now + RETRY_MSEC
+	_room.send_game(ReplicationMessage.pack(Message.RESYNC, request), true)
 
 
 func _physics_process(_delta: float) -> void:
@@ -243,6 +283,9 @@ func _advance_host() -> void:
 				_sent_storage_wait = notice
 		return
 	_sent_storage_wait.clear()
+	if _host_recipe_choice_pending:
+		_host_recipe_choice_pending = false
+		refresh_recipe_inspection()
 	if _network:
 		for packet: PackedByteArray in _rewards.closed_guest_results():
 			if not _room.send_game(packet, true):
@@ -282,14 +325,12 @@ func _publish_host(first: bool) -> void:
 		if _guest_epoch != remote.snapshot.epoch:
 			_guest_epoch = remote.snapshot.epoch
 			_sent_offers.clear()
-	elif not _room.send_game(ReplicationMessage.pack(Message.STATE, remote.snapshot.pack())):
-		return
 	var packed := RecipientView.pack_encounter(recipient, remote.snapshot, recipient.realm,
 		_authority.party_statuses(), _authority.recipient_exploration(GUEST))
 	if remote.baseline != null:
 		if not _send_reliable_batch(ReplicationChunks.split(Message.VIEW, _serial, packed)):
 			return
-	elif not _room.send_game(ReplicationMessage.pack(Message.VIEW_STATE, packed)):
+	elif not _send_live_sample(remote.snapshot, packed):
 		return
 	if terminal:
 		return
@@ -298,6 +339,15 @@ func _publish_host(first: bool) -> void:
 			if not _room.send_game(_rewards.packet_for_guest(ordinal), true):
 				return
 			_sent_offers[ordinal] = true
+
+
+func _send_live_sample(state: MovementSnapshot, view: PackedByteArray) -> bool:
+	var paired := RecipientView.pack_room_state(state, view)
+	if not paired.is_empty():
+		return _room.send_game(paired)
+	# Preserve a full view at the existing packet limit.
+	return (_room.send_game(ReplicationMessage.pack(Message.STATE, state.pack()))
+		and _room.send_game(ReplicationMessage.pack(Message.VIEW_STATE, view)))
 
 
 func _send_reliable_batch(packets: Array[PackedByteArray]) -> bool:
@@ -315,6 +365,12 @@ func _advance_guest() -> void:
 		return
 	if _storage_wait != null:
 		_router.clear_focus()
+		return
+	# A view can arrive while movement states on the same scope are delayed.
+	# Recover the confirmed pose without sending a stop for an accepted destination.
+	if _view != null and _movement.view_ahead(_view.tick, MOVEMENT_VIEW_GAP):
+		_request_current_baseline()
+		_router.discard_pending_actions()
 		return
 	var now := Time.get_ticks_msec()
 	if _movement.needs_baseline():
@@ -352,7 +408,8 @@ func _present_guest() -> void:
 	var terminal := view.terminal != CombatKernel.Terminal.ACTIVE
 	if _storage_wait != null and (terminal or view.epoch != _storage_wait.epoch or view.tick > _storage_wait.tick):
 		_storage_wait = null
-	if _storage_wait == null and not _movement.needs_baseline() and not terminal:
+	if (_storage_wait == null and not _movement.needs_baseline() and not terminal
+			and not _movement.view_ahead(view.tick, MOVEMENT_VIEW_GAP)):
 		var predicted := _movement.draw_position(0.35)
 		if predicted != null:
 			view.player = view.player.at_pose(predicted)
@@ -449,6 +506,9 @@ func _show_reward(ordinal: int) -> void:
 		else _guest_offers.get(ordinal))
 	if offer == null:
 		return
+	if _recipes != null and _recipes.visible:
+		_recipes.hide()
+		_recipes_button.show()
 	_shown_reward = ordinal
 	_shown_ordinals = _ordinals()
 	_panel.show_offer(offer, NAMES.display_names, _shown_ordinals)
@@ -459,6 +519,33 @@ func _dismiss_reward() -> void:
 	_panel.hide()
 	_shown_reward = 0
 	_refresh_rewards()
+
+
+func _inspect_recipes(hud: CanvasLayer) -> void:
+	var progression := _room.local_recipe_progression()
+	if progression == null:
+		return
+	if _recipes == null:
+		_recipes = preload("res://src/presentation/profile_codex_panel.tscn").instantiate()
+		_recipes.hide()
+		hud.add_child(_recipes)
+		_recipes.configure_recipe_sidebar()
+		_recipes.back_requested.connect(_close_recipes)
+	if _recipes.show_profile(progression, _catalog, NAMES.display_names):
+		if _panel.visible:
+			_dismiss_reward()
+		_recipes_button.hide()
+
+
+func refresh_recipe_inspection() -> void:
+	if _recipes != null and _recipes.visible:
+		_recipes.refresh_recipe_sidebar()
+
+
+func _close_recipes() -> void:
+	_recipes.hide()
+	_recipes_button.show()
+	_recipes_button.grab_focus()
 
 
 func _choose(ordinal: int, option: StringName) -> void:
@@ -472,6 +559,9 @@ func _choose(ordinal: int, option: StringName) -> void:
 	else:
 		_local_sequence += 1
 		if _authority.stage_shared_reward(HOST, _view.epoch, _local_sequence, ordinal, option) == RunAuthority.Admission.QUEUED:
+			var chosen := _catalog.lookup(option)
+			if chosen != null and chosen.kind in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
+				_host_recipe_choice_pending = true
 			return
 	_panel.show_feedback("This reward cannot be selected right now.")
 

@@ -53,13 +53,26 @@ func show_profile(progression: ProfileProgression, catalog: DefinitionCatalog,
 	if _tabs.visible:
 		_tabs.grab_focus()
 	else:
-		_entries.visible = _entries.item_count > 0
-		set_anchor_and_offset(SIDE_BOTTOM, 0.76 if _entries.visible else 0.36, 0)
+		_fit_recipe_sidebar()
 		if _entries.visible:
 			_entries.grab_focus()
 		else:
 			_back.grab_focus()
 	return true
+
+
+func refresh_recipe_sidebar() -> void:
+	if _tabs.visible or _progression == null:
+		return
+	var selected := _entries.get_selected_items()
+	var id: StringName = &"" if selected.is_empty() else _entries.get_item_metadata(selected[0])
+	_populate(_tabs.current_tab, id)
+	_fit_recipe_sidebar()
+
+
+func _fit_recipe_sidebar() -> void:
+	_entries.visible = _entries.item_count > 0
+	set_anchor_and_offset(SIDE_BOTTOM, 0.76 if _entries.visible else 0.36, 0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -68,7 +81,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		back_requested.emit()
 
 
-func _populate(tab: int) -> void:
+func _populate(tab: int, keep_selected: StringName = &"") -> void:
 	if _progression == null:
 		return
 	_entries.clear()
@@ -87,8 +100,14 @@ func _populate(tab: int) -> void:
 	if _entries.item_count == 0:
 		_set_inspection("No recipes discovered." if recipes else "No entries discovered.", "")
 		return
-	_entries.select(0)
-	_inspect(0)
+	var selected := 0
+	if not keep_selected.is_empty():
+		for index: int in _entries.item_count:
+			if _entries.get_item_metadata(index) == keep_selected:
+				selected = index
+				break
+	_entries.select(selected)
+	_inspect(selected)
 
 
 func _add_entry(id: StringName, title: String) -> void:

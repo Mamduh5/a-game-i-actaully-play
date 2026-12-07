@@ -41,6 +41,11 @@ class Snapshot:
 	var encounter: StarterEncounter.View
 
 
+class RoomState:
+	var movement: MovementSnapshot
+	var view: Snapshot
+
+
 ## The run supplies visibility at the actual corpse and at eligible living
 ## teammate viewpoints. The guest can request a teammate ID, not a realm or pose.
 static func spectator_scope(corpse: Scope, follow: StringName, living: Dictionary[StringName, Scope],
@@ -169,6 +174,31 @@ static func pack_encounter(view: StarterEncounter.View, state: MovementSnapshot,
 		scope.warnings[warning.id] = true
 	return pack(scope, state.epoch, state.baseline, view.tick, 1, "0", party, actors, warnings,
 		exploration, ReplicationMessage.MAX_BODY, &"", {}, view)
+
+
+## Keep the movement acknowledgement and its rendered view on one replaceable message.
+static func pack_room_state(state: MovementSnapshot, view: PackedByteArray) -> PackedByteArray:
+	if (state == null or view.is_empty()
+			or MovementSnapshot.SIZE + view.size() > ReplicationMessage.MAX_BODY):
+		return PackedByteArray()
+	var movement := state.pack()
+	if movement.is_empty():
+		return PackedByteArray()
+	return ReplicationMessage.pack(ReplicationMessage.Kind.ROOM_STATE, movement + view)
+
+
+static func read_room_state(bytes: PackedByteArray) -> RoomState:
+	if bytes.size() <= MovementSnapshot.SIZE or bytes.size() > ReplicationMessage.MAX_BODY:
+		return null
+	var movement := MovementSnapshot.read(bytes.slice(0, MovementSnapshot.SIZE))
+	var view := read(bytes.slice(MovementSnapshot.SIZE))
+	if (movement == null or view == null or view.encounter == null
+			or movement.epoch != view.epoch or movement.baseline != view.baseline or movement.tick != view.tick):
+		return null
+	var state := RoomState.new()
+	state.movement = movement
+	state.view = view
+	return state
 
 
 static func read(bytes: PackedByteArray) -> Snapshot:
