@@ -1,5 +1,13 @@
 # WP21 Geometry of Impact from starter Force
 
+## R199 signed Geometry of Impact
+
+**IN PROGRESS.** Codex owns the normal private-room P13 witness on `work/r199-wp21-signed-impact`, using the exact R194 common signed-room fixture and the R198 visible pilot. The rehearsal starts at `5a998b48e633c4a56cda6a000a73473c2721c685`. Verify both learner roles, the original issuer and recipient receipts, and the observer's locked preparation after cold reopen. The rehearsal uses Dev fixtures. R194, R198 and R199 retain their independent review requirements.
+
+The `4c6c8a3b` Dev export opened authenticated rooms, but six host-learner attempts failed to earn P13. The solo pilot assumed nearby wall segments were visible. The room view discloses terrain through explored 32-unit cells, so the pilot needs to approach the perimeter before it can use those edges. Codex ended the remaining diagnostic attempts and retained job `8e18a8885e264196ab52b248821ff133`. Its `.qa-evidence/R199/native-4c6c8a3/signed-geometry-impact/driver.log` hashes to `323084aa92a2e995a54f74d5ac73d0caf7adef794d950a172cff697601738287`.
+
+The revised `188257691e3dbd39f91b4eea063f930de35011ca` cold import and stamped Dev export passed. The learner scouts the perimeter when the visible wall geometry offers no stance and then targets using the shared view. The original roles are being retested under managed job `5e9373d50e164da6bee1e2df1d261642`. Signed settlement and the composed solo and neighbor-discovery regressions remain part of this scope.
+
 ## R198 ordinary Geometry of Impact career
 
 **REVIEW REQUIRED.** Codex releases `3fcb037709aa25c5c189bb9a4c712f051ead3021..8dd7a8466d60138e20adc56d61f89c1d1b5e3cc0` (tree `bb19651dbe7191d31bd677559f06e80ce0ed4c21`) on `work/r198-wp21-impact-career` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R198/impact-career-worktree`. [P13](../GDS.md#catalog-p13) · [WP21](../IMPLEMENTATION_PLAN.md#wp21)
