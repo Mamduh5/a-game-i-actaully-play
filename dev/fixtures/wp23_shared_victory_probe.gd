@@ -19,8 +19,14 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var floor := authority._floor
 	var gate := floor.module_center(WorldTopology.GATEWAY)
 	var opening_tick := RunParty.COLLAPSE_TICK
-	if not await _until(func() -> bool: return authority._kernel.pending_count() == 0, 2500):
+	var waiting_at := authority.next_tick()
+	var pending_projectile := authority._objects != null and authority._objects.has_projectile_steps()
+	if not await _until(func() -> bool:
+			return (authority._kernel.pending_count() == 0
+				and (authority._objects == null or not authority._objects.has_projectile_steps())), 2500):
 		return _failed("quiet opening boundary")
+	print("WP23_VICTORY_STAGED_CLOCK ", JSON.stringify({"entry_tick": waiting_at,
+		"settled_tick": authority.next_tick(), "pending_projectile": pending_projectile}))
 	if (not floor.geometry().commit_circle_pose(HOST, 0, gate)
 			or not TerminalProbe._stage_collapse(authority, opening_tick - 1)):
 		return _failed("stage the authored gateway")
