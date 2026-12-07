@@ -25,6 +25,7 @@ class Chord:
 	var center: RealmSweep.Point
 	var start: RealmSweep.Point
 	var finish: RealmSweep.Point
+	var orbital_heading: RealmSweep.Point
 	var reference_start: RealmSweep.Point
 	var reference_finish: RealmSweep.Point
 
@@ -207,18 +208,21 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 		if plan == null:
 			return false
 		var sampled: Chord
-		if _open_echo != null and not plan.contacts.is_empty():
+		if not plan.contacts.is_empty():
 			sampled = Chord.new()
 			sampled.center = center
 			sampled.start = start
 			sampled.finish = finish
-			sampled.reference_start = _point(from, _phase + shift, REACH)
-			sampled.reference_finish = _point(center, next_phase + shift, REACH)
+			# Compare offsets within the ring so owner translation cannot reverse a blade's push.
+			sampled.orbital_heading = RealmSweep.Point.new((finish.x - center.x) - (start.x - from.x),
+				(finish.y - center.y) - (start.y - from.y))
+			if _open_echo != null:
+				sampled.reference_start = _point(from, _phase + shift, REACH)
+				sampled.reference_finish = _point(center, next_phase + shift, REACH)
 		for contact: RealmGeometry.Contact in plan.contacts:
 			if not CombatDelivery.insert_ordered_contact(ordered, contact):
 				return false
-			if sampled != null:
-				chords[contact] = sampled
+			chords[contact] = sampled
 	var reference: Array[ReferenceSweep] = []
 	if _outer_edge and not ordered.is_empty():
 		for blade: int in count:
@@ -266,12 +270,12 @@ func _admit(tick: int, center: RealmSweep.Point, contact: RealmGeometry.Contact,
 			RealmCircleTime.Result.UNRESOLVED: return false
 			RealmCircleTime.Result.MISS: added = true
 	var next := due.after_ticks(CONTACT_INTERVAL)
-	if (next == null or _delivery.admit(tick, contact, target.life, true, 0, null, null,
+	if (next == null or _delivery.admit(tick, contact, target.life, true, 0, null, chord.orbital_heading,
 			CombatAction.Stage.PRIMARY, added) != CombatDelivery.Result.ADMITTED):
 		return false
 	_ready_at[contact.entity] = next
 	_target_lives[contact.entity] = target.life
-	if chord != null:
+	if _open_echo != null:
 		_open_echo.last_sample = tick
 		_open_echo.contacts[contact.entity] = chord
 	return true
