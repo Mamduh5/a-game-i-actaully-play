@@ -426,6 +426,14 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 		return
 	assert_eq(retained.tick, 3)
 	assert_eq(retained.image, bytes)
+	assert_eq(SharedAdmissionSuffix.parked_payload({"image": retained.image}), {"inputs": bytes})
+	assert_null(suffix.parked_frontier(&"run", 1, "bad-digest"))
+	var world_digest := "a".repeat(64)
+	var with_world := suffix.parked_frontier(&"run", 1, world_digest)
+	assert_not_null(with_world)
+	if with_world != null:
+		assert_eq(SharedAdmissionSuffix.parked_payload({"image": with_world.image}),
+			{"inputs": bytes, "world": world_digest})
 	var mutation := ProfileMutation.new()
 	mutation.id = retained.run
 	mutation.rules = String(setup.rules_revision)

@@ -114,10 +114,10 @@ func confirm_interruption(epoch: int, tick: int) -> bool:
 		and SharedRunInterruption.confirm(_profile, String(_run_id), _signer, _entry.generation, epoch, tick))
 
 
-func retain_parked_admission(suffix: SharedAdmissionSuffix) -> bool:
+func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String) -> bool:
 	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
 		return false
-	var frontier := suffix.parked_frontier(_run_id, _entry.generation)
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest)
 	if frontier == null:
 		return false
 	var mutation := ProfileMutation.new()

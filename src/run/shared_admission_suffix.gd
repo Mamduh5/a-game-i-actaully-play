@@ -7,6 +7,7 @@ const FORMAT := &"shared-admission-suffix"
 const VERSION := 1
 const MAX_FRAMES := 600
 const PARKED_PREFIX := "parked-host-admission/"
+const PARKED_FORMAT := &"parked-host-world"
 
 var _source: RunAuthority
 var _start_tick: int
@@ -58,7 +59,7 @@ func image() -> PackedByteArray:
 
 
 ## Retain only a segment that ends at the actual parked authority cut.
-func parked_frontier(run: StringName, generation: int) -> ProfileMutation.Frontier:
+func parked_frontier(run: StringName, generation: int, world_digest: String = "") -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
 			or _frames.is_empty() or cut["tick"] != _start_tick + _frames.size()
@@ -69,6 +70,12 @@ func parked_frontier(run: StringName, generation: int) -> ProfileMutation.Fronti
 	frontier.tick = cut["tick"]
 	frontier.run = parked_operation(run, generation, frontier.epoch, frontier.tick)
 	frontier.image = image()
+	if not world_digest.is_empty():
+		if not ProfileMutation.valid_digest(world_digest):
+			return null
+		frontier.image = var_to_bytes([PARKED_FORMAT, VERSION, frontier.image, world_digest])
+		if frontier.image.size() > ProfileMutation.MAX_BYTES:
+			return null
 	return frontier
 
 
@@ -86,6 +93,19 @@ static func read_parked(profile: ProfileStore, run: StringName, generation: int,
 		return {}
 	var claim := profile.lookup_claim(operation)
 	return saved if claim.status == ProfileStore.CommitResult.COMMITTED and claim.id == operation else {}
+
+
+static func parked_payload(saved: Dictionary) -> Dictionary:
+	var bytes: Variant = saved.get("image")
+	if not bytes is PackedByteArray or bytes.is_empty() or bytes.size() > ProfileMutation.MAX_BYTES:
+		return {}
+	var fields: Variant = bytes_to_var(bytes)
+	if (fields is Array and fields.size() == 4 and fields[0] == PARKED_FORMAT and fields[1] == VERSION
+			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])):
+		return {"inputs": fields[2], "world": fields[3]}
+	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] == VERSION:
+		return {"inputs": bytes}
+	return {}
 
 
 ## Use an independently proved image digest and coverage boundary. Discard

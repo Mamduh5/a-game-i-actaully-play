@@ -87,6 +87,23 @@ static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog
 	return encounter
 
 
+## Verify an opening-to-park cut. The reconstructed encounter stays detached.
+static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int) -> String:
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	if not payload.has("world"):
+		return ""
+	var detached := rebuild_for_replay(profile, catalog, run, guest, issuer)
+	if detached == null or not detached._begin_detached_shared_opening_replay():
+		return ""
+	var inputs: PackedByteArray = payload["inputs"]
+	if not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick):
+		return ""
+	var witness := detached.closed_shared_replay_witness()
+	return witness if witness == payload["world"] else ""
+
+
 static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,
 		accounts: Dictionary[StringName, OrdinaryCurrency], version: int) -> StarterEncounter:
 	var seats: Array[StringName] = [HOST, GUEST]

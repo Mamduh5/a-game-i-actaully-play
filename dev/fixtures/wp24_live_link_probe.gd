@@ -9,14 +9,17 @@ var _drop := OS.get_environment("AGIP_WP24_DROP")
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() == 6 and args[0] == "read-parked":
+	if args.size() in [6, 7] and args[0] == "read-parked":
 		var profile := ProfileStore.new()
 		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
 			get_tree().quit(2)
 			return
 		var saved := _parked_evidence(profile, StringName(args[2]), args[3].to_int(), args[4].to_int(), args[5].to_int())
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
-		get_tree().quit(0 if not saved.is_empty() and profile.close() else 2)
+		var passed := not saved.is_empty()
+		if passed and args.size() == 7:
+			passed = await _check_cold_world(profile, saved, args[6])
+		get_tree().quit(0 if profile.close() and passed else 2)
 		return
 	if args.size() == 3 and args[0] == "read-interruption":
 		var store := ProfileStore.new()
@@ -27,6 +30,29 @@ func _run() -> void:
 		get_tree().quit(0 if store.close() else 2)
 		return
 	await super._run()
+
+
+func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String) -> bool:
+	var protector := ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(profile, protector.protect, protector.unprotect)
+	if custody == null:
+		return false
+	var identity := await custody.open_identity(0, 0, false)
+	if identity == null:
+		return false
+	var head := profile.checkpoint()
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var run: StringName = saved["run"]
+	var key := identity.signing_key()
+	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+		saved["generation"], saved["epoch"], saved["through"])
+	var wrong_guest := SharedStarterOpening.verify_parked_replay(profile, catalog, run, profile.identity(), key,
+		saved["generation"], saved["epoch"], saved["through"])
+	var unchanged := profile.checkpoint() == head
+	print("WP24_PARKED_WORLD ", JSON.stringify({"run": run, "digest": recovered,
+		"matches": not recovered.is_empty() and saved.get("world") == recovered,
+		"wrong_guest_refused": wrong_guest.is_empty(), "unchanged": unchanged}))
+	return not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty() and unchanged
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
@@ -58,7 +84,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if parked:
 		var profile: ProfileStore = _app._profile
 		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
-		if saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint())):
+		if (saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint()))
+				or saved.get("world") != authority.closed_shared_replay_witness()):
 			return _fail_recovery("retain the exact parked admission cut")
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
 	if not await _until(func() -> bool:
@@ -154,9 +181,10 @@ static func _report_interruption(store: ProfileStore, run: String, role: String)
 
 static func _parked_evidence(profile: ProfileStore, run: StringName, generation: int, epoch: int, tick: int) -> Dictionary:
 	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
-	if saved.is_empty():
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	if payload.is_empty():
 		return {}
-	var fields: Variant = bytes_to_var(saved["image"])
+	var fields: Variant = bytes_to_var(payload["inputs"])
 	if not fields is Array or fields.size() != 6 or fields[0] != SharedAdmissionSuffix.FORMAT:
 		return {}
 	var first: int = fields[2]
@@ -169,9 +197,12 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 		if frame["tick"] != first + index + 1 or frame["run"] != run:
 			return {}
 		active += int(not frame["accepted"].is_empty())
-	return {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
+	var result := {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
 		"frames": frames.size(), "active": active, "end_digest": fields[4],
 		"image_digest": ProfileMutation.sha256(saved["image"])}
+	if payload.has("world"):
+		result["world"] = payload["world"]
+	return result
 
 
 func _move_after_return() -> void:

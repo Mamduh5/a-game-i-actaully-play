@@ -335,6 +335,34 @@ func matches_shared_opening(image: PackedByteArray) -> bool:
 	return _host_opening != null and _host_opening.image == image
 
 
+## Replay an already verified original opening without touching either wallet.
+func _begin_detached_shared_opening_replay() -> bool:
+	if (_detached_replay or _host_opening == null or _closed_tick != 0 or _closing != null
+			or _resolving or _ordinary_session != null or not _fault.is_empty()):
+		return false
+	_detached_replay = true
+	_ordinary_opening_required = false
+	_shared_discoveries = null
+	_ordinary_currency.clear()
+	_earning_accounts.clear()
+	_enemy_earnings.clear()
+	return true
+
+
+## Compare the closed starter projection before the final-arena transition.
+func closed_shared_replay_witness() -> String:
+	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]
+			or _progression == null or _party == null or _party.terminal != CombatKernel.Terminal.ACTIVE
+			or _fault != &"" or checkpoint().is_empty()):
+		return ""
+	var world := _activity.snapshot()
+	var floor_state := _floor.checkpoint()
+	var progression := _progression.frontier(_closed_tick)
+	if world.get("tick") != _closed_tick or floor_state.is_empty() or progression == null:
+		return ""
+	return ProfileMutation.sha256(var_to_bytes([world, floor_state, progression.image, _party.status_ids()]))
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))
@@ -642,6 +670,13 @@ func victory_award_pending() -> bool:
 
 
 func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
+	if _detached_replay:
+		if not _fault.is_empty() or _party.terminal != CombatKernel.Terminal.ACTIVE:
+			return false
+		for outcome: Dictionary in closing.outcomes:
+			if outcome.has("discovery") or _acquired_recipe(outcome):
+				return false
+		return true
 	if not closing.important_grants_confirmed:
 		if _fault.is_empty():
 			if _shared_discoveries != null and not _confirm_shared_discovery(tick, closing):

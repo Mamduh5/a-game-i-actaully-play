@@ -160,7 +160,8 @@ func _host_opening_pending() -> bool:
 
 ## The live shell confirms the issuer's activity before opening earning groups.
 func begin_ordinary_session(profile: ProfileStore, opening: ProfileMutation.Frontier = null) -> bool:
-	if _identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _gateway != null or _resolving or profile == null:
+	if (_identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _gateway != null
+			or _resolving or _detached_replay or profile == null):
 		return false
 	if _host_opening != null:
 		if opening != null:

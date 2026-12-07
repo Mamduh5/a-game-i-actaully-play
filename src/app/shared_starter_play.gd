@@ -394,7 +394,8 @@ func _advance_host() -> void:
 			_capture_closed_admission()
 		if (not _parked_admission_saved and _admission_suffix != null
 				and _authority.fault().is_empty() and now >= _admission_retry_at):
-			_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix)
+			_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
+				_authority.closed_shared_replay_witness())
 			_admission_retry_at = now + RETRY_MSEC
 		_advance_host_recovery()
 		return
