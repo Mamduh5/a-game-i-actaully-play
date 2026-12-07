@@ -15,6 +15,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var run := _play._binding.run_id
 	var tick := authority.next_tick() - 1
 	var parked := _drop == "listener"
+	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
 	if parked:
@@ -29,8 +30,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 			or authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"):
 		return _fail_recovery("ordinary guest loss stopped healthy host")
 	if not await _until(func() -> bool:
-		return FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
-			and _play._network and authority.next_tick() - 1 > sampled, 12000):
+		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
+			and _play._network and authority.next_tick() - 1 > sampled), 12000):
 		return _fail_recovery("original authority did not resume")
 	var passed := (_play._authority == authority and not _play._suspended and _panel.game_connection() > connection
 		and _panel.game_generation() == generation and _play._binding.run_id == run
@@ -42,6 +43,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 
 
 func _before_guest_exit() -> bool:
+	if not await _until(_has_confirmed_guest_movement, 4000):
+		return _fail_recovery("initial movement confirmation")
 	var closed := _play._movement.confirmed_scope()
 	var before := _play._view.tick
 	var run := _play._binding.run_id
