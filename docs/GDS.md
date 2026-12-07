@@ -2412,6 +2412,8 @@ Control resistance cannot completely invalidate previously compatible control th
 
 Enemies retain their assigned regional coefficient when they cross boundaries. Universal Hunters have independent authored baselines rather than changing strength every time they enter a region. Optional realms use independently authored baselines. No required regional order or entry level.
 
+**WP27 provisional spawn assignment under OWNER-T04.** An eligible overworld enemy receives the region of its spawn module. A transition shared by two regions uses the first region in the generated route order. Capture the assignment at introduction so later travel retains the same coefficients. Universal Hunters and optional-realm enemies keep their own regional base. The assignment is adjustable in `WorldTopology.primary_region_at()` after owner playtesting. [WP27 verification](records/WP27.md#r201-world-enemy-scaling)
+
 For initialized party size `N`:
 
 ```text
