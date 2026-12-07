@@ -190,9 +190,9 @@ func _verify_cold_opening(store: ProfileStore, run: String, guest: String) -> bo
 	var rebuilt := SharedStarterOpening.rebuild_for_replay(store, catalog, StringName(run), guest, identity.signing_key())
 	if original.is_empty() or rebuilt == null:
 		return false
-	var closed := (rebuilt.next_tick() == 1 and rebuilt.matches_shared_opening(original.image)
+	var closed: bool = (rebuilt.next_tick() == 1 and rebuilt.matches_shared_opening(original.image)
 		and rebuilt.view_for(HOST) == null and not rebuilt.begin_ordinary_session(store) and not rebuilt.close_tick())
-	var preserved := store.verified_frontier(run) == terminal and store.checkpoint().generation == generation
+	var preserved: bool = store.verified_frontier(run) == terminal and store.checkpoint().generation == generation
 	print("WP24_OPENING_COLD ", JSON.stringify({"run": run, "operation": original.operation,
 		"digest": ProfileMutation.sha256(original.image), "tick": original.tick, "epoch": original.epoch,
 		"terminal": terminal.operation, "terminal_epoch": terminal.epoch, "terminal_tick": terminal.tick,
