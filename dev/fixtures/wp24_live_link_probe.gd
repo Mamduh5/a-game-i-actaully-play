@@ -7,6 +7,19 @@ const AFTER_RETURN := "guest-recovery-settled"
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 
 
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 3 and args[0] == "read-interruption":
+		var store := ProfileStore.new()
+		if store.open(args[1]) != ProfileStore.OpenResult.OPENED:
+			get_tree().quit(2)
+			return
+		_report_interruption(store, args[2], "cold")
+		get_tree().quit(0 if store.close() else 2)
+		return
+	await super._run()
+
+
 func _after_host_play(authority: StarterEncounter) -> bool:
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(BEFORE_LOSS)), 4000):
 		return _fail_recovery("guest observation")
@@ -14,7 +27,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var generation := _panel.game_generation()
 	var run := _play._binding.run_id
 	var tick := authority.next_tick() - 1
-	var parked := _drop == "listener"
+	var parked := _drop in ["listener", "expire-listener"]
 	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
@@ -31,6 +44,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if not parked and (sampled <= tick or _play._suspended
 			or authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"):
 		return _fail_recovery("ordinary guest loss stopped healthy host")
+	if _drop == "expire-listener":
+		return await _expire_host(run, tick, authority)
 	if not await _until(func() -> bool:
 		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
 			and _play._network and authority.next_tick() - 1 > sampled), 12000):
@@ -42,6 +57,17 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
 		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
 	return passed and await _capture("host-recovered.png")
+
+
+func _expire_host(run: StringName, tick: int, authority: StarterEncounter) -> bool:
+	_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
+	var store: ProfileStore = _app._profile
+	if not await _until(func() -> bool:
+		return not SharedRunInterruption.confirmed_cut(store, String(run)).is_empty(), 5000):
+		return _fail_recovery("persist an expired host's interruption")
+	_report_interruption(store, String(run), "host")
+	return (_play._ending and not _play._router.is_processing_input() and not _play._end.disabled
+		and authority.next_tick() - 1 == tick and await _capture("host-interrupted.png"))
 
 
 func _sample_late_guest_wait() -> bool:
@@ -74,6 +100,12 @@ func _before_guest_exit() -> bool:
 	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
 			or not await _capture("guest-suspended.png")):
 		return _fail_recovery("input while suspended")
+	if _drop == "expire-listener":
+		_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
+		var store: ProfileStore = _app._profile
+		_report_interruption(store, String(run), "guest")
+		return (_play._ending and not _play._router.is_processing_input() and not _play._end.disabled
+			and _play._status.text.begins_with("Run interrupted") and await _capture("guest-interrupted.png"))
 	if not await _until(func() -> bool:
 		var cut := _play._movement.confirmed_scope()
 		return _play._network and not _play._suspended and cut != null and cut.state.baseline > baseline, 12000):
@@ -93,6 +125,16 @@ func _before_guest_exit() -> bool:
 		"old_baseline": baseline, "new_baseline": current.state.baseline,
 		"acknowledged": _play._movement.confirmed_scope().state.acknowledged}))
 	return passed and await _capture("guest-recovered.png") and _write(AFTER_RETURN, "ready")
+
+
+static func _report_interruption(store: ProfileStore, run: String, role: String) -> void:
+	var cut := SharedRunInterruption.confirmed_cut(store, run)
+	var terminal := store.lookup_claim(RunVictoryPayout.receipt_id(run))
+	print("WP24_INTERRUPTION ", JSON.stringify({"role": role, "run": run, "cut": cut,
+		"victory": terminal.status == ProfileStore.CommitResult.COMMITTED,
+		"clear": ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR,
+		"common": store.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": store.balance(ProfileShop.RARE).native_at_scale(0)}))
 
 
 func _move_after_return() -> void:

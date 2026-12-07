@@ -109,6 +109,11 @@ func guest_grants() -> ProfileGrantGuest:
 	return _guest if _retained and _current() else null
 
 
+func confirm_interruption(epoch: int, tick: int) -> bool:
+	return (_host != null and _acknowledged and _entry.owns_profile(_profile)
+		and SharedRunInterruption.confirm(_profile, String(_run_id), _signer, _entry.generation, epoch, tick))
+
+
 func ready_host_preparation(preparation: RunPreparation) -> bool:
 	if (host_grants() == null or _frozen_host != null or preparation == null
 			or String(preparation.catalog_revision) != _local.catalog):

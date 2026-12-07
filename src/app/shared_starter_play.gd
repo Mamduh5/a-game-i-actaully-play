@@ -49,6 +49,7 @@ var _resend := false
 var _network := true
 var _guest_removed := false
 var _ending := false
+var _interruption_pending := false
 var _host_finished := false
 var _host_recipe_choice_pending := false
 var _suspended := false
@@ -194,6 +195,7 @@ func expire_link_recovery() -> void:
 	if _suspended:
 		freeze()
 		if not _terminal_visible():
+			_interruption_pending = _authority != null
 			_status.text = "Run interrupted. The original connection could not be restored."
 		_end.text = "Return to preparation"
 		_end.disabled = false
@@ -242,7 +244,21 @@ func freeze() -> void:
 
 
 func settle() -> bool:
-	if _authority == null or _authority.settle_orderly_quit():
+	if _authority == null:
+		return true
+	if _authority.settle_orderly_quit():
+		if _interruption_pending:
+			match _authority._party.terminal:
+				CombatKernel.Terminal.ACTIVE:
+					if not _binding.confirm_interruption(_view.epoch, _view.tick):
+						_status.text = "Run interrupted. Saving the interruption record."
+						return false
+					_status.text = "Run interrupted. The original connection could not be restored."
+				CombatKernel.Terminal.VICTORY:
+					_status.text = "Victory"
+				CombatKernel.Terminal.DEFEAT:
+					_status.text = "Defeated"
+			_interruption_pending = false
 		return true
 	_status.text = "Saving earned currency. Retrying before leaving."
 	return false
@@ -348,6 +364,9 @@ func _request_current_baseline() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _ending:
+		if _interruption_pending and Time.get_ticks_msec() >= _retry_at:
+			_retry_at = Time.get_ticks_msec() + RETRY_MSEC
+			settle()
 		return
 	if _authority != null:
 		_advance_host()

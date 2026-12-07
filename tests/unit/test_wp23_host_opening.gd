@@ -11,16 +11,21 @@ const Commit := ProfileStore.CommitResult
 class InterruptedStore extends ProfileStore:
 	var refuse := false
 	var hide_opening_receipt := false
+	var hide_interruption_receipt := false
+	var _interruption_written := false
 
 	func _commit_io() -> bool:
 		if refuse:
 			return false
 		var committed := super._commit_io()
-		return committed and not hide_opening_receipt
+		if committed and hide_interruption_receipt:
+			_interruption_written = true
+		return committed and not hide_opening_receipt and not hide_interruption_receipt
 
 	func lookup(operation: String) -> ProfileStore.Receipt:
-		if (hide_opening_receipt and operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX)
-				and operation.ends_with("/open")):
+		if ((hide_opening_receipt and operation.begins_with(ProfileStore.ORDINARY_SESSION_PREFIX)
+				and operation.ends_with("/open")) or (hide_interruption_receipt and _interruption_written
+				and operation.begins_with(SharedRunInterruption.PREFIX))):
 			var receipt := ProfileStore.Receipt.new()
 			receipt.id = operation
 			receipt.status = Commit.UNKNOWN
@@ -274,6 +279,88 @@ func test_shared_opening_holds_publication_and_owns_one_durable_activity() -> vo
 	assert_eq(store.open("alice", directory.get_current_dir()), ProfileStore.OpenResult.OPENED)
 	assert_false(competitor.begin_ordinary_session(store))
 	assert_eq(store.verified_frontier(String(RUN)).get("image"), saved.image)
+	assert_true(store.close())
+
+
+func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victory() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var directory := DirAccess.create_temp("agip-room-interruption")
+	var root := directory.get_current_dir()
+	var store := InterruptedStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var issuer := Crypto.new().generate_rsa(2048)
+	var guest_key := Crypto.new().generate_rsa(2048)
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	var preparation := RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var interrupted := String(RUN) + "-interrupted"
+	var victorious := String(RUN) + "-victorious"
+	var original := {}
+	for run: String in [interrupted, victorious]:
+		var setup := _setup(catalog.revision)
+		setup.run_id = StringName(run)
+		var local := _binding(setup, "alice", issuer, issuer)
+		var remote := _binding(setup, "bob", issuer, guest_key)
+		assert_eq(ProfileGrantSettlement.retain_original_binding(store, local, issuer).status, Commit.COMMITTED)
+		assert_eq(ProfileGrantSettlement.retain_original_binding(store, remote, issuer).status, Commit.COMMITTED)
+		var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+			HOST: OrdinaryCurrency.begin(store, local, issuer, StarterEncounter.COMMON_CURRENCY),
+			GUEST: OrdinaryCurrency.begin(store, remote, issuer, StarterEncounter.COMMON_CURRENCY),
+		}
+		assert_false(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
+		var opening := SharedStarterOpening.assemble(store, setup, preparation, preparation, accounts,
+			func() -> bool: return true)
+		var encounter := opening.open()
+		assert_not_null(encounter)
+		if encounter == null:
+			store.close()
+			return
+		assert_true(encounter.close_tick())
+		assert_true(encounter.settle_orderly_quit())
+		if run == interrupted:
+			original = store.verified_frontier(run)
+			var before := store.checkpoint()
+			assert_false(SharedRunInterruption.confirm(store, run, guest_key, 1, 1, 1))
+			store.refuse = true
+			assert_false(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
+			store.refuse = false
+			assert_eq(store.checkpoint(), before)
+			store.hide_interruption_receipt = true
+			assert_false(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
+			assert_eq(SharedRunInterruption.confirmed_cut(store, run), {})
+			store.hide_interruption_receipt = false
+			assert_true(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
+			var saved := store.checkpoint()
+			assert_eq(saved["generation"], before["generation"] + 1)
+			assert_false(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 2))
+			assert_false(SharedRunInterruption.confirm(store, run, issuer, 2, 1, 1))
+			assert_true(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
+			assert_eq(store.checkpoint(), saved)
+			assert_eq(store.lookup_claim(RunVictoryPayout.receipt_id(run)).status, Commit.MISSING)
+		else:
+			var payout := RunVictoryPayout.prepare(store, setup.identity(), HOST, accounts,
+				Quantity.from_count(5), Quantity.from_count(2), ProfileShop.COMMON, Quantity.from_count(1))
+			assert_not_null(payout)
+			if payout == null:
+				store.close()
+				return
+			assert_true(payout.confirm(payout.draft(&"final-creator", 1, 2, 90_601)))
+			var terminal := store.checkpoint()
+			assert_true(SharedRunInterruption.confirm(store, run, issuer, 1, 2, 90_601))
+			assert_eq(store.checkpoint(), terminal)
+			assert_eq(SharedRunInterruption.confirmed_cut(store, run), {})
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(store.verified_frontier(interrupted), original)
+	assert_eq(SharedRunInterruption.confirmed_cut(store, interrupted), {"generation": 1, "epoch": 1,
+		"tick": 1, "issuer": ProfileGrant.fingerprint(issuer), "opening": original["operation"]})
+	assert_eq(SharedRunInterruption.confirmed_cut(store, victorious), {})
+	assert_eq(store.balance(ProfileShop.RARE).native_at_scale(0), 2)
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 6)
+	assert_eq(store.pending_grants().size(), 2)
 	assert_true(store.close())
 
 
