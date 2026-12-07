@@ -161,17 +161,32 @@ func _choose_recipe(label: String) -> bool:
 
 
 func _check_passive_opening(label: String) -> bool:
+	_passive_trace("before click")
 	_press(_play._recipes_button)
+	_passive_trace("after click")
 	if _play._panel.visible or not _play._reward.visible or not _sidebar_shows(false):
 		return false
 	var tick := _play._view.tick
 	if not await _until(func() -> bool: return _play._view.tick >= tick + 6, 2000):
+		_passive_trace("view wait expired")
 		return false
+	_passive_trace("view advanced")
 	if not await _capture(label + "-recipe-before.png"):
 		return false
 	_press(_play._reward)
 	await get_tree().process_frame
+	_passive_trace("offer reopened")
 	return _play._panel.visible and not _play._recipes.visible and _play._recipes_button.visible
+
+
+func _passive_trace(boundary: String) -> void:
+	var movement := _play._movement.confirmed_scope()
+	var hovered := get_viewport().gui_get_hovered_control()
+	print("R190_RECIPE_PHASE ", JSON.stringify({"boundary": boundary, "role": _role,
+		"view": _play._view.tick, "movement": movement.state.tick if movement != null else -1,
+		"ending": _play._ending, "network": _play._network, "reward": _play._reward.visible,
+		"offer": _play._panel.visible, "unknown": _sidebar_shows(false),
+		"hover": String(hovered.name) if hovered != null else ""}))
 
 
 func _sidebar_shows(verified: bool) -> bool:

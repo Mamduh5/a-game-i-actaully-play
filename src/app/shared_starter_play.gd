@@ -188,6 +188,12 @@ func receive(frame: NativeSessionFrame, wire: ReplicationMessage) -> void:
 				_receive_view(frame)
 				return
 			var read := _movement.receive_frame(frame)
+			if OS.get_environment("AGIP_R190_TRACE_ROOM") == "1" and wire.kind == Message.STATE:
+				var received := MovementSnapshot.read(wire.body)
+				if received != null and received.tick <= 120:
+					print("R190_MOVEMENT_STATE ", JSON.stringify({"dir": "receive", "tick": received.tick,
+						"ack": received.acknowledged, "baseline": received.baseline, "serial": received.serial,
+						"issued": _movement._issued, "state": read, "sequence": frame.sequence}))
 			if read == GuestMovement.Acceptance.APPLIED and wire.kind != Message.STATE:
 				var scope := _movement.confirmed_scope()
 				if _replica.install_scope(scope.realm, scope.state):
@@ -286,6 +292,10 @@ func _publish_host(first: bool) -> void:
 		_room.game_transport_failed()
 		return
 	_resend = false
+	if OS.get_environment("AGIP_R190_TRACE_ROOM") == "1" and remote.snapshot.tick <= 120:
+		print("R190_MOVEMENT_STATE ", JSON.stringify({"dir": "send", "tick": remote.snapshot.tick,
+			"ack": remote.snapshot.acknowledged, "baseline": remote.snapshot.baseline,
+			"serial": remote.snapshot.serial, "replace": remote.baseline != null}))
 	if remote.baseline != null:
 		var realm := remote.baseline.realm
 		if not _bridge.bind(PrivateCooperativeEntry.GUEST_SEAT, _room.game_connection(), _room.game_generation(),
