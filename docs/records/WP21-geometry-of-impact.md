@@ -1,5 +1,25 @@
 # WP21 Geometry of Impact from starter Force
 
+## R200 controlled signed settlement
+
+**REVIEW REQUIRED.** Codex releases `fb8365ec5497644f596d7c302a0ad88ebb18045d..d549365350dd5b1ca5a79c6a73eb860151e69678` (tree `862f2534f063832620d0e37ed463a20246501d27`) on `work/r200-wp21-signed-impact-course` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R200/impact-course-worktree`.
+
+Four rendered Windows loopback rooms used production profile pairing, shared preparation, viewport input and orderly return. The fixture supplied two stationary hostile bodies and one solid wall. The original Sword and Force hit different opponents at ticks 1 and 61 in both learner roles. Each hit contributed 13 units of certified approach. The authority retained the learner's closed movement frame and committed the award with the tick-61 frontier. After shutdown, only the original profile held one P13 discovery. The guest learner's original application and issuer acknowledgement survived cold reopen. Both resting controls hit at the same ticks and ended at the same two coordinates. Both profiles stayed locked and the host retained its tick-zero frontier. Discovery alone left P13 unavailable in the candidate pool.
+
+Pinned cold import and the exact Windows Dev dispatcher passed. Production, tests, assets, dependencies, tools and Player export settings match R191's 834-case GUT suite and 369-file Player audit and boot. This candidate changes three Dev fixture files. The captures label the supplied wall and show the two bodies in both the successful and resting lanes. [R191 checks](DEV-INTEGRATION-R191.md)
+
+The first attempt supplied an untyped preparation dictionary to the typed progression API. The second assumed the observer's movement acknowledgement stayed zero. The input router also acknowledges zero-axis and aim updates. The corrected probe checks the actual closed move-to frame and the observer's stationary position. Jobs `fcd1676920c44b829a797759f1f5a32e` and `9bee9304841a456f9e1aea9261ba1e63` retain those diagnostics. Exact build job `50ffe07abfeb4d28b02ae0c2ec63e102` closed and cleaned its disposable scratch. Native job `8d4af615d05445bebe8dcfce0f4fc122` retains the original profiles and evidence.
+
+Build with `.qa-evidence/R189/build_candidate.py` using `dispatch-only`. Run `.qa-evidence/R200/verify_impact_course.py <checkout> <stamped-build> <fresh-output> <full-sha>` through the managed `native-peers` runner under the reviewer role. Challenge the original recipient binding, the guest acknowledgement, and the same-pose resting control. The Dev wall course verifies settlement only. The authored private-room route remains under R199.
+
+| Evidence under `.qa-evidence/R200/` | SHA-256 |
+|---|---|
+| `d549365/dispatch-source.json` | `97e004f261c6e347861834bdbb063d283c08c2acc221814636860864b46975f3` |
+| `native-d549365/signed-impact-course.json` | `1302fe602da953d3d84ebe2e7a95da73f7a211caca3fa91d021bfe1f0ebc03c1` |
+| `native-d549365/force-guest/guest-impact.png` | `3f9b3dc3f6a5280a0c3858d0dc08266906492a35f3d420e673459eb16b31bb7b` |
+| `native-d549365/resting-guest/guest-impact.png` | `c5ded5feb1d10ef77af8805958589057d51d0921680378f5d1637ab7ad1454b3` |
+| `verify_impact_course.py` | `b090ce8efc101bbc66856b59f49dffbd621864ba48f31fa93b3027f3f530572e` |
+
 ## R199 signed Geometry of Impact
 
 **IN PROGRESS.** Codex owns the normal private-room P13 witness on `work/r199-wp21-signed-impact`, using the exact R194 common signed-room fixture and the R198 visible pilot. The rehearsal starts at `5a998b48e633c4a56cda6a000a73473c2721c685`. Verify both learner roles, the original issuer and recipient receipts, and the observer's locked preparation after cold reopen. The rehearsal uses Dev fixtures. R194, R198 and R199 retain their independent review requirements.
