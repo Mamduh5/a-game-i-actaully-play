@@ -40,6 +40,18 @@ func _before_guest_exit() -> bool:
 	return await _observe_primeval("guest", 0)
 
 
+func _has_confirmed_guest_movement() -> bool:
+	if super._has_confirmed_guest_movement():
+		return true
+	if not is_instance_valid(_play) or not _play._network or _play._ending or Primeval.arrival(_play._view) == null:
+		return false
+	# The reinforcement witness can use the aligned rendered and confirmed
+	# arrival even while a newer live view is arriving in another packet.
+	var scope := _play._movement.confirmed_scope()
+	return (scope != null and scope.state.acknowledged > 0 and scope.state.epoch == _play._view.epoch
+		and scope.state.tick >= _play._view.tick)
+
+
 func _observe_primeval(role: String, recipe: int) -> bool:
 	if not await _until(func() -> bool: return Primeval.warning(_play._view) != null, 5000):
 		return _primeval_failure("receive the authored warning")
