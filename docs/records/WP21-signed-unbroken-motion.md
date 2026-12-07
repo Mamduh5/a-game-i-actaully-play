@@ -1,5 +1,9 @@
 # WP21 Ordinary and signed Unbroken Motion
 
+**CURRENT-DEV GUEST VERIFICATION PENDING.** R189 integrated the approved Dev fixtures at `9a32720`. The fresh host-learner arm reached the original signed receipt. Ten guest-learner attempts did not earn it. Preserve the independent R184 pass and repeat the ordinary guest acquisition on the current composition. [R189 evidence](DEV-INTEGRATION-R189.md)
+
+**R192 IN PROGRESS.** Codex owns the Dev-only signed P17 pilot and native retest from the R189 gameplay baseline on `work/r192-wp21-guest-motion-witness`. Read visible windups and drive them through ordinary viewport inputs. Retain host observations of accepted strikes, evasions and settlement independently of the pilot and repeat cold recipient isolation in both assignments. Antigravity/Gemini reviews the recovered evidence. [Unbroken Motion rule](../GDS.md#catalog-p17)
+
 **R184 APPROVED FOR INTEGRATION.** The two-role signed receipt and original solo career witness passed in their Dev scope. [Independent disposition](REVIEW-2026-12-07.md#independent-ordinary-careers-and-personal-recipes)
 
 **R184 REVIEW REQUIRED.** Codex releases `79df6a673f5769fb9952464d8136c2199282f7b2..d4a0721dedac4f24ca20970413edce56f78662f2` (tree `5cc8cc0b0c4934b27ccdab3a94644d5979fb1b78`) to Antigravity/Gemini. The worktree is `%LOCALAPPDATA%/AGIAP-QA/R184/unbroken-motion-worktree` on `work/r184-wp21-signed-unbroken-motion`. The candidate changes only Dev fixtures. Production, GUT and Windows Player build inputs match R183 and retain its review requirements. [R183 production and package evidence](DEV-COMPOSITION-R183.md) · [R148 and R151 independent disposition](REVIEW-2026-12-06.md#shared-discovery-and-career-evidence)
