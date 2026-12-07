@@ -22,7 +22,10 @@ const WILDBORN_DISCOVERY_VERSION := 10
 const TRANSMUTATION_RESONANCE_VERSION := 11
 const WORLD_SCALING_VERSION := 12
 const SCALED_TRANSMUTATION_VERSION := 13
-const OPENING_VERSION := SCALED_TRANSMUTATION_VERSION
+const PRIMEVAL_REINFORCEMENT_VERSION := 14
+const OPENING_VERSION := PRIMEVAL_REINFORCEMENT_VERSION
+const PRIMEVAL_REINFORCEMENT := &"primeval_fanglings"
+const PRIMEVAL_FIRST_ARRIVAL := 120 * RunParty.LOGICAL_HZ
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
 const OPENING_ENEMIES: Array[StringName] = [&"starter/first", &"starter/second"]
 const FOLLOWUP_ENEMIES: Array[StringName] = [&"starter/followup-front", &"starter/followup-rear"]
@@ -362,8 +365,10 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 
 static func populate_starter_world(encounter: StarterEncounter, floor: WorldExploration, center: RealmSweep.Point,
 		followup_direction: Vector2i, common_reward: int, version: int) -> bool:
-	var scale_world := version in [WORLD_SCALING_VERSION, SCALED_TRANSMUTATION_VERSION]
+	var scale_world := version in [WORLD_SCALING_VERSION, SCALED_TRANSMUTATION_VERSION, PRIMEVAL_REINFORCEMENT_VERSION]
 	if scale_world and not encounter.enable_world_scaling():
+		return false
+	if version == PRIMEVAL_REINFORCEMENT_VERSION and not _schedule_primeval_reinforcement(encounter, center, common_reward):
 		return false
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
@@ -393,9 +398,42 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 	return version < WILDBORN_DISCOVERY_VERSION or encounter.enable_unified_offensive()
 
 
+static func _schedule_primeval_reinforcement(encounter: StarterEncounter, center: RealmSweep.Point,
+		common_reward: int) -> bool:
+	var world := WorldActivity.PopulationLimit.new()
+	world.base_living = 28
+	world.maximum_living = 44
+	world.added_living_per_tier = 2
+	var regional := WorldActivity.PopulationLimit.new()
+	regional.base_living = 12
+	regional.maximum_living = 20
+	regional.added_living_per_tier = 1
+	var regions: Dictionary[StringName, WorldActivity.PopulationLimit] = {}
+	for region: StringName in WorldTopology.REGIONS:
+		regions[region] = regional
+	if not encounter.configure_world_population(world, regions):
+		return false
+	var site := WorldActivity.SpawnSite.new()
+	site.id = PRIMEVAL_REINFORCEMENT
+	site.realm = REALM
+	site.rules = WildbornBites.rules(false)
+	site.positions = [RealmSweep.Point.new(center.x + 72, center.y - 72),
+		RealmSweep.Point.new(center.x + 72, center.y + 72)]
+	site.first_tick = PRIMEVAL_FIRST_ARRIVAL
+	site.period = 36 * RunParty.LOGICAL_HZ
+	site.warning_ticks = 90
+	site.limit = 2
+	site.pressure = WorldActivity.SourcePressure.new()
+	site.pressure.maximum_living = 4
+	site.pressure.added_living_per_tier = 1
+	site.pressure.minimum_period = 8 * RunParty.LOGICAL_HZ
+	site.pressure.frequency_basis_points_per_tier = 1250
+	return encounter.schedule_reinforcement(site, common_reward, WildbornBites.FANG_XP)
+
+
 ## The separate recipes retain their original combat rules when a run is rebuilt.
 static func opening_has_transmutation_resonance(version: int) -> bool:
-	return version in [TRANSMUTATION_RESONANCE_VERSION, SCALED_TRANSMUTATION_VERSION]
+	return version in [TRANSMUTATION_RESONANCE_VERSION, SCALED_TRANSMUTATION_VERSION, PRIMEVAL_REINFORCEMENT_VERSION]
 
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
