@@ -15,3 +15,7 @@ Pinned cold import, **834/834 GUT across 82 scripts with 50,831 assertions**, an
 | `native/blade-lightning/native/blade-lightning-matrix.json` | `3a151fc87ec5d4280ffc7fb806f93049f1a972232bdfc235f54cf7297d79610d` |
 | `native/sword-blade-counter/native/counter-mine-peer-matrix.json` | `ce743d961b62a253d80c67212df8dc9b3ffe3311ef6a2131837a33e1655e8f78` |
 | `native/sword-echo/weapon-echo-peer-matrix.json` | `f342ea5591188dcce381d9c01c3837fdcf30e3a20c2b61aa2930ca94b526976a` |
+
+The native runner finished and retained the four matrices, logs and renders. Storage finalization held its shared dispatcher staging files. The exact alias manifest `staging-link-plan.json` has SHA-256 `710debeda9f1366be5cb84386d8fec12fc2547e27d6b6aafe8514d7aec502c9d`. Each of the twelve aliases points to a verified retained R191 dispatcher file. The source checkout retains a shared link to the verified SQLite export.
+
+Storage job closed 4bf2eb708ef9494893407dfcadd8a19a complete
