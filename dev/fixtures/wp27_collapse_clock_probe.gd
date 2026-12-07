@@ -1,6 +1,8 @@
 extends "res://dev/fixtures/wp25_live_normal_gateway_probe.gd"
 ## Reuse the ordinary movement and interaction route with a staged clock.
 
+const Pilot := preload("res://dev/fixtures/c27_wildborn_pounce_probe.gd")
+
 var _effects_capture: AudioEffectCapture
 
 
@@ -36,11 +38,30 @@ func _capture(filename: String) -> void:
 			_capture_mixed_cue()
 	await super._capture(filename)
 	if filename == "collapse.png" and _effects_capture != null:
-		await get_tree().create_timer(RunClockDisplay.NOTICE_SECONDS + 0.1, true, false, true).timeout
+		await _wait_for_steady(clock)
 		_check("steady", clock, clock._tier_label.visible and clock._notice.is_stopped()
 			and not clock._chime.playing and not clock._tier_label.has_theme_color_override("font_color")
 			and clock._tier_label.text.begins_with("Collapse tier 1 · Next "))
 		await super._capture("tier-steady.png")
+
+
+func _wait_for_steady(clock: RunClockDisplay) -> void:
+	var origin := _position()
+	var deadline := Time.get_ticks_msec() + ceili((RunClockDisplay.NOTICE_SECONDS + 0.25) * 1000.0)
+	var last_move := -4
+	while not clock._notice.is_stopped() and Time.get_ticks_msec() < deadline:
+		await get_tree().physics_frame
+		var view := _run.authority.view_for(PLAYER)
+		if view == null or view.defeated or view.gateway == null:
+			return
+		var at := _point(view.player.at)
+		if view.tick - last_move >= 4 and Pilot._threat_horizon(view, at) > view.tick:
+			var goal := Pilot._escape(_run, view, at, origin)
+			_move(_run, goal)
+			last_move = view.tick
+	# The next interaction must still test the far side of the gate's reach.
+	if _position().distance_to(origin) > 0.15:
+		_captures_ok = await _walk_to(origin) and _captures_ok
 
 
 func _check(phase: String, clock: RunClockDisplay, passed: bool) -> void:
