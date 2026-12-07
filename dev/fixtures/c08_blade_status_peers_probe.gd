@@ -11,7 +11,6 @@ const PULSE_TICKS := [66, 126, 186]
 const SAMPLES := [0, 1, 5, 6, 7, 19, 29, 30, 31, 65, 66, 67, 89, 90, 95, 125, 126, 127, 185, 186, 187, 190]
 
 var _partner: StringName
-var _target_rules: WorldEnemy.Rules
 var _opening_hits: Array[int] = []
 var _burns: Array[int] = []
 var _bleeds: Array[int] = []
@@ -46,8 +45,8 @@ func _place_targets(enemy: WorldEnemy.Rules) -> bool:
 	if not _encounter.place_enemy(OPENING, enemy, RealmSweep.Point.new(28, 128)):
 		return false
 	enemy.hp = Quantity.from_count(400)
-	_target_rules = enemy
-	return true
+	return (_encounter.place_enemy(TARGET, enemy, RealmSweep.Point.new(174, 128))
+		and _encounter.place_enemy(COPY_TARGET, enemy, RealmSweep.Point.new(174, 111)))
 
 
 func _physics_process(delta: float) -> void:
@@ -60,10 +59,10 @@ func _physics_process(delta: float) -> void:
 func _stage_targets(tick: int) -> bool:
 	match tick:
 		LAUNCH:
-			return _encounter.place_enemy(TARGET, _target_rules, RealmSweep.Point.new(104, 128))
+			return _encounter._geometry.commit_circle_pose(TARGET, 0, RealmSweep.Point.new(104, 128))
 		COPY_READY_TICK:
 			return (_encounter._geometry.commit_circle_pose(TARGET, 0, RealmSweep.Point.new(174, 128))
-				and _encounter.place_enemy(COPY_TARGET, _target_rules, RealmSweep.Point.new(104, 128)))
+				and _encounter._geometry.commit_circle_pose(COPY_TARGET, 0, RealmSweep.Point.new(104, 128)))
 		COPY_CLEAR_TICK:
 			return _encounter._geometry.commit_circle_pose(COPY_TARGET, 0, RealmSweep.Point.new(174, 111))
 	return true
@@ -125,7 +124,7 @@ func _observe(view: StarterEncounter.View, tick: int) -> bool:
 		if cue.id == CombatBurn.FAMILY:
 			burn_cues.append(cue.impact)
 	_observations.back().append_array([original, copy, burn_cues])
-	return ((not original.is_empty()) == (tick >= LAUNCH) and (not copy.is_empty()) == (tick >= COPY_READY_TICK))
+	return not original.is_empty() and not copy.is_empty()
 
 
 func _host_verdict() -> bool:
