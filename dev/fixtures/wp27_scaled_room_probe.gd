@@ -29,8 +29,10 @@ func _play_and_choose(label: String) -> bool:
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
-	if not await _until(func() -> bool: return Primeval.ready(authority), 3000) or not Primeval.stage(authority):
-		return false
+	if not await _until(func() -> bool: return Primeval.ready(authority), 3000):
+		return _primeval_failure("settle original motion")
+	if not Primeval.stage(authority):
+		return _primeval_failure("stage the authored opportunity")
 	return await _observe_primeval("host", SoloStarterRun.OPENING_VERSION)
 
 
@@ -40,10 +42,25 @@ func _before_guest_exit() -> bool:
 
 func _observe_primeval(role: String, recipe: int) -> bool:
 	if not await _until(func() -> bool: return Primeval.warning(_play._view) != null, 5000):
-		return false
+		return _primeval_failure("receive the authored warning")
 	var shown := Primeval.warning(_play._view)
 	if not await _capture(role + "-primeval-warning.png"):
 		return false
 	if not await _until(func() -> bool: return Primeval.arrival(_play._view) != null, 5000):
-		return false
+		return _primeval_failure("receive the authored arrival")
 	return Primeval.report(role, recipe, shown, _play._view) and await _capture(role + "-primeval-arrival.png")
+
+
+func _primeval_failure(stage: String) -> bool:
+	var authority := _play._authority
+	var view := _play._view
+	var facts := {"stage": stage, "role": _role, "view_tick": view.tick, "threats": view.threats.size(),
+		"ending": _play._ending, "network": _play._network, "defeated": view.defeated}
+	if authority != null:
+		facts["fault"] = authority.fault()
+		facts["next_tick"] = authority.next_tick()
+		facts["pending"] = authority._kernel.pending_count()
+		facts["projectiles"] = authority._objects.has_projectile_steps() if authority._objects != null else false
+		facts["source_due"] = authority._activity.snapshot().get("opportunities", {}).get(Primeval.SOURCE)
+	print("WP27_PRIMEVAL_FAILURE ", JSON.stringify(facts))
+	return false
