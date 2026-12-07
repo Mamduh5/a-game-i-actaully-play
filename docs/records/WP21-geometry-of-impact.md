@@ -4,9 +4,27 @@
 
 **IN PROGRESS.** Codex owns the normal private-room P13 witness on `work/r199-wp21-signed-impact`, using the exact R194 common signed-room fixture and the R198 visible pilot. The rehearsal starts at `5a998b48e633c4a56cda6a000a73473c2721c685`. Verify both learner roles, the original issuer and recipient receipts, and the observer's locked preparation after cold reopen. The rehearsal uses Dev fixtures. R194, R198 and R199 retain their independent review requirements.
 
-The `4c6c8a3b` Dev export opened authenticated rooms, but six host-learner attempts failed to earn P13. The solo pilot assumed nearby wall segments were visible. The room view discloses terrain through explored 32-unit cells, so the pilot needs to approach the perimeter before it can use those edges. Codex ended the remaining diagnostic attempts and retained job `8e18a8885e264196ab52b248821ff133`. Its `.qa-evidence/R199/native-4c6c8a3/signed-geometry-impact/driver.log` hashes to `323084aa92a2e995a54f74d5ac73d0caf7adef794d950a172cff697601738287`.
+Six authenticated host-learner attempts on `4c6c8a3b` ended without P13. The solo pilot assumed nearby wall segments were visible. The room discloses terrain through explored 32-unit cells, so the pilot has to approach the perimeter to find those edges. Codex ended the remaining diagnostic attempts and retained job `8e18a8885e264196ab52b248821ff133`. Its `.qa-evidence/R199/native-4c6c8a3/signed-geometry-impact/driver.log` hashes to `323084aa92a2e995a54f74d5ac73d0caf7adef794d950a172cff697601738287`.
 
-The revised `188257691e3dbd39f91b4eea063f930de35011ca` cold import and stamped Dev export passed. The learner scouts the perimeter when the visible wall geometry offers no stance and then targets using the shared view. The original roles are being retested under managed job `5e9373d50e164da6bee1e2df1d261642`. Signed settlement and the composed solo and neighbor-discovery regressions remain part of this scope.
+The `1882576` pilot disclosed perimeter edges and fell short of the first impact in four completed host attempts. The `d3dd52f` scout moved ahead of the learner and repeatedly caught the seam or stopped short of the requested wall cell. Both diagnostic jobs remain held at `5e9373d50e164da6bee1e2df1d261642` and `22339dd8fc124cfa92878b4e2f09181d`.
+
+The centered approach on `db77115` earned one genuine host contact on Thornback against Fallen Citadel at activation 494, with 2.830356 units of certified approach. All three host and three guest attempts ended before the pair qualified. The host log at `.qa-evidence/R199/native-db77115/signed-geometry-impact/rooms/host/2/host.log` hashes to `3da13a2bd8e1a7d3660e23873bb77dfc45c1262b94eb01cfd1cb197b17ed6cc0`. Job `3831a16172dc4fb29746de6a2bc0728c` holds the exact evidence.
+
+`989a7ee50161aa3a145378c714b750d01f9b2d75` (tree `69a063526d35070e23433d926a73eacd5add4d1a`) passed cold import and the stamped Windows Dev export. It uses the disclosed edge to guide normal movement and adjusts the approach as visible quill enemies retreat. Three authenticated attempts per learner role completed. Host attempt two pushed Dreadstalker into Ancient Worldtree at activation 371 with 6.918113 units of approach. Guest attempts one and two separately pushed Dreadstalker into Final Gateway at 464 and Quillstorm into a transition wall at 750, with 9.672240 and 4.784455 units of approach. Every qualifying impact had original Sword and Force attribution on the authority.
+
+The six runs ended before a single learner earned two distinct impacts in one run. Several attempts exhausted the useful nonlethal hits before the second alignment. The signed issue, apply, acknowledgement and cold-observer assertions therefore remain outstanding, along with the composed solo and neighboring-discovery regressions. Job `e029d8e072c447a98749f2181187977b` retains the attempts from both roles and the unfinished matrix. The source changes cover Dev fixtures and related records. Production, tests and Player export inputs match R191.
+
+Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` and `signed-geometry-impact` in managed storage. The next authored route needs to keep two eligible opponents alive long enough to align each original push against a visible solid. Preserve guest-role replication, the physical threshold and separate seat ownership.
+
+| Evidence under `.qa-evidence/R199/` | SHA-256 |
+|---|---|
+| `989a7ee/dispatch-source.json` | `6022939d9a1ec1c5635fd5f8cae19cbbcdd97f72dd82a1482810aa2ee3e36144` |
+| `native-989a7ee/native-results.json` | `7583f1d4a2cd3c6c1fcb6a23438316d691775229c3b99ea0a0137528356615f7` |
+| `native-989a7ee/signed-geometry-impact/driver.log` | `e79694266f3f65e08bb7c7a10d43d392a2509241c9a1d4445cfdfd0ae4ea6c75` |
+| `native-989a7ee/signed-geometry-impact/rooms/host/2/host.log` | `e2a1c08bb8ea822d601ffde6d1ac6d78d8d347f66971823254718961c7a1b51b` |
+| `native-989a7ee/signed-geometry-impact/rooms/guest/1/host.log` | `eb34793400a73f65f367705fafb70ae86e5798830500e19a380f961b1feda14a` |
+| `native-989a7ee/signed-geometry-impact/rooms/guest/2/host.log` | `bac2c969e48204acd1cf324698f9066e05ac4dce8b9f99164def0e29a8db42f0` |
+| `verify_signed_impact.py` | `f0b1ddc631f264bc767abc2f1e14b2a6468c6497772e35a047a66a1891566380` |
 
 ## R198 ordinary Geometry of Impact career
 
