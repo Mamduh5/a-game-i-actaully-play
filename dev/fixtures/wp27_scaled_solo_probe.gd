@@ -1,6 +1,11 @@
 extends "res://dev/fixtures/wp23_solo_entry_probe.gd"
 ## Sample the scaled actor after the ordinary opening fight, before settling the run.
 
+func _end_second_run(second: SoloStarterRun) -> void:
+	# Verify that a new run opens, then close it before it can earn currency.
+	_click(second._end.get_global_rect().get_center())
+
+
 func _has_opening_earnings(run: SoloStarterRun) -> bool:
 	var committed := run._profile.balance(StarterEncounter.COMMON_CURRENCY)
 	var total := committed.add(run._earnings.pending_amount())
@@ -48,5 +53,5 @@ func _read_back() -> void:
 	var saved := profile.close()
 	var passed: bool = balance == 6 and clear and saved and replayed
 	print("WP23_SOLO_READ ", JSON.stringify({"passed": passed, "balance": balance, "clear": clear,
-		"proof_tick": tick, "run": id}))
+		"proof_tick": tick, "replayed": replayed, "run": id}))
 	get_tree().quit(0 if passed else 1)
