@@ -16,6 +16,16 @@ func _ready() -> void:
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
+	var store: ProfileStore = _app._profile
+	var run := _panel.ready_binding().run_id
+	var check_opening := OS.get_environment("AGIP_WP24_OPENING_WITNESS") == "1"
+	if check_opening:
+		var original := ProfileOrdinarySession.original_opening(store, String(run),
+			String(SoloStarterRun.RULES), String(_app._catalog.revision), 1)
+		if original.is_empty() or not authority.matches_shared_opening(original.image):
+			return _failed("verify the original shared opening before the arena")
+		print("WP24_OPENING_LIVE ", JSON.stringify({"run": run, "operation": original.operation,
+			"digest": ProfileMutation.sha256(original.image), "tick": original.tick, "epoch": original.epoch}))
 	var floor := authority._floor
 	var gate := floor.module_center(WorldTopology.GATEWAY)
 	var opening_tick := RunParty.COLLAPSE_TICK
@@ -25,7 +35,6 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 			or not TerminalProbe._stage_collapse(authority, opening_tick - 1)):
 		return _failed("stage the authored gateway")
 	_play._local_sequence += 1
-	var run := _panel.ready_binding().run_id
 	var command := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
 	var intent := RunIntent.new(run, 1, WorldTopology.OVERWORLD, HOST, opening_tick,
 		_play._local_sequence, command.action, command)
@@ -47,7 +56,6 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _failed("arm and defeat the controlled Creator")
 	if not await _until(func() -> bool: return authority._party.terminal == CombatKernel.Terminal.VICTORY, 4000):
 		return _failed("settle victory")
-	var store: ProfileStore = _app._profile
 	var frontier := store.verified_frontier(String(run))
 	var operation := RunVictoryPayout.receipt_id(String(run))
 	var receipt := store.lookup(operation)
@@ -157,8 +165,36 @@ func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
 	var passed := keys.size() == 2 and common >= 170 and rare == 5 and clear
 	if host:
 		passed = passed and _acknowledged(store, keys, operation) and store.verified_frontier(run).get("operation") == operation
+		if passed and OS.get_environment("AGIP_WP24_OPENING_WITNESS") == "1":
+			passed = await _verify_cold_opening(store, run, recipient)
 	else:
 		passed = passed and _applied(store, keys)
 	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": "host" if host else "guest",
 		"keys": keys, "common": common, "rare": rare, "clear": clear, "passed": passed}))
 	get_tree().quit(0 if store.close() and passed else 1)
+
+
+func _verify_cold_opening(store: ProfileStore, run: String, guest: String) -> bool:
+	var catalog := preload("res://src/catalog/starter_roster.tres").compile()
+	var generation: int = store.checkpoint().generation
+	var protector := ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(store, protector.protect, protector.unprotect)
+	if custody == null:
+		return false
+	var identity := await custody.open_identity(0, 0, false)
+	if identity == null:
+		return false
+	var original := ProfileOrdinarySession.original_opening(store, run,
+		String(SoloStarterRun.RULES), String(catalog.revision), 1)
+	var terminal := store.verified_frontier(run)
+	var rebuilt := SharedStarterOpening.rebuild_for_replay(store, catalog, StringName(run), guest, identity.signing_key())
+	if original.is_empty() or rebuilt == null:
+		return false
+	var closed := (rebuilt.next_tick() == 1 and rebuilt.matches_shared_opening(original.image)
+		and rebuilt.view_for(HOST) == null and not rebuilt.begin_ordinary_session(store) and not rebuilt.close_tick())
+	var preserved := store.verified_frontier(run) == terminal and store.checkpoint().generation == generation
+	print("WP24_OPENING_COLD ", JSON.stringify({"run": run, "operation": original.operation,
+		"digest": ProfileMutation.sha256(original.image), "tick": original.tick, "epoch": original.epoch,
+		"terminal": terminal.operation, "terminal_epoch": terminal.epoch, "terminal_tick": terminal.tick,
+		"closed": closed, "preserved": preserved}))
+	return closed and preserved and terminal.epoch == 2 and terminal.tick > original.tick
