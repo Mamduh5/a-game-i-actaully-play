@@ -65,8 +65,7 @@ func _exercise() -> void:
 			await _capture("combat.png")
 	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
 	if (view == null or not run.opening_encounter_cleared() or not warned or ack < 1 or view.player.at.x <= from.x
-			or run._earnings.pending_amount().native_at_scale(0) != 6
-			or shell._profile.balance(StarterEncounter.COMMON_CURRENCY).sign_value != 0):
+			or not _has_opening_earnings(run)):
 		print("WP23_SOLO_DIAGNOSTIC ", JSON.stringify({"tick": authority.next_tick(),
 			"cleared": run.opening_encounter_cleared(), "warned": warned, "ack": ack,
 			"moved": view != null and view.player.at.x > from.x,
@@ -99,6 +98,11 @@ func _exercise() -> void:
 	print("WP23_SOLO_ENTRY ", JSON.stringify({"passed": _captures_ok, "moved": true, "cleared": true,
 		"earnings": saved, "separate_run": true, "generation": shell._profile.checkpoint().generation}))
 	get_tree().quit(0 if _captures_ok else 1)
+
+
+func _has_opening_earnings(run: SoloStarterRun) -> bool:
+	return (run._earnings.pending_amount().native_at_scale(0) == 6
+		and run._profile.balance(StarterEncounter.COMMON_CURRENCY).sign_value == 0)
 
 
 func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
