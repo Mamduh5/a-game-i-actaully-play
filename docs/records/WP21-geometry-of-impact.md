@@ -40,6 +40,10 @@ Pinned cold import and the exact Windows Dev build passed. Both learner roles re
 
 The ordinary solo regression passed in headless and rendered Windows on the same stamped export. Both earned P13 with Quillstorm at tick 421 and Dreadstalker at 661, cold-reopened the original claim, paid 30 common, then landed a rank-one Ricochet Shard hit at tick 13 or 16 respectively. Job `963a138372a24eb88ce04bec067368d1` retains the profiles and observations. Run `.qa-evidence/R198/verify_impact.py <checkout> <stamped-build> <fresh-output> <full-sha>` to repeat both display modes.
 
+The exact Dev candidate `5564a35e480d308764751f7b2a98ed22783d61d5` aimed deliberate Sword selections toward disclosed solids. Two authenticated runs per learner role completed the diagnostic. The host learner certified Thornback at tick 577 with 0.047624 units of approach and still had a visible Quillstorm with 48 HP. The two guest learner attempts separately certified Quillstorm at tick 848 with 9.990381 units and Dreadstalker at tick 645 with 2.291288 units. Each run fell short of the two-target award. Managed job `3814b45e0e444f05ac227bc982b6ab09` retains those native results.
+
+The follow-up `15bd62facee961f4c18393f02ee1a429fa62db2a` allowed shallow visible contacts to guide target selection and kept previously observed targets available as a fallback. Its four rendered attempts earned zero certified contacts. One host run still had a full-health Quillstorm in view at the deadline. The retest remains diagnostic and makes no P13 closure claim. Job `08c4fa199be24d4e9e3b83a61275b62c` retains the native logs. The earlier `5564a35e` results remain the stronger authored trial for a learner route that preserves the two eligible targets and reaches the second alignment.
+
 Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` and `signed-geometry-impact` in managed storage. The next authored route needs to keep two eligible opponents alive long enough to align each original push against a visible solid. Preserve guest-role replication, the physical threshold and separate seat ownership.
 
 | Evidence under `.qa-evidence/R199/` | SHA-256 |
@@ -57,6 +61,10 @@ Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` 
 | `native-7a85e15/signed-unified-offensive/unified-offensive-room.json` | `be1cd3a8a114ceb81e2d787bbce201815f96074d4dc8223a5d28ba4c5d0f894b` |
 | `native-7a85e15/signed-spatial-reach/spatial-reach-room.json` | `ff6bdb11ce12992e41c318ee24570ba198c2bbee5f9939bb3c02c817358584ea` |
 | `solo-7a85e15/impact-career.json` | `078f365152840e1a76c0db2bcabddc69d43cb616f1c9bf80367c395c90c9132d` |
+| `build-5564a35e/dispatch-source.json` | `ba3e53266530c41a46221a62ca7c78e66ad5821e87464e0834e756b964600d0c` |
+| `native-5564a35e/signed-geometry-impact/driver.log` | `6c829d68360fe7bf5ec448873f0993bd3cbd534833f5175f752b93ed9a8cf713` |
+| `build-15bd62fa/dispatch-source.json` | `166083a8e9509373a0aff098c0a979bce11c209dc7bdc49713782bb8a65b5ed8` |
+| `native-15bd62fa/signed-geometry-impact/driver.log` | `aeb123696a24d9eec91e7e889fea5c22eb6f6a9a221e6e162e03be99ae363e06` |
 | `verify_signed_impact.py` | `f0b1ddc631f264bc767abc2f1e14b2a6468c6497772e35a047a66a1891566380` |
 
 ## R198 ordinary Geometry of Impact career
