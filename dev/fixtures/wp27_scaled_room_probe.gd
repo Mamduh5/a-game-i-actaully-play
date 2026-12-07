@@ -2,6 +2,9 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 ## Observe the new maximum in each recipient's ordinary private-room view.
 
 const Primeval := preload("res://dev/fixtures/wp27_primeval_reinforcement_trial.gd")
+const ARRIVAL_OBSERVED := "primeval-guest-observed"
+
+var _guest_arrival_confirmed := false
 
 func _play_and_choose(label: String) -> bool:
 	var version := 0
@@ -33,23 +36,19 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _primeval_failure("settle original motion")
 	if not Primeval.stage(authority):
 		return _primeval_failure("stage the authored opportunity")
-	return await _observe_primeval("host", SoloStarterRun.OPENING_VERSION)
+	if not await _observe_primeval("host", SoloStarterRun.OPENING_VERSION):
+		return false
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(ARRIVAL_OBSERVED)), 5000):
+		return _primeval_failure("confirm the guest arrival capture before departure")
+	return true
 
 
 func _before_guest_exit() -> bool:
-	return await _observe_primeval("guest", 0)
+	return await _observe_primeval("guest", 0) and _write(ARRIVAL_OBSERVED, "ready")
 
 
 func _has_confirmed_guest_movement() -> bool:
-	if super._has_confirmed_guest_movement():
-		return true
-	if not is_instance_valid(_play) or not _play._network or _play._ending or Primeval.arrival(_play._view) == null:
-		return false
-	# The reinforcement witness can use the aligned rendered and confirmed
-	# arrival even while a newer live view is arriving in another packet.
-	var scope := _play._movement.confirmed_scope()
-	return (scope != null and scope.state.acknowledged > 0 and scope.state.epoch == _play._view.epoch
-		and scope.state.tick >= _play._view.tick)
+	return _guest_arrival_confirmed or super._has_confirmed_guest_movement()
 
 
 func _observe_primeval(role: String, recipe: int) -> bool:
@@ -60,6 +59,12 @@ func _observe_primeval(role: String, recipe: int) -> bool:
 		return false
 	if not await _until(func() -> bool: return Primeval.arrival(_play._view) != null, 5000):
 		return _primeval_failure("receive the authored arrival")
+	if role == "guest":
+		var scope := _play._movement.confirmed_scope()
+		_guest_arrival_confirmed = (scope != null and scope.state.acknowledged > 0
+			and scope.state.epoch == _play._view.epoch and scope.state.tick >= _play._view.tick)
+		if not _guest_arrival_confirmed:
+			return _primeval_failure("confirm the guest arrival on an acknowledged scope")
 	return Primeval.report(role, recipe, shown, _play._view) and await _capture(role + "-primeval-arrival.png")
 
 
