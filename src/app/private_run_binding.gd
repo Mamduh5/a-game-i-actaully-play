@@ -212,6 +212,32 @@ func owns_reward_frame(frame: NativeSessionFrame) -> bool:
 	return guest_grants() != null and _entry.guest_socket().controls_frame(frame)
 
 
+## Only a fresh admission for the original paired signer can rebind the live run.
+func restore_live_link(local: ProfileLocalIdentity, fingerprint: String) -> bool:
+	var pair := _peer(_entry, _profile, local, fingerprint)
+	if pair == null or not _retained:
+		return false
+	if _host != null:
+		var connection := _entry.guest_connection
+		var key := _entry.host_socket().authenticated_public_key(connection)
+		if (not _acknowledged or connection <= _connection or key == null
+				or ProfileGrant.fingerprint(key) != ProfileGrant.fingerprint(_remote.recipient_key)
+				or not _host.attach(connection) or _host.paired_profile(connection) != _remote.recipient):
+			return false
+		_connection = connection
+		return true
+	var socket := _entry.guest_socket()
+	if (not socket.admitted_to(pair.host_pin.issuer)
+			or ProfileGrant.fingerprint(pair.public_key) != ProfileGrant.fingerprint(_remote.issuer)):
+		return false
+	var replacement := ProfileGrantGuest.create(socket, _profile, _signer, pair.peer_profile,
+		pair.host_pin.issuer, pair.public_key)
+	if replacement == null:
+		return false
+	_guest = replacement
+	return true
+
+
 func _current() -> bool:
 	return (_entry.ready() and _entry.owns_profile(_profile)
 		and (_host == null or _entry.guest_connection == _connection))
