@@ -131,7 +131,7 @@ func _course(binding: PrivateRunBinding, catalog: DefinitionCatalog) -> SharedSt
 	setup.catalog_revision = catalog.revision
 	setup.challenge_id = &"normal"
 	setup.initial_realms = {HOST: WorldTopology.OVERWORLD, GUEST: WorldTopology.OVERWORLD}
-	var preps := {HOST: binding._frozen_host, GUEST: binding._frozen_guest}
+	var preps: Dictionary[StringName, RunPreparation] = {HOST: binding._frozen_host, GUEST: binding._frozen_guest}
 	var progression := PartyProgression.begin(setup, preps)
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [HOST, GUEST])
 	if progression == null or floor == null:
