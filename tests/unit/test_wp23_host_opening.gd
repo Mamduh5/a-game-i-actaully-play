@@ -298,10 +298,12 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 	var preparation := RunPreparation.select(catalog, &"H01", &"W01", [&"", &""], slots, {})
 	var interrupted := String(RUN) + "-interrupted"
 	var victorious := String(RUN) + "-victorious"
+	var crashed := String(RUN) + "-crashed"
 	var original := {}
+	var crashed_cut := {}
 	var expected_common := 0
 	var expected_pending := 0
-	for run: String in [interrupted, victorious]:
+	for run: String in [interrupted, victorious, crashed]:
 		var setup := _setup(catalog.revision)
 		setup.run_id = StringName(run)
 		var local := _binding(setup, "alice", issuer, issuer)
@@ -321,8 +323,9 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 			store.close()
 			return
 		assert_true(encounter.close_tick())
-		assert_true(encounter.settle_orderly_quit())
 		if run == interrupted:
+			assert_true(encounter.settle_orderly_quit())
+			assert_eq(SharedRunInterruption.unfinished_original_run(store), "")
 			original = store.verified_frontier(run)
 			var before := store.checkpoint()
 			var ordinary_common: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
@@ -346,7 +349,7 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 			assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), ordinary_common)
 			assert_eq(store.pending_grants(), ordinary_grants)
 			assert_eq(store.lookup_claim(RunVictoryPayout.receipt_id(run)).status, Commit.MISSING)
-		else:
+		elif run == victorious:
 			expected_common = int(store.balance(ProfileShop.COMMON).native_at_scale(0)) + 6
 			expected_pending = store.pending_grants().size() + 2
 			var payout := RunVictoryPayout.prepare(store, setup.identity(), HOST, accounts,
@@ -360,12 +363,43 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 			assert_true(SharedRunInterruption.confirm(store, run, issuer, 1, 2, 90_601))
 			assert_eq(store.checkpoint(), terminal)
 			assert_eq(SharedRunInterruption.confirmed_cut(store, run), {})
+			assert_eq(SharedRunInterruption.unfinished_original_run(store), run)
+			assert_eq(SharedRunInterruption.confirm_unproved_restart(store, run, issuer), SharedRunInterruption.ColdOutcome.TERMINAL)
+			assert_eq(store.checkpoint(), terminal)
+			assert_true(encounter.settle_orderly_quit())
+		else:
+			var opening_cut := store.verified_frontier(run)
+			assert_true(store.close())
+			assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+			assert_eq(SharedRunInterruption.unfinished_original_run(store), run)
+			var before := store.checkpoint()
+			assert_eq(SharedRunInterruption.confirm_unproved_restart(store, run, guest_key), SharedRunInterruption.ColdOutcome.SKIPPED)
+			store.refuse = true
+			assert_eq(SharedRunInterruption.confirm_unproved_restart(store, run, issuer), SharedRunInterruption.ColdOutcome.WAITING)
+			store.refuse = false
+			assert_eq(store.checkpoint(), before)
+			store._interruption_written = false
+			store.hide_interruption_receipt = true
+			assert_eq(SharedRunInterruption.confirm_unproved_restart(store, run, issuer), SharedRunInterruption.ColdOutcome.WAITING)
+			assert_eq(SharedRunInterruption.confirmed_cut(store, run), {})
+			store.hide_interruption_receipt = false
+			assert_eq(SharedRunInterruption.confirm_unproved_restart(store, run, issuer), SharedRunInterruption.ColdOutcome.INTERRUPTED)
+			assert_eq(store.checkpoint()["generation"], before["generation"] + 1)
+			crashed_cut = {"reason": SharedRunInterruption.UNPROVED_RESTART, "epoch": 1, "tick": 0,
+				"issuer": ProfileGrant.fingerprint(issuer), "opening": opening_cut["operation"]}
+			assert_eq(SharedRunInterruption.confirmed_cut(store, run), crashed_cut)
+			assert_eq(store.verified_frontier(run), opening_cut)
+			assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE)
 	assert_true(store.close())
 	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
 	assert_eq(store.verified_frontier(interrupted), original)
 	assert_eq(SharedRunInterruption.confirmed_cut(store, interrupted), {"generation": 1, "epoch": 1,
 		"tick": 1, "issuer": ProfileGrant.fingerprint(issuer), "opening": original["operation"]})
 	assert_eq(SharedRunInterruption.confirmed_cut(store, victorious), {})
+	assert_eq(SharedRunInterruption.confirmed_cut(store, crashed), crashed_cut)
+	var retained := store.checkpoint()
+	assert_eq(SharedRunInterruption.confirm_unproved_restart(store, crashed, issuer), SharedRunInterruption.ColdOutcome.INTERRUPTED)
+	assert_eq(store.checkpoint(), retained)
 	assert_eq(store.balance(ProfileShop.RARE).native_at_scale(0), 2)
 	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), expected_common)
 	assert_eq(store.pending_grants().size(), expected_pending)

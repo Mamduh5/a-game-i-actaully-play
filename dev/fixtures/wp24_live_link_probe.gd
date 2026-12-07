@@ -63,15 +63,22 @@ func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
 
 
 func _read_process_loss(args: PackedStringArray) -> bool:
-	var profile := ProfileStore.new()
-	if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = args[1]
+	_press(_app.get_node("%OpenProfile"))
+	await get_tree().process_frame
+	var profile: ProfileStore = _app._profile
+	var run := StringName(args[2])
+	if profile == null or _app._unfinished_host_run != String(run):
+		return false
+	var before := profile.checkpoint()
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
 		return false
 	var head := profile.checkpoint()
-	var run := StringName(args[2])
-	var identity := await _cold_identity(profile)
-	if identity == null:
-		profile.close()
-		return false
+	var identity: ProfileLocalIdentity = _app._local_identity
 	var key := identity.signing_key()
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
 	var old := profile.verified_frontier(String(run))
@@ -84,13 +91,16 @@ func _read_process_loss(args: PackedStringArray) -> bool:
 	var cold := {"run": run, "issuer": ProfileGrant.fingerprint(key), "old_tick": old.get("tick", -1),
 		"missing_suffix": parked.is_empty(), "refused": recovered.is_empty() and sealed,
 		"unchanged": profile.checkpoint() == head,
+		"head_delta": head["generation"] - before["generation"], "preparation": _app._status.text,
 		"possible_exposure": ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE,
 		"common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
 		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0),
 		"victory": profile.lookup_claim(RunVictoryPayout.receipt_id(String(run))).status == ProfileStore.CommitResult.COMMITTED,
 		"interruption": SharedRunInterruption.confirmed_cut(profile, String(run))}
 	print("WP24_CRASH_COLD ", JSON.stringify(cold))
-	return profile.close() and cold["refused"] and cold["missing_suffix"] and cold["unchanged"]
+	_app.queue_free()
+	await get_tree().process_frame
+	return profile.open_connection_id() == 0 and cold["refused"] and cold["missing_suffix"] and cold["unchanged"]
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
