@@ -8,6 +8,7 @@ const MARK := "WP21_P13_CAREER "
 const SWORD_DAMAGE := 20
 const SWORD_REACH := 75.0
 const CELL := float(WorldTopology.MODULE_SIZE)
+const Pilot := preload("res://dev/fixtures/c27_wildborn_pounce_probe.gd")
 
 var _run: SoloStarterRun
 var _closed_tick: int
@@ -61,7 +62,8 @@ func _exercise() -> void:
 				return
 			digest = receipt.digest
 			await _capture("geometry-of-impact.png")
-		print("WP21_P13_ATTEMPT ", JSON.stringify({"attempt": attempt, "run": run_id, "core": core,
+		var first := _run.authority._seats[PLAYER].impact_mastery._first as Dictionary
+		print("WP21_P13_ATTEMPT ", JSON.stringify({"attempt": attempt, "run": run_id, "core": core, "first": first,
 			"tick": _closed_tick, "force_hits": _weapon_hits, "fact": _fact, "moved": moved}))
 		_click(_run._end.get_global_rect().get_center())
 		_run = null
@@ -82,7 +84,7 @@ func _fight(routes: Array[Vector2]) -> bool:
 		var view := _run._stage._view
 		if not _fact.is_empty() or view.defeated or not _run.authority.fault().is_empty():
 			break
-		if step % 10 != 0:
+		if step % 6 != 0:
 			continue
 		var at := _point(view.player.at)
 		var goal := routes[route]
@@ -93,6 +95,8 @@ func _fight(routes: Array[Vector2]) -> bool:
 			var stance := _combat_stance(view, at, routes.back(), step)
 			if stance.is_finite():
 				goal = stance
+		if Pilot._threat_horizon(view, at) > view.tick:
+			goal = Pilot._escape(_run, view, at, goal)
 		var screen := _run._stage.to_global(at.move_toward(goal, 103.0))
 		if get_viewport().get_visible_rect().grow(-14.0).has_point(screen) and screen.y > 80.0:
 			_click(screen, MOUSE_BUTTON_RIGHT)
@@ -107,6 +111,7 @@ func _combat_stance(view: StarterEncounter.View, at: Vector2, patrol: Vector2, s
 		if not foe.enemy or foe.hp.compare(Quantity.from_count(SWORD_DAMAGE)) <= 0:
 			continue
 		var target := _point(foe.at)
+		var retreats := foe.id in [WildbornQuills.THORNBACK, WildbornQuills.QUILLSTORM]
 		for edge: RealmOutline.Edge in _run._stage._edges:
 			var first := _point(edge.first)
 			var last := _point(edge.last)
@@ -118,11 +123,11 @@ func _combat_stance(view: StarterEncounter.View, at: Vector2, patrol: Vector2, s
 			var gap := inward.dot(target - foot) - foe.radius
 			if gap < 0.3 or gap > 82.0 or foot.distance_to(first) < 8.0 or foot.distance_to(last) < 8.0:
 				continue
-			var stance := target + inward * (SWORD_REACH - 12.0)
-			if gap > 24.0 and inward.dot(at - target) < 18.0:
+			var stance := target + inward * (30.0 if retreats else SWORD_REACH - 12.0)
+			if not retreats and gap > 24.0 and inward.dot(at - target) < 18.0:
 				var sign_along := signf(tangent.dot(at - foot))
 				stance = foot + tangent * (102.0 * (1.0 if sign_along == 0.0 else sign_along)) + inward * 19.0
-			var rank := gap * 2.0 + at.distance_to(stance)
+			var rank := gap * (0.9 if retreats else 2.0) + at.distance_to(stance)
 			if rank < best:
 				best = rank
 				goal = stance
@@ -136,7 +141,7 @@ static func _approach(core: Vector2, attempt: int) -> Array[Vector2]:
 	var direction := Vector2(WildbornBites.approach_from(RealmSweep.Point.new(core.x, core.y)))
 	var flank := direction.orthogonal() * (1.0 if attempt % 2 == 1 else -1.0)
 	return [core, core + direction * 106.0, core + direction * 151.0,
-		core + direction * 222.0 + flank * 37.0, core + direction * 311.0 + flank * 93.0]
+		core + direction * 228.0 + flank * 20.0, core + direction * 267.0 + flank * 25.0]
 
 
 func _observe() -> void:
