@@ -562,13 +562,13 @@ func test_transmutation_freezes_its_lifetime_when_the_field_is_paid() -> void:
 
 func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 	var expiry := 212
-	for arm: String in ["fifth", "fourth", "late", "legacy", "covered", "crowd", "lone", "caster-fell", "target-fell", "pushed"]:
+	for arm: String in ["fifth", "fourth", "late", "legacy", "covered", "crowd", "lone", "caster-fell", "target-fell", "pushed", "late-arrival"]:
 		var arena := Arena.new(&"W01")
 		var queue := _equip(arena, &"W01", [&"", &""], StarterCombatRules.ALCHEMIST)
 		_learn(queue, 4 if arm in ["fourth", "late"] else 5)
 		if arm == "legacy":
 			arena.combat._transmutation_resonance = false
-		assert_true(arena.add(TARGET, 40, 0, 500))
+		assert_true(arena.add(TARGET, 120.0 if arm == "late-arrival" else 40.0, 0, 500))
 		assert_true(arena.add(&"other-foe", 180, 0, 500))
 		var primer := arena.swing_action(HERO, 1, 1)
 		primer.burn = arena.rules.burn_application([], 4)
@@ -589,7 +589,7 @@ func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 			for hit: CombatKernel.Hit in group.hits:
 				if hit.family == CombatTransmutation.ID:
 					ordinary.append(group.due.tick))
-		assert_eq(ordinary, [] if arm == "lone" else [62, 92, 122, 152, 182], arm)
+		assert_eq(ordinary, [] if arm in ["lone", "late-arrival"] else [62, 92, 122, 152, 182], arm)
 		assert_true(arena.kernel.has_transmutation(HERO), arm)
 		if arm == "covered":
 			assert_true(arena.wall(43, -30, 30))
@@ -599,9 +599,9 @@ func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 			assert_true(arena.swing_from(&"other-foe", HERO, 1000, expiry))
 		if arm == "target-fell":
 			assert_true(arena.swing_from(HERO, TARGET, 1000, expiry))
-		if arm == "pushed":
+		if arm in ["pushed", "late-arrival"]:
 			var strike := arena.swing_action(HERO, 1, expiry)
-			strike.displacement = RealmSweep.Point.new(64, 0)
+			strike.displacement = RealmSweep.Point.new(-60.0 if arm == "late-arrival" else 64.0, 0)
 			assert_true(arena.admit_swing(strike, TARGET, expiry))
 		var due := CombatInstant.at_tick(expiry)
 		var before := arena.hp(TARGET)
@@ -611,6 +611,8 @@ func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
 			result = arena.kernel.resolve_next(due, 1)
 		assert_eq(result.result, CombatKernel.Result.CLOSED, arm)
 		assert_false(arena.kernel.has_transmutation(HERO), arm)
+		if arm == "late-arrival":
+			assert_eq(arena.geometry.circle_center(TARGET, 0).x, 60.0)
 		var resonances := result.hits.filter(func(hit: CombatKernel.Hit) -> bool:
 			return hit.family == CombatBurn.FINAL_RESONANCE)
 		assert_eq(resonances.size(), int(arm == "fifth"), arm)

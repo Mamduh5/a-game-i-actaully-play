@@ -2215,6 +2215,10 @@ static func _transmutation_isolated(group: Group, field: CombatTransmutation, ta
 	if (_transmutation_burn(group, target, origin, true) == null
 			or target.chill == null or not target.chill.owned_at(origin, now, true)):
 		return true
+	if resonance:
+		var mark: Array = field.marks.get(target.id, [])
+		if mark.is_empty() or mark[0] != target.life:
+			return true
 	var impact := Impact.new()
 	impact.action = field.action
 	if resonance:

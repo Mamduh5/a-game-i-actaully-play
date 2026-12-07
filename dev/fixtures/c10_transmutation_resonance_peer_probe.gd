@@ -2,7 +2,8 @@ extends "res://dev/fixtures/c05_transmutation_peer_probe.gd"
 ## The ordinary last Transmutation pulse and its later expiry wave are separate.
 
 const EXPIRY := 212
-const LAST := 224
+const AFTER := 224
+const LAST := 230
 const FIELD_PULSES := [32, 62, 92, 122, 152, 182, EXPIRY]
 
 
@@ -11,8 +12,8 @@ func _configure_case() -> bool:
 	_caster = StringName(OS.get_environment("AGIP_TRANSMUTATION_CASTER"))
 	_capture = OS.get_environment("AGIP_TRANSMUTATION_CAPTURE")
 	_capture_name = "transmutation-resonance"
-	_capture_ticks = [EXPIRY - 1, EXPIRY, LAST]
-	_sample_ticks = [0, 1, 2, 32, 60, 61, 62, 92, 122, 152, 182, EXPIRY - 1, EXPIRY, EXPIRY + 1, LAST]
+	_capture_ticks = [207, EXPIRY, AFTER]
+	_sample_ticks = [0, 1, 2, 32, 60, 61, 62, 92, 122, 152, 182, 207, EXPIRY - 1, EXPIRY, EXPIRY + 1, AFTER, LAST]
 	_motion_tick = 3
 	_rank = 5 if _arm == "fifth" else 4
 	return _arm in ["fifth", "fourth", "late"] and _caster in [HOST, GUEST]
