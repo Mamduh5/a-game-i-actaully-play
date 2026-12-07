@@ -79,13 +79,22 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 		return _failure("host status shows only its own pending amount of %d" % host_pending)
 	var operation: String = staged.front()
 	var batch: OrdinaryCurrency.Batch = tracker._in_flight[operation]
+	var earnings := _pending_earnings(tracker)
+	var batch_amount := 0
+	var batch_oldest := Time.get_ticks_usec()
+	for occurrence: String in batch.occurrences:
+		var earning: Dictionary = earnings[occurrence]
+		batch_amount += int(earning.amount)
+		batch_oldest = mini(batch_oldest, int(earning.eligible_at))
+	if batch_amount < 1 or batch_oldest != oldest:
+		return _failure("the original batch includes the oldest eligible earning")
 	var before := store.lookup(operation)
 	var balance_before := _balance(store)
 	if before.status != ProfileStore.CommitResult.MISSING:
 		return _failure("refused issuer operation has no receipt")
 	var grant_key := "" if batch.mutation.grants.is_empty() else batch.mutation.grants[0].key
 	var info := {"target": _stalled, "grant_key": grant_key, "held": held, "age_usec": age, "oldest": oldest, "pending": owed.native_at_scale(0),
-		"operation": operation, "digest": batch.digest, "earner_count": batch.occurrences.size(),
+		"operation": operation, "digest": batch.digest, "earner_count": batch.occurrences.size(), "batch_amount": batch_amount,
 		"guest_ack": acknowledgement, "balance_before": balance_before,
 		"host_pending": host_pending, "host_status": _play._status.text, "run": _play._binding.run_id}
 	if not _write(HOLD, JSON.stringify(info)) or not await _capture("host-held.png"):
@@ -97,6 +106,7 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 	var allowed_credit := 0 if _stalled == SharedStarterOpening.HOST else host_pending
 	if (_play._view.tick != held or authority.movement_acknowledgement(SharedStarterOpening.GUEST) != acknowledgement
 			or tracker.oldest_eligible_usec() != oldest or tracker._in_flight.get(operation) != batch
+			or _pending_earnings(tracker) != earnings
 			or balance_during < balance_before or balance_during > balance_before + allowed_credit
 			or store.lookup(operation).status != ProfileStore.CommitResult.MISSING):
 		return _failure("input, public frontier and original pending identity stayed fenced")
@@ -111,20 +121,44 @@ func _host_storage_wait(store: ProfileStore) -> bool:
 	if receipt.digest != batch.digest:
 		return _failure("confirm the exact held receipt")
 	if _stalled == SharedStarterOpening.HOST:
-		if paid == null or paid.native_at_scale(0) != balance_before + owed.native_at_scale(0):
+		if paid == null or paid.native_at_scale(0) != balance_before + batch_amount:
 			return _failure("confirm the held host balance")
 	elif grant_key.is_empty() or store.grant(grant_key).get("issue_op") != operation or paid != null:
 		return _failure("confirm the original remote outbox grant")
+	var repaired := _confirmed_earnings(store, earnings)
+	if repaired.is_empty() or repaired.get(operation) != batch_amount:
+		return _failure("every held source and value claim settled with its own receipt")
 	if not grant_key.is_empty() and not await _until(func() -> bool:
-			return store.lookup("ack/" + grant_key).status == ProfileStore.CommitResult.COMMITTED, 4000):
-		return _failure("recipient acknowledged the resumed grant")
+			return (store.lookup("ack/" + grant_key).status == ProfileStore.CommitResult.COMMITTED
+				and store.pending_grants().is_empty()), 4000):
+		return _failure("recipient acknowledged the resumed grants")
 	if not _write(RELEASE, "ready") or not await _capture("host-released.png"):
 		return _failure("record the resumed application")
 	info.merge({"passed": true, "resumed": _play._view.tick, "receipt_generation": receipt.generation,
-		"host_balance_during": balance_during,
+		"host_balance_during": balance_during, "held_batches": repaired,
 		"balance_from_receipt": paid.native_at_scale(0) if paid != null else balance_before, "elapsed_fault_usec": tracker.fault_elapsed_usec()})
 	print("WP23_ROOM_CURRENCY_HOLD ", JSON.stringify(info))
 	return await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(GUEST_RELEASED)), 9500)
+
+
+static func _pending_earnings(tracker: OrdinaryCurrency) -> Dictionary:
+	var rows := {}
+	for earned: OrdinaryCurrency.Earning in tracker._pending.values():
+		rows[earned.occurrence] = {"source": earned.source_claim, "value": earned.value_claim,
+			"eligible_at": earned.eligible_at, "amount": earned.amount.native_at_scale(0)}
+	return rows
+
+
+static func _confirmed_earnings(store: ProfileStore, earnings: Dictionary) -> Dictionary:
+	var batches := {}
+	for earned: Dictionary in earnings.values():
+		var source := store.lookup_claim(earned.source)
+		var value := store.lookup_claim(earned.value)
+		if (source.status != ProfileStore.CommitResult.COMMITTED or value.status != ProfileStore.CommitResult.COMMITTED
+				or source.id != value.id):
+			return {}
+		batches[source.id] = int(batches.get(source.id, 0)) + int(earned.amount)
+	return batches
 
 
 func _guest_storage_wait() -> bool:
