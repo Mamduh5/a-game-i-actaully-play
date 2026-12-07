@@ -12,6 +12,15 @@ class AdmissionRules extends RunAuthority:
 	func _finish_resolved_tick(_tick: int, _outcomes: Array[Dictionary]) -> bool:
 		return not hold
 
+class ReplayRules extends AdmissionRules:
+	func _resolve_tick(_tick: int, accepted: Array[RunIntent], streams: RunRandom) -> Array[Dictionary]:
+		var outcomes: Array[Dictionary] = []
+		for intent: RunIntent in accepted:
+			var outcome := intent.receipt()
+			outcome["draw"] = streams.draw(intent.action)
+			outcomes.append(outcome)
+		return outcomes
+
 
 func test_only_matching_local_authority_starts_with_a_valid_roster() -> void:
 	var setup := _setup()
@@ -283,6 +292,82 @@ func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> 
 	assert_true(legacy_reader.restore(setup, &"original", historical))
 	assert_eq(legacy_reader.movement_acknowledgement(first_seat), 3)
 	assert_eq(legacy_reader.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 0})
+
+
+func test_detached_replay_requires_complete_canonical_shared_frames() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	setup.initial_realms[&"seat-c"] = &"core"
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	assert_true(source.close_tick())
+	var opening := source.checkpoint()
+	var copy := ReplayRules.new()
+	var earlier := opening.duplicate(true)
+	earlier.erase("reliable_sequences")
+	assert_false(copy.restore(setup, &"original", earlier, true))
+	assert_true(copy.restore(setup, &"original", opening, true))
+	assert_false(copy.close_tick(), "a missing replay frame cannot advance the detached run")
+	movement.tick = 2
+	movement.sequence = 4
+	assert_eq(copy.submit(movement.seat_id, movement), Admission.INACTIVE)
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	var interaction := RunIntent.new(&"run", 2, &"core", &"seat-a", 2, 11, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 2, 7))
+	interaction.reliable = true
+	assert_eq(source.submit(interaction.seat_id, interaction), Admission.QUEUED)
+	var conflicting := interaction.copy()
+	conflicting.seat_id = &"seat-b"
+	conflicting.realm_id = &"side"
+	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.QUEUED)
+	conflicting.command = PlayerCommand.new(PlayerCommand.INTERACT, 17, 7)
+	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.CONFLICT)
+	var excess := movement.copy()
+	excess.seat_id = &"seat-c"
+	for sequence: int in range(1, RunAuthority.MAX_OPEN_INTENTS_PER_SEAT + 1):
+		excess.sequence = sequence
+		assert_eq(source.submit(excess.seat_id, excess), Admission.QUEUED)
+	excess.sequence += 1
+	assert_eq(source.submit(excess.seat_id, excess), Admission.QUEUE_FULL)
+	assert_true(source.close_tick())
+	var frame: Dictionary = bytes_to_var(var_to_bytes(source.closed_input_frame()))
+
+	var changed := frame.duplicate(true)
+	changed["watermarks"][&"seat-a"][1] += 1
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["accepted"].reverse()
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["conflicts"][0]["seat"] = &"unbound"
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["tick"] += 1
+	assert_false(copy.stage_recovered_inputs(changed))
+	assert_eq(copy.checkpoint(), opening)
+	assert_false(copy.close_tick())
+	assert_false(source.stage_recovered_inputs(frame), "ordinary live admission is a separate entry point")
+
+	assert_true(copy.stage_recovered_inputs(frame))
+	assert_false(copy.stage_recovered_inputs(frame))
+	copy.hold = true
+	assert_false(copy.close_tick())
+	assert_true(copy.has_unpublished_tick())
+	assert_false(copy.stage_recovered_inputs(frame))
+	copy.hold = false
+	assert_true(copy.close_tick())
+	assert_eq(copy.closed_input_frame(), frame)
+	assert_eq(copy.closed_result(), source.closed_result())
+	assert_eq(copy.checkpoint(), source.checkpoint())
+	assert_false(copy.close_tick())
+	assert_true(source.close_tick())
+	assert_true(copy.stage_recovered_inputs(source.closed_input_frame()))
+	assert_true(copy.close_tick())
+	assert_eq(copy.checkpoint(), source.checkpoint())
 
 
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:
