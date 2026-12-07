@@ -299,6 +299,8 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 	var interrupted := String(RUN) + "-interrupted"
 	var victorious := String(RUN) + "-victorious"
 	var original := {}
+	var expected_common := 0
+	var expected_pending := 0
 	for run: String in [interrupted, victorious]:
 		var setup := _setup(catalog.revision)
 		setup.run_id = StringName(run)
@@ -323,6 +325,8 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 		if run == interrupted:
 			original = store.verified_frontier(run)
 			var before := store.checkpoint()
+			var ordinary_common: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
+			var ordinary_grants := store.pending_grants()
 			assert_false(SharedRunInterruption.confirm(store, run, guest_key, 1, 1, 1))
 			store.refuse = true
 			assert_false(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
@@ -339,8 +343,12 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 			assert_false(SharedRunInterruption.confirm(store, run, issuer, 2, 1, 1))
 			assert_true(SharedRunInterruption.confirm(store, run, issuer, 1, 1, 1))
 			assert_eq(store.checkpoint(), saved)
+			assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), ordinary_common)
+			assert_eq(store.pending_grants(), ordinary_grants)
 			assert_eq(store.lookup_claim(RunVictoryPayout.receipt_id(run)).status, Commit.MISSING)
 		else:
+			expected_common = int(store.balance(ProfileShop.COMMON).native_at_scale(0)) + 6
+			expected_pending = store.pending_grants().size() + 2
 			var payout := RunVictoryPayout.prepare(store, setup.identity(), HOST, accounts,
 				Quantity.from_count(5), Quantity.from_count(2), ProfileShop.COMMON, Quantity.from_count(1))
 			assert_not_null(payout)
@@ -359,8 +367,8 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 		"tick": 1, "issuer": ProfileGrant.fingerprint(issuer), "opening": original["operation"]})
 	assert_eq(SharedRunInterruption.confirmed_cut(store, victorious), {})
 	assert_eq(store.balance(ProfileShop.RARE).native_at_scale(0), 2)
-	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), 6)
-	assert_eq(store.pending_grants().size(), 2)
+	assert_eq(store.balance(ProfileShop.COMMON).native_at_scale(0), expected_common)
+	assert_eq(store.pending_grants().size(), expected_pending)
 	assert_true(store.close())
 
 
