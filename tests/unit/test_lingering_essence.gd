@@ -560,6 +560,65 @@ func test_transmutation_freezes_its_lifetime_when_the_field_is_paid() -> void:
 		assert_null(arena.kernel.next_due())
 
 
+func test_transmutation_resonates_once_on_eligible_natural_expiry() -> void:
+	var expiry := 212
+	for arm: String in ["fifth", "fourth", "late", "covered", "crowd", "lone", "caster-fell", "target-fell"]:
+		var arena := Arena.new(&"W01")
+		var queue := _equip(arena, &"W01", [&"", &""], StarterCombatRules.ALCHEMIST)
+		_learn(queue, 4 if arm in ["fourth", "late"] else 5)
+		assert_true(arena.add(TARGET, 40, 0, 500))
+		assert_true(arena.add(&"other-foe", 180, 0, 500))
+		var primer := arena.swing_action(HERO, 1, 1)
+		primer.burn = arena.rules.burn_application([], 4)
+		if arm != "lone":
+			primer.chill = arena.rules.chill_application(4)
+		assert_true(arena.admit_swing(primer, TARGET, 1))
+		assert_eq(arena.settle(1).size(), 1)
+		assert_eq(arena.combat.try_manual(2, RealmSweep.Point.new(45, 0)), COMMITTED)
+		if arm == "late":
+			_learn(queue, 5)
+		arena.settle(60)
+		var refresh := arena.swing_action(HERO, 1, 61)
+		if arm != "lone":
+			refresh.chill = arena.rules.chill_application(4)
+		assert_true(arena.admit_swing(refresh, TARGET, 61))
+		var ordinary: Array[int] = []
+		arena.settle(expiry - 1, func(group: CombatKernel.WaveResult) -> void:
+			for hit: CombatKernel.Hit in group.hits:
+				if hit.family == CombatTransmutation.ID:
+					ordinary.append(group.due.tick))
+		assert_eq(ordinary, [] if arm == "lone" else [62, 92, 122, 152, 182], arm)
+		assert_true(arena.kernel.has_transmutation(HERO), arm)
+		if arm == "covered":
+			assert_true(arena.wall(43, -30, 30))
+		if arm == "crowd":
+			assert_true(arena.move(&"other-foe", 67, 20))
+		if arm == "caster-fell":
+			assert_true(arena.swing_from(&"other-foe", HERO, 1000, expiry))
+		if arm == "target-fell":
+			assert_true(arena.swing_from(HERO, TARGET, 1000, expiry))
+		var due := CombatInstant.at_tick(expiry)
+		var before := arena.hp(TARGET)
+		var result := arena.kernel.resolve_next(due, 1)
+		while result.result == CombatKernel.Result.YIELDED:
+			assert_eq(arena.hp(TARGET).compare(before), 0, arm)
+			result = arena.kernel.resolve_next(due, 1)
+		assert_eq(result.result, CombatKernel.Result.CLOSED, arm)
+		assert_false(arena.kernel.has_transmutation(HERO), arm)
+		var resonances := result.hits.filter(func(hit: CombatKernel.Hit) -> bool:
+			return hit.family == CombatBurn.FINAL_RESONANCE)
+		assert_eq(resonances.size(), int(arm == "fifth"), arm)
+		if arm == "fifth" and resonances.size() == 1:
+			var hit: CombatKernel.Hit = resonances[0]
+			assert_eq(hit.origin.owner, HERO)
+			assert_eq(hit.origin.activation, 2)
+			assert_eq(hit.target, TARGET)
+			assert_eq(hit.components[0].hp_removed.native_at_scale(6), 9_333_333)
+			assert_eq(result.hits[0].family, CombatTransmutation.ID)
+			assert_lt(result.hits[0].wave, hit.wave)
+		assert_true(arena.settle(expiry + 1).is_empty(), arm)
+
+
 func test_armed_mine_accepts_exact_extended_expiry_and_refuses_the_next_step() -> void:
 	for rank: int in range(3):
 		for late: bool in [false, true]:
