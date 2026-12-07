@@ -1,5 +1,9 @@
 # WP21 Geometry of Impact from starter Force
 
+## R198 ordinary Geometry of Impact career
+
+**IN PROGRESS.** Codex owns the normal solo P13 acquisition witness on `work/r198-wp21-impact-career` from `3fcb037709aa25c5c189bb9a4c712f051ead3021`. Use ordinary preparation and viewport inputs against authored opponents and visible terrain. Verify two distinct original Force activations, one personal claim and a cold read of its original frontier. Purchase and first run rank are the next consumers of the earned discovery. Antigravity/Gemini reviews the finished evidence. [P13](../GDS.md#catalog-p13) · [WP21](../IMPLEMENTATION_PLAN.md#wp21)
+
 ## Authenticated Geometry of Impact writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the Dev-only role witness on `work/r20-impact-discovery-peers`.
