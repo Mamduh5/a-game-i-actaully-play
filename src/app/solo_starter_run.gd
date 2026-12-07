@@ -417,8 +417,8 @@ static func _schedule_primeval_reinforcement(encounter: StarterEncounter, center
 	site.id = PRIMEVAL_REINFORCEMENT
 	site.realm = REALM
 	site.rules = WildbornBites.rules(false)
-	site.positions = [RealmSweep.Point.new(center.x + 72, center.y - 72),
-		RealmSweep.Point.new(center.x + 72, center.y + 72)]
+	site.positions = [RealmSweep.Point.new(center.x + 88, center.y - 10),
+		RealmSweep.Point.new(center.x + 88, center.y + 10)]
 	site.first_tick = PRIMEVAL_FIRST_ARRIVAL
 	site.period = 36 * RunParty.LOGICAL_HZ
 	site.warning_ticks = 90

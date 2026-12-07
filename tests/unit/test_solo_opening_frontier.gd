@@ -384,6 +384,12 @@ func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> vo
 		var schedule: Dictionary = run.authority._activity.snapshot()["opportunities"]
 		var expected := {SoloStarterRun.PRIMEVAL_REINFORCEMENT: SoloStarterRun.PRIMEVAL_FIRST_ARRIVAL} if version == 14 else {}
 		assert_eq(schedule, expected, "Reinforcements for recipe %d" % version)
+		if version == 14:
+			var activity := run.authority._activity
+			var site := activity._sites[SoloStarterRun.PRIMEVAL_REINFORCEMENT].site
+			for point: RealmSweep.Point in site.positions:
+				assert_true(activity._spawn_clearance(site.realm, point, site.rules.radius),
+					"An authored arrival position is clear of the opening population and objects.")
 		assert_not_null(run._floor.geometry().circle_center(WildbornQuills.THORNBACK, 0))
 	assert_true(store.close())
 
