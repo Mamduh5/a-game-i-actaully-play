@@ -173,6 +173,12 @@ func drain() -> Array[PlayerCommand]:
 	return finished
 
 
+func discard_pending_actions() -> void:
+	_pending = _pending.filter(func(command: PlayerCommand) -> bool:
+		return command.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO])
+	_aim = null
+
+
 func clear_focus() -> void:
 	_held.clear()
 	_key_down.clear()

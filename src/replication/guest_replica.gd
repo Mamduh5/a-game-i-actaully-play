@@ -50,7 +50,10 @@ func receive_frame(frame: NativeSessionFrame) -> Acceptance:
 
 
 func _receive_view(bytes: PackedByteArray) -> Acceptance:
-	var sample := RecipientView.read(bytes)
+	return receive_snapshot(RecipientView.read(bytes))
+
+
+func receive_snapshot(sample: RecipientView.Snapshot) -> Acceptance:
 	if sample == null:
 		return Acceptance.INVALID
 	if sample.epoch < _wanted_epoch or (sample.epoch == _wanted_epoch and sample.baseline < _wanted_baseline):

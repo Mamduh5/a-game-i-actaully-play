@@ -228,6 +228,11 @@ func needs_baseline() -> bool:
 	return _needs_baseline
 
 
+## Use a view on the installed recipient scope to detect missing movement samples.
+func view_ahead(tick: int, tolerance: int) -> bool:
+	return _confirmed != null and tick - _confirmed.tick > tolerance
+
+
 func pending_count() -> int:
 	return _pending.size()
 
