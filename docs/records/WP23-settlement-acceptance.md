@@ -22,7 +22,9 @@ Pinned cold import and the stamped Windows Dev export passed. The separate local
 
 The role reversal control on the production-identical `fe98174` build reopened the two original earned grants, applied 15 common to the original guest and preserved the same application and acknowledgement receipts through another connection. The final guest balance was 21. The prior source profiles remained unchanged.
 
-Reproduce with `.qa-evidence/R189/build_candidate.py` in `dispatch-only` mode and `.qa-evidence/R189/verify_candidate.py` with `currency-deadline-by-recipient` and `currency-original-reconnect`. Use the remaining `currency-*` and `terminal-commit` cases against R190 for the original commit matrices. The two-issue case should challenge the distinction between the aggregate pending display and each immutable receipt. Review the full WP23 acceptance alongside the R190 disposition. Original-host recovery remains on WP24.
+The normal Windows custody witness passed on `edad67d`. In headless and rendered runs, separate native processes reopened the original signer, certificate and ticket at generation one. The exclusive profile lease refused a concurrent open. An unavailable protection provider still allowed solo entry. These results complement the original application custody fault cases and the cold pairing and role reversal used in the settlement matrix. [Windows custody disposition](WP23-platform-provider.md#r43-provider-integration-on-dev)
+
+Reproduce with `.qa-evidence/R189/build_candidate.py` in `dispatch-only` mode and `.qa-evidence/R189/verify_candidate.py` with `currency-deadline-by-recipient`, `currency-original-reconnect` and `profile-custody`. Repeat `currency-split-repair`, `currency-recipient-commit`, `currency-issuer-commit` and `terminal-commit` against R190. Challenge the distinction between the aggregate pending display and each immutable receipt. Review the full WP23 acceptance alongside the R190 disposition. Original-host recovery remains on WP24.
 
 ## Retained evidence
 
@@ -47,5 +49,8 @@ The paths below are relative to `.qa-evidence/`. The R190 settlement reservation
 | `R193/exact-deadline/currency-deadline-by-recipient/deadline-seat-reconciliation.json` | `5dee385866c1ca1459ca237c1fe2c006f6678fff43324e55d2e8603e089e651f` |
 | `R193/exact-deadline/currency-deadline-by-recipient/deadline/bob/host-held.png` | `aa01b79daee22373ad7485088c626b1e42430db2b5bd6e902ba8f36b8e85bdf2` |
 | `R193/exact-deadline/currency-deadline-by-recipient/deadline/bob/guest-held.png` | `b70c78c6747e7d98702f8bb22e3f4b3df21fbcef55df25f4f8752bc6159c621d` |
+| `R193/verify_custody.py` | `e7f8422ca3f43f7e02876e95f065a983eaeb2592f2a361c14093dcfe565b52ee` |
+| `R193/custody-regression/profile-custody/normal-profile/platform-profile.json` | `c5713151c04ba84b65d1c9598829ddb15da17d0ee9524af4510ebfb75aba9135` |
+| `R193/custody-regression/profile-custody/normal-profile/rendered/reopen.png` | `5ff65e1e98c1d65e3afc1a0f611a798cb6937e1d40fde3ecf9151b533d1535c8` |
 
-Exact R193 native input and profile custody is under managed job `7442a88e7cae474586e7187d366bf563`.
+Exact R193 deadline and Windows custody inputs are under managed jobs `7442a88e7cae474586e7187d366bf563` and `c5d9ac289cec4701af000d826da9139a`.

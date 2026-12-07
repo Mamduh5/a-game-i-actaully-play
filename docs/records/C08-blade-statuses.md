@@ -17,3 +17,18 @@ Pinned cold import and stamped Windows Dev export passed. Production, tests, too
 | `native/blade-statuses/status-matrix/host-R01-headless/host.log` | `38d9105a5eec8fb88944427ceaf39e6d12097132b459f266c5aea43ffb403c08` |
 | `native-a8fe69d/blade-statuses/status-matrix/host-R01-headless/host.log` | `87f38251b0182ff494099cb3101f33ac70580cb6ccc43b298f334fba6118ba1e` |
 | `native-4b29785/blade-statuses/status-matrix/host-R01-headless/blade-status.json` | `d86a8a9575568bc815fd780079deb496778b8deced219ab0bc38fe660ce16668` |
+
+## C08 package regression and review
+
+**REVIEW REQUIRED for C08 package acceptance** on the same `199e741b2a9c412949705169763da64d35bcb08c` candidate. The 16 earned learned and deferred native starts for Spinning Blade, Battle Tempo, Sharpsight and Echo Strike all passed with fresh cold wallet reads. The learned Tempo Sword hits were 58 ticks apart and the defer control kept its 60-tick cadence. Learned Sharpsight led the moving target and deferred Sharpsight retained its direct heading. Echo copied the paid Sword hit 24 ticks later. The current nine-weapon regression passed 54 authenticated cases. Each weapon had two caster roles, with the learned modes matching and an unlearned control retaining each original delivery.
+
+The integrated rank and geometry evidence supplies the approved cluster limits, Sword counter, Tempo snapshots, predictive and intercepted shots, copied-contact fidelity and surviving paid Echo after owner death. R163 covers authenticated source identity for the additional paid powers. R191 covers original Blade Lightning and Force with the Echo counter and cover controls. This candidate repeats all ordinary acquisitions and the full weapon matrix on those same production, build and qualification inputs. [C08 rank and source record](C08.md) · [R163 powers and counter](DEV-INTEGRATION-R163.md) · [R191 original Blade](DEV-INTEGRATION-R191.md)
+
+Repeat the exact dispatcher with `c08-ordinary-powers` and `nine-weapon-echo`. Challenge the representative learned and deferred controls, same-visit death release and an original/copy status pair. Review R195 and the whole card, then verify the realized `dev` inputs after integration. C08 remains in progress until independent acceptance and landing. The complete package regression inputs are under managed job `721858f47c4446c7b89a4dde8fb3be87`.
+
+| Evidence under `.qa-evidence/R195/` | SHA-256 |
+|---|---|
+| `package-regression/native-results.json` | `f547d814696658eda5cc42185ba364f2e767ac617fb3ca20c99c29339671a0f2` |
+| `package-regression/c08-ordinary-powers/native/ordinary-acquisition.json` | `f25e75df571ac93c6ea62f9e24a9a7d1c0270d0fb91f0a18b85ee9fab3c6c1f7` |
+| `package-regression/nine-weapon-echo/weapon-echo-peer-matrix.json` | `b57d84333a67ee9d59949459bb65b92074560148eb35cde65b066dc0289d7af5` |
+| `repeat_weapon_echo.py` | `8b0cf49980283ee70aa9bc0783546b0ac3627e300516d5aca4e24d13e6a4c014` |
