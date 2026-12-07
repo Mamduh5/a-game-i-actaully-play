@@ -20,3 +20,9 @@ Initial native job `eb9b5c73c7d94bc492d26316a535d460` received a case name in pl
 | `retry-356fe621/active-recipe-frontiers/active-recipe-frontiers.json` | `0f881ae999a3aec0829f018caaff2a4454b3cf8aa4f81cb2d7becf8e534173b4` |
 | `retry-356fe621/shared-victory/victory-room.json` | `1c751e3e814011f30317a85d07009496b590e0dbf99701773f835df72295e457` |
 | `retry-356fe621/currency-deadline-by-recipient/deadline-seat-reconciliation.json` | `bad265d47848a15dea58d12380a127b6f6574caf8f6af3846b78c0c538b0d98a` |
+
+## Worktree retirement
+
+The landed commit retains the verified integration candidate. All ten recorded artifacts remain retrievable and match their hashes. The only ignored paths in the retired checkout are generated Godot import, editor and export caches. The reviewed cache manifest `managed-cache-plan.json` under `.qa-evidence/R205/` covers 476 files and 1,466,663 logical bytes. Its SHA-256 is `02ca6842ce71eb00e86c499d4b523927f8e7842544b0e4f5bbc70a5bf3acee9e`.
+
+Storage worktree closed 356fe621c9a1f08617488f7a2fc98ab8eeaa364f D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R205\room-closure-worktree
