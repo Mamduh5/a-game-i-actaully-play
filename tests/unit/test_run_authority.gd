@@ -222,6 +222,68 @@ func test_checkpoint_rejects_changed_authority_identity_and_malformed_fields() -
 	assert_true(target.restore(setup, &"original", saved))
 
 
+func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	var first_seat := &"seat-a"
+	var second_seat := &"seat-b"
+	var original := AdmissionRules.new()
+	assert_true(original.start(setup, &"original"))
+	var move := RunIntent.new(&"run", 2, &"core", first_seat, 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	var interact := RunIntent.new(&"run", 2, &"core", first_seat, 1, 9_007_199_254_740_993, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 12, 24))
+	interact.reliable = true
+	var remote := interact.copy()
+	remote.seat_id = second_seat
+	remote.realm_id = &"side"
+	remote.sequence = 7
+	assert_eq(original.submit(first_seat, move), Admission.QUEUED)
+	assert_eq(original.submit(first_seat, interact), Admission.QUEUED)
+	assert_eq(original.submit(second_seat, remote), Admission.QUEUED)
+	assert_true(original.close_tick())
+	interact.tick = 2
+	var pending := interact.copy()
+	pending.sequence += 1
+	assert_eq(original.submit(first_seat, pending), Admission.QUEUED)
+	var saved: Dictionary = bytes_to_var(var_to_bytes(original.checkpoint()))
+	assert_eq(saved["sequences"], {first_seat: 3, second_seat: 0})
+	assert_eq(saved["reliable_sequences"], {first_seat: interact.sequence, second_seat: 7})
+	var resumed := AdmissionRules.new()
+	var wrong_seat := saved.duplicate(true)
+	wrong_seat["reliable_sequences"].erase(second_seat)
+	wrong_seat["reliable_sequences"][&"unbound"] = 7
+	assert_false(resumed.restore(setup, &"original", wrong_seat))
+	var fractional := saved.duplicate(true)
+	fractional["reliable_sequences"][second_seat] = 7.0
+	assert_false(resumed.restore(setup, &"original", fractional))
+	assert_true(resumed.restore(setup, &"original", saved))
+	assert_eq(resumed.movement_acknowledgement(first_seat), 3)
+	assert_eq(resumed.submit(first_seat, interact), Admission.STALE_SEQUENCE)
+	remote.tick = 2
+	assert_eq(resumed.submit(second_seat, remote), Admission.STALE_SEQUENCE)
+	assert_eq(resumed.submit(first_seat, pending), Admission.QUEUED)
+	move.tick = 2
+	assert_eq(resumed.submit(first_seat, move), Admission.STALE_SEQUENCE)
+	move.sequence = 4
+	assert_eq(resumed.submit(first_seat, move), Admission.QUEUED)
+	assert_eq(original.submit(first_seat, move), Admission.QUEUED)
+	assert_true(original.close_tick())
+	assert_true(resumed.close_tick())
+	assert_eq(resumed.closed_result(), original.closed_result())
+	assert_eq(resumed.checkpoint(), original.checkpoint())
+	resumed.retire_reliable_interactions(&"run", 2, first_seat, &"core")
+	assert_eq(resumed.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 7})
+	assert_eq(resumed.movement_acknowledgement(first_seat), 4)
+	var historical := saved.duplicate(true)
+	historical.erase("reliable_sequences")
+	var legacy_reader := AdmissionRules.new()
+	assert_true(legacy_reader.restore(setup, &"original", historical))
+	assert_eq(legacy_reader.movement_acknowledgement(first_seat), 3)
+	assert_eq(legacy_reader.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 0})
+
+
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:
 	var with_rewards := RunRandom.new(426001)
 	var world_only := RunRandom.new(426001)

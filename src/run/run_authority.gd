@@ -564,8 +564,12 @@ func _closed_checkpoint() -> Dictionary:
 
 func _checkpoint_at(tick: int) -> Dictionary:
 	var sequences: Dictionary[StringName, int] = {}
+	var reliable_sequences: Dictionary[StringName, int] = {}
+	var shared: bool = _identity["role"] == RunSetup.Role.HOST
 	for seat: StringName in _inputs:
 		sequences[seat] = _inputs[seat].primary.through
+		if shared:
+			reliable_sequences[seat] = _inputs[seat].reliable.through
 	var saved := {
 		"version": CHECKPOINT_VERSION,
 		"engine": Engine.get_version_info()["hash"],
@@ -574,6 +578,8 @@ func _checkpoint_at(tick: int) -> Dictionary:
 		"sequences": sequences,
 		"random": _random.checkpoint(),
 	}
+	if shared:
+		saved["reliable_sequences"] = reliable_sequences
 	if _realms != _identity["initial_realms"]:
 		saved["current_realms"] = _realms.duplicate()
 	if _epoch != _identity["epoch"]:
@@ -597,6 +603,11 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 	if tick < 0 or tick > MAX_TICK or not saved.get("sequences") is Dictionary:
 		return false
 	var sequences: Dictionary = saved["sequences"]
+	var has_reliable := saved.has("reliable_sequences")
+	var reliable_sequences: Variant = saved.get("reliable_sequences", {})
+	if (has_reliable and (setup.role != RunSetup.Role.HOST or not reliable_sequences is Dictionary
+			or reliable_sequences.size() != setup.initial_realms.size())):
+		return false
 	var realms: Variant = saved.get("current_realms", setup.initial_realms)
 	var epoch: Variant = saved.get("world_epoch", setup.epoch)
 	if not epoch is int or epoch < setup.epoch or epoch - setup.epoch > 1:
@@ -624,8 +635,10 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 		return false
 	for seat: StringName in setup.initial_realms:
 		var sequence: Variant = sequences.get(seat)
+		var reliable: Variant = reliable_sequences.get(seat) if has_reliable else 0
 		var realm: Variant = realms.get(seat)
 		if (not sequence is int or sequence < 0 or (tick == 0 and sequence != 0)
+				or not reliable is int or reliable < 0 or (tick == 0 and reliable != 0)
 				or not realm is StringName or realm.is_empty()):
 			return false
 		if epoch != setup.epoch and ((early_tick == 0 and tick < RunParty.COLLAPSE_TICK) or realm != RunSetup.FINAL_REALM):
@@ -637,7 +650,7 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 		return false
 	if tick == 0 and not saved["random"].is_empty():
 		return false
-	_install(setup, random, tick, sequences)
+	_install(setup, random, tick, sequences, reliable_sequences)
 	_epoch = epoch
 	_early_gateway_tick = early_tick
 	_gateway_trial_outcomes.assign(trial_outcomes)
@@ -646,7 +659,8 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 	return true
 
 
-func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictionary) -> void:
+func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictionary,
+		reliable_sequences: Dictionary = {}) -> void:
 	_identity = setup.identity()
 	_epoch = setup.epoch
 	_realms.assign(_identity["initial_realms"])
@@ -655,6 +669,7 @@ func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictiona
 	for seat: StringName in _realms:
 		var inputs := SeatInputs.new()
 		inputs.primary.through = sequences.get(seat, 0)
+		inputs.reliable.through = reliable_sequences.get(seat, 0)
 		_inputs[seat] = inputs
 	_publish([], [], [], [])
 
