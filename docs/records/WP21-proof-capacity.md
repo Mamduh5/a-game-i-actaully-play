@@ -1,12 +1,10 @@
 # WP21 bounded solo discovery proof capacity
 
-**Independent disposition.** R142 requires correction for `WP21-R142-F1`. R143 and R152 carry the same solo publication gate and require the corrected composition witness. [Finding and evidence](REVIEW-2026-12-06.md#late-solo-discoveries)
-
-R182 is **REVIEW REQUIRED** for the R162 correction on the current WP23 terminal composition. Both original proof formats, the long Spear and unlearned routes, and the cooperative terminal and payout cases passed on the resulting source. [R182 handoff](WP21-solo-terminal-composition.md)
+**R162 and R182 APPROVED FOR INTEGRATION.** The occurrence path resolves the previous `WP21-R142-F1` at the exact cutoff, including an unconfirmed native COMMIT, exact retry and a second late award. R142, R143 and R152 retain their historical evidence and are superseded. [Independent disposition](REVIEW-2026-12-07.md#independent-late-solo-settlement) · [Original finding](REVIEW-2026-12-06.md#late-solo-discoveries)
 
 ## R162 Late solo settlement correction
 
-**REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..bd77134a772e30364ac66a39939a30feaf9b84d7` (tree `4faf99edf711401877e850d628939b659b0ce4ff`) to Antigravity/Gemini for `WP21-R142-F1`. The candidate is on `work/r162-wp21-late-solo-settlement` in `%LOCALAPPDATA%/AGIAP-QA/R162/solo-settlement-worktree`. Review covers the recorder, local discovery and recipe transaction, the immutable occurrence extension to the SQLite receipt request, and their targeted tests. R157 supplies the recipe and terminal consumers. The older candidates and independent findings remain in the queue.
+**Writer handoff.** Codex released `71d4155398f436b7823066a3275716c511e7a715..bd77134a772e30364ac66a39939a30feaf9b84d7` (tree `4faf99edf711401877e850d628939b659b0ce4ff`) to Antigravity/Gemini for `WP21-R142-F1`. The candidate is on `work/r162-wp21-late-solo-settlement` in `%LOCALAPPDATA%/AGIAP-QA/R162/solo-settlement-worktree`. Review covers the recorder, local discovery and recipe transaction, the immutable occurrence extension to the SQLite receipt request, and their targeted tests. R157 supplies the recipe and terminal consumers. The older candidates and independent findings remain in the queue.
 
 Within the replay budgets, existing proof formats and deterministic replays still apply. At capacity, the trusted solo authority records the adjudicated facts, original opening, exact cut and resolved witness in the same transaction as the one-time claims. A tagged immutable request retains up to 64 KiB of occurrence bytes and counts them against the existing mutation budget. Cold readback checks the original opening, operation and personal claims. It can read the occurrence after a later transaction advances the projected run frontier. Backup validation reads the new request and the existing request formats under the same receipt chain and schema.
 

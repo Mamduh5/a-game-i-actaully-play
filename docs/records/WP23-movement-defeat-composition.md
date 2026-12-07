@@ -1,5 +1,7 @@
 # WP23 Movement and reliable defeat publication composition
 
+**R179 CHANGES REQUESTED.** The reversed host-first room missed guest movement confirmation. The live-circle, same-visit combat admission and terminal scopes have separate approvals. [Independent disposition](REVIEW-2026-12-07.md#two-native-integration-findings)
+
 **R179 REVIEW REQUIRED.** Codex verified `0b9684f8edb051f9e12a2d4934e3ee75c53c2403..8e3c8ccd640a336f107909fa39b74575aa6cf53f` (tree `e320ff38a25481f82bc8fb4508be48ec7452a9d0`) on `work/r179-wp23-defeat-movement-composition`. The managed checkout is `.qa-evidence/R179/defeat-movement-worktree`. Antigravity/Gemini reviews the composition and its open contracts. [R168 live circles](WP23-recipient-terrain.md#r168-live-circle-disclosure-in-the-shared-room) [R171 delayed input](WP23-shared-starter-play.md#r171-intermittent-guest-manual-input) [R178 defeat](WP23-downed-recipe-terminal.md)
 
 The preview starts from exact R178 `50c87a2d208ee7dee1b34c799cb1f6001bf142fb`, carries the R168 paths at `5995254805f4560aa3c9736895735448114fd82e` and R171 paths at `765b91b28d3c936584a7f0d84b8f46c7d28a6abc`, and resolves their overlap in `SharedStarterPlay._publish_host()`. Both terrain projectors use the current recipient view. Defeat requests a reliable full baseline and matching view through that projector. Live manual and target commands use the delayed same-visit admission contract.

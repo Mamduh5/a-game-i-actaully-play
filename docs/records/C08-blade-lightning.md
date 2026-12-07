@@ -1,5 +1,7 @@
 # C08 Lightning inheritance on original Blade contacts
 
+**R175 APPROVED FOR INTEGRATION.** The original Lightning and screened and clear Echo checks passed. [Independent disposition](REVIEW-2026-12-07.md#independent-blade-inheritance)
+
 **R175 REVIEW REQUIRED.** Codex releases `b1c0cc95f1480e258541261d5eff61d4b16adedc..ae164130f8cbbc20ac7c8aa65ee45e700e277923` (tree `050bbd9e808c1beaf9d928f5731b8e7580e1091b`) to Antigravity/Gemini on `work/r175-c08-blade-lightning`. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R175/blade-lightning-worktree`. [Spinning Blade](../GDS.md#catalog-p01) [Runes](../GDS.md#gds-runes) [C08](../IMPLEMENTATION_PLAN.md#c08)
 
 P01's compatible-rune rule and R02's eligible contact rule govern the slice. Equipped Lightning uses the main weapon's existing arc, rune-pair and Spatial Reach rules on an original Blade contact. The original commitment and closed contact interval govern each target life. The Sword bonus and Echo use their established payloads. The adjustment point is `StarterCombat._apply_contact_lightning` and the existing authored rules. Force and the remaining weapon properties retain their qualification. Owner playtest remains open.

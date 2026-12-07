@@ -1,5 +1,7 @@
 # C08 Original Spinning Blade Force
 
+**R181 APPROVED FOR INTEGRATION.** The two original caster assignments and the separate Force and Echo scopes passed. [Independent disposition](REVIEW-2026-12-07.md#independent-blade-inheritance)
+
 **R181 REVIEW REQUIRED.** Codex releases `f0ebb19408c96763180b004efac67de0a2888dd2..7d219b029bcc408145821b8f42a3f41be3a48b18` (tree `a2b0b30c1dbda25bb9dc002000e0dc4f1fd3a6ab`) to Antigravity/Gemini on `work/r181-c08-blade-force`. The managed checkout is `.qa-evidence/R181/blade-force-worktree`. The base applies the exact R175 runtime, tests and fixtures to `dev` at `e2f3ac6928e470606302db93aafd7bd5103ed54f`. R175 retains its independent disposition. [R175 handoff](C08-blade-lightning.md) · [GDS P01 and O08](../GDS.md#catalog-p01) · [GDS Force](../GDS.md#gds-runes)
 
 The provisional inheritance applies equipped Force at an original Blade contact. Each blade uses the direction of its physical chord around the owner. Removing the owner's translation from the chord direction keeps the opposed blades' pushes distinct while the player moves. The existing committed Force strength, target resistance, solid clipping and actual-displacement rune pairs govern resolution. Twin Blades keep their shared target-life interval. The paid Sword bonus and copied Echo keep their existing damage and rune rules. Adjust direction in `SpinningBlade` and base displacement in the starter combat rules. Owner playtesting remains open.

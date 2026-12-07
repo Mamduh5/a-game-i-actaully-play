@@ -1,5 +1,7 @@
 # WP21 Ordinary and signed Unbroken Motion
 
+**R184 APPROVED FOR INTEGRATION.** The two-role signed receipt and original solo career witness passed in their Dev scope. [Independent disposition](REVIEW-2026-12-07.md#independent-ordinary-careers-and-personal-recipes)
+
 **R184 REVIEW REQUIRED.** Codex releases `79df6a673f5769fb9952464d8136c2199282f7b2..d4a0721dedac4f24ca20970413edce56f78662f2` (tree `5cc8cc0b0c4934b27ccdab3a94644d5979fb1b78`) to Antigravity/Gemini. The worktree is `%LOCALAPPDATA%/AGIAP-QA/R184/unbroken-motion-worktree` on `work/r184-wp21-signed-unbroken-motion`. The candidate changes only Dev fixtures. Production, GUT and Windows Player build inputs match R183 and retain its review requirements. [R183 production and package evidence](DEV-COMPOSITION-R183.md) · [R148 and R151 independent disposition](REVIEW-2026-12-06.md#shared-discovery-and-career-evidence)
 
 The independently approved R148/R151 solo career fixtures run on the R183 build at `4ad330fe30a4d9f277be4ae15c3da87d323c08a8`. Both fresh profiles earned the original Sword fact at tick 181 and cold-replayed it. Each saw the three-common shortfall, earned the other 27 through normal runs, bought Momentum Charge and reopened with ownership. An ordinary reward granted rank one. The paid Sword wave hit the rear starter at ticks 123 and 124 in headless and rendered play.

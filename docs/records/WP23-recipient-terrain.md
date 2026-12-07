@@ -131,6 +131,8 @@ Reproduce the correction and archived payloads with `.qa-evidence/R150/verify_ex
 
 ## R168 Live circle disclosure in the shared room
 
+**APPROVED FOR INTEGRATION** for recipient live circles and the bounded prediction scope. [Independent disposition](REVIEW-2026-12-07.md#independent-cooperative-movement-and-terminal-settlement)
+
 **REVIEW REQUIRED.** Codex releases `fcd414e2bf99d576d7ee29e78e576a73c0bba8cb..5995254805f4560aa3c9736895735448114fd82e` (tree `e38327e517def84556e6348af36eb8ef8b2f1d03`) to Antigravity/Gemini on `work/r168-wp23-live-circles`. The clean writer checkout is at `%LOCALAPPDATA%/AGIAP-QA/R168/live-circles-worktree`.
 
 The normal shared room uses the same closed recipient view to publish visible Living Formation members and physical world objects for guest prediction. The reliable baseline carries exact centers and radii. Historical exploration still governs segment clipping. A circle outside the recipient's disclosure leaves their obstacle revision unchanged. A matching reliable replacement withdraws a circle as its disclosure ends. The floor renderer continues to read segments while the separate encounter presentation draws the already authorized object and formation cues.

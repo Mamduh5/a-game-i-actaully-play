@@ -92,6 +92,8 @@ Managed cleanup removed 7,491,127 logical bytes from recorded predecessor scratc
 
 ## R171 Intermittent guest manual input
 
+**APPROVED FOR INTEGRATION** for the authenticated same-visit combat input scope. [Independent disposition](REVIEW-2026-12-07.md#independent-cooperative-movement-and-terminal-settlement)
+
 **REVIEW REQUIRED.** Codex releases `e2a613849fc1b451ab6e54461fc80b1e43320e23..765b91b28d3c936584a7f0d84b8f46c7d28a6abc` (tree `588b5374b1cf1c46893e062218e5aa43148fdae5`) to Antigravity/Gemini on `work/r171-room-manual-scope`. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R171/room-manual-trace-worktree`. The corrected production contract is the same-visit admission of reliable manual and target points in the normal room.
 
 The extra R168 normal-room run retained five guest clicks, acknowledged movement and a spent guest reward. The host recorded only its own manual. The standalone diagnostic `f4992d8f` passed three times. With the R168 circle publisher composed into the trace at `a5bd8e62`, all five reliable clicks reached the host on baseline two while its binding had already advanced to baseline three. All five were refused before combat admission. The host remained connected, living and able to close input.

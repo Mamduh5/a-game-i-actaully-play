@@ -1,5 +1,7 @@
 # WP23 Settled solo terminal display
 
+**R185 APPROVED FOR INTEGRATION.** The exact native solo victory and defeat presentation and cold balances passed. [Independent disposition](REVIEW-2026-12-07.md#independent-cooperative-movement-and-terminal-settlement)
+
 **R185 REVIEW REQUIRED.** Codex releases `9ec27bf29a351a2bed303c1d4cd50e1cebc320d6..b30755ee7910208c2af9203dbbf091e07b845f5c` (tree `91fb87b4e69bc7d994c1348f1e97fedc663765d8`) to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R185/solo-terminal-worktree` on `work/r185-wp23-solo-terminal-view`. The source builds on the R183 composed settlement and progression candidate at `79df6a673f5769fb9952464d8136c2199282f7b2`. [R183 composition](DEV-COMPOSITION-R183.md) · [R180 shared display](WP23-shared-victory-publication.md) · [QAS terminal and durable reward cases](../QAS.md#qas-scenarios)
 
 The normal solo shell at the fixture-only parent settled Creator victory at epoch two and tick 90,601. A cold process confirmed the original receipt, 173 common, five rare and a clear ordinary activity marker. On the live app, the next closed-tick attempt could never advance the settled authority. The HUD repeatedly displayed “Saving earned currency. Play will resume after storage recovers.”

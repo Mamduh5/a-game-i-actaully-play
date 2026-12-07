@@ -1,5 +1,7 @@
 # WP23 Off-cadence room defeat after a downed recipe choice
 
+**R178 APPROVED FOR INTEGRATION.** Both guest assignments passed on the reviewed composed source and kept the private receipt through resync and cold reopen. [Independent disposition](REVIEW-2026-12-07.md#independent-cooperative-movement-and-terminal-settlement)
+
 **R178 REVIEW REQUIRED.** Codex releases `0b9684f8edb051f9e12a2d4934e3ee75c53c2403..50c87a2d208ee7dee1b34c799cb1f6001bf142fb` (tree `82c60448e3acdc43346d3a42d753c83b7eed2199`) on `work/r178-room-defeat` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R178/defeat-room-worktree`. [R160 downed recipe disposition](REVIEW-2026-12-06.md#personal-recipe-and-summoner-witnesses) [R164 terminal clue](WP23-terminal-clue.md)
 
 The exact pre-change `d10872485ae5ecd040338d5f90a0cc79772ba3b8` adds the Dev witness with the same production sources. The connected guest chose the recipe at zero HP and the original host confirmed the application and acknowledgement on tick 272. The host settled and displayed defeat with a visible clue at tick 304. The client stayed at active tick 303. The normal three-tick publication filter skipped the final tick, then the authority stopped advancing combat.

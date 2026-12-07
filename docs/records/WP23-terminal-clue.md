@@ -1,5 +1,7 @@
 # WP23 reliable terminal publication with a visible clue
 
+**R164 APPROVED FOR INTEGRATION.** Both native roles showed the same settled off-cadence defeat and visible clue before returning. [Independent disposition](REVIEW-2026-12-07.md#independent-cooperative-movement-and-terminal-settlement)
+
 **R164 REVIEW REQUIRED.** Codex releases `71d4155398f436b7823066a3275716c511e7a715..a035ecf1ca57fbb8dba0ecdfd784db086675d6e8` on `work/r164-wp23-terminal-clue` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIAP-QA/R164/terminal-clue-worktree`. The sole changed path is the Windows Dev shared-play fixture. Production, GUT and Player inputs match R157, which contains R150. [Original R123 finding](REVIEW-2026-12-06.md#terminal-award-and-guest-publication)
 
 Both rendered native assignments used the normal Host/Join, viewport movement and frozen reward controls. The fixture moved the authored clue into the guest's certified line of sight and then scheduled a controlled lethal hit against both seats. With Alice hosting, the authority and guest displayed the settled defeat at tick 31. With Bob hosting they displayed it at tick 38. Both cuts were off the ordinary three-tick snapshot cadence. In each room the guest decoded the same clue coordinates, cut and lifetime as the authority's guest projection. Both guest screenshots show the clue and the defeat HUD, and both guests saw the host's settled departure and returned to preparation. The host checked the clear interruption marker and eligible currency before closing.
