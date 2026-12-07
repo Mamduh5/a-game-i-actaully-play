@@ -27,6 +27,7 @@ var _stage := StarterEncounterView.new()
 var _router := PlayerInputRouter.new()
 var _panel := RunProgressionPanel.new()
 var _status := Label.new()
+var _run_clock := RunClockDisplay.new()
 var _reward := Button.new()
 var _end := Button.new()
 var _view: StarterEncounter.View
@@ -81,6 +82,7 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_status)
+	hud.add_child(_run_clock)
 	_end.name = &"EndSharedRun"
 	_end.text = "End run" if _authority != null else "Leave run"
 	_end.position = Vector2(1030, 30)
@@ -135,6 +137,7 @@ func host_ended() -> void:
 
 func freeze() -> void:
 	_ending = true
+	_run_clock.end_escalation()
 	_router.clear_focus()
 	_router.set_process_input(false)
 	_router.set_process_unhandled_input(false)
@@ -395,6 +398,8 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 	if _authority != null and not _network:
 		_status.text += "\nGuest disconnected"
 	var terminal := _terminal_visible()
+	var interrupted := _authority != null and not _authority.fault().is_empty()
+	_run_clock.present(view.tick, view.realm, not terminal and not interrupted and not _ending)
 	if terminal:
 		_status.text += "\nVictory" if view.terminal == CombatKernel.Terminal.VICTORY else "\nDefeated"
 		_end.text = "Return to preparation"
@@ -403,7 +408,7 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 		_router.set_process_unhandled_input(false)
 		_reward.hide()
 		_panel.hide()
-	elif _authority != null and not _authority.fault().is_empty():
+	elif interrupted:
 		_status.text += "\nRun interrupted"
 		_end.text = "Return to preparation"
 	elif view.cleared:

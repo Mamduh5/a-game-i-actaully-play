@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/fixtures/wp27_collapse_clock_probe.gd" id="1"]
+
+[node name="CollapseClockProbe" type="Node"]
+script = ExtResource("1")
