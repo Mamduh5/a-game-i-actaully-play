@@ -2520,6 +2520,8 @@ Essential combat information remains readable; secondary detail is contextual/cu
 | Detailed build/stats | Expandable real-time panel, no pause. |
 | Status stacks/cooldowns | Adaptive priority grouping, optional detailed analysis. |
 
+**WP27 provisional presentation under OWNER-T04/O41.** The HUD shows elapsed run time from the latest closed recipient view. During Collapse in the world it shows the tier and the countdown to the next tier. A newly observed tier briefly highlights the readout and plays a short non-spatial Effects cue. The highlight lasts two presentation seconds. A late first view shows the phase quietly, and a jump across several tiers cues the latest. Tune the layout and cue in `RunClockDisplay` after owner playtesting. [WP27 clock record](records/WP27.md#r202-collapse-clock-and-tier-notice)
+
 No ordinary, elite, Unravelling or Erasure health bars, even when a creature equals/exceeds boss strength. Automatic targeting uses subtle temporary feedback rather than constant clutter; environmental targeting has distinct indications. E-key/default interaction prompts appear near recognizable interactables, not hidden secrets.
 
 The build inspection panel exposes equipment, powers, stats, resource costs and **known** interactions. It must not reveal an unknown recipe simply because hidden compatibility is detectable. Passive recipe inspection is included; the fuller informational Build Tracker, reward recipe indicators and compatibility-warning planner are deferred.
