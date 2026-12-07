@@ -5,6 +5,7 @@ extends RefCounted
 
 const LOGICAL_HZ := 60
 const COLLAPSE_TICK := 25 * 60 * LOGICAL_HZ
+const COLLAPSE_TIER_TICKS := 2 * 60 * LOGICAL_HZ
 const GUEST_GRACE := 60 * LOGICAL_HZ
 const RESCUE_REACH := 32.0
 const RESCUE_PROGRESS := 120 * 4
@@ -116,6 +117,19 @@ static func begin(setup: RunSetup, host: StringName, kernel: CombatKernel,
 		party._members[seat] = member
 		party._actors[actor.id] = member
 	return party
+
+
+static func collapse_tier_at(tick: int) -> int:
+	if tick < COLLAPSE_TICK:
+		return 0
+	@warning_ignore("integer_division")
+	return 1 + (tick - COLLAPSE_TICK) / COLLAPSE_TIER_TICKS
+
+
+static func ticks_until_collapse_tier(tick: int) -> int:
+	if tick < COLLAPSE_TICK:
+		return COLLAPSE_TICK - tick
+	return COLLAPSE_TIER_TICKS - (tick - COLLAPSE_TICK) % COLLAPSE_TIER_TICKS
 
 
 func initialized_seats() -> Array[StringName]:

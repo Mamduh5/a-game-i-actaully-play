@@ -167,11 +167,20 @@ var _activated: int
 var _previous_target: Subject
 var _previous_target_tick: int
 var _volley: WildbornQuills
+var _scales_with_world: bool
 
 
-func _init(id: StringName, rules: Rules) -> void:
+func _init(id: StringName, rules: Rules, scales_with_world: bool = false) -> void:
 	_id = id
 	_rules = rules.copy()
+	_scales_with_world = scales_with_world
+
+
+func maximum_hp(time_factor: QuantityFraction) -> Quantity:
+	if time_factor == null:
+		return _rules.hp
+	var numerator := _rules.hp.multiply(time_factor.numerator)
+	return Quantity.quantize_ratio(numerator, time_factor.divisor) if numerator != null else null
 
 
 func decide(kernel: CombatKernel, room: WorldExploration, settled: Dictionary[StringName, Subject], tick: int) -> bool:
@@ -618,6 +627,8 @@ func _commit_strike(kernel: CombatKernel, self_pose: Subject, target: Subject, t
 	var component := CombatAction.Component.new()
 	component.kind = _rules.damage_kind
 	component.base = _rules.damage
+	if _scales_with_world:
+		component.world_damage_tick = tick
 	action.components = [component]
 	if _rules.quill_spreads > 0:
 		_volley = WildbornQuills.commit(kernel, action, geometry, self_pose.at, target.at,

@@ -3953,6 +3953,10 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 			vulnerability = vulnerability.multiply(Quantity.from_count(10_000 + hit.exposure_before, 4))
 		var raw := QuantityFormula.damage_component(base, component.categories, defense.rating, reduction,
 			component.penetration, mitigation, vulnerability, defense.immune)
+		if raw != null and raw.numerator.sign_value > 0 and component.world_damage_tick >= 0:
+			var factor := QuantityFormula.world_time_factor(Quantity.from_count(component.world_damage_tick),
+				false, RunParty.LOGICAL_HZ)
+			raw = raw.times(factor) if factor != null else null
 		if raw == null or raw.numerator.sign_value < 0:
 			return null
 		var posted := _post_component(after, component.kind, raw, impact.hostile)

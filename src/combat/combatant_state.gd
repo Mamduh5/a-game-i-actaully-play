@@ -165,6 +165,9 @@ func copy() -> CombatantState:
 func change_max_hp(maximum: Quantity) -> bool:
 	if maximum == null or maximum.sign_value <= 0:
 		return false
+	if max_hp != null and maximum.compare(max_hp) > 0:
+		max_hp = maximum
+		return true
 	var limited := cap_pool(hp, maximum)
 	if limited == null:
 		return false
