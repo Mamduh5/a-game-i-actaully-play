@@ -50,6 +50,31 @@ func level() -> int:
 	return _level
 
 
+## Snapshot the applied build and split the active clock at the gateway commit.
+func solo_victory_context(identity: Dictionary, seat: StringName, epoch: int, tick: int) -> Dictionary:
+	var arrival := gateway_tick_for(identity, epoch)
+	var queue := reward_queue(seat)
+	if _identity.get("role") != RunSetup.Role.SOLO or arrival <= 0 or tick < arrival or queue == null:
+		return {}
+	var prepared := _preparation[seat]
+	var ranks := queue.ranks()
+	var ids: Array[StringName] = ranks.keys()
+	ids.sort()
+	var powers: Array[Array] = []
+	for id: StringName in ids:
+		powers.append([id, ranks[id], queue.active_form(id)])
+	var overflow: Dictionary[StringName, int] = {}
+	for stat: StringName in RunRewardQueue.OVERFLOW_STATS:
+		var bonus := queue.overflow_bonus_basis_points(stat)
+		if bonus > 0:
+			overflow[stat] = bonus
+	return {"role": RunSetup.Role.SOLO, "party_size": 1, "challenge": _identity["challenge"],
+		"world_ticks": arrival, "arena_ticks": tick - arrival, "level": _level,
+		"hero": prepared[0], "weapon": prepared[1], "runes": prepared[2].duplicate(),
+		"upgrades": prepared[5].duplicate() if prepared.size() == 6 else {},
+		"powers": powers, "overflow": overflow}
+
+
 ## Encounter assembly shares the same queue with the seat's combat consumers.
 func reward_queue(seat: StringName) -> RunRewardQueue:
 	return _queues.get(seat)

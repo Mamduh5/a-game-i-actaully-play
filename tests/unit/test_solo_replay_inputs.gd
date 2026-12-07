@@ -398,6 +398,7 @@ func test_late_discovery_and_victory_keep_the_exact_adjudication_across_retry_an
 	var expected := {"tick": tick, "epoch": 1, "witness": digest, "facts": [fact, recipe]}
 	assert_eq(SoloStarterRun.read_discovery_settlement(store, catalog, run, victory.id), expected)
 	assert_eq(SoloStarterRun.read_discovery_settlement(store, catalog, &"different-run", victory.id), {})
+	assert_eq(RunVictoryPayout.solo_victory_context(store, String(run)), {})
 	assert_eq(SoloStarterRun.replay_discoveries(store, catalog, run), {})
 	assert_eq(store.checkpoint(), head)
 	assert_eq(ProfileOrdinarySession.reopen_status(store), ProfileOrdinarySession.ReopenStatus.CLEAR)
@@ -413,6 +414,86 @@ func test_late_discovery_and_victory_keep_the_exact_adjudication_across_retry_an
 	assert_true(store._db.call(&"query_with_bindings", "UPDATE receipts SET request=? WHERE operation=?",
 		["altered adjudication", victory.id]))
 	assert_eq(SoloStarterRun.read_discovery_settlement(store, catalog, run, victory.id), {})
+	assert_true(store.close())
+
+
+func test_solo_victory_retains_the_applied_build_with_a_late_recipe() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-solo-victory-context")
+	var root := scratch.get_current_dir()
+	var store := HeldDiscoveryStore.new()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := _recipe_catalog()
+	var live := _begin(store, catalog)
+	var run := String(live._setup.run_id)
+	var progression := live.authority._progression
+	var arrival := RunParty.COLLAPSE_TICK
+	var tick := arrival + 900
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {SEAT: live._earnings}
+	var payout := RunVictoryPayout.prepare(store, live._setup.identity(), SEAT, accounts,
+		Quantity.from_count(9), Quantity.from_count(2), RunVictoryPayout.COMMON, Quantity.from_count(3), progression)
+	assert_not_null(payout)
+	if payout == null:
+		store.close()
+		return
+	assert_null(payout.draft(&"final-creator", 1, 1, arrival))
+	progression.enter_gateway(arrival)
+	for level: int in range(1, 9):
+		assert_eq(progression.grant_xp(StringName("fixture-xp/" + str(level)),
+			PartyProgression.xp_to_next(level), arrival + level), PartyProgression.Award.APPLIED)
+		if level <= RunRewardQueue.MAX_RANK:
+			assert_eq(progression.select(SEAT, level, TEST_BASE), RunRewardQueue.Selection.APPLIED)
+		elif level == 6:
+			assert_eq(progression.select(SEAT, level, &"overflow.damage"), RunRewardQueue.Selection.APPLIED)
+	assert_eq(progression.select(SEAT, 7, TEST_RECIPE), RunRewardQueue.Selection.APPLIED)
+	var victory := payout.draft(&"final-creator", 1, 2, tick)
+	assert_not_null(victory)
+	if victory == null:
+		store.close()
+		return
+	var expected := {"role": RunSetup.Role.SOLO, "party_size": 1, "challenge": &"normal",
+		"world_ticks": arrival, "arena_ticks": 900, "level": 9, "hero": &"H02", "weapon": &"W02",
+		"runes": [&"R01", &"R03"], "upgrades": {&"maximum_hp": 500},
+		"powers": [[TEST_BASE, 5, TEST_RECIPE]], "overflow": {&"overflow.damage": 300}}
+	assert_eq(progression.reward_queue(SEAT).pending_ordinals(), [8])
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), {})
+
+	# Exercise the existing fallback when a new recipe shares the terminal cut.
+	live._replay_inputs._through = tick - 1
+	live._replay_inputs._expanded_bytes = SoloReplayInputs.MAX_EXPANDED_INPUT_BYTES
+	var fact := {"owner": SEAT, "recipe": TEST_RECIPE, "ordinal": 7, "tick": tick}
+	var observation := {"tick": tick, "accepted": [], "conflicts": [], "overflowed": [], "outcomes": [
+		{"seat": SEAT, "reward": 7, "choice": TEST_RECIPE, "selection": RunRewardQueue.Selection.APPLIED}]}
+	var witness := func() -> String: return "d".repeat(64)
+	store.held_claim = live._progression.recipe_claim(TEST_RECIPE, ProfileProgression.Knowledge.VERIFIED)
+	assert_false(live._confirm_discoveries(2, observation, witness, victory))
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), {})
+	store.refuse_discovery = false
+	store.hide_discovery_receipt = true
+	assert_false(live._confirm_discoveries(2, observation, witness, victory))
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), {})
+	store.hide_discovery_receipt = false
+	assert_true(live._confirm_discoveries(2, observation, witness, victory))
+	assert_eq(store.discovery_requests.size(), 3)
+	for request: String in store.discovery_requests:
+		assert_eq(request, store.discovery_requests.front())
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), expected)
+	assert_true(live.authority.settle_orderly_quit())
+	assert_true(store.close())
+
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var head := store.checkpoint()
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), expected)
+	assert_eq(store.balance(RunVictoryPayout.COMMON).native_at_scale(0), 12)
+	assert_eq(store.balance(RunVictoryPayout.RARE).native_at_scale(0), 2)
+	var discovery := SoloStarterRun.read_discovery_settlement(store, catalog, live._setup.run_id, victory.id)
+	assert_eq(discovery, {"tick": tick, "epoch": 2, "witness": witness.call(), "facts": [fact]})
+	assert_eq(store.checkpoint(), head)
+	var other := _begin(store, catalog)
+	assert_eq(RunVictoryPayout.solo_victory_context(store, String(other._setup.run_id)), {})
+	assert_eq(RunVictoryPayout.solo_victory_context(store, run), expected)
+	assert_true(other.authority.settle_orderly_quit())
 	assert_true(store.close())
 
 
