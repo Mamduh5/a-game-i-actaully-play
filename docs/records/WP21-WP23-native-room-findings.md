@@ -1,6 +1,8 @@
 # R190 Guest movement continuity and active recipe inspection
 
-**REVIEW REQUIRED.** Codex releases `3517247acfe6b829d3bd299e95f93bc1132cb64e..6cabcda271939a56946db0ae0c486899c3d42be7` (tree `0b94778bd6a2cde6b1763a36d2da070cd42c4d09`) on `work/r190-m4-native-room-findings` to Antigravity/Gemini. The checkout is `.qa-evidence/R190/room-worktree`. The candidate composes with the integrated Blade scopes. Review the movement and recipient view cut, active and downed personal recipe inspection, and the original host departure boundary. [Independent findings](REVIEW-2026-12-07.md#two-native-integration-findings)
+**R190 APPROVED FOR INTEGRATION** (resolves `WP23-R179-F1` and `WP21-R186-F1`). Antigravity/Gemini independently verified clean-archive 837/837 GUT, 2/2 adversarial `ROOM_STATE`/fallback/recovery checks, and all 6 native loopback suites on `6cabcda2`. [Independent disposition](REVIEW-2026-12-07-antigravity.md#m4-room-and-settlement-dispositions)
+
+**Writer handoff.** Codex releases `3517247acfe6b829d3bd299e95f93bc1132cb64e..6cabcda271939a56946db0ae0c486899c3d42be7` (tree `0b94778bd6a2cde6b1763a36d2da070cd42c4d09`) on `work/r190-m4-native-room-findings` to Antigravity/Gemini. The checkout is `.qa-evidence/R190/room-worktree`. The candidate composes with the integrated Blade scopes. Review the movement and recipient view cut, active and downed personal recipe inspection, and the original host departure boundary. [Independent findings](REVIEW-2026-12-07.md#two-native-integration-findings)
 
 ## Movement publication
 

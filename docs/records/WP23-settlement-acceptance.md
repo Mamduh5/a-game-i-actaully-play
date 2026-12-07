@@ -2,7 +2,9 @@
 
 Codex owns the current Windows settlement regression and the Dev-only deadline fixture on `work/r193-wp23-deadline-witness`. The managed checkout is `.qa-evidence/R193/deadline-worktree` with R190 `6cabcda271939a56946db0ae0c486899c3d42be7` as its base. Antigravity/Gemini reviews the resulting evidence with the room movement scope. The pending review of R190 retains its exact candidate. [WP23 acceptance](WP23.md#wp23-current-acceptance) · [R190 room candidate](WP21-WP23-native-room-findings.md#exact-writer-retest)
 
-**R193 REVIEW REQUIRED.** Review `6cabcda271939a56946db0ae0c486899c3d42be7..edad67d73cb384dd6991a4b8ea67696ff2724fe4` (tree `04194b96f3efab3fb0d39429f20eea81b9328afd`). The Dev deadline fixture is the only changed tracked file. Production, GUT and Player export inputs retain the exact R190 837-case and Player audit and boot evidence.
+**R193 APPROVED FOR INTEGRATION** (`6cabcda271939a56946db0ae0c486899c3d42be7..edad67d73cb384dd6991a4b8ea67696ff2724fe4`, tree `04194b96f3efab3fb0d39429f20eea81b9328afd`). Antigravity/Gemini independently passed all 7 native settlement, deadline, commit-crash, reconnect, custody, and terminal suites on `edad67d7`. WP23 closes after `R190` + `R193` land on `dev` with realized-`dev` verification. [Independent disposition](REVIEW-2026-12-07-antigravity.md#m4-room-and-settlement-dispositions)
+
+The Dev deadline fixture is the only changed tracked file. Production, GUT and Player export inputs retain the exact R190 837-case and Player audit and boot evidence.
 
 ## Existing settlement controls on R190
 

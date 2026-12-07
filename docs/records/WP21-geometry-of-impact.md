@@ -2,7 +2,9 @@
 
 ## R200 controlled signed settlement
 
-**REVIEW REQUIRED.** Codex releases `fb8365ec5497644f596d7c302a0ad88ebb18045d..d549365350dd5b1ca5a79c6a73eb860151e69678` (tree `862f2534f063832620d0e37ed463a20246501d27`) on `work/r200-wp21-signed-impact-course` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R200/impact-course-worktree`.
+**R200 APPROVED FOR INTEGRATION** (`d5493653`, Dev witness). Antigravity/Gemini independently passed all four rendered force and resting loopback rooms (`force-host`, `force-guest`, `resting-host`, `resting-guest`) with cold personal settlement and observer lock; authored room route stays on `R199`. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+
+**Writer handoff.** Codex releases `fb8365ec5497644f596d7c302a0ad88ebb18045d..d549365350dd5b1ca5a79c6a73eb860151e69678` (tree `862f2534f063832620d0e37ed463a20246501d27`) on `work/r200-wp21-signed-impact-course` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R200/impact-course-worktree`.
 
 Four rendered Windows loopback rooms used production profile pairing, shared preparation, viewport input and orderly return. The fixture supplied two stationary hostile bodies and one solid wall. The original Sword and Force hit different opponents at ticks 1 and 61 in both learner roles. Each hit contributed 13 units of certified approach. The authority retained the learner's closed movement frame and committed the award with the tick-61 frontier. After shutdown, only the original profile held one P13 discovery. The guest learner's original application and issuer acknowledgement survived cold reopen. Both resting controls hit at the same ticks and ended at the same two coordinates. Both profiles stayed locked and the host retained its tick-zero frontier. Discovery alone left P13 unavailable in the candidate pool.
 
@@ -69,7 +71,9 @@ Repeat the exact stamped candidate with `.qa-evidence/R189/verify_candidate.py` 
 
 ## R198 ordinary Geometry of Impact career
 
-**REVIEW REQUIRED.** Codex releases `3fcb037709aa25c5c189bb9a4c712f051ead3021..8dd7a8466d60138e20adc56d61f89c1d1b5e3cc0` (tree `bb19651dbe7191d31bd677559f06e80ce0ed4c21`) on `work/r198-wp21-impact-career` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R198/impact-career-worktree`. [P13](../GDS.md#catalog-p13) · [WP21](../IMPLEMENTATION_PLAN.md#wp21)
+**R198 APPROVED FOR INTEGRATION** (`8dd7a846`, Dev witness). Antigravity/Gemini independently passed headless and rendered wall impacts (`Quillstorm` tick 421, `Dreadstalker` tick 661), cold replay, 30-common purchase, and live rank-one Ricochet Shard hit. [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+
+**Writer handoff.** Codex releases `3fcb037709aa25c5c189bb9a4c712f051ead3021..8dd7a8466d60138e20adc56d61f89c1d1b5e3cc0` (tree `bb19651dbe7191d31bd677559f06e80ce0ed4c21`) on `work/r198-wp21-impact-career` to Antigravity/Gemini. The managed checkout is `.qa-evidence/R198/impact-career-worktree`. [P13](../GDS.md#catalog-p13) · [WP21](../IMPLEMENTATION_PLAN.md#wp21)
 
 Both Windows display modes prepared the starter Sword with Force, then used ordinary viewport movement, targeting and visible avoidance in authored Wildborn combat. The headless first attempt and rendered third attempt each displaced Quillstorm into Ancient Foundry at activation 421 and Dreadstalker into the transition wall at 661. The certified normal approach was 0.930692533925025 and 0.910599790736313 units respectively. Each was a distinct activation and hostile life. The original profile gained one P13 discovery at the second cut, and a separate process replayed that exact personal claim at the same frontier.
 

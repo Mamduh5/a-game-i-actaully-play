@@ -2,7 +2,9 @@
 
 ## R194 signed Spatial Reach
 
-**REVIEW REQUIRED.** Codex releases `ef41ddceac196ee5d74579a0be1b4b7682567073..021885ec7f978f5bbbfeeaf4ee3ff9ee7964cbaf` (tree `87831f91d1c0404c438bbcfcb691a07fa85d12d9`) to Antigravity/Gemini on `work/r194-wp21-signed-spatial-reach`. The managed checkout is `.qa-evidence/R194/spatial-room-worktree`. The witness uses ordinary preparation, authored Wildborn, closed Staff damage and the original profile grant. The shared Dev discovery recorder also serves the existing P18 witness. [Ordinary career](WP21-spatial-reach-career.md) · [WP21](WP21.md)
+**R194 APPROVED FOR INTEGRATION** (`021885ec`, Dev witness). Antigravity/Gemini independently passed both authenticated Staff learner roles and the signed P18 repeat (non-blocking R177 script note recorded). [Independent disposition](REVIEW-2026-12-07-antigravity.md#wp21-career-and-economy-dispositions)
+
+**Writer handoff.** Codex releases `ef41ddceac196ee5d74579a0be1b4b7682567073..021885ec7f978f5bbbfeeaf4ee3ff9ee7964cbaf` (tree `87831f91d1c0404c438bbcfcb691a07fa85d12d9`) to Antigravity/Gemini on `work/r194-wp21-signed-spatial-reach`. The managed checkout is `.qa-evidence/R194/spatial-room-worktree`. The witness uses ordinary preparation, authored Wildborn, closed Staff damage and the original profile grant. The shared Dev discovery recorder also serves the existing P18 witness. [Ordinary career](WP21-spatial-reach-career.md) · [WP21](WP21.md)
 
 In the host learner room, a Staff sigil committed at 145 and damaged a Dreadstalker, Fangling and Razorfang at 169. In the guest learner room, the sigil committed at 217 and damaged two Fanglings and a Razorfang at 241. The host applied its local discovery in the closed transaction. The guest applied the original signed grant and the issuer acknowledged it at generation 12. Both observers reopened locked with no discovery receipt. The learners reopened with the original claim and no preparation entitlement before purchase. R188 supplies the separate earned purchase and live expanded-sigil career.
 
