@@ -88,13 +88,14 @@ static func collapse_factor(tier: int, for_hp: bool) -> QuantityFraction:
 	return factor.times(QuantityFraction.from_amount(Quantity.from_count(3 if for_hp else 2)))
 
 
-## Time-zero world factors through the exact switch to Collapse.
-static func world_time_factor(elapsed_seconds: Quantity, for_hp: bool) -> QuantityFraction:
-	if elapsed_seconds == null or elapsed_seconds.sign_value < 0:
+## Time-zero world factors from whole or fractional seconds, or exact logical ticks.
+static func world_time_factor(elapsed: Quantity, for_hp: bool, units_per_second: int = 1) -> QuantityFraction:
+	if elapsed == null or elapsed.sign_value < 0 or units_per_second < 1:
 		return null
-	var boundary := Quantity.from_count(1500)
-	if elapsed_seconds.compare(boundary) < 0:
-		var relative := QuantityFraction.create(elapsed_seconds, boundary)
+	var frequency := Quantity.from_count(units_per_second)
+	var boundary := Quantity.from_count(1500).multiply(frequency)
+	if elapsed.compare(boundary) < 0:
+		var relative := QuantityFraction.create(elapsed, boundary)
 		if relative == null:
 			return null
 		var square := relative.raised(2)
@@ -103,8 +104,8 @@ static func world_time_factor(elapsed_seconds: Quantity, for_hp: bool) -> Quanti
 		if for_hp:
 			square = square.times(QuantityFraction.from_amount(Quantity.from_count(2)))
 		return QuantityFraction.from_amount(Quantity.from_count(1)).plus(square) if square != null else null
-	var since := elapsed_seconds.subtract(boundary)
-	var tier_ratio := QuantityFraction.create(since, Quantity.from_count(120))
+	var since := elapsed.subtract(boundary)
+	var tier_ratio := QuantityFraction.create(since, Quantity.from_count(120).multiply(frequency))
 	if tier_ratio == null:
 		return null
 	var quotient := Quantity.divide_integers(tier_ratio.numerator, tier_ratio.divisor)
