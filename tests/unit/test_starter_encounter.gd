@@ -1177,7 +1177,8 @@ func test_gameplay_earning_retains_its_deadline_and_later_elimination_across_sql
 func test_warned_reinforcement_enters_the_encounter_and_awards_the_original_spawn() -> void:
 	if not OS.has_feature("windows"):
 		return
-	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01", true)
+	# The delayed Staff strike leaves the arrival visible before the manual choice.
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W03", true)
 	assert_true(encounter.enable_world_scaling())
 	var population := WorldActivity.PopulationLimit.new()
 	population.base_living = 2
