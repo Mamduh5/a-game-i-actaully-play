@@ -350,6 +350,7 @@ func test_original_host_interruption_reopens_once_and_preserves_an_earlier_victo
 			assert_eq(store.pending_grants(), ordinary_grants)
 			assert_eq(store.lookup_claim(RunVictoryPayout.receipt_id(run)).status, Commit.MISSING)
 		elif run == victorious:
+			assert_true(encounter.flush_ordinary_currency())
 			expected_common = int(store.balance(ProfileShop.COMMON).native_at_scale(0)) + 6
 			expected_pending = store.pending_grants().size() + 2
 			var payout := RunVictoryPayout.prepare(store, setup.identity(), HOST, accounts,
