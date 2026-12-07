@@ -256,7 +256,7 @@ func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> 
 	wrong_seat["reliable_sequences"][&"unbound"] = 7
 	assert_false(resumed.restore(setup, &"original", wrong_seat))
 	var fractional := saved.duplicate(true)
-	fractional["reliable_sequences"][second_seat] = 7.0
+	fractional["reliable_sequences"] = {first_seat: interact.sequence, second_seat: 7.5}
 	assert_false(resumed.restore(setup, &"original", fractional))
 	assert_true(resumed.restore(setup, &"original", saved))
 	assert_eq(resumed.movement_acknowledgement(first_seat), 3)
@@ -272,6 +272,7 @@ func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> 
 	assert_true(original.close_tick())
 	assert_true(resumed.close_tick())
 	assert_eq(resumed.closed_result(), original.closed_result())
+	assert_eq(resumed.closed_input_frame(), original.closed_input_frame())
 	assert_eq(resumed.checkpoint(), original.checkpoint())
 	resumed.retire_reliable_interactions(&"run", 2, first_seat, &"core")
 	assert_eq(resumed.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 7})
