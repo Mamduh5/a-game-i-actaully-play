@@ -16,6 +16,7 @@ var _learner: StringName
 var _arm: String
 var _last_tick := -1
 var _contacts := {}
+var _move := {}
 var _fact := {}
 var _opening_digest: String
 var _boundary := {}
@@ -109,7 +110,7 @@ func _guest() -> bool:
 	if not _matches_local(local, _role, _boundary.key, _boundary.issue):
 		return _failed("guest original claim")
 	var scope := play._movement.confirmed_scope()
-	if scope == null or (scope.state.acknowledged > 0) != (_learner == GUEST):
+	if scope == null or (_learner == GUEST and scope.state.acknowledged < int(_boundary.move.sequence)):
 		return _failed("guest movement acknowledgement")
 	if not await _capture_course(play, "guest-impact.png") or not _write("guest-observed", "ready"):
 		return _failed("guest render")
@@ -234,7 +235,11 @@ func _observe_contacts() -> void:
 	if closed <= _last_tick:
 		return
 	_last_tick = closed
-	for outcome: Dictionary in authority.closed_result().get("outcomes", []):
+	var result := authority.closed_result()
+	for input: Dictionary in result.get("accepted", []):
+		if _move.is_empty() and input.get("seat") == _learner and input.get("action") == PlayerCommand.MOVE_TO:
+			_move = input
+	for outcome: Dictionary in result.get("outcomes", []):
 		var target: StringName = outcome.get("target", &"")
 		if outcome.get("damage") and target in [Lane.FIRST, Lane.SECOND] and not _contacts.has(target):
 			var at := authority._geometry.circle_center(target, 0)
@@ -249,11 +254,14 @@ func _boundary_ready(play: SharedStarterPlay, store: ProfileStore, run: String) 
 	var authority := play._authority
 	var mover := authority.view_for(_learner)
 	var movement := authority.movement_acknowledgement(_learner)
-	if _contacts.size() != 2 or movement == 0 or not _at_destination(mover.player.at):
+	if _contacts.size() != 2 or _move.is_empty() or movement < _move.sequence or not _at_destination(mover.player.at):
+		return false
+	var observer := authority.view_for(GUEST if _learner == HOST else HOST)
+	if Vector2(observer.player.at.x, observer.player.at.y) != Vector2(62, 35):
 		return false
 	var frontier := store.verified_frontier(run)
 	var digest := ProfileMutation.sha256(frontier.image)
-	var result := {"run": run, "contacts": _contacts, "movement_ack": movement, "opening": _opening_digest,
+	var result := {"run": run, "contacts": _contacts, "move": _move, "movement_ack": movement, "opening": _opening_digest,
 		"tick": frontier.tick, "frontier": digest, "fact": _fact, "key": "", "issue": "", "digest": "", "ack": -1}
 	if _arm == "resting":
 		if not _fact.is_empty() or frontier.tick != 0 or digest != _opening_digest or not store.pending_grants().is_empty():
@@ -338,7 +346,7 @@ func _capture_course(play: SharedStarterPlay, file: String) -> bool:
 
 func _failed(stage: String) -> bool:
 	print("WP23_IMPACT_COURSE_WAIT ", JSON.stringify({"stage": stage, "role": _role,
-		"contacts": _contacts, "fact": _fact, "boundary": _boundary}))
+		"contacts": _contacts, "move": _move, "fact": _fact, "boundary": _boundary}))
 	return false
 
 
