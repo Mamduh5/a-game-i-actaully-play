@@ -34,6 +34,12 @@ func _capture(filename: String) -> void:
 		if _effects_capture != null:
 			_capture_mixed_cue()
 	await super._capture(filename)
+	if filename == "collapse.png" and _effects_capture != null:
+		await get_tree().create_timer(RunClockDisplay.NOTICE_SECONDS + 0.1, true, false, true).timeout
+		_check("steady", clock, clock._tier_label.visible and clock._notice.is_stopped()
+			and not clock._chime.playing and not clock._tier_label.has_theme_color_override("font_color")
+			and clock._tier_label.text.begins_with("Collapse tier 1 · Next "))
+		await super._capture("tier-steady.png")
 
 
 func _check(phase: String, clock: RunClockDisplay, passed: bool) -> void:

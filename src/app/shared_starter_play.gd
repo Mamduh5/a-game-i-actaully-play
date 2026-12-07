@@ -27,7 +27,7 @@ var _stage := StarterEncounterView.new()
 var _router := PlayerInputRouter.new()
 var _panel := RunProgressionPanel.new()
 var _status := Label.new()
-var _run_clock := RunClockDisplay.new()
+var _run_clock: RunClockDisplay
 var _reward := Button.new()
 var _end := Button.new()
 var _view: StarterEncounter.View
@@ -82,6 +82,7 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_status)
+	_run_clock = RunClockDisplay.new()
 	hud.add_child(_run_clock)
 	_end.name = &"EndSharedRun"
 	_end.text = "End run" if _authority != null else "Leave run"

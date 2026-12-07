@@ -94,7 +94,7 @@ var _earnings: OrdinaryCurrency
 var _stage: StarterEncounterView
 var _router: PlayerInputRouter
 var _status: Label
-var _run_clock := RunClockDisplay.new()
+var _run_clock: RunClockDisplay
 var _end: Button
 var _recipes_button: Button
 var _recipes: ProfileCodexPanel
@@ -465,6 +465,7 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_status)
+	_run_clock = RunClockDisplay.new()
 	add_child(_run_clock)
 	_collapse_map = CollapseMap.new()
 	_collapse_map.position = Vector2(1000, 84)

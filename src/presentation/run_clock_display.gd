@@ -7,10 +7,10 @@ const NOTICE_COLOR := Color("#f3c58b")
 const CUE_RATE := 24_000
 const CUE_FRAMES := 14_400
 
-var _time_label := Label.new()
-var _tier_label := Label.new()
-var _notice := Timer.new()
-var _chime := AudioStreamPlayer.new()
+var _time_label: Label
+var _tier_label: Label
+var _notice: Timer
+var _chime: AudioStreamPlayer
 var _tick := -1
 var _tier: int
 var _world_active := false
@@ -20,15 +20,19 @@ func _ready() -> void:
 	position = Vector2(410, 30)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 0)
+	_time_label = Label.new()
+	_tier_label = Label.new()
 	for label: Label in [_time_label, _tier_label]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.add_theme_font_size_override("font_size", 18)
 		add_child(label)
 	_tier_label.hide()
+	_notice = Timer.new()
 	_notice.one_shot = true
 	_notice.ignore_time_scale = true
 	_notice.timeout.connect(_normal_tier_label)
 	add_child(_notice)
+	_chime = AudioStreamPlayer.new()
 	_chime.bus = &"Effects"
 	_chime.stream = _make_chime()
 	add_child(_chime)
