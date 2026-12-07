@@ -28,6 +28,8 @@ var _router := PlayerInputRouter.new()
 var _panel := RunProgressionPanel.new()
 var _status := Label.new()
 var _reward := Button.new()
+var _recipes_button := Button.new()
+var _recipes: ProfileCodexPanel
 var _end := Button.new()
 var _view: StarterEncounter.View
 var _guest_offers: Dictionary[int, RunRewardQueue.Offer] = {}
@@ -47,6 +49,7 @@ var _network := true
 var _guest_removed := false
 var _ending := false
 var _host_finished := false
+var _host_recipe_choice_pending := false
 var _sent_storage_wait := PackedByteArray()
 var _storage_wait: SharedStorageWait
 
@@ -94,6 +97,12 @@ func _ready() -> void:
 	_reward.hide()
 	_reward.pressed.connect(_show_first_reward)
 	hud.add_child(_reward)
+	_recipes_button.name = &"InspectSharedRecipes"
+	_recipes_button.text = "Recipes"
+	_recipes_button.position = Vector2(680, 30)
+	_recipes_button.size = Vector2(142, 44)
+	_recipes_button.pressed.connect(_inspect_recipes.bind(hud))
+	hud.add_child(_recipes_button)
 	_panel.position = Vector2(840, 84)
 	_panel.hide()
 	_panel.offer_requested.connect(_show_reward)
@@ -139,8 +148,11 @@ func freeze() -> void:
 	_router.set_process_input(false)
 	_router.set_process_unhandled_input(false)
 	_end.disabled = true
+	_recipes_button.disabled = true
 	_reward.hide()
 	_panel.hide()
+	if _recipes != null:
+		_recipes.hide()
 
 
 func settle() -> bool:
@@ -243,6 +255,9 @@ func _advance_host() -> void:
 				_sent_storage_wait = notice
 		return
 	_sent_storage_wait.clear()
+	if _host_recipe_choice_pending:
+		_host_recipe_choice_pending = false
+		refresh_recipe_inspection()
 	if _network:
 		for packet: PackedByteArray in _rewards.closed_guest_results():
 			if not _room.send_game(packet, true):
@@ -449,6 +464,9 @@ func _show_reward(ordinal: int) -> void:
 		else _guest_offers.get(ordinal))
 	if offer == null:
 		return
+	if _recipes != null and _recipes.visible:
+		_recipes.hide()
+		_recipes_button.show()
 	_shown_reward = ordinal
 	_shown_ordinals = _ordinals()
 	_panel.show_offer(offer, NAMES.display_names, _shown_ordinals)
@@ -459,6 +477,33 @@ func _dismiss_reward() -> void:
 	_panel.hide()
 	_shown_reward = 0
 	_refresh_rewards()
+
+
+func _inspect_recipes(hud: CanvasLayer) -> void:
+	var progression := _room.local_recipe_progression()
+	if progression == null:
+		return
+	if _recipes == null:
+		_recipes = preload("res://src/presentation/profile_codex_panel.tscn").instantiate()
+		_recipes.hide()
+		hud.add_child(_recipes)
+		_recipes.configure_recipe_sidebar()
+		_recipes.back_requested.connect(_close_recipes)
+	if _recipes.show_profile(progression, _catalog, NAMES.display_names):
+		if _panel.visible:
+			_dismiss_reward()
+		_recipes_button.hide()
+
+
+func refresh_recipe_inspection() -> void:
+	if _recipes != null and _recipes.visible:
+		_recipes.refresh_recipe_sidebar()
+
+
+func _close_recipes() -> void:
+	_recipes.hide()
+	_recipes_button.show()
+	_recipes_button.grab_focus()
 
 
 func _choose(ordinal: int, option: StringName) -> void:
@@ -472,6 +517,9 @@ func _choose(ordinal: int, option: StringName) -> void:
 	else:
 		_local_sequence += 1
 		if _authority.stage_shared_reward(HOST, _view.epoch, _local_sequence, ordinal, option) == RunAuthority.Admission.QUEUED:
+			var chosen := _catalog.lookup(option)
+			if chosen != null and chosen.kind in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
+				_host_recipe_choice_pending = true
 			return
 	_panel.show_feedback("This reward cannot be selected right now.")
 

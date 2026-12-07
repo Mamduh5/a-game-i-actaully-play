@@ -7,6 +7,7 @@ const RECIPE_CARD := "E04B · Evolution"
 const SOURCE := preload("res://src/catalog/starter_roster.tres")
 
 var _learner: String
+var _inspect_sidebar: bool
 
 
 func _ready() -> void:
@@ -15,6 +16,7 @@ func _ready() -> void:
 		_cold(args[1], args[2] == "verified", args[3])
 		return
 	_learner = OS.get_environment("AGIP_RECIPE_LEARNER")
+	_inspect_sidebar = OS.get_environment("AGIP_RECIPE_INSPECTION") == "1"
 	if _learner not in ["host", "guest"]:
 		get_tree().quit(1)
 		return
@@ -93,9 +95,19 @@ func _choose_recipe(label: String) -> bool:
 	var claim := progression.recipe_claim(RECIPE, ProfileProgression.Knowledge.VERIFIED)
 	if card == null or progression.recipe(RECIPE) != null or not await _capture(label + "-recipe-offered.png"):
 		return _failed_recipe("private unverified offer")
+	if _inspect_sidebar:
+		if not await _check_passive_opening(label):
+			return _failed_recipe("passive opening and unknown recipe")
+		card = _card(RECIPE_CARD)
+		if card == null:
+			return _failed_recipe("offer unavailable after inspection")
 	var chooses := label == _learner
 	if chooses:
 		_press(card)
+		if _inspect_sidebar:
+			_press(_play._recipes_button)
+			if not _sidebar_shows(false):
+				return _failed_recipe("sidebar exposed uncommitted choice")
 		if not await _until(func() -> bool: return progression.recipe(RECIPE) != null, 6500):
 			return _failed_recipe("personal recipe application")
 		var receipt := store.lookup_claim(claim)
@@ -106,6 +118,8 @@ func _choose_recipe(label: String) -> bool:
 		if defer == null:
 			return _failed_recipe("defer recipe")
 		_press(defer)
+		if _inspect_sidebar:
+			_press(_play._recipes_button)
 		if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("recipe-operation")), 7000):
 			return _failed_recipe("selector did not commit")
 		if progression.recipe(RECIPE) != null:
@@ -128,9 +142,49 @@ func _choose_recipe(label: String) -> bool:
 			ack = "ack/" + operation.trim_prefix("apply/")
 			if not await _until(func() -> bool: return store.lookup(ack).status == ProfileStore.CommitResult.COMMITTED, 6500):
 				return _failed_recipe("guest acknowledgement")
+	if _inspect_sidebar:
+		if not await _until(_sidebar_shows.bind(chooses), 2000):
+			return _failed_recipe("sidebar did not project personal knowledge")
+		var visible_tick := _play._view.tick
+		if not await _until(func() -> bool: return _play._view.tick > visible_tick, 2000):
+			return _failed_recipe("timeline stalled with sidebar open")
+		if not await _capture(label + "-recipe-final.png"):
+			return _failed_recipe("final sidebar capture")
+		_press(_play._recipes._back)
+		if _play._recipes.visible or not _play._recipes_button.visible:
+			return _failed_recipe("sidebar close")
+		print("WP21_RECIPE_SIDEBAR ", label, " ", "verified" if chooses else "unknown",
+			" advancing from ", visible_tick, " to ", _play._view.tick)
 	print("WP23_SIGNED_RECIPE ", JSON.stringify({"role": label, "verified": chooses, "tick": tick,
 		"run": _play._binding.run_id, "operation": operation, "ack": ack}))
 	return true
+
+
+func _check_passive_opening(label: String) -> bool:
+	_press(_play._recipes_button)
+	if _play._panel.visible or not _play._reward.visible or not _sidebar_shows(false):
+		return false
+	var tick := _play._view.tick
+	if not await _until(func() -> bool: return _play._view.tick >= tick + 6, 2000):
+		return false
+	if not await _capture(label + "-recipe-before.png"):
+		return false
+	_press(_play._reward)
+	await get_tree().process_frame
+	return _play._panel.visible and not _play._recipes.visible and _play._recipes_button.visible
+
+
+func _sidebar_shows(verified: bool) -> bool:
+	var sidebar := _play._recipes
+	if sidebar == null or not sidebar.is_visible_in_tree() or _play._recipes_button.visible:
+		return false
+	if verified:
+		return (sidebar._entries.item_count == 1 and sidebar._entries.get_item_metadata(0) == RECIPE
+			and sidebar._title.text == String(RECIPE) and sidebar._status.text == "Personally verified"
+			and sidebar._requirements.text.contains("Spectral Lance")
+			and sidebar._requirements.text.contains("Force"))
+	return (sidebar._entries.item_count == 0 and sidebar._title.text == "No recipes discovered."
+		and sidebar._status.text.is_empty() and sidebar._requirements.text.is_empty())
 
 
 func _card(title: String) -> Button:

@@ -107,6 +107,12 @@ func prepare_ready_starter() -> SharedStarterOpening:
 	return binding.prepare_ready_starter() if binding != null else null
 
 
+func local_recipe_progression() -> ProfileProgression:
+	if not _owns_profile() or _local_preparation == null:
+		return null
+	return ProfileProgression.open(_profile, _local_preparation.catalog)
+
+
 func game_connection() -> int:
 	return _entry.guest_connection if _entry != null else 0
 
@@ -423,6 +429,8 @@ func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
 				continue
 			var result := grants.receive(frame)
 			if result != null and not result.reply.is_empty():
+				if _play != null and result.receipt.id.begins_with("apply/"):
+					_play.refresh_recipe_inspection()
 				_send_guest_reliable(result.reply)
 		grants.poll(Time.get_ticks_msec(), _send_guest_reliable)
 		return
