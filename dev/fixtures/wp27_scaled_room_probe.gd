@@ -11,8 +11,11 @@ func _play_and_choose(label: String) -> bool:
 		var envelope: Array = bytes_to_var(saved["image"])
 		var recipe: Array = bytes_to_var(envelope[2])
 		version = recipe[2]
-		if version != SoloStarterRun.WORLD_SCALING_VERSION:
+		if version != SoloStarterRun.SCALED_TRANSMUTATION_VERSION:
 			return false
+		for seat: StarterEncounter.Seat in _play._authority._seats.values():
+			if not seat.combat._transmutation_resonance:
+				return false
 	var view := _play._view
 	for fighter: StarterEncounter.Fighter in view.others:
 		if fighter.id != SoloStarterRun.OPENING_ENEMIES[1]:

@@ -20,6 +20,7 @@ var realm: StringName
 var center: RealmSweep.Point
 var hostiles: int
 var ends: int
+var resonance_visit := -1
 var cadence: CombatDeliverySchedule
 var marks: Dictionary[StringName, Array] = {}
 
@@ -31,6 +32,7 @@ func copy() -> CombatTransmutation:
 	result.center = center
 	result.hostiles = hostiles
 	result.ends = ends
+	result.resonance_visit = resonance_visit
 	result.cadence = cadence.copy()
 	result.marks = marks.duplicate(true)
 	return result

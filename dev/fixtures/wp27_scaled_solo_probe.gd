@@ -18,7 +18,9 @@ func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
 		return false
 	var recipe: Array = bytes_to_var(run._opening_image)
 	var enemy := run.authority._kernel.actor_vitals(SoloStarterRun.OPENING_ENEMIES[1])
-	if recipe[0] != SoloStarterRun.WORLD_SCALING_VERSION or enemy == null or enemy.hp.sign_value != 0:
+	var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
+	if (recipe[0] != SoloStarterRun.SCALED_TRANSMUTATION_VERSION or not seat.combat._transmutation_resonance
+			or enemy == null or enemy.hp.sign_value != 0):
 		return false
 	print("WP27_SCALED_SOLO ", JSON.stringify({"run": id, "recipe": recipe[0], "tick": run.authority.next_tick() - 1,
 		"maximum": enemy.maximum.native_at_scale(6), "hp": enemy.hp.native_at_scale(6)}))
@@ -46,7 +48,7 @@ func _read_back() -> void:
 		var opening := SoloStarterRun.rebuild_opening(profile, catalog, id)
 		if opening != null:
 			var recipe: Array = bytes_to_var(opening._opening_image)
-			replayed = recipe[0] == SoloStarterRun.WORLD_SCALING_VERSION
+			replayed = recipe[0] == SoloStarterRun.SCALED_TRANSMUTATION_VERSION
 			opening.free()
 	elif tick > 0:
 		replayed = SoloStarterRun.replay_discoveries(profile, catalog, id).get("tick") == tick

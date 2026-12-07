@@ -22,6 +22,7 @@ class Build:
 	var maximum_hp: Quantity
 	var physical_defense := Quantity.from_count(0)
 	var magical_defense := Quantity.from_count(0)
+	var transmutation_resonance := true
 
 class TargetSample:
 	var at: RealmSweep.Point
@@ -271,7 +272,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 			return false
 		seat.impact_mastery = GeometryOfImpact.new(id, prep.weapon)
 	seat.combat = StarterCombat.create(_tuning, build.preparation.catalog, build.preparation,
-		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects)
+		_kernel, _geometry, id, foes, foes, walls, build.powers, _objects, build.transmutation_resonance)
 	seat.familiar = SketchFamiliar.create(_kernel, _geometry, id, build.powers, foes, walls, seat.essence, seat.combat)
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
