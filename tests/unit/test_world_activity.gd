@@ -1137,6 +1137,70 @@ func test_world_health_samples_are_detached_and_refresh_after_cap_change() -> vo
 	assert_eq(observed[8], ["30", 0])
 
 
+func test_warned_reinforcement_waits_for_its_exact_clear_opportunity() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	var site := WorldActivity.SpawnSite.new()
+	site.id = &"watch"
+	site.realm = Realm
+	site.rules = room.rules_for(&"reinforcement")
+	var at := room.point(24, 0)
+	var clear := room.point(0, 0)
+	site.positions = [at]
+	site.first_tick = 4
+	site.period = 6
+	site.limit = 1
+	site.warning_ticks = 4
+	assert_false(room.world.schedule_spawn(site), "a positive warning must open after the current tick")
+	site.warning_ticks = 2
+	assert_true(room.world.schedule_spawn(site))
+	assert_true(room.world.advance(1).spawns.is_empty())
+	assert_true(room.world.threats(Realm).is_empty())
+	assert_true(room.world.advance(2).spawns.is_empty())
+	var warnings := room.world.threats(Realm)
+	assert_eq(warnings.size(), 1)
+	if warnings.size() != 1:
+		return
+	assert_eq(warnings[0].start_tick, 2)
+	assert_eq(warnings[0].impact_tick, 4)
+	assert_eq(warnings[0].center.x, at.x)
+	assert_eq(warnings[0].center.y, at.y)
+	assert_eq(warnings[0].radius, site.rules.radius)
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	var saved := room.world.snapshot()
+	assert_eq(saved["spawn_warnings"][site.id], [Realm, at.x, at.y, site.rules.radius, 2, 4])
+	warnings[0].center.x += 100.0
+	assert_eq(room.world.threats(Realm)[0].center.x, at.x)
+	assert_eq(room.world.snapshot(), saved, "taking a view preserves the announced point and RNG")
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Hero, 0, at))
+	assert_true(room.world.advance(3).spawns.is_empty())
+	assert_eq(room.world.advance(4).spawns, [[site.id, &"no_clearance"]])
+	assert_false(room.world.has_enemy(&"spawn/5:watch/4"))
+	assert_true(room.world.threats(Realm).is_empty())
+	assert_eq(room.world.snapshot()["opportunities"][site.id], 10)
+	assert_true(geometry.commit_circle_pose(Hero, 0, clear))
+	for tick: int in range(5, 8):
+		assert_true(room.world.advance(tick).spawns.is_empty())
+		assert_true(room.world.threats(Realm).is_empty())
+	assert_true(room.world.advance(8).spawns.is_empty())
+	assert_eq(room.world.threats(Realm)[0].impact_tick, 10)
+	assert_true(room.world.advance(9).spawns.is_empty())
+	var spawned := &"spawn/5:watch/10"
+	assert_eq(room.world.advance(10).spawns, [[site.id, spawned]])
+	assert_true(room.world.threats(Realm).is_empty())
+	var spawned_at := geometry.circle_center(spawned, 0)
+	assert_not_null(spawned_at)
+	if spawned_at != null:
+		assert_eq(spawned_at.x, at.x)
+		assert_eq(spawned_at.y, at.y)
+	for tick: int in range(11, 16):
+		assert_true(room.world.advance(tick).spawns.is_empty())
+		assert_true(room.world.threats(Realm).is_empty())
+	assert_eq(room.world.advance(16).spawns, [[site.id, &"full"]])
+	assert_eq(room.world.snapshot()["opportunities"][site.id], 22)
+
+
 func test_collapse_preserves_wounds_barrier_and_committed_damage() -> void:
 	var room := Room.new()
 	assert_true(room.enter(null, 100))
