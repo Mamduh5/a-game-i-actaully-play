@@ -33,7 +33,10 @@ func _case_title() -> String:
 
 
 func _runes_for(seat: StringName) -> Array[StringName]:
-	return [&"R04", _partner] if seat == _caster and _partner != &"none" else [&"", &""]
+	var runes: Array[StringName] = [&"", &""]
+	if seat == _caster and _partner != &"none":
+		runes.assign([&"R04", _partner])
+	return runes
 
 
 func _place_targets(enemy: WorldEnemy.Rules) -> bool:
@@ -71,6 +74,7 @@ func _collect_combat() -> bool:
 		if not hit.get("damage", false):
 			continue
 		if hit.owner != _caster:
+			print("C08 Blade status unexpected owner ", hit)
 			return false
 		if hit.family == &"W01" and hit.target == OPENING and hit.eliminated:
 			_opening_hits.append(hit.at)
@@ -82,6 +86,7 @@ func _collect_combat() -> bool:
 		elif hit.target == TARGET and hit.family == BLEED:
 			_bleeds.append(hit.at)
 		else:
+			print("C08 Blade status unexpected contact ", hit)
 			return false
 	return true
 
