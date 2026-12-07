@@ -97,16 +97,20 @@ func _before_publish_tick(tick: int) -> bool:
 	if tick != LAUNCH:
 		return true
 	var burns: Dictionary = kernel._burns.get(TARGET, {})
-	var burn: CombatBurn = burns.get(_caster)
 	var bleed: CombatBleedLedger = kernel._bleeds.get(TARGET)
 	if _partner == &"none":
 		return burns.is_empty() and bleed == null and not kernel.is_chilled(TARGET, tick)
 	var origin := CombatOrigin.new()
 	origin.owner = _caster
-	return (burns.size() == 1 and burn != null and burn._origin.source_slot == SpinningBlade.SLOT
+	var burn: CombatBurn = burns.get(CombatKernel._burn_owner(origin.provenance, _caster))
+	var matches := (burns.size() == 1 and burn != null and burn._origin.source_slot == SpinningBlade.SLOT
 		and ((bleed != null and bleed.stack_count() == 1 and bleed.capture(CombatInstant.at_tick(tick)).has_owner(origin))
 			if _partner == &"R01" else bleed == null)
 		and kernel.is_chilled(TARGET, tick) == (_partner == &"R05"))
+	if not matches:
+		print("C08 Blade status opening mismatch ", burns.keys(), " bleed=", bleed.stack_count() if bleed != null else 0,
+			" chilled=", kernel.is_chilled(TARGET, tick), " slot=", burn._origin.source_slot if burn != null else -1)
+	return matches
 
 
 func _observe(view: StarterEncounter.View, tick: int) -> bool:
