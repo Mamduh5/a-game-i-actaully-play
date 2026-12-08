@@ -56,10 +56,11 @@ func request_close() -> void:
 
 
 ## Retain the original admission owner and connection counter across socket loss.
-func park_link() -> void:
+func park_link(reclaim_seat := 0) -> PackedByteArray:
 	for connection: int in _peers.keys():
 		_drop(connection)
 	_link.request_close()
+	return _driver._authority.parked_guest_verifier(reclaim_seat) if reclaim_seat > 0 else PackedByteArray()
 
 
 func disconnect_peer(connection: int) -> void:

@@ -7,6 +7,7 @@ const GUEST := &"guest"
 const RECIPE := &"shared_starter"
 const RECIPE_VERSION := 1
 const REGION := WorldTopology.OVERWORLD
+const RUN_PREFIX := "coop-"
 
 var _encounter: StarterEncounter
 var _profile: ProfileStore
@@ -90,11 +91,19 @@ static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog
 ## Verify an opening-to-park cut. The reconstructed encounter stays detached.
 static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
 		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
-		observed: SharedRecoveryFrame = null) -> String:
+		observed: SharedRecoveryFrame = null, original_host: PackedByteArray = PackedByteArray()) -> String:
 	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	if not payload.has("world"):
 		return ""
+	if payload.has("reclaim"):
+		var binding := profile.grant_binding(String(run), guest)
+		var native_run := String(run).trim_prefix(RUN_PREFIX)
+		if (binding == null or not String(run).begins_with(RUN_PREFIX) or not ProfileMutation.valid_digest(native_run)
+				or not NativeAdmission.matches_parked_guest_verifier(payload["reclaim"], original_host,
+					native_run.hex_decode(), generation, PrivateCooperativeEntry.GUEST_SEAT,
+					NativeJoinChallenge.key_fingerprint(binding.recipient_key))):
+			return ""
 	var publications: Array[SharedRecoveryFrame] = []
 	if payload.has("publications"):
 		publications.assign(payload["publications"])

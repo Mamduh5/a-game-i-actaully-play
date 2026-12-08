@@ -27,6 +27,7 @@ var _port: int
 var _invitation: NativeSessionInvitation
 var _invitation_expires: int
 var _guest_connection: int
+var _parked_guest_verifier: PackedByteArray
 var _protection: ProfileWindowsProtection
 var _custody: ProfileGuestReclaim
 var _retaining := false
@@ -156,8 +157,12 @@ func drop_guest_link() -> void:
 
 func park_host_link() -> void:
 	if _host != null:
-		_host.park_link()
+		_parked_guest_verifier = _host.park_link(GUEST_SEAT)
 		_guest_connection = 0
+
+
+func parked_guest_verifier() -> PackedByteArray:
+	return _parked_guest_verifier.duplicate() if _owns_profile() and not _closing else PackedByteArray()
 
 
 func retry_host_link(local: ProfileLocalIdentity) -> bool:

@@ -53,6 +53,7 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, 
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
 	var run: StringName = saved["run"]
 	var key := identity.signing_key()
+	var host_pin := identity.certificate_fingerprint()
 	var observed: SharedRecoveryFrame
 	if not request.is_empty():
 		var frame := NativeSessionFrame.new()
@@ -66,28 +67,36 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, 
 			return false
 	var started := Time.get_ticks_usec()
 	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
-		saved["generation"], saved["epoch"], saved["through"], observed)
+		saved["generation"], saved["epoch"], saved["through"], observed, host_pin)
 	if _park_after_tick > 0:
 		print("WP24_PARKED_REPLAY_TIMING ", JSON.stringify({"run": run, "ticks": saved["through"],
 			"elapsed_usec": Time.get_ticks_usec() - started, "matches": recovered == saved.get("world")}))
 	var wrong_guest := SharedStarterOpening.verify_parked_replay(profile, catalog, run, profile.identity(), key,
-		saved["generation"], saved["epoch"], saved["through"])
+		saved["generation"], saved["epoch"], saved["through"], null, host_pin)
 	var wrong_publication_refused := true
 	if observed != null:
 		var wrong := SharedRecoveryFrame.publication(observed.epoch, observed.tick, observed.baseline,
 			"changed view".to_utf8_buffer())
 		wrong_publication_refused = SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
-			saved["generation"], saved["epoch"], saved["through"], wrong).is_empty()
+			saved["generation"], saved["epoch"], saved["through"], wrong, host_pin).is_empty()
 		print("WP24_PARKED_PUBLICATION ", JSON.stringify({"run": run, "key": observed.publication_key(),
 			"publications": saved.get("publications", 0), "changed_digest_refused": wrong_publication_refused,
 			"replay_matches": not recovered.is_empty()}))
+	var wrong_pin_refused := true
+	if saved.has("guest_reclaim"):
+		var wrong_pin := host_pin.duplicate()
+		wrong_pin[0] ^= 1
+		wrong_pin_refused = SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+			saved["generation"], saved["epoch"], saved["through"], observed, wrong_pin).is_empty()
+		print("WP24_PARKED_RECLAIM ", JSON.stringify({"run": run, "verified": not recovered.is_empty(),
+			"wrong_host_refused": wrong_pin_refused, "wrong_guest_refused": wrong_guest.is_empty()}))
 	var unchanged := profile.checkpoint() == head
 	print("WP24_PARKED_WORLD ", JSON.stringify({"run": run, "digest": recovered,
 		"matches": not recovered.is_empty() and saved.get("world") == recovered,
 		"wrong_guest_refused": wrong_guest.is_empty(), "unchanged": unchanged}))
 	print("WP24_PARKED_INTERVAL_COLD ", JSON.stringify(_publication_interval(profile, saved)))
 	return (not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty()
-		and unchanged and wrong_publication_refused)
+		and unchanged and wrong_publication_refused and wrong_pin_refused)
 
 
 func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
@@ -131,7 +140,7 @@ func _read_process_loss(args: PackedStringArray) -> bool:
 	var detached := SharedStarterOpening.rebuild_for_replay(profile, catalog, run, args[3], key)
 	var parked := SharedAdmissionSuffix.read_parked(profile, run, args[4].to_int(), args[5].to_int(), args[6].to_int())
 	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, args[3], key,
-		args[4].to_int(), args[5].to_int(), args[6].to_int())
+		args[4].to_int(), args[5].to_int(), args[6].to_int(), null, identity.certificate_fingerprint())
 	var sealed := (detached != null and detached.next_tick() == 1 and not detached.close_tick()
 		and detached.view_for(SharedStarterOpening.HOST) == null)
 	var cold := {"run": run, "issuer": ProfileGrant.fingerprint(key), "old_tick": old.get("tick", -1),
@@ -562,6 +571,8 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 		result["world"] = payload["world"]
 	if payload.has("combatants"):
 		result["combatants"] = payload["combatants"]
+	if payload.has("reclaim"):
+		result["guest_reclaim"] = true
 	if payload.has("publications"):
 		result["publications"] = payload["publications"].size()
 	if payload.has("rewards"):

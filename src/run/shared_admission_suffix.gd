@@ -18,6 +18,7 @@ const PARKED_FORMAT := &"parked-host-world"
 const PARKED_PUBLICATION_VERSION := 2
 const PARKED_REWARD_VERSION := 3
 const PARKED_COMBAT_VERSION := 4
+const PARKED_RECLAIM_VERSION := 5
 
 var _source: RunAuthority
 var _start_tick: int
@@ -104,12 +105,14 @@ func _seal_block() -> bool:
 ## Retain only a segment that ends at the actual parked authority cut.
 func parked_frontier(run: StringName, generation: int, world_digest: String = "",
 		publications: PackedByteArray = PackedByteArray(),
-		rewards: PackedByteArray = PackedByteArray(), combatants: String = "") -> ProfileMutation.Frontier:
+		rewards: PackedByteArray = PackedByteArray(), combatants: String = "",
+		reclaim: PackedByteArray = PackedByteArray()) -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
 			or _frame_count == 0 or cut["tick"] != _start_tick + _frame_count
 			or _checkpoint_digest(cut) != _end_digest
-			or (not combatants.is_empty() and not ProfileMutation.valid_digest(combatants))):
+			or (not combatants.is_empty() and not ProfileMutation.valid_digest(combatants))
+			or (not reclaim.is_empty() and NativeAdmission.read_parked_guest_verifier(reclaim).is_empty())):
 		return null
 	var frontier := ProfileMutation.Frontier.new()
 	frontier.epoch = cut.get("world_epoch", cut["identity"]["epoch"])
@@ -142,6 +145,12 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 				var combat_proof := var_to_bytes(extended)
 				if combat_proof.size() <= ProfileMutation.MAX_BYTES:
 					frontier.image = combat_proof
+				if not reclaim.is_empty():
+					extended[1] = PARKED_RECLAIM_VERSION
+					extended.append(reclaim)
+					var reclaim_proof := var_to_bytes(extended)
+					if reclaim_proof.size() <= ProfileMutation.MAX_BYTES:
+						frontier.image = reclaim_proof
 	return frontier
 
 
@@ -190,7 +199,7 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 	if (fields is Array and fields.size() == 4 and fields[0] == PARKED_FORMAT and fields[1] == VERSION
 			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])):
 		return {"inputs": fields[2], "world": fields[3]}
-	if (fields is Array and fields.size() in [5, 6, 7] and fields[0] == PARKED_FORMAT
+	if (fields is Array and fields.size() in [5, 6, 7, 8] and fields[0] == PARKED_FORMAT
 			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])
 			and fields[4] is PackedByteArray and saved.get("epoch") is int and saved.get("tick") is int):
 		var publications := SharedRecoveryFrame.read_opening_image(fields[4], saved["epoch"], saved["tick"])
@@ -199,7 +208,8 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 		var result := {"inputs": fields[2], "world": fields[3], "publications": publications}
 		if fields.size() == 5 and fields[1] == PARKED_PUBLICATION_VERSION:
 			return result
-		if fields.size() == 7 and fields[1] == PARKED_COMBAT_VERSION:
+		var has_reclaim: bool = fields.size() == 8 and fields[1] == PARKED_RECLAIM_VERSION
+		if (fields.size() == 7 and fields[1] == PARKED_COMBAT_VERSION) or has_reclaim:
 			if not fields[6] is String or not ProfileMutation.valid_digest(fields[6]):
 				return {}
 			result["combatants"] = fields[6]
@@ -211,6 +221,10 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 		if rewards == null:
 			return {}
 		result["rewards"] = rewards
+		if has_reclaim:
+			if not fields[7] is PackedByteArray or NativeAdmission.read_parked_guest_verifier(fields[7]).is_empty():
+				return {}
+			result["reclaim"] = fields[7]
 		return result
 	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] in [VERSION, COMPRESSED_VERSION]:
 		return {"inputs": bytes}

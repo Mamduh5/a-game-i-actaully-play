@@ -118,7 +118,8 @@ func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String
 		publications: PackedByteArray, rewards: PackedByteArray, combatants: String) -> bool:
 	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
 		return false
-	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, publications, rewards, combatants)
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, publications, rewards, combatants,
+		_entry.parked_guest_verifier())
 	if frontier == null:
 		return false
 	var mutation := ProfileMutation.new()
@@ -309,7 +310,7 @@ static func _prepare(entry: PrivateCooperativeEntry, profile: ProfileStore, sign
 	if not ProfileGrant.valid_field(String(rules)) or not ProfileGrant.valid_field(String(catalog)):
 		return null
 	var result := PrivateRunBinding.new()
-	result._run_id = StringName("coop-" + entry.run.hex_encode())
+	result._run_id = StringName(SharedStarterOpening.RUN_PREFIX + entry.run.hex_encode())
 	result._entry = entry
 	result._profile = profile
 	result._signer = signer
