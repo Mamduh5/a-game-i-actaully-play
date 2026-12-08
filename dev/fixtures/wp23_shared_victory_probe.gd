@@ -64,7 +64,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 			or ProfileOrdinarySession.reopen_status(store) != ProfileOrdinarySession.ReopenStatus.CLEAR):
 		return _failed("verify committed issuer frontier before displaying victory")
 	print("WP23_VICTORY_AUTHORITY ", JSON.stringify({"run": run, "tick": tick, "epoch": frontier.epoch,
-		"receipt": operation, "rare": rare, "status": _play._status.text}))
+		"receipt": operation, "rare": rare, "level": authority._progression.level(), "status": _play._status.text}))
 	if not _write("victory-cut", str(tick)):
 		return false
 	if not _shows_victory() or not await _capture("host-victory.png"):
