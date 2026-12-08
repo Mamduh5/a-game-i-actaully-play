@@ -16,6 +16,7 @@ const LATE_PARK := "host-late-park"
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
 var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK") == "1"
+var _cold_sync := OS.get_environment("AGIP_WP24_COLD_SYNCHRONIZE") == "1"
 
 
 func _run() -> void:
@@ -137,48 +138,37 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 	var epoch: int = cut["epoch"]
 	var tick: int = cut["tick"]
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
-	var scope := func() -> bool:
-		return (SharedRunInterruption.permits_parked_admission(profile, String(run))
-			and SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick))
 	var head := profile.checkpoint()
-	var admission := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original,
+	var room := SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
 		generation, epoch, tick)
-	if admission == null or profile.checkpoint() != head:
+	if room == null or profile.checkpoint() != head:
 		print("WP24_COLD_ADMISSION_FAILURE opening proof")
 		profile.close()
 		return false
-	var opened_profile := profile.open_connection_id()
-	var capture := SharedAdmissionSuffix.parked_payload(
-		SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick))
-	var published: Array[SharedRecoveryFrame] = []
-	published.assign(capture["publications"])
-	var binding := profile.grant_binding(String(run), guest)
-	var parked := SharedAdmissionSuffix.parked_operation(run, generation, epoch, tick)
-	var fenced: Array[bool] = [false]
-	var retire := func() -> bool:
-		if profile.open_connection_id() != opened_profile:
-			return false
-		if not fenced[0] and scope.call():
-			fenced[0] = SharedAdmissionSuffix.confirm_republication(profile, parked, binding.rules, binding.catalog)
-		return fenced[0]
-	var socket := NativeSessionHost.new(admission, generation, PrivateCooperativeEntry.ADMISSION_MSEC)
-	if socket.listen(cut["address"], cut["port"], original.signing_key(), original.certificate(), retire) != OK:
+	var alternate := SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
+		generation, epoch, tick) if _cold_sync else null
+	if _cold_sync and (alternate == null or profile.checkpoint() != head):
+		profile.close()
+		return false
+	var socket := NativeSessionHost.new(room.admission, generation, PrivateCooperativeEntry.ADMISSION_MSEC)
+	if socket.listen(cut["address"], cut["port"], original.signing_key(), original.certificate(), room.confirm_reclaim) != OK:
 		print("WP24_COLD_ADMISSION_FAILURE listener")
 		profile.close()
 		return false
 	var guest_ready := folder.path_join(COLD_GUEST_READY)
 	var host_ready := folder.path_join(COLD_REQUEST_MATCHED)
-	var request: Array[SharedRecoveryFrame] = []
+	var requests: Array[NativeSessionHost.Command] = []
 	var matched := await _until(func() -> bool:
 		var batch := socket.pump()
 		for command: NativeSessionHost.Command in batch.commands:
-			var wire := ReplicationMessage.read(command.frame)
-			if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
-				continue
-			var frame := SharedRecoveryFrame.read(wire.body, run)
-			if frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST and published.any(frame.matches):
-				request.append(frame)
-		return not request.is_empty(), 16000)
+			if room.matches_request(_cold_recovery_frame(command, run)):
+				requests.append(command)
+		return not requests.is_empty(), 16000)
+	var request: SharedRecoveryFrame = _cold_recovery_frame(requests[0], run) if matched else null
+	var synchronized := false
+	if matched and _cold_sync:
+		synchronized = await _synchronize_parked_listener(socket, room, requests[0], request, run)
+		matched = synchronized
 	var received := false
 	if matched:
 		var marker := FileAccess.open(host_ready, FileAccess.WRITE)
@@ -195,13 +185,55 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 		"epoch": epoch, "through": tick})
 	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
 	var hidden := SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()
-	var passed: bool = (received and drained and fenced[0] and not interval["closed"]
-		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden))
+	var authority_held := not room._authority.close_tick() and room._authority.next_tick() == tick + 1
+	var second_owner_refused := alternate != null and not alternate.confirm_reclaim()
+	var passed: bool = (received and drained and authority_held and not interval["closed"]
+		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden)
+		and (not _cold_sync or second_owner_refused))
 	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
-		"tick": tick, "observed": request[0].tick if not request.is_empty() else 0, "passed": passed,
-		"fence": interval["digest"], "duplicate_refused": reused == null,
+		"tick": tick, "observed": request.tick if request != null else 0, "passed": passed,
+		"fence": interval["digest"], "duplicate_refused": reused == null, "authority_held": authority_held,
+		"synchronized": synchronized, "second_owner_refused": second_owner_refused,
 		"retained_endpoint": retained_endpoint, "retained_cut_refused_after_return": hidden}))
 	return profile.close() and passed
+
+
+func _synchronize_parked_listener(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
+		command: NativeSessionHost.Command, request: SharedRecoveryFrame, run: StringName) -> bool:
+	var wrong := SharedRecoveryFrame.publication(request.epoch, request.tick, request.baseline,
+		"changed observed view".to_utf8_buffer())
+	wrong.stage = SharedRecoveryFrame.Stage.REQUEST
+	if room.baseline_for(wrong) != null:
+		return false
+	var baseline := room.baseline_for(request)
+	if baseline == null or not socket.controls_command(command):
+		return false
+	wrong = SharedRecoveryFrame.publication(baseline.frontier.epoch, baseline.frontier.tick, baseline.frontier.baseline,
+		"changed ready view".to_utf8_buffer())
+	wrong.stage = SharedRecoveryFrame.Stage.READY
+	if room.matches_ready(wrong):
+		return false
+	var connection := command.connection
+	for index: int in baseline.packets.size():
+		if socket.send(connection, NativeSessionFrame.Kind.RELIABLE, index + 1, baseline.packets[index]) != OK:
+			return false
+	var ready := await _until(func() -> bool:
+		for emitted: NativeSessionHost.Command in socket.pump().commands:
+			if emitted.connection == connection and room.matches_ready(_cold_recovery_frame(emitted, run)):
+				return true
+		return false, 8000)
+	if ready:
+		print("WP24_COLD_BASELINE ", JSON.stringify({"run": run, "tick": baseline.frontier.tick,
+			"baseline": baseline.frontier.baseline, "packets": baseline.packets.size()}))
+	return ready
+
+
+static func _cold_recovery_frame(command: NativeSessionHost.Command, run: StringName) -> SharedRecoveryFrame:
+	if command.frame.kind != NativeSessionFrame.Kind.RELIABLE:
+		return null
+	var wire := ReplicationMessage.read(command.frame)
+	return (SharedRecoveryFrame.read(wire.body, run)
+		if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY else null)
 
 
 static func _check_cold_parked_earnings(profile: ProfileStore, expected: String) -> bool:
@@ -544,6 +576,12 @@ func _before_guest_exit() -> bool:
 				or _play._network or not _play._suspended or _play._view.tick != held
 				or _play._router.is_processing_input()):
 			return _fail_recovery("cold authenticated return while play remains suspended")
+		var installed := _play._recovery_baseline
+		if _cold_sync and (installed == null or installed.baseline <= baseline or installed.tick < held):
+			return _fail_recovery("install the recovered host's filtered baseline before resuming")
+		if installed != null:
+			print("WP24_COLD_GUEST_BASELINE ", JSON.stringify({"run": run, "tick": installed.tick,
+				"baseline": installed.baseline, "suspended": _play._suspended}))
 		print("WP24_COLD_GUEST ", JSON.stringify({"run": run, "generation": generation, "held": held,
 			"elapsed_msec": window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC),
 			"remaining_msec": window.deadline() - Time.get_ticks_msec()}))

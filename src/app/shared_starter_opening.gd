@@ -9,6 +9,74 @@ const RECIPE_VERSION := 1
 const REGION := WorldTopology.OVERWORLD
 const RUN_PREFIX := "coop-"
 
+class ParkedReplay:
+	var authority: StarterEncounter
+	var witness: String
+
+class ColdBaseline:
+	var packets: Array[PackedByteArray]
+	var frontier: SharedRecoveryFrame
+
+class ParkedRoom:
+	var admission: NativeAdmission
+	var _profile: ProfileStore
+	var _connection: int
+	var _run: StringName
+	var _generation: int
+	var _epoch: int
+	var _tick: int
+	var _binding: ProfileGrant.Binding
+	var _authority: StarterEncounter
+	var _published: Array[SharedRecoveryFrame]
+	var _fenced := false
+	var _baseline: ColdBaseline
+
+	func confirm_reclaim() -> bool:
+		if not _current():
+			return false
+		if not _fenced and SharedAdmissionSuffix.parked_publication_interval_closed(_profile, _run,
+				_generation, _epoch, _tick):
+			var parked := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)
+			_fenced = SharedAdmissionSuffix.confirm_republication(_profile, parked, _binding.rules, _binding.catalog)
+		return _fenced
+
+	func baseline_for(request: SharedRecoveryFrame) -> ColdBaseline:
+		if not matches_request(request):
+			return null
+		if _baseline != null:
+			return _baseline
+		if not _authority._allow_parked_projection():
+			return null
+		var seat := SharedStarterOpening.GUEST
+		var scope := StarterRecipientMovement.new(_authority, seat, _published.back().baseline)
+		var view := _authority.view_for(seat)
+		var sample := scope.sample(view, 1, true)
+		if sample == null or sample.baseline == null:
+			return null
+		var bytes := RecipientView.pack_encounter(view, sample.snapshot, view.realm,
+			_authority.party_statuses(), _authority.recipient_exploration(seat))
+		var terrain := sample.baseline.envelopes(1)
+		var views := ReplicationChunks.split(ReplicationMessage.Kind.VIEW, 1, bytes)
+		var frontier := SharedRecoveryFrame.publication(view.epoch, view.tick, sample.snapshot.baseline, bytes)
+		if terrain.is_empty() or views.is_empty() or frontier == null:
+			return null
+		_baseline = ColdBaseline.new()
+		_baseline.packets = terrain + views
+		_baseline.frontier = frontier
+		return _baseline
+
+	func matches_request(frame: SharedRecoveryFrame) -> bool:
+		return (_fenced and _current() and frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST
+			and _published.any(frame.matches))
+
+	func matches_ready(frame: SharedRecoveryFrame) -> bool:
+		return (_baseline != null and _current() and frame != null and frame.stage == SharedRecoveryFrame.Stage.READY
+			and _baseline.frontier.matches(frame))
+
+	func _current() -> bool:
+		return (_profile.open_connection_id() == _connection
+			and SharedRunInterruption.permits_parked_admission(_profile, String(_run)))
+
 var _encounter: StarterEncounter
 var _profile: ProfileStore
 var _connection_current: Callable
@@ -92,10 +160,17 @@ static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog
 static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
 		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
 		observed: SharedRecoveryFrame = null, original_host: PackedByteArray = PackedByteArray()) -> String:
+	var replayed := _verify_parked_replay(profile, catalog, run, guest, issuer, generation, epoch, tick, observed, original_host)
+	return replayed.witness if replayed != null else ""
+
+
+static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
+		observed: SharedRecoveryFrame, original_host: PackedByteArray) -> ParkedReplay:
 	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	if not payload.has("world"):
-		return ""
+		return null
 	if payload.has("reclaim"):
 		var binding := profile.grant_binding(String(run), guest)
 		var native_run := String(run).trim_prefix(RUN_PREFIX)
@@ -103,18 +178,18 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 				or not NativeAdmission.matches_parked_guest_verifier(payload["reclaim"], original_host,
 					native_run.hex_decode(), generation, PrivateCooperativeEntry.GUEST_SEAT,
 					NativeJoinChallenge.key_fingerprint(binding.recipient_key))):
-			return ""
+			return null
 	var publications: Array[SharedRecoveryFrame] = []
 	if payload.has("publications"):
 		publications.assign(payload["publications"])
 	if observed != null and not publications.any(observed.matches):
-		return ""
+		return null
 	var rewards: Array[SharedRewardWire.Publication] = []
 	if payload.has("rewards"):
 		rewards.assign(payload["rewards"])
 	var detached := rebuild_for_replay(profile, catalog, run, guest, issuer)
 	if detached == null or not detached._begin_detached_shared_opening_replay():
-		return ""
+		return null
 	publications.reverse()
 	rewards.reverse()
 	var verify_cut := func(closed_tick: int) -> bool:
@@ -128,18 +203,27 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 	var inputs: PackedByteArray = payload["inputs"]
 	if (not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut)
 			or not publications.is_empty() or not rewards.is_empty()):
-		return ""
+		return null
 	var witness := detached.closed_shared_replay_witness()
 	if witness != payload["world"]:
-		return ""
+		return null
 	if payload.has("combatants") and payload["combatants"] != detached.closed_shared_combatant_ledgers():
-		return ""
-	return witness
+		return null
+	var replayed := ParkedReplay.new()
+	replayed.authority = detached
+	replayed.witness = witness
+	return replayed
 
 
 ## Recover admission custody from an unconsumed original cut. Play remains detached.
 static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
 		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> NativeAdmission:
+	var room := prepare_parked_room(profile, catalog, run, guest, original, generation, epoch, tick)
+	return room.admission if room != null else null
+
+
+static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> ParkedRoom:
 	if (original == null or not SharedRunInterruption.permits_parked_admission(profile, String(run))
 			or not SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)):
 		return null
@@ -147,12 +231,29 @@ static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCa
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	var binding := profile.grant_binding(String(run), guest)
 	var host := original.certificate_fingerprint()
-	if (not payload.has("reclaim") or binding == null
-			or verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
-				null, host).is_empty()):
+	if not payload.has("reclaim") or binding == null:
 		return null
-	return NativeAdmission.reopen_parked_guest(payload["reclaim"], host, String(run).trim_prefix(RUN_PREFIX).hex_decode(),
-		generation, PrivateCooperativeEntry.GUEST_SEAT, binding.recipient_key)
+	var replayed := _verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
+		null, host)
+	if replayed == null:
+		return null
+	var native_run := String(run).trim_prefix(RUN_PREFIX).hex_decode()
+	var admission := NativeAdmission.reopen_parked_guest(payload["reclaim"], host, native_run, generation,
+		PrivateCooperativeEntry.GUEST_SEAT, binding.recipient_key)
+	if admission == null:
+		return null
+	var room := ParkedRoom.new()
+	room.admission = admission
+	room._profile = profile
+	room._connection = profile.open_connection_id()
+	room._run = run
+	room._generation = generation
+	room._epoch = epoch
+	room._tick = tick
+	room._binding = binding
+	room._authority = replayed.authority
+	room._published.assign(payload["publications"])
+	return room
 
 
 static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,
