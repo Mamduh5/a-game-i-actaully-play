@@ -237,6 +237,16 @@ func pending_count() -> int:
 	return _pending.size()
 
 
+func discard_speculation() -> void:
+	_pending.clear()
+	_baseline_parts = ReplicationChunks.new()
+	if _confirmed == null:
+		return
+	var draft := _rebuild(_realm, _confirmed, _known, _pending, _confirmed.tick)
+	if draft != null:
+		_install(_confirmed, draft, true)
+
+
 ## Rendering is separate from the certified prediction pose.
 func draw_position(blend: float) -> RealmSweep.Point:
 	var pose := position()

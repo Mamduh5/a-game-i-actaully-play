@@ -224,11 +224,19 @@ func _read(profile: ProfileStore) -> bool:
 	var decision := profile.lookup(RunVictoryPayout.receipt_id(String(RUN)))
 	var paired := profile.grant_binding(String(RUN), "bob")
 	var pending := {}
+	var signed_context := false
 	for row: Dictionary in profile.pending_grants():
 		var grant := ProfileGrant.open_authorization(row.body, paired)
 		if grant == null or grant.occurrence != decision.id or pending.has(grant.award):
 			return false
-		pending[grant.award] = grant.amount.native_at_scale(0)
+		if grant.kind == ProfileGrant.Kind.VICTORY_CONTEXT:
+			signed_context = true
+		else:
+			pending[grant.award] = grant.amount.native_at_scale(0)
+	var host_context := RunVictoryPayout.shared_victory_context(profile, String(RUN))
+	var victory := decision.status == Commit.COMMITTED
+	if victory != signed_context or victory == host_context.is_empty():
+		return false
 	var facts := {
 		"receipt": decision.status == Commit.COMMITTED, "operation_matches": decision.id == saved.get("operation"),
 		"epoch": saved.get("epoch", -1), "tick": saved.get("tick", -1), "pending": pending,
@@ -239,4 +247,6 @@ func _read(profile: ProfileStore) -> bool:
 	if found.status == Commit.COMMITTED:
 		facts["discovery_matches"] = decision.id == found.id and decision.generation == found.generation
 	print("WP23_NATIVE_TERMINAL_COLD ", JSON.stringify(facts))
+	print("WP21_SHARED_VICTORY_STORAGE ", JSON.stringify({"host_context": host_context,
+		"signed_guest_context": signed_context}))
 	return not saved.is_empty()

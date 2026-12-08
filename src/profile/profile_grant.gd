@@ -3,7 +3,7 @@ extends RefCounted
 ## A versioned award authorized by the original issuer. The caller supplies
 ## the retained pairing for the original run, independent of transport roles.
 
-enum Kind { CURRENCY, DISCOVERY, RECIPE }
+enum Kind { CURRENCY, DISCOVERY, RECIPE, VICTORY_CONTEXT }
 
 const VERSION := 1
 const MAX_BYTES := 3600
@@ -14,6 +14,7 @@ const GRANT_DOMAIN := "AGIP/profile-grant/v1"
 const ACK_DOMAIN := "AGIP/profile-grant-ack/v1"
 const BINDING_PREFIX := "grant-binding/"
 const MAX_PUBLIC_KEY_BYTES := 1024
+const VICTORY_CONTEXT_ID := "creator-final-build"
 
 class Binding:
 	var run: String
@@ -74,16 +75,30 @@ var award: String
 var amount: Quantity
 var key: String
 var digest: String
+var _victory_context: ProfileMutation.Frontier
+var _authorization: PackedByteArray
 var _binding: Array[String]
 
 
 static func sign_authorization(binding: Binding, signer: CryptoKey, source: String, award_kind: Kind,
 		award_id: String, value: Quantity) -> PackedByteArray:
-	if (binding == null or not binding.is_valid() or fingerprint(signer) != fingerprint(binding.issuer)
+	if (award_kind == Kind.VICTORY_CONTEXT or binding == null or not binding.is_valid()
+			or fingerprint(signer) != fingerprint(binding.issuer)
 			or not valid_field(source) or not _valid_award(award_kind, award_id, value)):
 		return PackedByteArray()
 	var body: Array = binding.fields()
 	body.append_array([source, str(award_kind), award_id, QuantityCodec.encode(value).hex_encode()])
+	return _sign(GRANT_DOMAIN, body, signer)
+
+
+static func sign_victory_context(binding: Binding, signer: CryptoKey, source: String, record: PackedByteArray) -> PackedByteArray:
+	if (binding == null or not binding.is_valid() or fingerprint(signer) != fingerprint(binding.issuer)
+			or source != RunVictoryPayout.receipt_id(binding.run)
+			or RunVictoryPayout.shared_context_frontier(binding.run, record) == null):
+		return PackedByteArray()
+	var body: Array = binding.fields()
+	var count := QuantityCodec.encode(Quantity.from_count(1)).hex_encode()
+	body.append_array([source, str(Kind.VICTORY_CONTEXT), VICTORY_CONTEXT_ID, count, Marshalls.raw_to_base64(record)])
 	return _sign(GRANT_DOMAIN, body, signer)
 
 
@@ -92,13 +107,13 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 		return null
 	var contents := _open(GRANT_DOMAIN, bytes, binding.issuer)
 	var expected := binding.fields()
-	if contents.size() != 10 or contents.slice(0, 6) != expected:
+	if not _authorization_fields(contents) or contents.slice(0, 6) != expected:
 		return null
 	var source: String = contents[6]
 	var encoded_kind: String = contents[7]
 	var award_id: String = contents[8]
 	var encoded_amount: String = contents[9]
-	if encoded_kind not in ["0", "1", "2"] or not valid_field(source):
+	if encoded_kind not in ["0", "1", "2", str(Kind.VICTORY_CONTEXT)] or not valid_field(source):
 		return null
 	var award_kind := encoded_kind.to_int() as Kind
 	var amount_bytes := encoded_amount.hex_decode()
@@ -113,7 +128,17 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 	opened.kind = award_kind
 	opened.award = award_id
 	opened.amount = value
-	opened.key = _identity([expected[4], expected[0], source, encoded_kind, award_id, expected[3], expected[5]])
+	if award_kind == Kind.VICTORY_CONTEXT:
+		if source != RunVictoryPayout.receipt_id(binding.run):
+			return null
+		var image := Marshalls.base64_to_raw(contents[10])
+		if Marshalls.raw_to_base64(image) != contents[10]:
+			return null
+		opened._victory_context = RunVictoryPayout.shared_context_frontier(binding.run, image)
+		if opened._victory_context == null:
+			return null
+		opened._authorization = bytes
+	opened.key = _award_key(expected, source, encoded_kind, award_id)
 	opened.digest = ProfileMutation.sha256(bytes)
 	return opened
 
@@ -123,10 +148,27 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 static func signed_route(bytes: PackedByteArray, signer: CryptoKey, issuer_fingerprint: String,
 		recipient: String, recipient_fingerprint: String) -> String:
 	var contents := _open(GRANT_DOMAIN, bytes, signer)
-	if (contents.size() != 10 or contents[3] != recipient or contents[4] != issuer_fingerprint
+	if (not _authorization_fields(contents) or contents[3] != recipient or contents[4] != issuer_fingerprint
 			or contents[5] != recipient_fingerprint or not valid_field(contents[0])):
 		return ""
 	return contents[0]
+
+
+## Locate a candidate binding for an already stored record. Readback still verifies its signature.
+static func victory_context_run_hint(bytes: PackedByteArray, recipient: String) -> String:
+	var length := _payload_length(bytes)
+	if length == 0:
+		return ""
+	var fields := _read_fields(bytes.slice(HEADER, HEADER + length))
+	if (fields.size() != 11 or fields[7] != str(Kind.VICTORY_CONTEXT) or fields[3] != recipient
+			or not valid_field(fields[0])):
+		return ""
+	return fields[0]
+
+
+static func _authorization_fields(fields: Array[String]) -> bool:
+	return (fields.size() in [10, 11]
+		and (fields.size() == 11) == (fields[7] == str(Kind.VICTORY_CONTEXT)))
 
 
 func issue_id() -> String:
@@ -149,6 +191,10 @@ func application(already_recorded: bool = false) -> ProfileMutation:
 		Kind.RECIPE:
 			if not already_recorded:
 				mutation.claims.append(verified_recipe_claim())
+		Kind.VICTORY_CONTEXT:
+			mutation.claims.append(_victory_context.run)
+			mutation.frontier = _victory_context
+			mutation.durable_occurrence = _authorization
 	return mutation
 
 
@@ -192,6 +238,16 @@ static func binding_id(run: String, recipient: String) -> String:
 	return BINDING_PREFIX + _identity([run, recipient])
 
 
+static func application_id(binding: Binding, source: String, award_kind: Kind, award_id: String) -> String:
+	if binding == null or not binding.is_valid() or not valid_field(source) or not valid_field(award_id):
+		return ""
+	return "apply/" + _award_key(binding.fields(), source, str(award_kind), award_id)
+
+
+static func _award_key(fields: Array[String], source: String, kind: String, award: String) -> String:
+	return _identity([fields[4], fields[0], source, kind, award, fields[3], fields[5]])
+
+
 static func valid_field(value: String) -> bool:
 	return value.length() <= 96 and ProfileMutation.valid_id(value)
 
@@ -201,6 +257,8 @@ static func _valid_award(award_kind: Kind, award_id: String, value: Quantity) ->
 		return false
 	if award_kind == Kind.CURRENCY:
 		return award_id.begins_with("currency/")
+	if award_kind == Kind.VICTORY_CONTEXT and award_id != VICTORY_CONTEXT_ID:
+		return false
 	return value.compare(Quantity.from_count(1)) == 0 and (award_kind != Kind.RECIPE or not award_id.contains("/"))
 
 
@@ -225,16 +283,25 @@ static func _sign(domain: String, fields: Array, key_value: CryptoKey) -> Packed
 
 
 static func _open(domain: String, bytes: PackedByteArray, key_value: CryptoKey) -> Array[String]:
-	if bytes.size() <= HEADER or bytes.size() > MAX_BYTES or bytes[0] != VERSION or key_value == null:
-		return []
-	var length := bytes.decode_u16(1)
-	var signature_length := bytes.size() - HEADER - length
-	if length <= 0 or length > MAX_BODY or signature_length <= 0 or signature_length > MAX_SIGNATURE:
+	var length := _payload_length(bytes)
+	if key_value == null or length == 0:
 		return []
 	var payload := bytes.slice(HEADER, HEADER + length)
 	var signature := bytes.slice(HEADER + length)
 	if not Crypto.new().verify(HashingContext.HASH_SHA256, _hash(domain, payload), signature, key_value):
 		return []
+	return _read_fields(payload)
+
+
+static func _payload_length(bytes: PackedByteArray) -> int:
+	if bytes.size() <= HEADER or bytes.size() > MAX_BYTES or bytes[0] != VERSION:
+		return 0
+	var length := bytes.decode_u16(1)
+	var signature_length := bytes.size() - HEADER - length
+	return length if 0 < length and length <= MAX_BODY and 0 < signature_length and signature_length <= MAX_SIGNATURE else 0
+
+
+static func _read_fields(payload: PackedByteArray) -> Array[String]:
 	var serialized := payload.get_string_from_utf8()
 	var fields: Variant = JSON.parse_string(serialized)
 	if not fields is Array or JSON.stringify(fields).to_utf8_buffer() != payload:

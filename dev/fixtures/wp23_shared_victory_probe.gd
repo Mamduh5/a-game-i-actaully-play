@@ -9,13 +9,23 @@ const CREATOR := &"fixture/creator"
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() == 5 and args[0] == "cold":
-		_cold(args[1], args[2], args[3], args[4] == "host")
+	if args.size() in [5, 6] and args[0] == "cold":
+		_cold(args[1], args[2], args[3], args[4], args[5] if args.size() == 6 else "")
 		return
 	super._ready()
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
+	var store: ProfileStore = _app._profile
+	var run := _panel.ready_binding().run_id
+	var check_opening := OS.get_environment("AGIP_WP24_OPENING_WITNESS") == "1"
+	if check_opening:
+		var original := ProfileOrdinarySession.original_opening(store, String(run),
+			String(SoloStarterRun.RULES), String(_app._catalog.revision), 1)
+		if original.is_empty() or not authority.matches_shared_opening(original.image):
+			return _failed("verify the original shared opening before the arena")
+		print("WP24_OPENING_LIVE ", JSON.stringify({"run": run, "operation": original.operation,
+			"digest": ProfileMutation.sha256(original.image), "tick": original.tick, "epoch": original.epoch}))
 	var floor := authority._floor
 	var gate := floor.module_center(WorldTopology.GATEWAY)
 	var opening_tick := RunParty.COLLAPSE_TICK
@@ -31,12 +41,16 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 			or not TerminalProbe._stage_collapse(authority, opening_tick - 1)):
 		return _failed("stage the authored gateway")
 	_play._local_sequence += 1
-	var run := _panel.ready_binding().run_id
 	var command := PlayerCommand.new(PlayerCommand.INTERACT, gate.x, gate.y)
 	var intent := RunIntent.new(run, 1, WorldTopology.OVERWORLD, HOST, opening_tick,
 		_play._local_sequence, command.action, command)
-	if (authority.submit(HOST, intent) != RunAuthority.Admission.QUEUED or not await _until(func() -> bool:
+	var admitted := authority.submit(HOST, intent)
+	if (admitted != RunAuthority.Admission.QUEUED or not await _until(func() -> bool:
 			return _play._view.realm == RunSetup.FINAL_REALM, 5000)):
+		print("WP23_VICTORY_GATEWAY_CUT ", JSON.stringify({"run": run, "admission": admitted,
+			"fault": authority.fault(), "activity_fault": authority._activity.fault(),
+			"closed": authority.next_tick() - 1, "party": authority.party_statuses(),
+			"outcomes": authority.closed_result().get("outcomes", [])}))
 		return _failed("enter the final arena through the normal gateway")
 	if not await _until(func() -> bool:
 		var preparation := authority.arena_preparation(authority._progression)
@@ -53,17 +67,17 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _failed("arm and defeat the controlled Creator")
 	if not await _until(func() -> bool: return authority._party.terminal == CombatKernel.Terminal.VICTORY, 4000):
 		return _failed("settle victory")
-	var store: ProfileStore = _app._profile
 	var frontier := store.verified_frontier(String(run))
 	var operation := RunVictoryPayout.receipt_id(String(run))
 	var receipt := store.lookup(operation)
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	if (frontier.get("operation") != operation or frontier.get("tick") != tick
 			or receipt.status != ProfileStore.CommitResult.COMMITTED or rare != 5
+			or not _report_context(store, String(run), "host")
 			or ProfileOrdinarySession.reopen_status(store) != ProfileOrdinarySession.ReopenStatus.CLEAR):
 		return _failed("verify committed issuer frontier before displaying victory")
 	print("WP23_VICTORY_AUTHORITY ", JSON.stringify({"run": run, "tick": tick, "epoch": frontier.epoch,
-		"receipt": operation, "rare": rare, "status": _play._status.text}))
+		"receipt": operation, "rare": rare, "level": authority._progression.level(), "status": _play._status.text}))
 	if not _write("victory-cut", str(tick)):
 		return false
 	if not _shows_victory() or not await _capture("host-victory.png"):
@@ -71,7 +85,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("guest-victory")), 12000):
 		return _failed("the original guest presents victory and confirms the payout")
 	var keys: Array = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join("guest-victory")))
-	if keys.size() != 2 or not await _until(func() -> bool: return _acknowledged(store, keys, operation), 5000):
+	if keys.size() != 3 or not await _until(func() -> bool: return _acknowledged(store, keys, operation), 5000):
 		return _failed("the original issuer confirms receipt of the award")
 	print("WP23_VICTORY_ACK ", JSON.stringify({"keys": keys, "issuer": operation}))
 	return authority.next_tick() == tick + 1
@@ -103,8 +117,9 @@ func _before_guest_exit() -> bool:
 	if not await _until(func() -> bool: return store.balance(ProfileShop.RARE).native_at_scale(0) == 5, 5500):
 		return _failed("original recipient applied the rare payout")
 	var run := String(_panel.ready_binding().run_id)
-	var keys := _payout_keys(store.grant_binding(run, store.identity()), RunVictoryPayout.receipt_id(run))
-	if keys.size() != 2 or not _applied(store, keys) or not _write("guest-victory", JSON.stringify(keys)):
+	var keys := _victory_keys(store.grant_binding(run, store.identity()), RunVictoryPayout.receipt_id(run))
+	if (keys.size() != 3 or not await _until(func() -> bool: return _applied(store, keys), 5000)
+			or not _report_context(store, run, "guest") or not _write("guest-victory", JSON.stringify(keys))):
 		return false
 	print("WP23_VICTORY_GUEST ", JSON.stringify({"tick": tick, "epoch": _play._view.epoch, "keys": keys,
 		"baseline": baseline, "resync_baseline": _play._movement.confirmed_scope().state.baseline,
@@ -121,7 +136,7 @@ func _failed(step: String) -> bool:
 	return false
 
 
-static func _payout_keys(binding: ProfileGrant.Binding, operation: String) -> Array[String]:
+static func _victory_keys(binding: ProfileGrant.Binding, operation: String) -> Array[String]:
 	var keys: Array[String] = []
 	if binding == null:
 		return keys
@@ -129,6 +144,8 @@ static func _payout_keys(binding: ProfileGrant.Binding, operation: String) -> Ar
 	for account: String in [ProfileShop.COMMON, ProfileShop.RARE]:
 		keys.append(ProfileGrant._identity([fields[4], fields[0], operation, str(ProfileGrant.Kind.CURRENCY),
 			account, fields[3], fields[5]]))
+	keys.append(ProfileGrant._identity([fields[4], fields[0], operation, str(ProfileGrant.Kind.VICTORY_CONTEXT),
+		ProfileGrant.VICTORY_CONTEXT_ID, fields[3], fields[5]]))
 	return keys
 
 
@@ -150,21 +167,112 @@ static func _applied(store: ProfileStore, keys: Array) -> bool:
 	return true
 
 
-func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
-	var store := ProfileStore.new()
-	if store.open(profile) != ProfileStore.OpenResult.OPENED:
+static func _report_context(store: ProfileStore, run: String, role: String) -> bool:
+	var context := RunVictoryPayout.shared_victory_context(store, run)
+	print("WP21_SHARED_VICTORY_CONTEXT ", JSON.stringify({"profile": store.identity(), "run": run,
+		"role": role, "record": context}))
+	return (context.get("party_size") == 2 and context.get("challenge") == &"normal"
+		and context.get("hero") == (&"H01" if role == "host" else &"H03")
+		and context.get("weapon") == (&"W01" if role == "host" else &"W02")
+		and context.get("world_ticks") == RunParty.COLLAPSE_TICK and context.get("arena_ticks", 0) >= 600
+		and context.get("powers") is Array and context["powers"].size() == 1
+		and context["powers"][0][1] == 1)
+
+
+func _cold(profile: String, run: String, recipient: String, role: String, capture_root: String) -> void:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = profile
+	_press(_app.get_node("%OpenProfile"))
+	await get_tree().process_frame
+	var store: ProfileStore = _app._profile
+	if store == null:
 		get_tree().quit(1)
 		return
 	var operation := RunVictoryPayout.receipt_id(run)
-	var keys := _payout_keys(store.grant_binding(run, recipient), operation)
+	var keys := _victory_keys(store.grant_binding(run, recipient), operation)
 	var common: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
-	var passed := keys.size() == 2 and common >= 170 and rare == 5 and clear
-	if host:
+	var passed := keys.size() == 3 and common >= 170 and rare == 5 and clear
+	passed = passed and _report_context(store, run, role)
+	if role == "host":
 		passed = passed and _acknowledged(store, keys, operation) and store.verified_frontier(run).get("operation") == operation
+		if passed and OS.get_environment("AGIP_WP24_OPENING_WITNESS") == "1":
+			passed = await _verify_cold_opening(store, run, recipient)
 	else:
 		passed = passed and _applied(store, keys)
-	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": "host" if host else "guest",
+	if not capture_root.is_empty():
+		passed = passed and await _inspect_cold_record(store, run, role, capture_root)
+	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": role,
 		"keys": keys, "common": common, "rare": rare, "clear": clear, "passed": passed}))
-	get_tree().quit(0 if store.close() and passed else 1)
+	_app.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(0 if passed and store.open_connection_id() == 0 else 1)
+
+
+func _inspect_cold_record(store: ProfileStore, run: String, role: String, capture_root: String) -> bool:
+	var context := RunVictoryPayout.shared_victory_context(store, run)
+	var head := store.checkpoint()
+	_press(_app.get_node("%OpenCodex"))
+	await get_tree().process_frame
+	var panel: ProfileCodexPanel = _app.get_node("ProfileCodex")
+	if not panel.visible:
+		return false
+	var tab := panel._tabs.get_tab_rect(panel._record_tab)
+	for pressed: bool in [true, false]:
+		var input := InputEventMouseButton.new()
+		input.position = panel._tabs.get_global_transform() * tab.get_center()
+		input.global_position = input.position
+		input.pressed = pressed
+		input.button_index = MOUSE_BUTTON_LEFT
+		get_viewport().push_input(input, true)
+	await get_tree().process_frame
+	var names := SoloStarterRun.DISPLAY_NAMES.display_names
+	var power: Array = context["powers"][0]
+	var world := RunClockDisplay.elapsed(context["world_ticks"])
+	var arena := RunClockDisplay.elapsed(context["arena_ticks"])
+	var title := "%s · %s" % [names[context["hero"]], names[context["weapon"]]]
+	var status := "Co-op victory · 2 players · Normal Mode · Level %d" % context["level"]
+	var details := "World time · %s\nFinal arena time · %s\n%s · Rank 1" % [world, arena, names[power[0]]]
+	var first_victory: bool = panel.get_node("Content/Header/Title").text == "Codex · First victory earned"
+	var passed := (panel._entries.item_count == 1 and panel._title.text == title and panel._status.text == status
+		and panel._requirements.text == details and first_victory)
+	await RenderingServer.frame_post_draw
+	var captured := (get_viewport().get_texture().get_image().save_png(
+		capture_root.path_join(role + "-cold-codex.png")) == OK)
+	_press(panel._back)
+	await get_tree().process_frame
+	var unchanged := head == store.checkpoint()
+	passed = passed and captured and not panel.visible and _app.get_node("Layout").visible and unchanged
+	print("WP21_SHARED_CODEX_RECORD ", JSON.stringify({"role": role, "profile": store.identity(),
+		"count": panel._entries.item_count, "title": panel._title.text, "status": panel._status.text,
+		"details": panel._requirements.text, "first_victory": first_victory, "unchanged": unchanged, "passed": passed}))
+	return passed
+
+
+func _verify_cold_opening(store: ProfileStore, run: String, guest: String) -> bool:
+	var catalog := preload("res://src/catalog/starter_roster.tres").compile()
+	var generation: int = store.checkpoint().generation
+	var protector := ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(store, protector.protect, protector.unprotect)
+	if custody == null:
+		return false
+	var identity := await custody.open_identity(0, 0, false)
+	if identity == null:
+		return false
+	var original := ProfileOrdinarySession.original_opening(store, run,
+		String(SoloStarterRun.RULES), String(catalog.revision), 1)
+	var terminal := store.verified_frontier(run)
+	var rebuilt := SharedStarterOpening.rebuild_for_replay(store, catalog, StringName(run), guest, identity.signing_key())
+	if original.is_empty() or rebuilt == null:
+		return false
+	var closed: bool = (rebuilt.next_tick() == 1 and rebuilt.matches_shared_opening(original.image)
+		and rebuilt.view_for(HOST) == null and not rebuilt.begin_ordinary_session(store) and not rebuilt.close_tick())
+	var preserved: bool = store.verified_frontier(run) == terminal and store.checkpoint().generation == generation
+	print("WP24_OPENING_COLD ", JSON.stringify({"run": run, "operation": original.operation,
+		"digest": ProfileMutation.sha256(original.image), "tick": original.tick, "epoch": original.epoch,
+		"terminal": terminal.operation, "terminal_epoch": terminal.epoch, "terminal_tick": terminal.tick,
+		"closed": closed, "preserved": preserved}))
+	return closed and preserved and terminal.epoch == 2 and terminal.tick > original.tick

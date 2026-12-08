@@ -12,6 +12,15 @@ class AdmissionRules extends RunAuthority:
 	func _finish_resolved_tick(_tick: int, _outcomes: Array[Dictionary]) -> bool:
 		return not hold
 
+class ReplayRules extends AdmissionRules:
+	func _resolve_tick(_tick: int, accepted: Array[RunIntent], streams: RunRandom) -> Array[Dictionary]:
+		var outcomes: Array[Dictionary] = []
+		for intent: RunIntent in accepted:
+			var outcome := intent.receipt()
+			outcome["draw"] = streams.draw(intent.action)
+			outcomes.append(outcome)
+		return outcomes
+
 
 func test_only_matching_local_authority_starts_with_a_valid_roster() -> void:
 	var setup := _setup()
@@ -220,6 +229,250 @@ func test_checkpoint_rejects_changed_authority_identity_and_malformed_fields() -
 	bad["engine"] = "different build"
 	assert_false(target.restore(setup, &"original", bad))
 	assert_true(target.restore(setup, &"original", saved))
+
+
+func test_shared_checkpoint_reinstalls_closed_reliable_watermarks_per_seat() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	var first_seat := &"seat-a"
+	var second_seat := &"seat-b"
+	var original := AdmissionRules.new()
+	assert_true(original.start(setup, &"original"))
+	var move := RunIntent.new(&"run", 2, &"core", first_seat, 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	var interact := RunIntent.new(&"run", 2, &"core", first_seat, 1, 9_007_199_254_740_993, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 12, 24))
+	interact.reliable = true
+	var remote := interact.copy()
+	remote.seat_id = second_seat
+	remote.realm_id = &"side"
+	remote.sequence = 7
+	assert_eq(original.submit(first_seat, move), Admission.QUEUED)
+	assert_eq(original.submit(first_seat, interact), Admission.QUEUED)
+	assert_eq(original.submit(second_seat, remote), Admission.QUEUED)
+	assert_true(original.close_tick())
+	interact.tick = 2
+	var pending := interact.copy()
+	pending.sequence += 1
+	assert_eq(original.submit(first_seat, pending), Admission.QUEUED)
+	var saved: Dictionary = bytes_to_var(var_to_bytes(original.checkpoint()))
+	assert_eq(saved["sequences"], {first_seat: 3, second_seat: 0})
+	assert_eq(saved["reliable_sequences"], {first_seat: interact.sequence, second_seat: 7})
+	var resumed := AdmissionRules.new()
+	var wrong_seat := saved.duplicate(true)
+	wrong_seat["reliable_sequences"].erase(second_seat)
+	wrong_seat["reliable_sequences"][&"unbound"] = 7
+	assert_false(resumed.restore(setup, &"original", wrong_seat))
+	var fractional := saved.duplicate(true)
+	fractional["reliable_sequences"] = {first_seat: interact.sequence, second_seat: 7.5}
+	assert_false(resumed.restore(setup, &"original", fractional))
+	assert_true(resumed.restore(setup, &"original", saved))
+	assert_eq(resumed.movement_acknowledgement(first_seat), 3)
+	assert_eq(resumed.submit(first_seat, interact), Admission.STALE_SEQUENCE)
+	remote.tick = 2
+	assert_eq(resumed.submit(second_seat, remote), Admission.STALE_SEQUENCE)
+	assert_eq(resumed.submit(first_seat, pending), Admission.QUEUED)
+	move.tick = 2
+	assert_eq(resumed.submit(first_seat, move), Admission.STALE_SEQUENCE)
+	move.sequence = 4
+	assert_eq(resumed.submit(first_seat, move), Admission.QUEUED)
+	assert_eq(original.submit(first_seat, move), Admission.QUEUED)
+	assert_true(original.close_tick())
+	assert_true(resumed.close_tick())
+	assert_eq(resumed.closed_result(), original.closed_result())
+	assert_eq(resumed.closed_input_frame(), original.closed_input_frame())
+	assert_eq(resumed.checkpoint(), original.checkpoint())
+	resumed.retire_reliable_interactions(&"run", 2, first_seat, &"core")
+	assert_eq(resumed.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 7})
+	assert_eq(resumed.movement_acknowledgement(first_seat), 4)
+	var historical := saved.duplicate(true)
+	historical.erase("reliable_sequences")
+	var legacy_reader := AdmissionRules.new()
+	assert_true(legacy_reader.restore(setup, &"original", historical))
+	assert_eq(legacy_reader.movement_acknowledgement(first_seat), 3)
+	assert_eq(legacy_reader.checkpoint()["reliable_sequences"], {first_seat: 0, second_seat: 0})
+
+
+func test_detached_replay_requires_complete_canonical_shared_frames() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms = {&"seat-c": &"core", &"seat-b": &"side", &"seat-a": &"core"}
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	assert_true(source.close_tick())
+	var opening := source.checkpoint()
+	var copy := ReplayRules.new()
+	var earlier := opening.duplicate(true)
+	earlier.erase("reliable_sequences")
+	assert_false(copy.restore(setup, &"original", earlier, true))
+	assert_true(copy.restore(setup, &"original", opening, true))
+	assert_false(copy.close_tick(), "a missing replay frame cannot advance the detached run")
+	movement.tick = 2
+	movement.sequence = 4
+	assert_eq(copy.submit(movement.seat_id, movement), Admission.INACTIVE)
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	var interaction := RunIntent.new(&"run", 2, &"core", &"seat-a", 2, 11, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 2, 7))
+	interaction.reliable = true
+	assert_eq(source.submit(interaction.seat_id, interaction), Admission.QUEUED)
+	var conflicting := interaction.copy()
+	conflicting.seat_id = &"seat-b"
+	conflicting.realm_id = &"side"
+	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.QUEUED)
+	conflicting.command = PlayerCommand.new(PlayerCommand.INTERACT, 17, 7)
+	assert_eq(source.submit(conflicting.seat_id, conflicting), Admission.CONFLICT)
+	var remote_movement := movement.copy()
+	remote_movement.seat_id = &"seat-b"
+	remote_movement.realm_id = &"side"
+	assert_eq(source.submit(remote_movement.seat_id, remote_movement), Admission.QUEUED)
+	var excess := movement.copy()
+	excess.seat_id = &"seat-c"
+	for sequence: int in range(1, RunAuthority.MAX_OPEN_INTENTS_PER_SEAT + 1):
+		excess.sequence = sequence
+		assert_eq(source.submit(excess.seat_id, excess), Admission.QUEUED)
+	excess.sequence += 1
+	assert_eq(source.submit(excess.seat_id, excess), Admission.QUEUE_FULL)
+	assert_true(source.close_tick())
+	var frame: Dictionary = bytes_to_var(var_to_bytes(source.closed_input_frame()))
+
+	var changed := frame.duplicate(true)
+	changed["watermarks"][&"seat-a"][1] += 1
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["accepted"].reverse()
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["conflicts"][0]["seat"] = &"unbound"
+	assert_false(copy.stage_recovered_inputs(changed))
+	changed = frame.duplicate(true)
+	changed["tick"] += 1
+	assert_false(copy.stage_recovered_inputs(changed))
+	assert_eq(copy.checkpoint(), opening)
+	assert_false(copy.close_tick())
+	assert_false(source.stage_recovered_inputs(frame), "ordinary live admission is a separate entry point")
+
+	assert_true(copy.stage_recovered_inputs(frame))
+	assert_false(copy.stage_recovered_inputs(frame))
+	copy.hold = true
+	assert_false(copy.close_tick())
+	assert_true(copy.has_unpublished_tick())
+	assert_false(copy.stage_recovered_inputs(frame))
+	copy.hold = false
+	assert_true(copy.close_tick())
+	assert_eq(copy.closed_input_frame(), frame)
+	assert_eq(copy.closed_result(), source.closed_result())
+	assert_eq(copy.checkpoint(), source.checkpoint())
+	assert_false(copy.close_tick())
+	assert_true(source.close_tick())
+	assert_true(copy.stage_recovered_inputs(source.closed_input_frame()))
+	assert_true(copy.close_tick())
+	assert_eq(copy.checkpoint(), source.checkpoint())
+
+
+func test_shared_admission_suffix_replays_the_verified_native_profile_image() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	setup.initial_realms[&"seat-b"] = &"side"
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
+		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	assert_true(source.close_tick())
+	var opening := source.checkpoint()
+	var suffix := SharedAdmissionSuffix.begin(source)
+	var missed := SharedAdmissionSuffix.begin(source)
+	assert_false(suffix.append_closed_frame())
+	assert_true(suffix.image().is_empty())
+
+	var tap := RunIntent.new(&"run", 2, &"side", &"seat-b", 2, 9007199254740993, PlayerCommand.INTERACT,
+		PlayerCommand.new(PlayerCommand.INTERACT, 2, 7))
+	tap.reliable = true
+	assert_eq(source.submit(tap.seat_id, tap), Admission.QUEUED)
+	movement.tick = 2
+	movement.sequence = 4
+	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
+	source.hold = true
+	assert_false(source.close_tick())
+	assert_false(suffix.append_closed_frame())
+	source.hold = false
+	assert_true(source.close_tick())
+	assert_true(suffix.append_closed_frame())
+	var first_image := suffix.image()
+	var first_end := source.checkpoint()
+	assert_false(suffix.append_closed_frame())
+	assert_true(source.close_tick())
+	assert_true(suffix.append_closed_frame())
+	assert_false(missed.append_closed_frame(), "An idle tick cannot cover a missed frame.")
+	assert_true(missed.image().is_empty())
+	var bytes := suffix.image()
+	assert_ne(bytes, first_image)
+
+	var scratch := DirAccess.create_temp("agip-shared-admission-suffix")
+	var profile := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var retained := ProfileMutation.Frontier.new()
+	retained.run = "recovery-proof/run"
+	retained.epoch = setup.epoch
+	retained.tick = 3
+	retained.image = bytes
+	var mutation := ProfileMutation.new()
+	mutation.id = "test/shared-admission-suffix"
+	mutation.rules = String(setup.rules_revision)
+	mutation.catalog = String(setup.catalog_revision)
+	mutation.frontier = retained
+	assert_eq(profile.commit_confirmed(mutation).status, ProfileStore.CommitResult.COMMITTED)
+	assert_true(profile.close())
+	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var saved := profile.verified_frontier(retained.run)
+	assert_eq(saved.get("image"), bytes)
+	if saved.is_empty():
+		profile.close()
+		return
+	var digest := ProfileMutation.sha256(saved["image"])
+	var recovered := ReplayRules.new()
+	assert_true(recovered.restore(setup, &"original", opening, true))
+	assert_false(SharedAdmissionSuffix.replay(recovered, first_image, ProfileMutation.sha256(first_image), saved["tick"]))
+	var changed := bytes.duplicate()
+	changed[changed.size() - 1] = changed[changed.size() - 1] ^ 1
+	assert_false(SharedAdmissionSuffix.replay(recovered, changed, digest, saved["tick"]))
+	assert_eq(recovered.checkpoint(), opening)
+	var prefix := ReplayRules.new()
+	assert_true(prefix.restore(setup, &"original", opening, true))
+	assert_true(SharedAdmissionSuffix.replay(prefix, first_image, ProfileMutation.sha256(first_image), 2))
+	assert_eq(prefix.checkpoint(), first_end)
+	assert_false(SharedAdmissionSuffix.replay(prefix, bytes, digest, saved["tick"]))
+	assert_eq(prefix.checkpoint(), first_end)
+	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"]))
+	assert_eq(recovered.checkpoint(), source.checkpoint())
+	assert_eq(recovered.closed_input_frame(), source.closed_input_frame())
+	assert_eq(recovered.closed_result(), source.closed_result())
+	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-b"], 9007199254740993)
+	assert_false(recovered.close_tick())
+	assert_true(profile.close())
+
+
+func test_shared_admission_suffix_keeps_completed_bytes_when_its_segment_fills() -> void:
+	var setup := _setup()
+	setup.role = RunSetup.Role.HOST
+	var source := ReplayRules.new()
+	assert_true(source.start(setup, &"original"))
+	var suffix := SharedAdmissionSuffix.begin(source)
+	for _step: int in SharedAdmissionSuffix.MAX_FRAMES:
+		assert_true(source.close_tick())
+		assert_true(suffix.append_closed_frame())
+	var filled := suffix.image()
+	assert_false(filled.is_empty())
+	assert_true(source.close_tick())
+	assert_false(suffix.append_closed_frame())
+	assert_eq(suffix.image(), filled)
 
 
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:

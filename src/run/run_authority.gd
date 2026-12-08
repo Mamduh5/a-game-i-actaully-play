@@ -70,6 +70,8 @@ var _early_gateway_tick: int
 var _gateway_party: RunParty
 var _gateway_trials: Dictionary[StringName, RunRealmTrial] = {}
 var _gateway_trial_outcomes: Dictionary[StringName, StringName] = {}
+var _detached_replay := false
+var _replay_staged := false
 
 
 func start(setup: RunSetup, local_authority_id: StringName) -> bool:
@@ -139,7 +141,7 @@ func require_ordinary_opening() -> bool:
 func _require_host_opening(image: PackedByteArray) -> bool:
 	if (_identity.get("role") != RunSetup.Role.HOST or _closed_tick != 0 or _closing != null
 			or _exit != Exit.ACTIVE or _ordinary_session != null or _ordinary_opening_required
-			or image.is_empty() or image.size() > ProfileMutation.MAX_BYTES):
+			or image.is_empty() or image.size() > ProfileMutation.MAX_OCCURRENCE_BYTES):
 		return false
 	for input: SeatInputs in _inputs.values():
 		if not input.primary.pending.is_empty() or not input.reliable.pending.is_empty() or input.overflowed:
@@ -177,7 +179,8 @@ func begin_ordinary_session(profile: ProfileStore, opening: ProfileMutation.Fron
 		for earnings: OrdinaryCurrency in _ordinary_currency:
 			if not earnings.issued_by(profile) or earnings.oldest_eligible_usec() >= 0:
 				return false
-		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"], _identity["catalog"], opening)
+		_ordinary_session = ProfileOrdinarySession.prepare(profile, _identity["run"], _identity["rules"],
+			_identity["catalog"], opening, _host_opening != null)
 		if _ordinary_session == null:
 			return false
 	return _ordinary_session.open()
@@ -436,7 +439,7 @@ func retire_reliable_interactions(run: StringName, epoch: int, seat: StringName,
 
 ## The binding is supplied by the adapter. The intent alone cannot nominate its sender.
 func submit(bound_seat: StringName, intent: RunIntent) -> Admission:
-	if (_identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _closing != null or _resolving
+	if (_detached_replay or _identity.is_empty() or _exit != Exit.ACTIVE or _ordinary_ending or _closing != null or _resolving
 			or _gateway != null or intent == null or _closed_tick >= MAX_TICK
 			or (_ordinary_opening_required and (_ordinary_session == null or not _ordinary_session.is_open()))):
 		return Admission.INACTIVE
@@ -478,7 +481,8 @@ func submit(bound_seat: StringName, intent: RunIntent) -> Admission:
 
 ## Called by the authoritative fixed-step driver. No signals or view callbacks run here.
 func close_tick() -> bool:
-	if _identity.is_empty() or _closed_tick >= MAX_TICK or _resolving or _exit != Exit.ACTIVE:
+	if (_identity.is_empty() or _closed_tick >= MAX_TICK or _resolving or _exit != Exit.ACTIVE
+			or (_detached_replay and not _replay_staged)):
 		return false
 	if _closing == null and not can_open_earning_group():
 		return false
@@ -495,6 +499,7 @@ func close_tick() -> bool:
 		_closed_input_watermarks = _closing.watermarks
 		_publish(_closing.accepted, _closing.conflicts, _closing.overflowed, _closing.outcomes)
 		_closing = null
+		_replay_staged = false
 	_resolving = false
 	return published
 
@@ -505,9 +510,15 @@ func has_unpublished_tick() -> bool:
 
 func _resolve_open_tick(tick: int) -> ClosingTick:
 	var accepted: Array[RunIntent] = []
+	var closing := _take_inputs(_inputs, accepted)
+	closing.outcomes = _resolve_tick(tick, accepted, _random)
+	return closing
+
+
+func _take_inputs(input_by_seat: Dictionary[StringName, SeatInputs], accepted: Array[RunIntent]) -> ClosingTick:
 	var closing := ClosingTick.new()
 	for seat: StringName in _realms:
-		var inputs := _inputs[seat]
+		var inputs := input_by_seat[seat]
 		if inputs.overflowed:
 			closing.overflowed.append(seat)
 			inputs.overflowed = false
@@ -531,7 +542,6 @@ func _resolve_open_tick(tick: int) -> ClosingTick:
 
 	for intent: RunIntent in accepted:
 		closing.accepted.append(intent.receipt())
-	closing.outcomes = _resolve_tick(tick, accepted, _random)
 	return closing
 
 
@@ -551,6 +561,82 @@ func closed_input_frame() -> Dictionary:
 	return frame.duplicate(true)
 
 
+## Stage one already proved local frame on a detached restored authority.
+## Close it through the normal causal driver once the input projection agrees.
+func stage_recovered_inputs(frame: Dictionary) -> bool:
+	if (not _detached_replay or _replay_staged or _resolving or not can_open_earning_group() or _closed_tick >= MAX_TICK
+			or frame.size() != 7 or not frame.get("run") is StringName or frame["run"] != _identity["run"]
+			or not frame.get("epoch") is int or frame["epoch"] != _epoch
+			or not frame.get("tick") is int or frame["tick"] != next_tick()):
+		return false
+	var accepted: Variant = frame.get("accepted")
+	var conflicts: Variant = frame.get("conflicts")
+	var overflowed: Variant = frame.get("overflowed")
+	var watermarks: Variant = frame.get("watermarks")
+	if (not accepted is Array or not conflicts is Array or not overflowed is Array or not watermarks is Dictionary
+			or accepted.size() + conflicts.size() > _inputs.size() * MAX_OPEN_INTENTS_PER_SEAT
+			or overflowed.size() > _inputs.size() or watermarks.size() != _inputs.size()):
+		return false
+
+	var staged: Dictionary[StringName, SeatInputs] = {}
+	for seat: StringName in _inputs:
+		var current := _inputs[seat]
+		var through: Variant = watermarks.get(seat)
+		if (current.overflowed or not current.primary.pending.is_empty() or not current.reliable.pending.is_empty()
+				or not through is Array or through.size() != 2 or not through[0] is int or not through[1] is int):
+			return false
+		staged[seat] = _copy_admission(current)
+	for seat: Variant in overflowed:
+		if not seat is StringName or not staged.has(seat) or staged[seat].overflowed:
+			return false
+		staged[seat].overflowed = true
+	for receipt: Variant in accepted:
+		var intent := RunIntent.from_receipt(_identity["run"], _epoch, next_tick(), receipt)
+		if (intent == null or _realms.get(intent.seat_id) != intent.realm_id or not _supports_action(intent.action)
+				or not _append_replay_intent(staged.get(intent.seat_id), intent.sequence, intent.reliable, intent)):
+			return false
+	for conflict: Variant in conflicts:
+		if not conflict is Dictionary or not conflict.get("seat") is StringName or not conflict.get("sequence") is int:
+			return false
+		var reliable: Variant = conflict.get("reliable", false)
+		if not reliable is bool or not _append_replay_intent(staged.get(conflict["seat"]), conflict["sequence"], reliable):
+			return false
+
+	var preview: Dictionary[StringName, SeatInputs] = {}
+	for seat: StringName in staged:
+		preview[seat] = _copy_admission(staged[seat])
+	var intents: Array[RunIntent] = []
+	var expected := _take_inputs(preview, intents)
+	if (expected.accepted != accepted or expected.conflicts != conflicts
+			or expected.overflowed != overflowed or expected.watermarks != watermarks):
+		return false
+	_inputs.assign(staged)
+	_replay_staged = true
+	return true
+
+
+static func _append_replay_intent(input: SeatInputs, sequence: int, reliable: bool, intent: RunIntent = null) -> bool:
+	if (input == null or input.overflowed
+			or input.primary.pending.size() + input.reliable.pending.size() >= MAX_OPEN_INTENTS_PER_SEAT):
+		return false
+	var stream := input.reliable if reliable else input.primary
+	if sequence <= stream.through or stream.pending.has(sequence):
+		return false
+	stream.pending[sequence] = intent
+	return true
+
+
+static func _copy_admission(input: SeatInputs) -> SeatInputs:
+	var result := SeatInputs.new()
+	result.primary.through = input.primary.through
+	result.primary.pending = input.primary.pending.duplicate()
+	result.reliable.through = input.reliable.through
+	result.reliable.pending = input.reliable.pending.duplicate()
+	result.published_movement = input.published_movement
+	result.overflowed = input.overflowed
+	return result
+
+
 ## The last closed admission/RNG frontier. Pending intents are never checkpointed.
 func checkpoint() -> Dictionary:
 	if _identity.is_empty() or _exit != Exit.ACTIVE or _closing != null or _resolving or _gateway != null:
@@ -564,8 +650,12 @@ func _closed_checkpoint() -> Dictionary:
 
 func _checkpoint_at(tick: int) -> Dictionary:
 	var sequences: Dictionary[StringName, int] = {}
+	var reliable_sequences: Dictionary[StringName, int] = {}
+	var shared: bool = _identity["role"] == RunSetup.Role.HOST
 	for seat: StringName in _inputs:
 		sequences[seat] = _inputs[seat].primary.through
+		if shared:
+			reliable_sequences[seat] = _inputs[seat].reliable.through
 	var saved := {
 		"version": CHECKPOINT_VERSION,
 		"engine": Engine.get_version_info()["hash"],
@@ -574,6 +664,8 @@ func _checkpoint_at(tick: int) -> Dictionary:
 		"sequences": sequences,
 		"random": _random.checkpoint(),
 	}
+	if shared:
+		saved["reliable_sequences"] = reliable_sequences
 	if _realms != _identity["initial_realms"]:
 		saved["current_realms"] = _realms.duplicate()
 	if _epoch != _identity["epoch"]:
@@ -586,7 +678,7 @@ func _checkpoint_at(tick: int) -> Dictionary:
 
 
 ## Restores locally supplied, same-build data into a new authority. WP24 owns recovery proof.
-func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary) -> bool:
+func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary, detached_replay: bool = false) -> bool:
 	if not _identity.is_empty() or setup == null or not setup.is_valid_for(local_authority_id):
 		return false
 	if saved.get("version") != CHECKPOINT_VERSION or saved.get("engine") != Engine.get_version_info()["hash"]:
@@ -597,6 +689,13 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 	if tick < 0 or tick > MAX_TICK or not saved.get("sequences") is Dictionary:
 		return false
 	var sequences: Dictionary = saved["sequences"]
+	var has_reliable := saved.has("reliable_sequences")
+	var reliable_sequences: Variant = saved.get("reliable_sequences", {})
+	if detached_replay and not has_reliable:
+		return false
+	if (has_reliable and (setup.role != RunSetup.Role.HOST or not reliable_sequences is Dictionary
+			or reliable_sequences.size() != setup.initial_realms.size())):
+		return false
 	var realms: Variant = saved.get("current_realms", setup.initial_realms)
 	var epoch: Variant = saved.get("world_epoch", setup.epoch)
 	if not epoch is int or epoch < setup.epoch or epoch - setup.epoch > 1:
@@ -624,8 +723,10 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 		return false
 	for seat: StringName in setup.initial_realms:
 		var sequence: Variant = sequences.get(seat)
+		var reliable: Variant = reliable_sequences.get(seat) if has_reliable else 0
 		var realm: Variant = realms.get(seat)
 		if (not sequence is int or sequence < 0 or (tick == 0 and sequence != 0)
+				or not reliable is int or reliable < 0 or (tick == 0 and reliable != 0)
 				or not realm is StringName or realm.is_empty()):
 			return false
 		if epoch != setup.epoch and ((early_tick == 0 and tick < RunParty.COLLAPSE_TICK) or realm != RunSetup.FINAL_REALM):
@@ -637,16 +738,19 @@ func restore(setup: RunSetup, local_authority_id: StringName, saved: Dictionary)
 		return false
 	if tick == 0 and not saved["random"].is_empty():
 		return false
-	_install(setup, random, tick, sequences)
+	_install(setup, random, tick, sequences, reliable_sequences)
+	_detached_replay = detached_replay
 	_epoch = epoch
 	_early_gateway_tick = early_tick
 	_gateway_trial_outcomes.assign(trial_outcomes)
-	_realms.assign(realms)
+	for seat: StringName in _realms:
+		_realms[seat] = realms[seat]
 	_publish([], [], [], [])
 	return true
 
 
-func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictionary) -> void:
+func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictionary,
+		reliable_sequences: Dictionary = {}) -> void:
 	_identity = setup.identity()
 	_epoch = setup.epoch
 	_realms.assign(_identity["initial_realms"])
@@ -655,6 +759,7 @@ func _install(setup: RunSetup, random: RunRandom, tick: int, sequences: Dictiona
 	for seat: StringName in _realms:
 		var inputs := SeatInputs.new()
 		inputs.primary.through = sequences.get(seat, 0)
+		inputs.reliable.through = reliable_sequences.get(seat, 0)
 		_inputs[seat] = inputs
 	_publish([], [], [], [])
 

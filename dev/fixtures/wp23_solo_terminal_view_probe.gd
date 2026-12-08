@@ -6,12 +6,7 @@ const CREATOR := &"fixture/creator"
 
 
 func _exercise() -> void:
-	var shell := SHELL.instantiate()
-	get_tree().root.add_child(shell)
-	await get_tree().process_frame
-	shell.get_node("%ProfileName").text = PROFILE_ID
-	_click(shell.get_node("%OpenProfile").get_global_rect().get_center())
-	await get_tree().process_frame
+	var shell := await _open_test_shell()
 	_click(shell.get_node("%StartSolo").get_global_rect().get_center())
 	var run := shell._solo as SoloStarterRun
 	if run == null or not await _until(run, func() -> bool: return run.authority.next_tick() >= 6, 90):
@@ -109,11 +104,15 @@ func _exercise() -> void:
 
 func _read_back() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 5:
+	if args.size() not in [5, 6]:
 		_fail("cold terminal reader arguments")
 		return
-	var store := ProfileStore.new()
-	if store.open(PROFILE_ID) != ProfileStore.OpenResult.OPENED:
+	if args.size() == 6:
+		_capture_dir = args[5].trim_prefix("--capture=")
+	await get_tree().process_frame
+	var shell := await _open_test_shell()
+	var store: ProfileStore = shell._profile
+	if store == null:
 		_fail("cold terminal profile")
 		return
 	var id := args[1]
@@ -131,6 +130,53 @@ func _read_back() -> void:
 			and frontier.get("operation") == receipt.id and frontier.get("tick") == tick and rare == 5)
 	else:
 		passed = passed and receipt.status == ProfileStore.CommitResult.MISSING and rare == 0
+	var before := store.checkpoint()
+	var records := await _inspect_cold_codex(shell, context)
+	var unchanged := before == store.checkpoint()
+	passed = passed and records["passed"] and unchanged
 	print("WP23_SOLO_TERMINAL_COLD ", JSON.stringify({"passed": passed, "run": id, "common": common,
 		"rare": rare, "clear": clear, "frontier": frontier.get("tick"), "context": context}))
-	get_tree().quit(0 if passed and store.close() else 1)
+	records["unchanged"] = unchanged
+	print("WP21_SOLO_CODEX_RECORD ", JSON.stringify(records))
+	shell.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(0 if passed and _captures_ok and store.open_connection_id() == 0 else 1)
+
+
+func _open_test_shell() -> Control:
+	var shell := SHELL.instantiate() as Control
+	get_tree().root.add_child(shell)
+	await get_tree().process_frame
+	shell.get_node("%ProfileName").text = PROFILE_ID
+	_click(shell.get_node("%OpenProfile").get_global_rect().get_center())
+	await get_tree().process_frame
+	return shell
+
+
+func _inspect_cold_codex(shell: Control, context: Dictionary) -> Dictionary:
+	_click(shell.get_node("%OpenCodex").get_global_rect().get_center())
+	await get_tree().process_frame
+	var panel: ProfileCodexPanel = shell.get_node("ProfileCodex")
+	if not panel.visible:
+		return {"passed": false}
+	var tab := panel._tabs.get_tab_rect(panel._record_tab)
+	_click(panel._tabs.get_global_transform() * tab.get_center())
+	await get_tree().process_frame
+	var first_victory: bool = panel.get_node("Content/Header/Title").text == "Codex · First victory earned"
+	var passed := panel._tabs.current_tab == panel._record_tab and first_victory == (not context.is_empty())
+	if context.is_empty():
+		passed = passed and panel._entries.item_count == 0 and panel._title.text == "No victory records yet."
+	else:
+		var names := REPLAY_ROSTER.display_names
+		var power: Array = context["powers"][0]
+		passed = (passed and panel._entries.item_count == 1
+			and panel._title.text == "%s · %s" % [names[context["hero"]], names[context["weapon"]]]
+			and panel._status.text == "Solo victory · Normal Mode · Level %d" % context["level"]
+			and panel._requirements.text == "World time · 25:00\nFinal arena time · 0:10\n%s · Rank 1" % names[power[0]])
+	var observed := {"count": panel._entries.item_count, "title": panel._title.text,
+		"status": panel._status.text, "details": panel._requirements.text, "first_victory": first_victory}
+	await _capture("solo-codex-record.png")
+	_click(panel._back.get_global_rect().get_center())
+	await get_tree().process_frame
+	observed["passed"] = passed and not panel.visible and shell.get_node("Layout").visible
+	return observed

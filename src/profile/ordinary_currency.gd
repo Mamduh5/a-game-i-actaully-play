@@ -124,7 +124,8 @@ func original_binding_digest() -> String:
 
 
 ## A terminal award uses the same original recipient as ordinary settlement.
-func append_victory_currency(mutation: ProfileMutation, amounts: Dictionary[String, Quantity]) -> bool:
+func append_victory_currency(mutation: ProfileMutation, amounts: Dictionary[String, Quantity],
+		record: PackedByteArray = PackedByteArray()) -> bool:
 	if not issued_by(_store):
 		return false
 	if is_local_recipient():
@@ -135,6 +136,12 @@ func append_victory_currency(mutation: ProfileMutation, amounts: Dictionary[Stri
 	for account_id: String in amounts:
 		var bytes := ProfileGrant.sign_authorization(_binding, _signer, mutation.id,
 			ProfileGrant.Kind.CURRENCY, account_id, amounts[account_id])
+		var grant := ProfileGrant.open_authorization(bytes, _binding)
+		if grant == null:
+			return false
+		mutation.grants.append(_outbox_entry(grant, bytes))
+	if not record.is_empty():
+		var bytes := ProfileGrant.sign_victory_context(_binding, _signer, mutation.id, record)
 		var grant := ProfileGrant.open_authorization(bytes, _binding)
 		if grant == null:
 			return false
