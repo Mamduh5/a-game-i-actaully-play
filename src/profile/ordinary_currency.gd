@@ -174,14 +174,18 @@ func draft_container_pickup(realm: StringName, stock: WorldExploration.Container
 	return mutation if not mutation.record().is_empty() else null
 
 
-func settle_container_pickup(mutation: ProfileMutation) -> ProfileStore.CommitResult:
+func settle_container_pickup(mutation: ProfileMutation, verify_existing := false) -> ProfileStore.CommitResult:
 	if (mutation == null or not issued_by(_store) or not mutation.id.begins_with("container/")
 			or mutation.claims.size() != 2 or mutation.claims[0] != mutation.id):
 		return Commit.INVALID
-	# Look up the exact operation first to clear this write's uncertain return,
-	# then recognize the released stock even if replay changes who is present.
+	# Resolve this operation's uncertain write before reading its claims.
 	var prior := _store.lookup(mutation.id)
+	if verify_existing:
+		if prior.status == Commit.COMMITTED and prior.digest != mutation.record().sha256_text():
+			return Commit.CONFLICT
+		return prior.status
 	if prior.status == Commit.COMMITTED:
+		# A repeated live pickup keeps the original recipient allocation.
 		var value := _store.lookup_claim(mutation.claims[1])
 		if value.status == Commit.COMMITTED:
 			return Commit.DUPLICATE if value.id == prior.id else Commit.CONFLICT
@@ -237,6 +241,26 @@ static func _accrue_closed_group(allocations: Dictionary[OrdinaryCurrency, Dicti
 
 
 func _enqueue(occurrence: String, amount: Quantity) -> void:
+	var earned := _earning_record(occurrence, amount)
+	_pending[occurrence] = earned
+	if _oldest < 0:
+		_oldest = _now
+
+
+## Recovering a closed group requires the original amount and recipient's receipt.
+func has_confirmed_earning(occurrence: String, amount: Quantity) -> bool:
+	if (not issued_by(_store) or not ProfileGrant.valid_field(occurrence)
+			or amount == null or amount.sign_value <= 0):
+		return false
+	var earned := _earning_record(occurrence, amount)
+	var prior := _store.lookup_claim(earned.source_claim)
+	if prior.status != Commit.COMMITTED:
+		return false
+	var facts := _store.lookup_claim(earned.value_claim)
+	return facts.status == Commit.COMMITTED and facts.id == prior.id
+
+
+func _earning_record(occurrence: String, amount: Quantity) -> Earning:
 	var earned := Earning.new()
 	earned.occurrence = occurrence
 	earned.amount = amount
@@ -244,9 +268,7 @@ func _enqueue(occurrence: String, amount: Quantity) -> void:
 	earned.source_claim = "ordinary-source/" + JSON.stringify([_scope, occurrence]).sha256_text()
 	earned.value_claim = "ordinary-value/" + JSON.stringify(
 		[earned.source_claim, _facts_scope, QuantityCodec.encode(amount).hex_encode()]).sha256_text()
-	_pending[occurrence] = earned
-	if _oldest < 0:
-		_oldest = _now
+	return earned
 
 
 func oldest_eligible_usec() -> int:

@@ -345,8 +345,6 @@ func _begin_detached_shared_opening_replay() -> bool:
 	_detached_replay = true
 	_ordinary_opening_required = false
 	_ordinary_currency.clear()
-	_earning_accounts.clear()
-	_enemy_earnings.clear()
 	return true
 
 
@@ -695,7 +693,7 @@ func pending_seat_currency(id: StringName) -> Quantity:
 
 func can_open_earning_group() -> bool:
 	return (_party != null and _party.terminal == CombatKernel.Terminal.ACTIVE and _fault.is_empty()
-		and (_earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
+		and (_detached_replay or _earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
 
 
 func _supports_action(action: StringName) -> bool:
@@ -725,6 +723,8 @@ func _has_discovery_writer() -> bool:
 
 
 func _settle_victory_award(payout: RunVictoryPayout, mutation: ProfileMutation) -> bool:
+	if _detached_replay:
+		return false
 	if not _resolving or not _has_discovery_writer():
 		return super._settle_victory_award(payout, mutation)
 	_victory_write_pending = true
@@ -1143,11 +1143,12 @@ func _settle_container_pickups(outcomes: Array[Dictionary]) -> bool:
 	while not _pending_pickups.is_empty():
 		var pickup := _pending_pickups.front() as ContainerPickup
 		if not pickup.flushed:
-			for recipient: OrdinaryCurrency in pickup.recipients:
-				if not flush_ordinary_currency(recipient.recipient()):
-					return false
+			if not _detached_replay:
+				for recipient: OrdinaryCurrency in pickup.recipients:
+					if not flush_ordinary_currency(recipient.recipient()):
+						return false
 			pickup.flushed = true
-		var status := host.settle_container_pickup(pickup.mutation)
+		var status := host.settle_container_pickup(pickup.mutation, _detached_replay)
 		match status:
 			ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE:
 				if _floor.consume_container_contents(pickup.contents):
@@ -1286,6 +1287,10 @@ func _queue_enemy_earnings(closed: CombatKernel.WaveResult) -> bool:
 			continue
 		for seat: StringName in recipients:
 			var account := _earning_accounts[seat]
+			if _detached_replay:
+				if not account.has_confirmed_earning(earning.occurrence, earning.amount):
+					return false
+				continue
 			var empty: Dictionary[String, Quantity] = {}
 			var sources: Dictionary[String, Quantity] = allocations.get_or_add(account, empty)
 			sources[earning.occurrence] = earning.amount
