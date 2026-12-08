@@ -635,14 +635,6 @@ func set_shared_guest_connected(connected: bool) -> bool:
 	return true
 
 
-func close_tick() -> bool:
-	var published := super.close_tick()
-	if published and (not _guest_link_changes.is_empty() or not _closed_guest_links.is_empty()):
-		_closed_guest_links.assign(_guest_link_changes)
-		_guest_link_changes.clear()
-	return published
-
-
 func closed_input_frame() -> Dictionary:
 	var frame := super.closed_input_frame()
 	if not frame.is_empty() and not _closed_guest_links.is_empty():
@@ -829,6 +821,9 @@ func close_tick() -> bool:
 		return _exit == Exit.ACTIVE and _finish_gateway(retry_gateway())
 	if not super.close_tick():
 		return false
+	if not _guest_link_changes.is_empty() or not _closed_guest_links.is_empty():
+		_closed_guest_links.assign(_guest_link_changes)
+		_guest_link_changes.clear()
 	if not _pending_reward.is_empty():
 		_observation["reward_request"] = _pending_reward
 		_pending_reward = {}
