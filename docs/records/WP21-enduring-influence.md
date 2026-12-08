@@ -1,5 +1,9 @@
 # WP21 Enduring Influence from starter Bleed
 
+## R258 paced authored host-learner engagement
+
+**IN PROGRESS.** Codex owns the Dev-only correction for `WP21-R237-F1` on `work/r258-wp21-signed-p16` in `.qa-evidence/R258/signed-p16-worktree`. Candidate `47a15b60ec9eabf48e00879ea36fe1b73ac3e561` (tree `c2fe8db7d2d684aac981ba262bee870841805215`) composes the R237 fixture with the corrected R257 base. The host learner uses visible health changes to pace Bow shots, diverts to a visible secondary target or withdraws briefly, then renews contact. The proof requires the original authored target, uninterrupted owned Bleed and the signed recipient's receipt. [Independent finding](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
+
 ## R237 authored signed Enduring Influence
 
 **CHANGES REQUESTED (`WP21-R237-F1`).** Antigravity/Gemini verified zero non-`dev/` diff and independently passed the `guest` learner arm on attempt 1 (`wildborn/dreadstalker/0`, `elapsed: 210`, cold `alice` `discovered: true`, cold `bob` `ack_generation: 15`, `pending: 0`), but the `host` learner arm failed `0/6` consecutive independent attempts across two clean runs under submitted `verify_enduring_scout.py` (held jobs `f3ecea5d3d2d4fc180e7161bcaf35fb6` and `4fa30bffcf3b49e0a0c17575b58fd7a7`; max verified Bleed `175`, `154`, `205`, `0`, `0`, `172` ticks before the 25s deadline). Production `P16` predicate and signed guest flow are intact; adjust the Dev host-learner engagement/patrol or target durability so both roles pass reliably and retest. [Independent disposition](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
