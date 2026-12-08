@@ -17,7 +17,7 @@ The [GDD](GDD.md#gdd-prototype) governs experience and scope. The [GDS](GDS.md#g
 
 <a id="plan-milestones"></a>
 
-**Art production lane.** The owner selected STYLE-01B and authorized AWP-00 on the dedicated local art branch. AWP-01 through AWP-10 are planned. The next gate is owner review of the Studio and its workflow. [Roadmap](ART_PRODUCTION.md) · [AWP-00 handoff](records/AWP-00.md)
+**Art production lane.** The owner selected STYLE-01B and authorized AWP-00 on the dedicated local art branch. AWP-01 through AWP-10 are planned. Antigravity approved runtime `90df9a90`. The artistic workflow qualified for rendered stills and sampled motion. The next gate is owner review of the Studio and its workflow. [Roadmap](ART_PRODUCTION.md) · [AWP-00 handoff](records/AWP-00.md)
 
 ## Milestone exits
 
