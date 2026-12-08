@@ -60,8 +60,12 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, 
 		observed = SharedRecoveryFrame.read(wire.body, run)
 		if observed == null or observed.stage != SharedRecoveryFrame.Stage.REQUEST or observed.tick <= 0:
 			return false
+	var started := Time.get_ticks_usec()
 	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
 		saved["generation"], saved["epoch"], saved["through"], observed)
+	if _park_after_tick > 0:
+		print("WP24_PARKED_REPLAY_TIMING ", JSON.stringify({"run": run, "ticks": saved["through"],
+			"elapsed_usec": Time.get_ticks_usec() - started, "matches": recovered == saved.get("world")}))
 	var wrong_guest := SharedStarterOpening.verify_parked_replay(profile, catalog, run, profile.identity(), key,
 		saved["generation"], saved["epoch"], saved["through"])
 	var wrong_publication_refused := true
