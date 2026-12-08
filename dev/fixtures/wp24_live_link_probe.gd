@@ -1,0 +1,112 @@
+extends "res://dev/fixtures/wp23_shared_play_probe.gd"
+## Drive the ordinary room through the loss of a link or the original listener.
+
+const BEFORE_LOSS := "guest-recovery-observing"
+const AFTER_RETURN := "guest-recovery-settled"
+
+var _drop := OS.get_environment("AGIP_WP24_DROP")
+
+
+func _after_host_play(authority: StarterEncounter) -> bool:
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(BEFORE_LOSS)), 4000):
+		return _fail_recovery("guest observation")
+	var connection := _panel.game_connection()
+	var generation := _panel.game_generation()
+	var run := _play._binding.run_id
+	var tick := authority.next_tick() - 1
+	var parked := _drop == "listener"
+	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
+	if not _panel._begin_link_recovery(parked):
+		return _fail_recovery("loss declaration")
+	if parked:
+		_panel._next_recovery_attempt = Time.get_ticks_msec() + 800
+	else:
+		_panel._entry.drop_guest_link()
+		if _drop == "late-guest" and not _sample_late_guest_wait():
+			return _fail_recovery("guest-only elapsed time closed the healthy listener")
+	await get_tree().create_timer(0.2).timeout
+	var sampled := authority.next_tick() - 1
+	if parked and (sampled != tick or not _play._suspended or _play._router.is_processing_input()):
+		return _fail_recovery("parked authority advanced")
+	if not parked and (sampled <= tick or _play._suspended
+			or authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"):
+		return _fail_recovery("ordinary guest loss stopped healthy host")
+	if not await _until(func() -> bool:
+		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
+			and _play._network and authority.next_tick() - 1 > sampled), 12000):
+		return _fail_recovery("original authority did not resume")
+	var passed := (_play._authority == authority and not _play._suspended and _panel.game_connection() > connection
+		and _panel.game_generation() == generation and _play._binding.run_id == run
+		and authority.reward_offer(SharedStarterOpening.GUEST, 1) == null)
+	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "host", "drop": _drop,
+		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
+		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
+	return passed and await _capture("host-recovered.png")
+
+
+func _sample_late_guest_wait() -> bool:
+	var entry := _panel._entry
+	var window := _panel._link_recovery
+	var elapsed := RunRecoveryWindow.RETURN_MSEC + 1
+	_panel._poll_live_recovery(window._last_sample + elapsed)
+	var listening := _panel._entry == entry and entry.is_open() and not _panel._closing
+	print("WP24_LATE_GUEST_WAIT ", JSON.stringify({"elapsed": elapsed, "listening": listening,
+		"closing": _panel._closing, "host_suspended": _play._suspended}))
+	if listening:
+		# Only this sampled callback uses the advanced test clock.
+		window._last_sample = Time.get_ticks_msec()
+	return listening and not _play._suspended
+
+
+func _before_guest_exit() -> bool:
+	if not await _until(_has_confirmed_guest_movement, 4000):
+		return _fail_recovery("initial movement confirmation")
+	var closed := _play._movement.confirmed_scope()
+	var before := _play._view.tick
+	var run := _play._binding.run_id
+	var generation := _panel.game_generation()
+	if closed == null or closed.state.acknowledged <= 0 or _play._observed_frontier == null:
+		return _fail_recovery("initial movement frontier")
+	var baseline := closed.state.baseline
+	if not _write(BEFORE_LOSS, "ready") or not await _until(func() -> bool: return _play._suspended, 3500):
+		return _fail_recovery("host loss did not suspend")
+	var held := _play._view.tick
+	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
+			or not await _capture("guest-suspended.png")):
+		return _fail_recovery("input while suspended")
+	if not await _until(func() -> bool:
+		var cut := _play._movement.confirmed_scope()
+		return _play._network and not _play._suspended and cut != null and cut.state.baseline > baseline, 12000):
+		return _fail_recovery("filtered baseline did not arrive")
+	var resumed := _play._view.tick
+	var current := _play._movement.confirmed_scope()
+	var acknowledged := current.state.acknowledged
+	_move_after_return()
+	if not await _until(func() -> bool:
+		var cut := _play._movement.confirmed_scope()
+		return cut != null and cut.state.tick > resumed and cut.state.acknowledged > acknowledged, 5500):
+		return _fail_recovery("resumed movement was not confirmed")
+	var passed := (_play._binding.run_id == run and _panel.game_generation() == generation
+		and before <= held and held <= resumed and _play._router.is_processing_input() and 1 not in _play._ordinals())
+	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "guest", "drop": _drop,
+		"run": run, "before": before, "during": held, "after": resumed, "generation": generation,
+		"old_baseline": baseline, "new_baseline": current.state.baseline,
+		"acknowledged": _play._movement.confirmed_scope().state.acknowledged}))
+	return passed and await _capture("guest-recovered.png") and _write(AFTER_RETURN, "ready")
+
+
+func _move_after_return() -> void:
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = pressed
+		click.position = get_viewport().get_visible_rect().size * 0.5 + Vector2(36, 0)
+		click.global_position = click.position
+		get_viewport().push_input(click, true)
+
+
+func _fail_recovery(stage: String) -> bool:
+	print("WP24_LIVE_RETURN_FAILURE ", JSON.stringify({"role": _role, "drop": _drop, "stage": stage,
+		"status": _play._status.text, "tick": _play._view.tick, "network": _play._network,
+		"link": _play._recovery_link, "suspended": _play._suspended}))
+	return false

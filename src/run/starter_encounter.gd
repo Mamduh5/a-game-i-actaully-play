@@ -331,6 +331,10 @@ func require_shared_opening(recipe: PackedByteArray) -> bool:
 	return _require_host_opening(var_to_bytes([1, Engine.get_version_info()["hash"], recipe, prepared.image, recipients]))
 
 
+func matches_shared_opening(image: PackedByteArray) -> bool:
+	return _host_opening != null and _host_opening.image == image
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))
@@ -554,13 +558,14 @@ func world_scope(seat: StringName) -> StringName:
 	return _realms.get(seat, &"")
 
 
-func detach_shared_guest() -> bool:
+func set_shared_guest_connected(connected: bool) -> bool:
 	if _host_opening == null or _party == null or has_unpublished_tick() or _resolving:
 		return false
 	var guest := SharedStarterOpening.GUEST
-	if not _party.set_guest_connected(guest, false, next_tick()):
+	if not _party.set_guest_connected(guest, connected, next_tick()):
 		return false
-	retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	if not connected:
+		retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
 	return true
 
 
