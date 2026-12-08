@@ -8,6 +8,7 @@ const BINDING_RETRY_MSEC := 250
 const END_ACK_MSEC := 2000
 const END_NOTICE := 1
 const END_ACK := 2
+const RECOVERY_RETRY_MSEC := 1000
 
 @onready var _fingerprint: LineEdit = %RoomFingerprint
 @onready var _address: LineEdit = %RoomAddress
@@ -46,6 +47,8 @@ var _retry_open_at: int
 var _retry_exit_at: int
 var _end_ack_due: int
 var _leaving_play := false
+var _link_recovery: RunRecoveryWindow
+var _next_recovery_attempt: int
 
 
 func _ready() -> void:
@@ -142,11 +145,62 @@ func send_game(payload: PackedByteArray, reliable: bool = false) -> bool:
 func game_transport_failed() -> void:
 	if _play == null:
 		return
+	if (_entry != null and not _closing and (_host or not _entry.ready())
+			and _begin_link_recovery(_host and not _entry.is_open())):
+		if _host:
+			_entry.drop_guest_link()
+		return
 	_play.disconnect_peer()
 	if _entry != null and not _closing:
 		_begin_close("The private connection ended.")
 	if not _host and not _play.visible:
 		_begin_play_exit()
+
+
+func _begin_link_recovery(park_host: bool) -> bool:
+	if _leaving_play or not _play.begin_link_recovery(park_host):
+		return false
+	if park_host:
+		_entry.park_host_link()
+	if _link_recovery == null or _link_recovery.is_guest_link():
+		_link_recovery = RunRecoveryWindow.begin(Time.get_ticks_msec(), _host and not park_host)
+		_next_recovery_attempt = 0
+	return _link_recovery != null
+
+
+func _admitted_recovery_link() -> void:
+	if (_link_recovery == null or not _link_recovery.authenticated_return(Time.get_ticks_msec())
+			or not _binding.restore_live_link(_identity, _paired_fingerprint)):
+		_expire_link_recovery()
+		return
+	_play.confirm_recovery_link()
+
+
+func _poll_live_recovery(now: int) -> void:
+	if _link_recovery == null:
+		return
+	if not _link_recovery.check(now):
+		_expire_link_recovery()
+	elif not _entry.is_open() and now >= _next_recovery_attempt:
+		_next_recovery_attempt = now + RECOVERY_RETRY_MSEC
+		if _host:
+			_entry.retry_host_link(_identity, _play.confirm_parked_recovery_interval)
+		else:
+			_entry.retry_guest_link(_identity)
+
+
+func _expire_link_recovery() -> void:
+	if _host and _link_recovery != null and _link_recovery.is_guest_link():
+		_entry.drop_guest_link()
+		if _begin_link_recovery(false):
+			return
+	_play.expire_link_recovery()
+	_begin_close("The original connection could not be restored.")
+
+
+func complete_link_recovery() -> void:
+	_link_recovery = null
+	_next_recovery_attempt = 0
 
 
 func _open_shared_game() -> void:
@@ -310,28 +364,11 @@ func _process(_delta: float) -> void:
 	if not _owns_profile():
 		_begin_close("The original profile is no longer open.")
 	if _host:
-		var host_events := _entry.poll_host()
-		if not _closing:
-			if host_events.failure or not host_events.lost_seats.is_empty() or host_events.departures > 0:
-				if _play != null:
-					game_transport_failed()
-				else:
-					_begin_close("%s left the private room." % _peer_name if host_events.departures > 0
-						else "The private connection ended.")
-			elif not _ready_link and _entry.invitation_text().is_empty() and not _entry.ready():
-				_begin_close("The invitation expired. Start hosting again to issue a new one.")
-		if _prepare_binding():
-			_advance_host_binding(host_events.commands)
+		_poll_host_session()
 	else:
-		var guest_events := _entry.poll_guest()
-		if not _closing and (guest_events.ended or guest_events.failure):
-			if _play != null:
-				game_transport_failed()
-			else:
-				_begin_close("The private connection ended." if _ready_link else "The host did not admit this profile.")
-		if _prepare_binding():
-			_advance_guest_binding(guest_events.frames)
-	if not _entry.is_open():
+		_poll_guest_session()
+	_poll_live_recovery(Time.get_ticks_msec())
+	if not _entry.is_open() and _link_recovery == null:
 		_entry = null
 		if _play != null:
 			return
@@ -340,6 +377,40 @@ func _process(_delta: float) -> void:
 			_return_to_preparation()
 		else:
 			_reset_controls()
+
+
+func _poll_host_session() -> void:
+	var events := _entry.poll_host()
+	if not _closing:
+		if events.departures > 0:
+			if _play != null:
+				_play.disconnect_peer()
+			_begin_close("%s left the private room." % _peer_name)
+		elif events.failure or not events.lost_seats.is_empty():
+			if _play == null or not _begin_link_recovery(events.failure):
+				game_transport_failed()
+				if _play == null:
+					_begin_close("The private connection ended.")
+		elif not _ready_link and _entry.invitation_text().is_empty() and not _entry.ready():
+			_begin_close("The invitation expired. Start hosting again to issue a new one.")
+		if _link_recovery != null and not events.admitted.is_empty():
+			_admitted_recovery_link()
+	if _prepare_binding():
+		_advance_host_binding(events.commands)
+
+
+func _poll_guest_session() -> void:
+	var events := _entry.poll_guest()
+	if not _closing:
+		if events.ended or events.failure:
+			if _play != null:
+				game_transport_failed()
+			else:
+				_begin_close("The private connection ended." if _ready_link else "The host did not admit this profile.")
+		elif _link_recovery != null and events.admitted:
+			_admitted_recovery_link()
+	if _prepare_binding():
+		_advance_guest_binding(events.frames)
 
 
 func _prepare_binding() -> bool:
@@ -384,6 +455,10 @@ func _advance_host_binding(commands: Array[NativeSessionHost.Command]) -> void:
 				if wire.kind == ReplicationMessage.Kind.RUN_END:
 					_receive_end(command, wire)
 					continue
+				if wire.kind == ReplicationMessage.Kind.RUN_RECOVERY:
+					if _link_recovery != null and _binding.owns_reward_command(command):
+						_play.receive_recovery(SharedRecoveryFrame.read(wire.body, _binding.run_id))
+					continue
 				_play.host_input(command, wire)
 			var result := grants.receive(command)
 			if result != null and not result.reply.is_empty():
@@ -415,6 +490,10 @@ func _advance_guest_binding(frames: Array[NativeSessionFrame]) -> void:
 				if _play != null and _binding.owns_reward_frame(frame) and wire.body == _end_body(END_NOTICE):
 					_play.host_ended()
 					send_game(_end_packet(END_ACK), true)
+				continue
+			if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY:
+				if _link_recovery != null and _play != null and _binding.owns_reward_frame(frame):
+					_play.receive_recovery(SharedRecoveryFrame.read(wire.body, _binding.run_id))
 				continue
 			if wire != null and wire.kind in [ReplicationMessage.Kind.BASELINE, ReplicationMessage.Kind.SNAPSHOT_PART,
 					ReplicationMessage.Kind.STATE, ReplicationMessage.Kind.VIEW, ReplicationMessage.Kind.VIEW_STATE,
@@ -496,6 +575,7 @@ func _begin_close(message: String) -> void:
 	if _closing:
 		return
 	_closing = true
+	complete_link_recovery()
 	_binding = null
 	_pending_offer = null
 	_copy.disabled = true

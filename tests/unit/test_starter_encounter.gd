@@ -1464,6 +1464,15 @@ func test_finite_container_shares_one_committed_release_with_same_realm_nearby_g
 	assert_true(encounter.begin_ordinary_session(issuer))
 	var at := RealmSweep.Point.new(94, 128)
 	assert_true(_release_supply(encounter, at))
+	var contents := encounter._objects.reachable_contents(SEAT, 0, StarterEncounter.CONTAINER_REACH)
+	assert_eq(contents.size(), 1)
+	if contents.size() != 1:
+		return
+	var expected := first.draft_container_pickup(REALM, contents[0], [first, second])
+	var before_release := issuer.checkpoint()
+	assert_not_null(expected)
+	assert_eq(first.settle_container_pickup(expected, true), ProfileStore.CommitResult.MISSING)
+	assert_eq(issuer.checkpoint(), before_release)
 	assert_true(encounter.close_tick())
 	assert_true(encounter._floor.checkpoint().released_containers[0].taken)
 	assert_eq(issuer.balance(CURRENCY).native_at_scale(0), 3)
@@ -1492,6 +1501,12 @@ func test_finite_container_shares_one_committed_release_with_same_realm_nearby_g
 		&"near": OrdinaryCurrency.begin(issuer, nearby, owner, CURRENCY),
 		&"outside": OrdinaryCurrency.begin(issuer, excluded, owner, CURRENCY),
 	}
+	var reopened := issuer.checkpoint()
+	var host := accounts[SEAT]
+	var changed := host.draft_container_pickup(REALM, contents[0], [host, accounts[&"outside"]])
+	assert_eq(host.settle_container_pickup(expected, true), ProfileStore.CommitResult.COMMITTED)
+	assert_eq(host.settle_container_pickup(changed, true), ProfileStore.CommitResult.CONFLICT)
+	assert_eq(issuer.checkpoint(), reopened)
 	assert_true(replay.bind_enemy_currency(accounts))
 	assert_true(replay.begin_ordinary_session(issuer))
 	assert_true(_release_supply(replay, at))

@@ -1,0 +1,738 @@
+extends "res://dev/fixtures/wp23_shared_play_probe.gd"
+## Drive the ordinary room through the loss of a link or the original listener.
+
+const BEFORE_LOSS := "guest-recovery-observing"
+const AFTER_RETURN := "guest-recovery-settled"
+const PROCESS_LOSS := "process-loss"
+const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
+const PROCESS_LOSS_AT_PARK := "process-loss-at-park"
+const PROCESS_READY := "host-process-loss-ready"
+const COLD_GUEST_READY := "guest-cold-admission"
+const COLD_REQUEST_MATCHED := "host-cold-request-matched"
+const FIRST_GUEST_READY := "guest-before-prior-loss"
+const FIRST_GUEST_RETURNED := "guest-after-prior-return"
+const LATE_PARK := "host-late-park"
+
+var _drop := OS.get_environment("AGIP_WP24_DROP")
+var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
+var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK") == "1"
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() in [6, 7, 8, 9] and args[0] == "read-parked":
+		var profile := ProfileStore.new()
+		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
+			get_tree().quit(2)
+			return
+		var saved := _parked_evidence(profile, StringName(args[2]), args[3].to_int(), args[4].to_int(), args[5].to_int())
+		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
+		var passed := not saved.is_empty()
+		if passed and args.size() >= 7:
+			passed = await _check_cold_world(profile, saved, args[6], args[7] if args.size() >= 8 else "")
+		if passed and args.size() == 9:
+			passed = _check_cold_parked_earnings(profile, args[8])
+		get_tree().quit(0 if profile.close() and passed else 2)
+		return
+	if args.size() == 3 and args[0] == "read-interruption":
+		var store := ProfileStore.new()
+		if store.open(args[1]) != ProfileStore.OpenResult.OPENED:
+			get_tree().quit(2)
+			return
+		_report_interruption(store, args[2], "cold")
+		get_tree().quit(0 if store.close() else 2)
+		return
+	if args.size() == 7 and args[0] == "read-process-loss":
+		get_tree().quit(0 if await _read_process_loss(args) else 2)
+		return
+	if ((args.size() == 9 and args[0] == "reopen-parked-listener")
+			or (args.size() == 4 and args[0] == "reopen-original-listener")):
+		get_tree().quit(0 if await _reopen_parked_listener(args) else 2)
+		return
+	await super._run()
+
+
+func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, request: String) -> bool:
+	var identity := await _cold_identity(profile)
+	if identity == null:
+		return false
+	var head := profile.checkpoint()
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var run: StringName = saved["run"]
+	var key := identity.signing_key()
+	var host_pin := identity.certificate_fingerprint()
+	var observed: SharedRecoveryFrame
+	if not request.is_empty():
+		var frame := NativeSessionFrame.new()
+		frame.kind = NativeSessionFrame.Kind.RELIABLE
+		frame.payload = request.hex_decode()
+		var wire := ReplicationMessage.read(frame)
+		if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
+			return false
+		observed = SharedRecoveryFrame.read(wire.body, run)
+		if observed == null or observed.stage != SharedRecoveryFrame.Stage.REQUEST or observed.tick <= 0:
+			return false
+	var started := Time.get_ticks_usec()
+	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+		saved["generation"], saved["epoch"], saved["through"], observed, host_pin)
+	if _park_after_tick > 0:
+		print("WP24_PARKED_REPLAY_TIMING ", JSON.stringify({"run": run, "ticks": saved["through"],
+			"elapsed_usec": Time.get_ticks_usec() - started, "matches": recovered == saved.get("world")}))
+	var wrong_guest := SharedStarterOpening.verify_parked_replay(profile, catalog, run, profile.identity(), key,
+		saved["generation"], saved["epoch"], saved["through"], null, host_pin)
+	var wrong_publication_refused := true
+	if observed != null:
+		var wrong := SharedRecoveryFrame.publication(observed.epoch, observed.tick, observed.baseline,
+			"changed view".to_utf8_buffer())
+		wrong_publication_refused = SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+			saved["generation"], saved["epoch"], saved["through"], wrong, host_pin).is_empty()
+		print("WP24_PARKED_PUBLICATION ", JSON.stringify({"run": run, "key": observed.publication_key(),
+			"publications": saved.get("publications", 0), "changed_digest_refused": wrong_publication_refused,
+			"replay_matches": not recovered.is_empty()}))
+	var wrong_pin_refused := true
+	if saved.has("guest_reclaim"):
+		var wrong_pin := host_pin.duplicate()
+		wrong_pin[0] ^= 1
+		wrong_pin_refused = SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+			saved["generation"], saved["epoch"], saved["through"], observed, wrong_pin).is_empty()
+		print("WP24_PARKED_RECLAIM ", JSON.stringify({"run": run, "verified": not recovered.is_empty(),
+			"wrong_host_refused": wrong_pin_refused, "wrong_guest_refused": wrong_guest.is_empty()}))
+	var unchanged := profile.checkpoint() == head
+	print("WP24_PARKED_WORLD ", JSON.stringify({"run": run, "digest": recovered,
+		"matches": not recovered.is_empty() and saved.get("world") == recovered,
+		"wrong_guest_refused": wrong_guest.is_empty(), "unchanged": unchanged}))
+	print("WP24_PARKED_INTERVAL_COLD ", JSON.stringify(_publication_interval(profile, saved)))
+	return (not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty()
+		and unchanged and wrong_publication_refused and wrong_pin_refused)
+
+
+func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
+	var protector := ProfileWindowsProtection.new(get_tree())
+	var custody := ProfileIdentityCustody.bind(profile, protector.protect, protector.unprotect)
+	return await custody.open_identity(0, 0, false) if custody != null else null
+
+
+func _reopen_parked_listener(args: PackedStringArray) -> bool:
+	var profile := ProfileStore.new()
+	if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
+		return false
+	if args[0] == "reopen-original-listener":
+		var run := StringName(SharedRunInterruption.unfinished_original_run(profile))
+		var retained := SharedAdmissionSuffix.latest_parked_listener(profile, run)
+		if retained.is_empty():
+			print("WP24_COLD_ADMISSION_FAILURE retained listener")
+			profile.close()
+			return false
+		return await _serve_parked_listener(profile, retained, args[2], args[3], true)
+	var cut := {"run": StringName(args[2]), "generation": args[4].to_int(), "epoch": args[5].to_int(),
+		"tick": args[6].to_int(), "address": "127.0.0.1", "port": args[7].to_int()}
+	return await _serve_parked_listener(profile, cut, args[3], args[8], false)
+
+
+func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: String, folder: String,
+		retained_endpoint: bool) -> bool:
+	var original := await _cold_identity(profile)
+	var run: StringName = cut["run"]
+	var generation: int = cut["generation"]
+	var epoch: int = cut["epoch"]
+	var tick: int = cut["tick"]
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var scope := func() -> bool:
+		return (SharedRunInterruption.permits_parked_admission(profile, String(run))
+			and SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick))
+	var head := profile.checkpoint()
+	var admission := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original,
+		generation, epoch, tick)
+	if admission == null or profile.checkpoint() != head:
+		print("WP24_COLD_ADMISSION_FAILURE opening proof")
+		profile.close()
+		return false
+	var opened_profile := profile.open_connection_id()
+	var capture := SharedAdmissionSuffix.parked_payload(
+		SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick))
+	var published: Array[SharedRecoveryFrame] = []
+	published.assign(capture["publications"])
+	var binding := profile.grant_binding(String(run), guest)
+	var parked := SharedAdmissionSuffix.parked_operation(run, generation, epoch, tick)
+	var fenced: Array[bool] = [false]
+	var retire := func() -> bool:
+		if profile.open_connection_id() != opened_profile:
+			return false
+		if not fenced[0] and scope.call():
+			fenced[0] = SharedAdmissionSuffix.confirm_republication(profile, parked, binding.rules, binding.catalog)
+		return fenced[0]
+	var socket := NativeSessionHost.new(admission, generation, PrivateCooperativeEntry.ADMISSION_MSEC)
+	if socket.listen(cut["address"], cut["port"], original.signing_key(), original.certificate(), retire) != OK:
+		print("WP24_COLD_ADMISSION_FAILURE listener")
+		profile.close()
+		return false
+	var guest_ready := folder.path_join(COLD_GUEST_READY)
+	var host_ready := folder.path_join(COLD_REQUEST_MATCHED)
+	var request: Array[SharedRecoveryFrame] = []
+	var matched := await _until(func() -> bool:
+		var batch := socket.pump()
+		for command: NativeSessionHost.Command in batch.commands:
+			var wire := ReplicationMessage.read(command.frame)
+			if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
+				continue
+			var frame := SharedRecoveryFrame.read(wire.body, run)
+			if frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST and published.any(frame.matches):
+				request.append(frame)
+		return not request.is_empty(), 16000)
+	var received := false
+	if matched:
+		var marker := FileAccess.open(host_ready, FileAccess.WRITE)
+		if marker != null:
+			marker.store_string("ready")
+			marker.close()
+			received = await _until(func() -> bool: return FileAccess.file_exists(guest_ready), 5000)
+	print("WP24_COLD_ADMISSION_DRAINING")
+	socket.request_close()
+	var drained := await _until(func() -> bool:
+		socket.pump()
+		return not socket.is_open(), 2000)
+	var interval := _publication_interval(profile, {"run": run, "generation": generation,
+		"epoch": epoch, "through": tick})
+	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
+	var hidden := SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()
+	var passed: bool = (received and drained and fenced[0] and not interval["closed"]
+		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden))
+	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
+		"tick": tick, "observed": request[0].tick if not request.is_empty() else 0, "passed": passed,
+		"fence": interval["digest"], "duplicate_refused": reused == null,
+		"retained_endpoint": retained_endpoint, "retained_cut_refused_after_return": hidden}))
+	return profile.close() and passed
+
+
+static func _check_cold_parked_earnings(profile: ProfileStore, expected: String) -> bool:
+	var operations: Variant = JSON.parse_string(expected)
+	if not operations is Dictionary or operations.is_empty():
+		return false
+	for operation: String in operations:
+		var receipt := profile.lookup(operation)
+		if receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.digest != operations[operation]:
+			return false
+	print("WP24_PARKED_COLD_EARNINGS ", JSON.stringify(operations))
+	return true
+
+
+func _read_process_loss(args: PackedStringArray) -> bool:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = args[1]
+	_press(_app.get_node("%OpenProfile"))
+	await get_tree().process_frame
+	var profile: ProfileStore = _app._profile
+	var run := StringName(args[2])
+	if profile == null or _app._unfinished_host_run != String(run):
+		return false
+	var before := profile.checkpoint()
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
+		return false
+	var head := profile.checkpoint()
+	var identity: ProfileLocalIdentity = _app._local_identity
+	var key := identity.signing_key()
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var old := profile.verified_frontier(String(run))
+	var detached := SharedStarterOpening.rebuild_for_replay(profile, catalog, run, args[3], key)
+	var parked := SharedAdmissionSuffix.read_parked(profile, run, args[4].to_int(), args[5].to_int(), args[6].to_int())
+	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, args[3], key,
+		args[4].to_int(), args[5].to_int(), args[6].to_int(), null, identity.certificate_fingerprint())
+	var sealed := (detached != null and detached.next_tick() == 1 and not detached.close_tick()
+		and detached.view_for(SharedStarterOpening.HOST) == null)
+	var cold := {"run": run, "issuer": ProfileGrant.fingerprint(key), "old_tick": old.get("tick", -1),
+		"missing_suffix": parked.is_empty(), "refused": recovered.is_empty() and sealed,
+		"unchanged": profile.checkpoint() == head,
+		"head_delta": head["generation"] - before["generation"], "preparation": _app._status.text,
+		"possible_exposure": ProfileOrdinarySession.reopen_status(profile) == ProfileOrdinarySession.ReopenStatus.POSSIBLE_EXPOSURE,
+		"common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0),
+		"victory": profile.lookup_claim(RunVictoryPayout.receipt_id(String(run))).status == ProfileStore.CommitResult.COMMITTED,
+		"interruption": SharedRunInterruption.confirmed_cut(profile, String(run))}
+	print("WP24_CRASH_COLD ", JSON.stringify(cold))
+	_app.queue_free()
+	await get_tree().process_frame
+	return profile.open_connection_id() == 0 and cold["refused"] and cold["missing_suffix"] and cold["unchanged"]
+
+
+func _after_host_play(authority: StarterEncounter) -> bool:
+	if _lose_guest_before_park and not await _exercise_prior_guest_loss(authority):
+		return _fail_recovery("recover the original guest before parking the original host")
+	var ready := _folder.path_join(BEFORE_LOSS)
+	if not await _until(func() -> bool: return (FileAccess.file_exists(ready)
+			and not FileAccess.get_file_as_string(ready).is_empty()), 4000):
+		return _fail_recovery("guest observation")
+	if _drop == PROCESS_LOSS:
+		return await _arm_process_loss(authority)
+	if _park_after_tick > 0 and not await _until(func() -> bool:
+		return authority.next_tick() > _park_after_tick, 45000):
+		return _fail_recovery("reach the later closed park through the original room")
+	var connection := _panel.game_connection()
+	var generation := _panel.game_generation()
+	var run := _play._binding.run_id
+	var tick := authority.next_tick() - 1
+	var parked := _drop in ["listener", "expire-listener", PROCESS_LOSS_AFTER_RETURN, PROCESS_LOSS_AT_PARK]
+	var settlement := {}
+	if _drop == "listener" and OS.get_environment("AGIP_WP24_PARKED_SETTLEMENT") == "1":
+		settlement = _refuse_parked_earnings(authority)
+		if settlement.is_empty():
+			return _fail_recovery("stage the parked earnings refusal")
+	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
+	if _park_after_tick > 0 and not _write(LATE_PARK, str(tick)):
+		return _fail_recovery("authorize the planned later park in the fixture")
+	if not _panel._begin_link_recovery(parked):
+		return _fail_recovery("loss declaration")
+	if parked:
+		var wait_msec := 1900 if not settlement.is_empty() else 800
+		if _drop == PROCESS_LOSS_AT_PARK:
+			wait_msec = 45000
+		_panel._next_recovery_attempt = Time.get_ticks_msec() + wait_msec
+	else:
+		_panel._entry.drop_guest_link()
+		if _drop == "late-guest" and not _sample_late_guest_wait():
+			return _fail_recovery("guest-only elapsed time closed the healthy listener")
+	await get_tree().create_timer(0.2).timeout
+	var sampled := authority.next_tick() - 1
+	if parked and (sampled != tick or not _play._suspended or _play._router.is_processing_input()):
+		return _fail_recovery("parked authority advanced")
+	if not parked and (sampled <= tick or _play._suspended
+			or authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"):
+		return _fail_recovery("ordinary guest loss stopped healthy host")
+	if _drop == "expire-listener":
+		return await _expire_host(run, tick, authority)
+	var parked_cut := {}
+	if parked:
+		var profile: ProfileStore = _app._profile
+		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
+		if not settlement.is_empty():
+			if not saved.is_empty() or not await _retry_parked_earnings(authority, settlement, sampled):
+				return _fail_recovery("withhold the parked cut until the original earnings settle")
+			saved = _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
+		var combatants := authority.closed_shared_combatant_ledgers()
+		if (saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint()))
+				or saved.get("world") != authority.closed_shared_replay_witness()
+				or combatants.is_empty() or saved.get("combatants", "") != combatants):
+			return _fail_recovery("retain the exact parked admission cut")
+		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
+		parked_cut = saved
+		var interval := _publication_interval(profile, parked_cut)
+		if not interval["closed"]:
+			return _fail_recovery("closed interval before the return baseline")
+		print("WP24_PARKED_INTERVAL ", JSON.stringify(interval))
+		if _drop == PROCESS_LOSS_AT_PARK:
+			print("WP24_PARKED_PROCESS_READY ", JSON.stringify({"pid": OS.get_process_id(), "run": run,
+				"generation": generation, "epoch": _play._view.epoch, "tick": sampled}))
+			if not _write(PROCESS_READY, "ready"):
+				return _fail_recovery("signal process loss at the sealed cut")
+			await get_tree().create_timer(12.0).timeout
+			return _fail_recovery("wait for external termination at the sealed cut")
+		if OS.get_environment("AGIP_WP24_REPUBLICATION_REFUSAL") == "1":
+			if not await _refuse_republication(profile, parked_cut):
+				return _fail_recovery("withhold native reclaim and the recovery baseline until the fence is durable")
+	var returned := _folder.path_join(AFTER_RETURN)
+	if not await _until(func() -> bool:
+		return (FileAccess.file_exists(returned) and not FileAccess.get_file_as_string(returned).is_empty()
+			and _panel._link_recovery == null
+			and _play._network and authority.next_tick() - 1 > sampled), 12000):
+		return _fail_recovery("original authority did not resume")
+	var passed := (_play._authority == authority and not _play._suspended and _panel.game_connection() > connection
+		and _panel.game_generation() == generation and _play._binding.run_id == run
+		and authority.reward_offer(SharedStarterOpening.GUEST, 1) == null)
+	if parked:
+		var interval := _publication_interval(_app._profile, parked_cut)
+		if interval["closed"] or interval["digest"].is_empty():
+			return _fail_recovery("retire the parked interval before republishing")
+		print("WP24_PARKED_REPUBLICATION ", JSON.stringify(interval))
+	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "host", "drop": _drop,
+		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
+		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
+	if not passed or not await _capture("host-recovered.png"):
+		return false
+	if _drop == PROCESS_LOSS_AFTER_RETURN:
+		return await _arm_process_loss(authority, AFTER_RETURN, sampled)
+	return true
+
+
+static func _publication_interval(profile: ProfileStore, parked: Dictionary) -> Dictionary:
+	var run: StringName = parked["run"]
+	var generation: int = parked["generation"]
+	var epoch: int = parked["epoch"]
+	var tick: int = parked["through"]
+	var operation := SharedAdmissionSuffix.parked_operation(run, generation, epoch, tick)
+	var fence := profile.lookup_claim(SharedAdmissionSuffix.republication_operation(operation))
+	var closed := SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)
+	return {"run": run, "generation": generation, "epoch": epoch, "tick": tick, "closed": closed,
+		"digest": fence.digest if fence.status == ProfileStore.CommitResult.COMMITTED else ""}
+
+
+func _refuse_republication(profile: ProfileStore, parked: Dictionary) -> bool:
+	if not ProfileStore._query(profile._db,
+		"CREATE TEMP TRIGGER refuse_republication BEFORE INSERT ON main.receipts " +
+		"WHEN NEW.operation LIKE 'parked-host-republication/%' " +
+		"BEGIN SELECT RAISE(ABORT, 'Recovery publication refused'); END"):
+		return false
+	if not await _until(func() -> bool: return _play._status.text == "Run suspended. Saving recovery state.", 6500):
+		return false
+	var interval := _publication_interval(profile, parked)
+	var entry: PrivateCooperativeEntry = _panel._entry
+	var transport: NativeAdmission = entry._host._driver._authority
+	var original := entry.parked_guest_verifier()
+	var current := transport.parked_guest_verifier(PrivateCooperativeEntry.GUEST_SEAT)
+	var unchanged := not original.is_empty() and current == original
+	if (not interval["closed"] or _play._recovery_publication_fenced or _play._recovery_baseline != null
+			or not unchanged or _play._recovery_link or _panel.game_connection() != 0
+			or not _play._suspended or _play._router.is_processing_input()
+			or not await _capture("host-republication-wait.png")):
+		return false
+	print("WP24_REPUBLICATION_BLOCKED ", JSON.stringify(interval))
+	print("WP24_RECLAIM_FENCE_BLOCKED ", JSON.stringify({"run": parked["run"], "unchanged_verifier": unchanged,
+		"accepted": false, "baseline_sent": false}))
+	_play.set_physics_process(false)
+	var lifted := ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_republication")
+	var accepted := await _until(func() -> bool: return _play._recovery_link or not lifted, 6500)
+	var opened := _publication_interval(profile, parked)
+	var before_baseline := _play._recovery_baseline == null and _play._suspended
+	_play.set_physics_process(true)
+	if not lifted or not accepted or not before_baseline or opened["closed"] or opened["digest"].is_empty():
+		return false
+	print("WP24_RECLAIM_BEFORE_BASELINE ", JSON.stringify(opened))
+	return true
+
+
+func _refuse_parked_earnings(authority: StarterEncounter) -> Dictionary:
+	var profile: ProfileStore = _app._profile
+	var host: int = authority.pending_seat_currency(SharedStarterOpening.HOST).native_at_scale(0)
+	var guest: int = authority.pending_seat_currency(SharedStarterOpening.GUEST).native_at_scale(0)
+	if host + guest <= 0 or not ProfileStore._query(profile._db,
+		"CREATE TEMP TRIGGER refuse_parked_earnings BEFORE INSERT ON main.receipts " +
+		"WHEN NEW.operation LIKE 'ordinary/%' OR NEW.operation LIKE 'issue/%' " +
+		"BEGIN SELECT RAISE(ABORT, 'Parked earnings refused'); END"):
+		return {}
+	return {"host_pending": host, "guest_pending": guest,
+		"host_before": profile.balance(ProfileShop.COMMON).native_at_scale(0)}
+
+
+func _retry_parked_earnings(authority: StarterEncounter, settlement: Dictionary, tick: int) -> bool:
+	if (_play._parked_admission_saved or not _play._status.text.begins_with("Run suspended. Saving earned currency.")
+			or _play._router.is_processing_input()):
+		return false
+	var profile: ProfileStore = _app._profile
+	var operations := {}
+	for tracker: OrdinaryCurrency in authority._earning_accounts.values():
+		for batch: OrdinaryCurrency.Batch in tracker._in_flight.values():
+			var operation := batch.mutation.id
+			if profile.lookup(operation).status != ProfileStore.CommitResult.MISSING:
+				return false
+			operations[operation] = batch.digest
+	if (operations.is_empty() or not await _capture("host-parked-storage-wait.png")
+			or not ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_parked_earnings")
+			or not await _until(func() -> bool: return _play._parked_admission_saved, 1150)):
+		return false
+	for operation: String in operations:
+		var receipt := profile.lookup(operation)
+		if receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.digest != operations[operation]:
+			return false
+	for tracker: OrdinaryCurrency in authority._earning_accounts.values():
+		if tracker.pending_amount().sign_value != 0:
+			return false
+	var host_after: int = profile.balance(ProfileShop.COMMON).native_at_scale(0)
+	if (host_after - settlement["host_before"] != settlement["host_pending"]
+			or authority.next_tick() - 1 != tick or not _play._suspended):
+		return false
+	settlement["operations"] = operations
+	settlement["host_after"] = host_after
+	settlement["tick"] = tick
+	print("WP24_PARKED_SETTLEMENT ", JSON.stringify(settlement))
+	return true
+
+
+func _arm_process_loss(authority: StarterEncounter, marker := BEFORE_LOSS, parked_tick := 0) -> bool:
+	var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(marker)))
+	if not received is Dictionary:
+		return _fail_recovery("read the guest publication")
+	var observation := SharedRecoveryFrame.new()
+	observation.epoch = int(received["epoch"])
+	observation.tick = int(received["tick"])
+	observation.baseline = int(received["baseline"])
+	observation.digest = String(received["digest"]).hex_decode()
+	var profile: ProfileStore = _app._profile
+	var run := _play._binding.run_id
+	if (received["run"] != String(run) or observation.tick <= parked_tick
+			or not _play._published_frontiers.contains(observation)
+			or not authority.flush_ordinary_currency(profile.identity())):
+		return _fail_recovery("confirm the observed frontier and settled host earnings before process loss")
+	var armed := {"run": run, "pid": OS.get_process_id(), "generation": _panel.game_generation(),
+		"epoch": observation.epoch, "observed": observation.tick, "digest": observation.digest.hex_encode(),
+		"closed": authority.next_tick() - 1, "issuer": ProfileGrant.fingerprint(_play._binding._signer),
+		"common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0)}
+	print("WP24_CRASH_ARMED ", JSON.stringify(armed))
+	if not _write(PROCESS_READY, "ready"):
+		return _fail_recovery("publish the process-loss signal")
+	await get_tree().create_timer(12.0).timeout
+	return _fail_recovery("wait for external host process termination")
+
+
+func _expire_host(run: StringName, tick: int, authority: StarterEncounter) -> bool:
+	_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
+	var store: ProfileStore = _app._profile
+	if not await _until(func() -> bool:
+		return not SharedRunInterruption.confirmed_cut(store, String(run)).is_empty(), 5000):
+		return _fail_recovery("persist an expired host's interruption")
+	_report_interruption(store, String(run), "host")
+	return (_play._ending and not _play._router.is_processing_input() and not _play._end.disabled
+		and authority.next_tick() - 1 == tick and await _capture("host-interrupted.png"))
+
+
+func _sample_late_guest_wait() -> bool:
+	var entry := _panel._entry
+	var window := _panel._link_recovery
+	var elapsed := RunRecoveryWindow.RETURN_MSEC + 1
+	_panel._poll_live_recovery(window._last_sample + elapsed)
+	var listening := _panel._entry == entry and entry.is_open() and not _panel._closing
+	print("WP24_LATE_GUEST_WAIT ", JSON.stringify({"elapsed": elapsed, "listening": listening,
+		"closing": _panel._closing, "host_suspended": _play._suspended}))
+	if listening:
+		# Only this sampled callback uses the advanced test clock.
+		window._last_sample = Time.get_ticks_msec()
+	return listening and not _play._suspended
+
+
+func _before_guest_exit() -> bool:
+	if _lose_guest_before_park and not await _observe_prior_guest_loss():
+		return _fail_recovery("observe both sides of the earlier guest-only loss")
+	if not await _until(_has_confirmed_guest_movement, 4000):
+		return _fail_recovery("initial movement confirmation")
+	var closed := _play._movement.confirmed_scope()
+	var before := _play._view.tick
+	var run := _play._binding.run_id
+	var generation := _panel.game_generation()
+	if closed == null or closed.state.acknowledged <= 0 or _play._observed_frontier == null:
+		return _fail_recovery("initial movement frontier")
+	var baseline := closed.state.baseline
+	var ready := "ready"
+	var wait_msec := 3500
+	if _drop in ["listener", PROCESS_LOSS_AFTER_RETURN, PROCESS_LOSS_AT_PARK]:
+		var request := _play._observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, run)
+		print("WP24_GUEST_OBSERVATION ", JSON.stringify({"run": run, "packet": request.hex_encode(),
+			"key": _play._observed_frontier.publication_key()}))
+	if _drop == PROCESS_LOSS:
+		ready = _encode_observation(run, _play._observed_frontier)
+		wait_msec = 35000
+	if not _write(BEFORE_LOSS, ready):
+		return _fail_recovery("signal the guest observation")
+	if _park_after_tick > 0:
+		var mark := _folder.path_join(LATE_PARK)
+		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark), 48000)
+				or not FileAccess.file_exists(mark)):
+			return _fail_recovery("guest suspended before the intended later park")
+	if not await _until(func() -> bool: return _play._suspended, wait_msec):
+		return _fail_recovery("host loss did not suspend")
+	var held := _play._view.tick
+	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
+			or not await _capture("guest-suspended.png")):
+		return _fail_recovery("input while suspended")
+	if _drop == PROCESS_LOSS:
+		return await _expire_after_process_loss(run, before, held, generation)
+	if _drop == PROCESS_LOSS_AT_PARK:
+		var window := _panel._link_recovery
+		var matched := _folder.path_join(COLD_REQUEST_MATCHED)
+		if (not await _until(func() -> bool: return _play._recovery_link and FileAccess.file_exists(matched), 22000)
+				or _panel._link_recovery != window or window._sync_due <= 0
+				or _play._network or not _play._suspended or _play._view.tick != held
+				or _play._router.is_processing_input()):
+			return _fail_recovery("cold authenticated return while play remains suspended")
+		print("WP24_COLD_GUEST ", JSON.stringify({"run": run, "generation": generation, "held": held,
+			"elapsed_msec": window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC),
+			"remaining_msec": window.deadline() - Time.get_ticks_msec()}))
+		return _write(COLD_GUEST_READY, "ready") and await _expire_after_process_loss(run, before, held, generation)
+	if _drop == "expire-listener":
+		_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
+		var store: ProfileStore = _app._profile
+		_report_interruption(store, String(run), "guest")
+		return (_play._ending and not _play._router.is_processing_input() and not _play._end.disabled
+			and _play._status.text.begins_with("Run interrupted") and await _capture("guest-interrupted.png"))
+	if not await _until(func() -> bool:
+		var cut := _play._movement.confirmed_scope()
+		return _play._network and not _play._suspended and cut != null and cut.state.baseline > baseline, 12000):
+		return _fail_recovery("filtered baseline did not arrive")
+	var resumed := _play._view.tick
+	var current := _play._movement.confirmed_scope()
+	var acknowledged := current.state.acknowledged
+	_move_after_return()
+	if not await _until(func() -> bool:
+		var cut := _play._movement.confirmed_scope()
+		return cut != null and cut.state.tick > resumed and cut.state.acknowledged > acknowledged, 5500):
+		return _fail_recovery("resumed movement was not confirmed")
+	var passed := (_play._binding.run_id == run and _panel.game_generation() == generation
+		and before <= held and held <= resumed and _play._router.is_processing_input() and 1 not in _play._ordinals())
+	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "guest", "drop": _drop,
+		"run": run, "before": before, "during": held, "after": resumed, "generation": generation,
+		"old_baseline": baseline, "new_baseline": current.state.baseline,
+		"acknowledged": _play._movement.confirmed_scope().state.acknowledged}))
+	if not passed or not await _capture("guest-recovered.png"):
+		return false
+	if _drop == PROCESS_LOSS_AFTER_RETURN:
+		return await _observe_second_loss(run, generation, resumed)
+	return _write(AFTER_RETURN, "ready")
+
+
+func _observe_second_loss(run: StringName, generation: int, resumed: int) -> bool:
+	if not await _until(func() -> bool:
+		return _has_confirmed_guest_movement() and _play._observed_frontier.tick > resumed, 5500):
+		return _fail_recovery("observe a newer published frontier after return")
+	var published := _play._observed_frontier
+	if (not _write(AFTER_RETURN, _encode_observation(run, published))
+			or not await _until(func() -> bool: return _play._suspended, 35000)):
+		return _fail_recovery("terminating the original host did not suspend the returned guest")
+	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
+			or not await _capture("guest-suspended-after-return.png")):
+		return _fail_recovery("input during the second suspension")
+	return await _expire_after_process_loss(run, published.tick, _play._view.tick, generation)
+
+
+static func _encode_observation(run: StringName, published: SharedRecoveryFrame) -> String:
+	return JSON.stringify({"run": run, "epoch": published.epoch, "tick": published.tick,
+		"baseline": published.baseline, "digest": published.digest.hex_encode()})
+
+
+func _exercise_prior_guest_loss(authority: StarterEncounter) -> bool:
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(FIRST_GUEST_READY)), 5000):
+		return false
+	var before := authority.next_tick() - 1
+	if not _panel._begin_link_recovery(false):
+		return false
+	_panel._entry.drop_guest_link()
+	if not await _until(func() -> bool:
+		return authority.party_statuses().get(SharedStarterOpening.GUEST) == &"disconnected", 4000):
+		return false
+	var during := authority.next_tick() - 1
+	var member := authority._party.view(SharedStarterOpening.GUEST, CombatInstant.at_tick(during))
+	if during <= before or _play._suspended or member == null or not member.within_grace:
+		return false
+	if not await _until(func() -> bool:
+		return (_play._network and _panel._link_recovery == null
+			and FileAccess.file_exists(_folder.path_join(FIRST_GUEST_RETURNED))), 12000):
+		return false
+	var after := authority.next_tick() - 1
+	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"before": before, "during": during, "after": after,
+		"run": _play._binding.run_id, "role": "host", "within_grace": member.within_grace}))
+	return after > during and authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"
+
+
+func _observe_prior_guest_loss() -> bool:
+	if not await _until(_has_confirmed_guest_movement, 4000):
+		return false
+	var old := _play._movement.confirmed_scope().state.baseline
+	if (not _write(FIRST_GUEST_READY, "ready")
+			or not await _until(func() -> bool: return _play._suspended, 8000)):
+		return false
+	var held := _play._view.tick
+	if not await _until(func() -> bool:
+		var scope := _play._movement.confirmed_scope()
+		return _play._network and not _play._suspended and scope != null and scope.state.baseline > old, 12000):
+		return false
+	var resumed := _play._view.tick
+	var acknowledged := _play._movement.confirmed_scope().state.acknowledged
+	_move_after_return()
+	if not await _until(func() -> bool:
+		return (_has_confirmed_guest_movement() and _play._view.tick > resumed
+			and _play._movement.confirmed_scope().state.acknowledged > acknowledged), 5500):
+		return false
+	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"held": held, "resumed": resumed, "role": "guest",
+		"run": _play._binding.run_id, "old_baseline": old, "new_baseline": _play._movement.confirmed_scope().state.baseline}))
+	return await _capture("guest-prior-return.png") and _write(FIRST_GUEST_RETURNED, "ready")
+
+
+func _expire_after_process_loss(run: StringName, before: int, held: int, generation: int) -> bool:
+	var deadline := _panel._link_recovery.deadline()
+	_panel._poll_live_recovery(deadline + 1)
+	var passed := (_play._ending and not _play._network and not _play._router.is_processing_input()
+		and not _play._end.disabled and _play._status.text.begins_with("Run interrupted")
+		and before <= held and held == _play._view.tick)
+	print("WP24_CRASH_GUEST ", JSON.stringify({"passed": passed, "run": run, "generation": generation,
+		"observed": before, "held": held, "after": _play._view.tick,
+		"verdict": _play._status.text, "deadline": deadline}))
+	_report_interruption(_app._profile, String(run), "guest")
+	return passed and await _capture("guest-interrupted.png")
+
+
+static func _report_interruption(store: ProfileStore, run: String, role: String) -> void:
+	var cut := SharedRunInterruption.confirmed_cut(store, run)
+	var terminal := store.lookup_claim(RunVictoryPayout.receipt_id(run))
+	print("WP24_INTERRUPTION ", JSON.stringify({"role": role, "run": run, "cut": cut,
+		"victory": terminal.status == ProfileStore.CommitResult.COMMITTED,
+		"clear": ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR,
+		"common": store.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": store.balance(ProfileShop.RARE).native_at_scale(0)}))
+
+
+static func _parked_evidence(profile: ProfileStore, run: StringName, generation: int, epoch: int, tick: int) -> Dictionary:
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	if payload.is_empty():
+		return {}
+	var header: Variant = bytes_to_var(payload["inputs"])
+	if not header is Array or header.size() != 6 or not header[2] is int:
+		return {}
+	var first: int = header[2]
+	var fields := SharedAdmissionSuffix.read_image(payload["inputs"], tick - first)
+	if fields.is_empty():
+		return {}
+	var compressed: bool = fields[1] == SharedAdmissionSuffix.COMPRESSED_VERSION
+	var blocks: Array = fields[5] if compressed else [fields[5]]
+	var active := 0
+	var link_changes: Array[Array] = []
+	var through := first
+	for block: Array in blocks:
+		var frames := SharedAdmissionSuffix.read_block(block) if compressed else block
+		for frame: Dictionary in frames:
+			through += 1
+			if frame["tick"] != through or frame["run"] != run:
+				return {}
+			active += int(not frame["accepted"].is_empty())
+			for connected: bool in frame.get("guest_links", []):
+				link_changes.append([through, connected])
+	if through != tick:
+		return {}
+	var result := {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
+		"frames": through - first, "active": active, "end_digest": fields[4],
+		"image_digest": ProfileMutation.sha256(saved["image"])}
+	if compressed:
+		result["compressed_blocks"] = blocks.size()
+		result["input_bytes"] = payload["inputs"].size()
+	if not link_changes.is_empty():
+		result["guest_links"] = link_changes
+	if payload.has("world"):
+		result["world"] = payload["world"]
+	if payload.has("combatants"):
+		result["combatants"] = payload["combatants"]
+	if payload.has("reclaim"):
+		result["guest_reclaim"] = true
+	if payload.has("publications"):
+		result["publications"] = payload["publications"].size()
+	if payload.has("rewards"):
+		var rewards: Array = payload["rewards"]
+		result["reward_offers"] = rewards.filter(func(row: SharedRewardWire.Publication) -> bool:
+			return row.stage == SharedRewardWire.Stage.OFFER).size()
+		result["reward_results"] = rewards.size() - result["reward_offers"]
+	return result
+
+
+func _move_after_return() -> void:
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = pressed
+		click.position = get_viewport().get_visible_rect().size * 0.5 + Vector2(36, 0)
+		click.global_position = click.position
+		get_viewport().push_input(click, true)
+
+
+func _fail_recovery(stage: String) -> bool:
+	print("WP24_LIVE_RETURN_FAILURE ", JSON.stringify({"role": _role, "drop": _drop, "stage": stage,
+		"status": _play._status.text, "tick": _play._view.tick, "network": _play._network,
+		"link": _play._recovery_link, "suspended": _play._suspended}))
+	return false

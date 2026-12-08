@@ -22,12 +22,16 @@ var _host: NativeSessionHost
 var _guest: NativeSessionGuest
 var _run: PackedByteArray
 var _generation: int
+var _address: String
+var _port: int
 var _invitation: NativeSessionInvitation
 var _invitation_expires: int
 var _guest_connection: int
+var _parked_guest_verifier: PackedByteArray
 var _protection: ProfileWindowsProtection
 var _custody: ProfileGuestReclaim
 var _retaining := false
+var _redialing := false
 var _retry_at: int
 var _closing := false
 
@@ -145,6 +149,57 @@ func guest_socket() -> NativeSessionGuest:
 	return _guest if ready() else null
 
 
+func drop_guest_link() -> void:
+	if _host != null:
+		_host.disconnect_peer(_guest_connection)
+		_guest_connection = 0
+
+
+func park_host_link() -> void:
+	if _host != null:
+		_parked_guest_verifier = _host.park_link(GUEST_SEAT)
+		_guest_connection = 0
+
+
+func parked_guest_verifier() -> PackedByteArray:
+	return _parked_guest_verifier.duplicate() if _owns_profile() and not _closing else PackedByteArray()
+
+
+func parked_host_endpoint() -> Array:
+	return [_address, _port] if _owns_profile() and not _closing and not _parked_guest_verifier.is_empty() else []
+
+
+func retry_host_link(local: ProfileLocalIdentity, before_reclaim: Callable) -> bool:
+	if (_closing or _host == null or _host.is_open() or local == null
+			or not before_reclaim.is_valid() or not owns_pairing(_profile, local, _peer_fingerprint)):
+		return false
+	return _host.listen(_address, _port, local.signing_key(), local.certificate(), before_reclaim) == OK
+
+
+func retry_guest_link(local: ProfileLocalIdentity) -> bool:
+	if (_closing or _host != null or _guest == null or _guest.is_open() or _redialing or _retaining
+			or not owns_pairing(_profile, local, _peer_fingerprint)):
+		return false
+	var pair := ProfilePeerPairing.reopen(_profile, local, _peer_fingerprint)
+	if pair == null:
+		return false
+	_redialing = true
+	var token := await _custody.reopen()
+	_redialing = false
+	if token == null:
+		return false
+	var opened := false
+	if not _closing and _owns_profile() and token.generation == _generation:
+		var socket := NativeSessionGuest.new()
+		opened = socket.dial(_address, _port, pair.host_pin, _generation, _run, GUEST_SEAT,
+			NativeJoinChallenge.Purpose.RECLAIM, token.bytes, local.signing_key(), ADMISSION_MSEC) == OK
+		if opened:
+			_guest = socket
+			_retry_at = 0
+	token.bytes.fill(0)
+	return opened
+
+
 func is_open() -> bool:
 	return _host.is_open() if _host != null else _guest != null and _guest.is_open()
 
@@ -195,4 +250,6 @@ static func _bound(profile: ProfileStore, local: ProfileLocalIdentity, pair: Pro
 	entry._peer_fingerprint = pair.card_fingerprint
 	entry._run = offer.run
 	entry._generation = offer.generation
+	entry._address = offer.address
+	entry._port = offer.port
 	return entry

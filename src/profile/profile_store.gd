@@ -148,6 +148,16 @@ func verified_frontier(run_id: String) -> Dictionary:
 	return saved if not fields.is_empty() and fields[8] == expected else {}
 
 
+## Find the newest committed projection in a slash-delimited namespace.
+func latest_verified_frontier(prefix: String) -> Dictionary:
+	if not _available() or not ProfileMutation.valid_id(prefix) or not prefix.ends_with("/"):
+		return {}
+	var row: Variant = _select_one(_db, ("SELECT f.run_id FROM frontiers f JOIN receipts r ON r.operation=f.operation "
+		+ "WHERE f.run_id>=? AND f.run_id<? ORDER BY r.generation DESC LIMIT 1"),
+		[prefix, prefix.trim_suffix("/") + "0"])
+	return verified_frontier(row.run_id) if row is Dictionary and not row.is_empty() else {}
+
+
 func grant(key: String) -> Dictionary:
 	return _grant(_db, key) if _available() and ProfileMutation.valid_id(key) else {}
 

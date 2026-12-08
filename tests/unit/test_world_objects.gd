@@ -156,7 +156,9 @@ func test_selection_prefers_hostiles_and_only_deliberately_targets_dangerous_obj
 	assert_eq(targeting.select(_entry, _point(50), 80.0, candidates), &"hazard")
 	assert_eq(targeting.attack_target(_entry, 80.0, candidates), &"hazard")
 	assert_true(_field.discover(&"hidden"))
-	assert_eq(_field.attack_candidates(CombatAction.Damage.PHYSICAL).size(), 3)
+	var ids := _field.attack_candidates(CombatAction.Damage.PHYSICAL).map(
+		func(candidate: PlayerTargeting.Candidate) -> StringName: return candidate.id)
+	assert_eq(ids, [&"barricade", &"hazard", &"hidden"], "Published object candidates use lexical placement order.")
 
 
 func test_cache_contents_require_discovery_and_cannot_be_claimed_twice_on_revisit() -> void:

@@ -24,6 +24,7 @@ var _generation: int
 var _admission_timeout: int
 var _next_connection := 0
 var _closing := false
+var _before_reclaim: Callable
 var _handles: Dictionary[ENetPacketPeer, int] = {}
 var _peers: Dictionary[int, ENetPacketPeer] = {}
 
@@ -34,10 +35,18 @@ func _init(authority: NativeAdmission, generation: int, admission_timeout_ms: in
 	_admission_timeout = admission_timeout_ms
 
 
-func listen(address: String, port: int, private_key: CryptoKey, certificate: X509Certificate) -> Error:
+func listen(address: String, port: int, private_key: CryptoKey, certificate: X509Certificate,
+		before_reclaim := Callable()) -> Error:
 	if _closing or _admission_timeout <= 0 or _generation <= 0:
 		return ERR_INVALID_PARAMETER
-	return _link.listen(address, port, private_key, certificate)
+	if _link.is_open():
+		return ERR_ALREADY_IN_USE
+	var link := NativeDtlsLink.new()
+	var opened := link.listen(address, port, private_key, certificate)
+	if opened == OK:
+		_link = link
+		_before_reclaim = before_reclaim
+	return opened
 
 
 func is_open() -> bool:
@@ -46,9 +55,20 @@ func is_open() -> bool:
 
 func request_close() -> void:
 	_closing = true
+	park_link()
+
+
+## Retain the original admission owner and connection counter across socket loss.
+func park_link(reclaim_seat := 0) -> PackedByteArray:
 	for connection: int in _peers.keys():
 		_drop(connection)
 	_link.request_close()
+	_before_reclaim = Callable()
+	return _driver._authority.parked_guest_verifier(reclaim_seat) if reclaim_seat > 0 else PackedByteArray()
+
+
+func disconnect_peer(connection: int) -> void:
+	_drop(connection)
 
 
 func pump() -> Batch:
@@ -74,7 +94,7 @@ func pump() -> Batch:
 				_drop(connection)
 				batch.rejected += 1
 			NativeDtlsLink.EventKind.FAILURE:
-				request_close()
+				park_link()
 				batch.failure = true
 				batch.commands.clear()
 				batch.admitted.clear()
@@ -136,7 +156,7 @@ func _drop(connection: int) -> void:
 
 func _dispatch(connection: int, frame: NativeSessionFrame, now: int, batch: Batch) -> void:
 	var active_seat := _driver.controlled_seat(connection)
-	var action := _driver.receive(connection, frame, now)
+	var action := _driver.receive(connection, frame, now, _before_reclaim)
 	if action.replaced_connection > 0:
 		_drop(action.replaced_connection)
 	if action.disconnect:

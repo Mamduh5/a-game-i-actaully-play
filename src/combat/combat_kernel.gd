@@ -1640,6 +1640,18 @@ func pending_count() -> int:
 		+ _echoes.size() + _bloodfire.size() + _transmutations.size())
 
 
+func closed_actor_ledger_image(tick: int) -> PackedByteArray:
+	if (_group != null or not _fault.is_empty() or _closed == null
+			or _closed.order_against(CombatInstant.at_tick(tick)) != RealmCircleTime.Order.SAME):
+		return PackedByteArray()
+	var ids: Array[StringName] = _actors.keys()
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	var actors: Array[Array] = []
+	for id: StringName in ids:
+		actors.append(_actors[id].recovery_ledger_image())
+	return var_to_bytes(actors)
+
+
 ## The fixed-step owner can drain older sub-tick impacts before it admits
 ## actions at the next integer boundary.
 func next_due() -> CombatInstant:

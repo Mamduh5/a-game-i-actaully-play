@@ -77,7 +77,7 @@ func authenticated_public_key(connection: int) -> CryptoKey:
 	return _authority.controller_public_key(connection, _generation, seat) if seat > 0 else null
 
 
-func receive(connection: int, frame: NativeSessionFrame, now: int) -> Action:
+func receive(connection: int, frame: NativeSessionFrame, now: int, before_reclaim := Callable()) -> Action:
 	var peer: Peer = _peers.get(connection)
 	if peer == null or frame == null or now < 0 or frame.generation != _generation:
 		return _reject(connection)
@@ -105,7 +105,7 @@ func receive(connection: int, frame: NativeSessionFrame, now: int) -> Action:
 		NativeAdmissionMessage.Operation.PROOF:
 			if frame.sequence != 2:
 				return _reject(connection)
-			var accepted := _authority.complete(connection, message.bytes, now)
+			var accepted := _authority.complete(connection, message.bytes, now, before_reclaim)
 			if accepted == null:
 				return _reject(connection)
 			peer.seat = accepted.seat

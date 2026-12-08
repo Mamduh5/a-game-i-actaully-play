@@ -147,6 +147,8 @@ var _observatory_gateway: RunObservatoryGateway
 var _final_floor: RealmGeometry
 var _gateway_inputs: Array[RunIntent] = []
 var _enduring_minimum_hp := Quantity.from_count(150)
+var _guest_link_changes: Array[bool] = []
+var _closed_guest_links: Array[bool] = []
 
 
 ## The run owner supplies already prepared builds and their own reward queues.
@@ -329,6 +331,75 @@ func require_shared_opening(recipe: PackedByteArray) -> bool:
 			return false
 		recipients.append([seat, binding])
 	return _require_host_opening(var_to_bytes([1, Engine.get_version_info()["hash"], recipe, prepared.image, recipients]))
+
+
+func matches_shared_opening(image: PackedByteArray) -> bool:
+	return _host_opening != null and _host_opening.image == image
+
+
+## Replay an already verified original opening without touching either wallet.
+func _begin_detached_shared_opening_replay() -> bool:
+	if (_detached_replay or _host_opening == null or _closed_tick != 0 or _closing != null
+			or _resolving or _ordinary_session != null or not _fault.is_empty()):
+		return false
+	_detached_replay = true
+	_ordinary_opening_required = false
+	_ordinary_currency.clear()
+	return true
+
+
+## Compare the closed starter projection before the final-arena transition.
+func closed_shared_replay_witness() -> String:
+	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]
+			or _progression == null or _party == null or _party.terminal != CombatKernel.Terminal.ACTIVE
+			or _fault != &"" or not _guest_link_changes.is_empty() or checkpoint().is_empty()):
+		return ""
+	var world := _activity.snapshot()
+	var floor_state := _floor.checkpoint()
+	var progression := _progression.frontier(_closed_tick)
+	if world.get("tick") != _closed_tick or floor_state.is_empty() or progression == null:
+		return ""
+	return ProfileMutation.sha256(var_to_bytes([world, floor_state, progression.image, _party.status_ids()]))
+
+
+func closed_shared_combatant_ledgers() -> String:
+	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]
+			or not _fault.is_empty() or checkpoint().is_empty()):
+		return ""
+	var image := _kernel.closed_actor_ledger_image(_closed_tick)
+	return "" if image.is_empty() else ProfileMutation.sha256(image)
+
+
+func _matches_replayed_guest_view(publication: SharedRecoveryFrame) -> bool:
+	if (not _detached_replay or has_unpublished_tick() or not _fault.is_empty() or publication == null
+			or publication.epoch != _epoch or publication.tick != _closed_tick or _epoch != _identity["epoch"]):
+		return false
+	var view := _closed_view_for(SharedStarterOpening.GUEST)
+	if view == null:
+		return false
+	var bytes := RecipientView.pack_encounter_cut(view, _epoch, publication.baseline, view.realm,
+		_party.status_ids(), _floor)
+	return publication.matches(SharedRecoveryFrame.publication(_epoch, _closed_tick, publication.baseline, bytes))
+
+
+func _matches_replayed_guest_reward(publication: SharedRewardWire.Publication) -> bool:
+	if (not _detached_replay or has_unpublished_tick() or not _fault.is_empty() or publication == null
+			or publication.tick != _closed_tick or _epoch != _identity["epoch"]):
+		return false
+	var run: StringName = _identity["run"]
+	var guest := SharedStarterOpening.GUEST
+	if publication.stage == SharedRewardWire.Stage.OFFER:
+		var offer := reward_offer(guest, publication.ordinal)
+		return (offer != null
+			and ProfileMutation.sha256(SharedRewardWire.offer(run, _epoch, offer)) == publication.digest)
+	if publication.stage != SharedRewardWire.Stage.RESULT:
+		return false
+	for outcome: Dictionary in closed_result()["outcomes"]:
+		if (outcome.get("seat") == guest and outcome.has("request_sequence")
+				and outcome.get("reward") == publication.ordinal
+				and ProfileMutation.sha256(SharedRewardWire.result(run, _epoch, outcome)) == publication.digest):
+			return true
+	return false
 
 
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
@@ -554,14 +625,46 @@ func world_scope(seat: StringName) -> StringName:
 	return _realms.get(seat, &"")
 
 
-func detach_shared_guest() -> bool:
+func set_shared_guest_connected(connected: bool) -> bool:
 	if _host_opening == null or _party == null or has_unpublished_tick() or _resolving:
 		return false
 	var guest := SharedStarterOpening.GUEST
-	if not _party.set_guest_connected(guest, false, next_tick()):
+	if not _party.set_guest_connected(guest, connected, next_tick()):
 		return false
-	retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	if not connected:
+		retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	_guest_link_changes.append(connected)
 	return true
+
+
+func closed_input_frame() -> Dictionary:
+	var frame := super.closed_input_frame()
+	if not frame.is_empty() and not _closed_guest_links.is_empty():
+		frame["guest_links"] = _closed_guest_links.duplicate()
+	return frame
+
+
+## Reapply the original host's connection changes before admitting that tick's inputs.
+func stage_recovered_inputs(frame: Dictionary) -> bool:
+	if not frame.has("guest_links"):
+		return super.stage_recovered_inputs(frame)
+	var changes: Variant = frame["guest_links"]
+	if (not _detached_replay or _host_opening == null or _replay_staged or _resolving or has_unpublished_tick()
+			or not can_open_earning_group() or frame.size() != 8 or frame.get("run") != _identity["run"]
+			or frame.get("epoch") != _epoch or frame.get("tick") != next_tick() or not changes is Array
+			or changes.is_empty()):
+		return false
+	var connected: bool = _party.status_ids().get(SharedStarterOpening.GUEST) != &"disconnected"
+	for change: Variant in changes:
+		if not change is bool or change == connected:
+			return false
+		connected = change
+	for change: bool in changes:
+		if not set_shared_guest_connected(change):
+			return false
+	var admitted := frame.duplicate()
+	admitted.erase("guest_links")
+	return super.stage_recovered_inputs(admitted)
 
 
 func recipient_exploration(seat: StringName) -> WorldExploration:
@@ -595,7 +698,7 @@ func pending_seat_currency(id: StringName) -> Quantity:
 
 func can_open_earning_group() -> bool:
 	return (_party != null and _party.terminal == CombatKernel.Terminal.ACTIVE and _fault.is_empty()
-		and (_earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
+		and (_detached_replay or _earning_accounts.is_empty() or _ordinary_session != null) and super.can_open_earning_group())
 
 
 func _supports_action(action: StringName) -> bool:
@@ -620,11 +723,13 @@ func settle_terminal_currency() -> bool:
 
 
 func _has_discovery_writer() -> bool:
-	return (_shared_discoveries != null
-		or (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid()))
+	return (not _detached_replay and (_shared_discoveries != null
+		or (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid())))
 
 
 func _settle_victory_award(payout: RunVictoryPayout, mutation: ProfileMutation) -> bool:
+	if _detached_replay:
+		return false
 	if not _resolving or not _has_discovery_writer():
 		return super._settle_victory_award(payout, mutation)
 	_victory_write_pending = true
@@ -642,6 +747,10 @@ func victory_award_pending() -> bool:
 
 
 func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
+	if _detached_replay:
+		if not _fault.is_empty() or _party.terminal != CombatKernel.Terminal.ACTIVE:
+			return false
+		return _confirm_shared_discovery(tick, closing, true)
 	if not closing.important_grants_confirmed:
 		if _fault.is_empty():
 			if _shared_discoveries != null and not _confirm_shared_discovery(tick, closing):
@@ -687,7 +796,7 @@ func _settle_solo_discovery(tick: int, closing: ClosingTick) -> bool:
 	return bool(_solo_discovery_gate.call(_epoch, observation, witness, _terminal_award))
 
 
-func _confirm_shared_discovery(tick: int, closing: ClosingTick) -> bool:
+func _confirm_shared_discovery(tick: int, closing: ClosingTick, verify_existing := false) -> bool:
 	var facts: Array[Dictionary] = []
 	for outcome: Dictionary in closing.outcomes:
 		if outcome.has("discovery"):
@@ -697,14 +806,14 @@ func _confirm_shared_discovery(tick: int, closing: ClosingTick) -> bool:
 				"ordinal": outcome["reward"], "tick": tick})
 	if not facts.is_empty():
 		var progress := _progression.frontier(tick)
-		if progress == null or not flush_ordinary_currency():
+		if _shared_discoveries == null or progress == null or (not verify_existing and not flush_ordinary_currency()):
 			return false
 		var input := [closing.accepted, closing.conflicts, closing.overflowed, closing.watermarks]
 		if not _shared_discoveries.confirm(_epoch, tick, _host_opening.image, _checkpoint_at(tick),
-				progress.image, input, facts, _terminal_award):
+				progress.image, input, facts, _terminal_award, verify_existing):
 			return false
 	elif _terminal_award != null:
-		return _terminal_payout.confirm(_terminal_award)
+		return not verify_existing and _terminal_payout.confirm(_terminal_award)
 	return true
 
 
@@ -713,6 +822,9 @@ func close_tick() -> bool:
 		return _exit == Exit.ACTIVE and _finish_gateway(retry_gateway())
 	if not super.close_tick():
 		return false
+	if not _guest_link_changes.is_empty() or not _closed_guest_links.is_empty():
+		_closed_guest_links.assign(_guest_link_changes)
+		_guest_link_changes.clear()
 	if not _pending_reward.is_empty():
 		_observation["reward_request"] = _pending_reward
 		_pending_reward = {}
@@ -1036,11 +1148,12 @@ func _settle_container_pickups(outcomes: Array[Dictionary]) -> bool:
 	while not _pending_pickups.is_empty():
 		var pickup := _pending_pickups.front() as ContainerPickup
 		if not pickup.flushed:
-			for recipient: OrdinaryCurrency in pickup.recipients:
-				if not flush_ordinary_currency(recipient.recipient()):
-					return false
+			if not _detached_replay:
+				for recipient: OrdinaryCurrency in pickup.recipients:
+					if not flush_ordinary_currency(recipient.recipient()):
+						return false
 			pickup.flushed = true
-		var status := host.settle_container_pickup(pickup.mutation)
+		var status := host.settle_container_pickup(pickup.mutation, _detached_replay)
 		match status:
 			ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE:
 				if _floor.consume_container_contents(pickup.contents):
@@ -1179,6 +1292,10 @@ func _queue_enemy_earnings(closed: CombatKernel.WaveResult) -> bool:
 			continue
 		for seat: StringName in recipients:
 			var account := _earning_accounts[seat]
+			if _detached_replay:
+				if not account.has_confirmed_earning(earning.occurrence, earning.amount):
+					return false
+				continue
 			var empty: Dictionary[String, Quantity] = {}
 			var sources: Dictionary[String, Quantity] = allocations.get_or_add(account, empty)
 			sources[earning.occurrence] = earning.amount
@@ -1240,8 +1357,14 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 ## Shared with the local renderer and evidence sampler. It omits off-view
 ## actors, their projectiles, and hidden source identities for warnings.
 func view_for(id: StringName) -> View:
+	if has_unpublished_tick() or _host_opening_pending():
+		return null
+	return _closed_view_for(id)
+
+
+func _closed_view_for(id: StringName) -> View:
 	var seat: Seat = _seats.get(id)
-	if seat == null or has_unpublished_tick() or _host_opening_pending():
+	if seat == null:
 		return null
 	var actor := _kernel.actor_snapshot(id)
 	var pose := _geometry.circle_center(id, 0)
