@@ -119,6 +119,8 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		encounter.party_statuses(), encounter.recipient_exploration(GUEST))
 	var publication := SharedRecoveryFrame.publication(1, 0, 1, bytes)
 	assert_not_null(publication)
+	var published_views := SharedRecoveryFrame.History.new()
+	published_views.remember(publication)
 	var reward_prefix := SharedAdmissionSuffix.begin(encounter)
 	var published_rewards := SharedRewardWire.PublicationHistory.new()
 	while encounter.next_tick() <= 90 and encounter.reward_ordinals(GUEST).is_empty():
@@ -154,6 +156,25 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		assert_null(encounter.reward_offer(GUEST, 1))
 		assert_not_null(encounter.reward_offer(HOST, 1))
 	var reward_cut := encounter.next_tick() - 1
+	var world_witness := encounter.closed_shared_replay_witness()
+	var combat_witness := encounter.closed_shared_combatant_ledgers()
+	assert_true(ProfileMutation.valid_digest(world_witness))
+	assert_true(ProfileMutation.valid_digest(combat_witness))
+	var view_image := published_views.opening_image(setup.epoch, reward_cut)
+	var combat_variants: Array[String] = [combat_witness, "0".repeat(64), ""]
+	for index: int in combat_variants.size():
+		var parked := reward_prefix.parked_frontier(RUN, index + 1, world_witness, view_image,
+			published_rewards.image(), combat_variants[index])
+		assert_not_null(parked)
+		if parked == null:
+			continue
+		var retained := ProfileMutation.new()
+		retained.id = parked.run
+		retained.rules = String(setup.rules_revision)
+		retained.catalog = String(setup.catalog_revision)
+		retained.claims.append(parked.run)
+		retained.frontier = parked
+		assert_eq(store.commit_confirmed(retained).status, Commit.COMMITTED)
 	assert_true(encounter.settle_orderly_quit())
 	assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 3, 1, &""), RunAuthority.Admission.INACTIVE)
 	var advance := ProfileMutation.new()
@@ -170,6 +191,13 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	assert_eq(ProfileOrdinarySession.original_opening(store, run, String(setup.rules_revision),
 		String(setup.catalog_revision), setup.epoch), original)
 	var generation: int = store.checkpoint().generation
+	for index: int in combat_variants.size():
+		var cold := SharedAdmissionSuffix.read_parked(store, RUN, index + 1, setup.epoch, reward_cut)
+		var payload := SharedAdmissionSuffix.parked_payload(cold)
+		assert_eq(payload.get("combatants", ""), combat_variants[index])
+		var expected := "" if index == 1 else world_witness
+		assert_eq(SharedStarterOpening.verify_parked_replay(store, catalog, RUN, "bob", issuer, index + 1,
+			setup.epoch, reward_cut), expected)
 	var rebuilt := SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", issuer)
 	assert_not_null(rebuilt)
 	if rebuilt != null:

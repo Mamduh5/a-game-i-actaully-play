@@ -408,7 +408,8 @@ func _advance_host() -> void:
 			_admission_retry_at = now + RETRY_MSEC
 			if _authority.flush_ordinary_currency():
 				_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
-					_authority.closed_shared_replay_witness(), _parked_publications, _parked_reward_publications)
+					_authority.closed_shared_replay_witness(), _parked_publications, _parked_reward_publications,
+					_authority.closed_shared_combatant_ledgers())
 			else:
 				_status.text = "Run suspended. Saving earned currency."
 		_advance_host_recovery()

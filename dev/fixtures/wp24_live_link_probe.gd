@@ -183,8 +183,10 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 			if not saved.is_empty() or not await _retry_parked_earnings(authority, settlement, sampled):
 				return _fail_recovery("withhold the parked cut until the original earnings settle")
 			saved = _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
+		var combatants := authority.closed_shared_combatant_ledgers()
 		if (saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint()))
-				or saved.get("world") != authority.closed_shared_replay_witness()):
+				or saved.get("world") != authority.closed_shared_replay_witness()
+				or combatants.is_empty() or saved.get("combatants", "") != combatants):
 			return _fail_recovery("retain the exact parked admission cut")
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
 		parked_cut = saved
@@ -470,6 +472,8 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 		"image_digest": ProfileMutation.sha256(saved["image"])}
 	if payload.has("world"):
 		result["world"] = payload["world"]
+	if payload.has("combatants"):
+		result["combatants"] = payload["combatants"]
 	if payload.has("publications"):
 		result["publications"] = payload["publications"].size()
 	if payload.has("rewards"):

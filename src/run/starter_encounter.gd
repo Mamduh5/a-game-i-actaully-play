@@ -363,6 +363,14 @@ func closed_shared_replay_witness() -> String:
 	return ProfileMutation.sha256(var_to_bytes([world, floor_state, progression.image, _party.status_ids()]))
 
 
+func closed_shared_combatant_ledgers() -> String:
+	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]
+			or not _fault.is_empty() or checkpoint().is_empty()):
+		return ""
+	var image := _kernel.closed_actor_ledger_image(_closed_tick)
+	return "" if image.is_empty() else ProfileMutation.sha256(image)
+
+
 func _matches_replayed_guest_view(publication: SharedRecoveryFrame) -> bool:
 	if (not _detached_replay or has_unpublished_tick() or not _fault.is_empty() or publication == null
 			or publication.epoch != _epoch or publication.tick != _closed_tick or _epoch != _identity["epoch"]):

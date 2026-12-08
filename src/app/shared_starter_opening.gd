@@ -121,7 +121,11 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 			or not publications.is_empty() or not rewards.is_empty()):
 		return ""
 	var witness := detached.closed_shared_replay_witness()
-	return witness if witness == payload["world"] else ""
+	if witness != payload["world"]:
+		return ""
+	if payload.has("combatants") and payload["combatants"] != detached.closed_shared_combatant_ledgers():
+		return ""
+	return witness
 
 
 static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,

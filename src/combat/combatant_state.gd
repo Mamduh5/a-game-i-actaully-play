@@ -334,5 +334,31 @@ func rate_phases() -> Dictionary[int, String]:
 	return phases
 
 
+## Exact numerical balances at a closed authority cut, including unspent fractions.
+func recovery_ledger_image() -> Array:
+	var layers: Array[Array] = []
+	for barrier: Barrier in barriers:
+		layers.append([barrier.id, barrier.mask, barrier.generation, QuantityCodec.encode(barrier.pool.amount),
+			barrier.pool.error.snapshot()])
+	var resource_ids: Array[StringName] = resources.keys()
+	resource_ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	var balances: Array[Array] = []
+	for resource: StringName in resource_ids:
+		balances.append([resource, QuantityCodec.encode(resources[resource])])
+	var barrier_ids: Array[StringName] = _barrier_generations.keys()
+	barrier_ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
+	var generations: Array[Array] = []
+	for barrier: StringName in barrier_ids:
+		generations.append([barrier, _barrier_generations[barrier]])
+	var rate_kinds: Array[int] = _rates.keys()
+	rate_kinds.sort()
+	var rates: Array[Array] = []
+	for kind: int in rate_kinds:
+		rates.append([kind, _rates[kind].snapshot()])
+	var maximum := QuantityCodec.encode(max_hp) if max_hp != null else PackedByteArray()
+	return [id, realm, life, realm_visit, maximum, QuantityCodec.encode(hp.amount),
+		hp.error.snapshot(), layers, generations, balances, rates]
+
+
 static func _valid_pool(pool: QuantityLayerLedger.Pool) -> bool:
 	return pool != null and pool.amount != null and pool.amount.sign_value >= 0 and pool.error != null
