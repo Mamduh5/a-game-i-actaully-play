@@ -45,7 +45,8 @@ func _run() -> void:
 	if args.size() == 7 and args[0] == "read-process-loss":
 		get_tree().quit(0 if await _read_process_loss(args) else 2)
 		return
-	if args.size() == 9 and args[0] == "reopen-parked-listener":
+	if ((args.size() == 9 and args[0] == "reopen-parked-listener")
+			or (args.size() == 4 and args[0] == "reopen-original-listener")):
 		get_tree().quit(0 if await _reopen_parked_listener(args) else 2)
 		return
 	await super._run()
@@ -115,12 +116,26 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 	var profile := ProfileStore.new()
 	if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
 		return false
+	if args[0] == "reopen-original-listener":
+		var run := StringName(SharedRunInterruption.unfinished_original_run(profile))
+		var retained := SharedAdmissionSuffix.latest_parked_listener(profile, run)
+		if retained.is_empty():
+			print("WP24_COLD_ADMISSION_FAILURE retained listener")
+			profile.close()
+			return false
+		return await _serve_parked_listener(profile, retained, args[2], args[3], true)
+	var cut := {"run": StringName(args[2]), "generation": args[4].to_int(), "epoch": args[5].to_int(),
+		"tick": args[6].to_int(), "address": "127.0.0.1", "port": args[7].to_int()}
+	return await _serve_parked_listener(profile, cut, args[3], args[8], false)
+
+
+func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: String, folder: String,
+		retained_endpoint: bool) -> bool:
 	var original := await _cold_identity(profile)
-	var run := StringName(args[2])
-	var guest := args[3]
-	var generation := args[4].to_int()
-	var epoch := args[5].to_int()
-	var tick := args[6].to_int()
+	var run: StringName = cut["run"]
+	var generation: int = cut["generation"]
+	var epoch: int = cut["epoch"]
+	var tick: int = cut["tick"]
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
 	var scope := func() -> bool:
 		return (SharedRunInterruption.permits_parked_admission(profile, String(run))
@@ -147,12 +162,12 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 			fenced[0] = SharedAdmissionSuffix.confirm_republication(profile, parked, binding.rules, binding.catalog)
 		return fenced[0]
 	var socket := NativeSessionHost.new(admission, generation, PrivateCooperativeEntry.ADMISSION_MSEC)
-	if socket.listen("127.0.0.1", args[7].to_int(), original.signing_key(), original.certificate(), retire) != OK:
+	if socket.listen(cut["address"], cut["port"], original.signing_key(), original.certificate(), retire) != OK:
 		print("WP24_COLD_ADMISSION_FAILURE listener")
 		profile.close()
 		return false
-	var guest_ready := args[8].path_join(COLD_GUEST_READY)
-	var host_ready := args[8].path_join(COLD_REQUEST_MATCHED)
+	var guest_ready := folder.path_join(COLD_GUEST_READY)
+	var host_ready := folder.path_join(COLD_REQUEST_MATCHED)
 	var request: Array[SharedRecoveryFrame] = []
 	var matched := await _until(func() -> bool:
 		var batch := socket.pump()
@@ -179,11 +194,13 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 	var interval := _publication_interval(profile, {"run": run, "generation": generation,
 		"epoch": epoch, "through": tick})
 	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
+	var hidden := SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()
 	var passed: bool = (received and drained and fenced[0] and not interval["closed"]
-		and not interval["digest"].is_empty() and reused == null)
+		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden))
 	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
 		"tick": tick, "observed": request[0].tick if not request.is_empty() else 0, "passed": passed,
-		"fence": interval["digest"], "duplicate_refused": reused == null}))
+		"fence": interval["digest"], "duplicate_refused": reused == null,
+		"retained_endpoint": retained_endpoint, "retained_cut_refused_after_return": hidden}))
 	return profile.close() and passed
 
 

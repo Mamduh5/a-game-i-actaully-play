@@ -165,6 +165,10 @@ func parked_guest_verifier() -> PackedByteArray:
 	return _parked_guest_verifier.duplicate() if _owns_profile() and not _closing else PackedByteArray()
 
 
+func parked_host_endpoint() -> Array:
+	return [_address, _port] if _owns_profile() and not _closing and not _parked_guest_verifier.is_empty() else []
+
+
 func retry_host_link(local: ProfileLocalIdentity, before_reclaim: Callable) -> bool:
 	if (_closing or _host == null or _host.is_open() or local == null
 			or not before_reclaim.is_valid() or not owns_pairing(_profile, local, _peer_fingerprint)):

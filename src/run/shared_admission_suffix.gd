@@ -19,6 +19,7 @@ const PARKED_PUBLICATION_VERSION := 2
 const PARKED_REWARD_VERSION := 3
 const PARKED_COMBAT_VERSION := 4
 const PARKED_RECLAIM_VERSION := 5
+const PARKED_ENDPOINT_VERSION := 6
 
 var _source: RunAuthority
 var _start_tick: int
@@ -106,12 +107,13 @@ func _seal_block() -> bool:
 func parked_frontier(run: StringName, generation: int, world_digest: String = "",
 		publications: PackedByteArray = PackedByteArray(),
 		rewards: PackedByteArray = PackedByteArray(), combatants: String = "",
-		reclaim: PackedByteArray = PackedByteArray()) -> ProfileMutation.Frontier:
+		reclaim: PackedByteArray = PackedByteArray(), endpoint: Array = []) -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
 			or _frame_count == 0 or cut["tick"] != _start_tick + _frame_count
 			or _checkpoint_digest(cut) != _end_digest
 			or (not combatants.is_empty() and not ProfileMutation.valid_digest(combatants))
+			or (not endpoint.is_empty() and (reclaim.is_empty() or not _valid_endpoint(endpoint)))
 			or (not reclaim.is_empty() and NativeAdmission.read_parked_guest_verifier(reclaim).is_empty())):
 		return null
 	var frontier := ProfileMutation.Frontier.new()
@@ -151,11 +153,44 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 					var reclaim_proof := var_to_bytes(extended)
 					if reclaim_proof.size() <= ProfileMutation.MAX_BYTES:
 						frontier.image = reclaim_proof
+					if not endpoint.is_empty():
+						extended[1] = PARKED_ENDPOINT_VERSION
+						extended.append(endpoint)
+						var endpoint_proof := var_to_bytes(extended)
+						if endpoint_proof.size() <= ProfileMutation.MAX_BYTES:
+							frontier.image = endpoint_proof
 	return frontier
 
 
 static func parked_operation(run: StringName, generation: int, epoch: int, tick: int) -> String:
-	return PARKED_PREFIX + "%s/%d/%d/%d" % [String(run).sha256_text(), generation, epoch, tick]
+	return _parked_namespace(run) + "%d/%d/%d" % [generation, epoch, tick]
+
+
+static func _parked_namespace(run: StringName) -> String:
+	return PARKED_PREFIX + String(run).sha256_text() + "/"
+
+
+## Discover the original listener from the newest parked receipt. A newer
+## incomplete or consumed interval blocks the older archived endpoints.
+static func latest_parked_listener(profile: ProfileStore, run: StringName) -> Dictionary:
+	if profile == null or not ProfileMutation.valid_id(String(run)):
+		return {}
+	var prefix := _parked_namespace(run)
+	var latest := profile.latest_verified_frontier(prefix)
+	var operation: String = latest.get("operation", "")
+	var scope := operation.trim_prefix(prefix).split("/")
+	if not operation.begins_with(prefix) or scope.size() != 3 or not scope[0].is_valid_int():
+		return {}
+	var generation := scope[0].to_int()
+	var epoch: int = latest["epoch"]
+	var tick: int = latest["tick"]
+	if (operation != parked_operation(run, generation, epoch, tick)
+			or not parked_publication_interval_closed(profile, run, generation, epoch, tick)):
+		return {}
+	var endpoint: Array = parked_payload(latest).get("endpoint", [])
+	if endpoint.is_empty():
+		return {}
+	return {"run": run, "generation": generation, "epoch": epoch, "tick": tick, "address": endpoint[0], "port": endpoint[1]}
 
 
 static func republication_operation(parked: String) -> String:
@@ -215,7 +250,7 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 	if (fields is Array and fields.size() == 4 and fields[0] == PARKED_FORMAT and fields[1] == VERSION
 			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])):
 		return {"inputs": fields[2], "world": fields[3]}
-	if (fields is Array and fields.size() in [5, 6, 7, 8] and fields[0] == PARKED_FORMAT
+	if (fields is Array and fields.size() in [5, 6, 7, 8, 9] and fields[0] == PARKED_FORMAT
 			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])
 			and fields[4] is PackedByteArray and saved.get("epoch") is int and saved.get("tick") is int):
 		var publications := SharedRecoveryFrame.read_opening_image(fields[4], saved["epoch"], saved["tick"])
@@ -224,7 +259,8 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 		var result := {"inputs": fields[2], "world": fields[3], "publications": publications}
 		if fields.size() == 5 and fields[1] == PARKED_PUBLICATION_VERSION:
 			return result
-		var has_reclaim: bool = fields.size() == 8 and fields[1] == PARKED_RECLAIM_VERSION
+		var has_endpoint: bool = fields.size() == 9 and fields[1] == PARKED_ENDPOINT_VERSION
+		var has_reclaim: bool = (fields.size() == 8 and fields[1] == PARKED_RECLAIM_VERSION) or has_endpoint
 		if (fields.size() == 7 and fields[1] == PARKED_COMBAT_VERSION) or has_reclaim:
 			if not fields[6] is String or not ProfileMutation.valid_digest(fields[6]):
 				return {}
@@ -241,10 +277,19 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 			if not fields[7] is PackedByteArray or NativeAdmission.read_parked_guest_verifier(fields[7]).is_empty():
 				return {}
 			result["reclaim"] = fields[7]
+		if has_endpoint:
+			if not _valid_endpoint(fields[8]):
+				return {}
+			result["endpoint"] = fields[8]
 		return result
 	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] in [VERSION, COMPRESSED_VERSION]:
 		return {"inputs": bytes}
 	return {}
+
+
+static func _valid_endpoint(fields: Variant) -> bool:
+	return (fields is Array and fields.size() == 2 and fields[0] is String and fields[1] is int
+		and NativeDtlsLink.private_ip(fields[0]) and fields[1] >= 1 and fields[1] <= 65535)
 
 
 ## Use an independently proved image digest and coverage boundary. Discard
