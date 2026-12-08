@@ -503,20 +503,54 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_true(profile.close())
 
 
-func test_shared_admission_suffix_keeps_completed_bytes_when_its_segment_fills() -> void:
+func test_shared_admission_suffix_replays_a_longer_compressed_segment() -> void:
 	var setup := _setup()
 	setup.role = RunSetup.Role.HOST
 	var source := ReplayRules.new()
 	assert_true(source.start(setup, &"original"))
+	var opening := source.checkpoint()
 	var suffix := SharedAdmissionSuffix.begin(source)
-	for _step: int in SharedAdmissionSuffix.MAX_FRAMES:
-		assert_true(source.close_tick())
-		assert_true(suffix.append_closed_frame())
+	var through := SharedAdmissionSuffix.LEGACY_MAX_FRAMES + 601
+	for tick: int in range(1, through + 1):
+		if tick in [11, through - 1]:
+			var input := RunIntent.new(&"run", 2, &"core", &"seat-a", tick, 9007199254740992 + tick,
+				PlayerCommand.INTERACT, PlayerCommand.new(PlayerCommand.INTERACT, 3, 9))
+			input.reliable = true
+			assert_eq(source.submit(&"seat-a", input), Admission.QUEUED)
+		if not source.close_tick() or not suffix.append_closed_frame():
+			fail_test("Consecutive closed frame missing at %d" % tick)
+			return
 	var filled := suffix.image()
-	assert_false(filled.is_empty())
+	var fields := SharedAdmissionSuffix.read_image(filled, through)
+	assert_false(fields.is_empty())
+	if fields.is_empty():
+		return
+	assert_eq(fields[1], SharedAdmissionSuffix.COMPRESSED_VERSION)
+	assert_gt(fields[5].size(), 1)
+	assert_lt(filled.size(), 64_000)
+	var recovered := ReplayRules.new()
+	assert_true(recovered.restore(setup, &"original", opening, true))
+	assert_true(SharedAdmissionSuffix.replay(recovered, filled, ProfileMutation.sha256(filled), through))
+	assert_eq(recovered.checkpoint(), source.checkpoint())
+	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-a"], 9007199254740992 + through - 1)
+
+	var missing := fields.duplicate(true)
+	missing[5].pop_back()
+	var truncated := var_to_bytes(missing)
+	var incomplete := ReplayRules.new()
+	assert_true(incomplete.restore(setup, &"original", opening, true))
+	assert_false(SharedAdmissionSuffix.replay(incomplete, truncated, ProfileMutation.sha256(truncated), through))
+	var oversized := fields.duplicate(true)
+	oversized[5][0][0] = SharedAdmissionSuffix.FRAME_BLOCK_BYTES + 1
+	assert_true(SharedAdmissionSuffix.read_image(var_to_bytes(oversized), through).is_empty())
+	assert_true(SharedAdmissionSuffix.read_image(filled, SharedAdmissionSuffix.MAX_FRAMES + 1).is_empty())
+
+	# An unrecorded idle frame is still a gap.
+	assert_true(source.close_tick())
 	assert_true(source.close_tick())
 	assert_false(suffix.append_closed_frame())
 	assert_eq(suffix.image(), filled)
+	assert_null(suffix.parked_frontier(&"run", 1))
 
 
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:

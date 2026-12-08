@@ -8,6 +8,7 @@ const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
 const PROCESS_READY := "host-process-loss-ready"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
+var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
 
 
 func _run() -> void:
@@ -147,6 +148,9 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _fail_recovery("guest observation")
 	if _drop == PROCESS_LOSS:
 		return await _arm_process_loss(authority)
+	if _park_after_tick > 0 and not await _until(func() -> bool:
+		return authority.next_tick() > _park_after_tick, 30000):
+		return _fail_recovery("reach the later closed park through the original room")
 	var connection := _panel.game_connection()
 	var generation := _panel.game_generation()
 	var run := _play._binding.run_id
@@ -361,6 +365,8 @@ func _before_guest_exit() -> bool:
 	var baseline := closed.state.baseline
 	var ready := "ready"
 	var wait_msec := 3500
+	if _park_after_tick > 0:
+		wait_msec = 35000
 	if _drop in ["listener", PROCESS_LOSS_AFTER_RETURN]:
 		var request := _play._observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, run)
 		print("WP24_GUEST_OBSERVATION ", JSON.stringify({"run": run, "packet": request.hex_encode(),
@@ -454,22 +460,32 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	if payload.is_empty():
 		return {}
-	var fields: Variant = bytes_to_var(payload["inputs"])
-	if not fields is Array or fields.size() != 6 or fields[0] != SharedAdmissionSuffix.FORMAT:
+	var header: Variant = bytes_to_var(payload["inputs"])
+	if not header is Array or header.size() != 6 or not header[2] is int:
 		return {}
-	var first: int = fields[2]
-	var frames: Array = fields[5]
-	if frames.size() != tick - first:
+	var first: int = header[2]
+	var fields := SharedAdmissionSuffix.read_image(payload["inputs"], tick - first)
+	if fields.is_empty():
 		return {}
+	var compressed: bool = fields[1] == SharedAdmissionSuffix.COMPRESSED_VERSION
+	var blocks: Array = fields[5] if compressed else [fields[5]]
 	var active := 0
-	for index: int in frames.size():
-		var frame: Dictionary = frames[index]
-		if frame["tick"] != first + index + 1 or frame["run"] != run:
-			return {}
-		active += int(not frame["accepted"].is_empty())
+	var through := first
+	for block: Array in blocks:
+		var frames := SharedAdmissionSuffix.read_block(block) if compressed else block
+		for frame: Dictionary in frames:
+			through += 1
+			if frame["tick"] != through or frame["run"] != run:
+				return {}
+			active += int(not frame["accepted"].is_empty())
+	if through != tick:
+		return {}
 	var result := {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
-		"frames": frames.size(), "active": active, "end_digest": fields[4],
+		"frames": through - first, "active": active, "end_digest": fields[4],
 		"image_digest": ProfileMutation.sha256(saved["image"])}
+	if compressed:
+		result["compressed_blocks"] = blocks.size()
+		result["input_bytes"] = payload["inputs"].size()
 	if payload.has("world"):
 		result["world"] = payload["world"]
 	if payload.has("combatants"):

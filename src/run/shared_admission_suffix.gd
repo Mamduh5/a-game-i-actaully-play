@@ -5,7 +5,12 @@ extends RefCounted
 
 const FORMAT := &"shared-admission-suffix"
 const VERSION := 1
-const MAX_FRAMES := 600
+const COMPRESSED_VERSION := 2
+const LEGACY_MAX_FRAMES := 600
+const MAX_FRAMES := RunParty.COLLAPSE_TICK * 2
+const FRAME_BLOCK_BYTES := 64 * 1024
+const MAX_BLOCKS := 1024
+const ARRAY_HEADER_BYTES := 8
 const PARKED_PREFIX := "parked-host-admission/"
 const PUBLICATION_SEAL_PREFIX := "parked-host-publication-seal/"
 const REPUBLICATION_PREFIX := "parked-host-republication/"
@@ -19,8 +24,10 @@ var _start_tick: int
 var _start_digest: String
 var _end_digest: String
 var _frames: Array[Dictionary] = []
-var _frame_bytes: int
-var _frame_budget: int
+var _frame_bytes := var_to_bytes(_frames).size()
+var _blocks: Array[Array] = []
+var _block_bytes: int
+var _frame_count: int
 
 
 static func begin(source: RunAuthority) -> SharedAdmissionSuffix:
@@ -31,36 +38,67 @@ static func begin(source: RunAuthority) -> SharedAdmissionSuffix:
 	suffix._source = source
 	suffix._start_tick = start["tick"]
 	suffix._start_digest = _checkpoint_digest(start)
-	var header := var_to_bytes([FORMAT, VERSION, suffix._start_tick,
-		suffix._start_digest, suffix._start_digest, suffix._frames])
-	suffix._frame_budget = ProfileMutation.MAX_BYTES - header.size()
 	return suffix
 
 
 ## The owner calls once after the entire causal cut closes. Keep idle frames
 ## because they still advance simulation and can carry retired input cursors.
 func append_closed_frame() -> bool:
-	if _source == null or _frames.size() >= MAX_FRAMES:
+	if _source == null or _frame_count >= MAX_FRAMES:
 		return false
 	var cut := _source.checkpoint()
-	if cut.is_empty() or cut["tick"] - _start_tick != _frames.size() + 1:
+	if cut.is_empty() or cut["tick"] - _start_tick != _frame_count + 1:
 		return false
 	var frame := _source.closed_input_frame()
 	if frame.get("tick") != cut["tick"]:
 		return false
 	var size := var_to_bytes(frame).size()
-	if size > _frame_budget - _frame_bytes:
+	if size + ARRAY_HEADER_BYTES > FRAME_BLOCK_BYTES:
+		return false
+	if _frame_bytes + size > FRAME_BLOCK_BYTES and not _seal_block():
 		return false
 	_frames.append(frame)
 	_frame_bytes += size
+	_frame_count += 1
 	_end_digest = _checkpoint_digest(cut)
 	return true
 
 
 func image() -> PackedByteArray:
-	if _frames.is_empty():
+	if _frame_count == 0:
 		return PackedByteArray()
-	return var_to_bytes([FORMAT, VERSION, _start_tick, _start_digest, _end_digest, _frames])
+	if _blocks.is_empty() and _frame_count <= LEGACY_MAX_FRAMES:
+		return var_to_bytes([FORMAT, VERSION, _start_tick, _start_digest, _end_digest, _frames])
+	var blocks := _blocks.duplicate()
+	if not _frames.is_empty():
+		var tail := _pack_block()
+		if tail.is_empty() or blocks.size() >= MAX_BLOCKS:
+			return PackedByteArray()
+		blocks.append(tail)
+	var serialized := var_to_bytes([FORMAT, COMPRESSED_VERSION, _start_tick, _start_digest, _end_digest, blocks])
+	return serialized if serialized.size() <= ProfileMutation.MAX_BYTES else PackedByteArray()
+
+
+func _pack_block() -> Array:
+	var raw := var_to_bytes(_frames)
+	if raw.size() > FRAME_BLOCK_BYTES:
+		return []
+	var compressed := raw.compress(FileAccess.COMPRESSION_ZSTD)
+	return [raw.size(), compressed] if not compressed.is_empty() else []
+
+
+func _seal_block() -> bool:
+	var block := _pack_block()
+	if block.is_empty() or _blocks.size() >= MAX_BLOCKS - 1:
+		return false
+	var bytes := var_to_bytes(block).size()
+	if bytes > ProfileMutation.MAX_BYTES - _block_bytes:
+		return false
+	_blocks.append(block)
+	_block_bytes += bytes
+	_frames.clear()
+	_frame_bytes = var_to_bytes(_frames).size()
+	return true
 
 
 ## Retain only a segment that ends at the actual parked authority cut.
@@ -69,7 +107,7 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 		rewards: PackedByteArray = PackedByteArray(), combatants: String = "") -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
-			or _frames.is_empty() or cut["tick"] != _start_tick + _frames.size()
+			or _frame_count == 0 or cut["tick"] != _start_tick + _frame_count
 			or _checkpoint_digest(cut) != _end_digest
 			or (not combatants.is_empty() and not ProfileMutation.valid_digest(combatants))):
 		return null
@@ -78,6 +116,8 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 	frontier.tick = cut["tick"]
 	frontier.run = parked_operation(run, generation, frontier.epoch, frontier.tick)
 	var inputs := image()
+	if inputs.is_empty():
+		return null
 	frontier.image = inputs
 	if not world_digest.is_empty():
 		if not ProfileMutation.valid_digest(world_digest):
@@ -172,7 +212,7 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 			return {}
 		result["rewards"] = rewards
 		return result
-	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] == VERSION:
+	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] in [VERSION, COMPRESSED_VERSION]:
 		return {"inputs": bytes}
 	return {}
 
@@ -187,26 +227,75 @@ static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: Stri
 			or bytes.size() > ProfileMutation.MAX_BYTES or not ProfileMutation.valid_digest(digest)
 			or ProfileMutation.sha256(bytes) != digest):
 		return false
-	var fields: Variant = bytes_to_var(bytes)
-	if (not fields is Array or fields.size() != 6 or fields[0] != FORMAT or fields[1] != VERSION
-			or not fields[2] is int or fields[2] != start["tick"] or fields[3] != _checkpoint_digest(start)
-			or not fields[4] is String or not ProfileMutation.valid_digest(fields[4])
-			or not fields[5] is Array or fields[5].size() != through - start["tick"]):
+	var fields := read_image(bytes, through - start["tick"])
+	if fields.is_empty() or fields[2] != start["tick"] or fields[3] != _checkpoint_digest(start):
 		return false
-	var frames: Array = fields[5]
+	if verify_cut.is_valid() and not verify_cut.call(start["tick"]):
+		return false
+	var tick: int = start["tick"]
+	var run: StringName = start["identity"]["run"]
+	var compressed: bool = fields[1] == COMPRESSED_VERSION
+	var blocks: Array = fields[5] if compressed else [fields[5]]
+	for block: Array in blocks:
+		var frames := read_block(block) if compressed else block
+		if not _valid_frames(frames, run, tick, through):
+			return false
+		for frame: Dictionary in frames:
+			if (not authority.stage_recovered_inputs(frame) or not authority.close_tick()
+					or (verify_cut.is_valid() and not verify_cut.call(frame["tick"]))):
+				return false
+		tick += frames.size()
+	return tick == through and _checkpoint_digest(authority.checkpoint()) == fields[4]
+
+
+static func read_image(bytes: PackedByteArray, frame_count: int) -> Array:
+	if bytes.is_empty() or bytes.size() > ProfileMutation.MAX_BYTES or frame_count <= 0 or frame_count > MAX_FRAMES:
+		return []
+	var fields: Variant = bytes_to_var(bytes)
+	if (not fields is Array or fields.size() != 6 or fields[0] != FORMAT or not fields[1] is int
+			or not fields[2] is int or fields[2] < 0 or not fields[3] is String or not ProfileMutation.valid_digest(fields[3])
+			or not fields[4] is String or not ProfileMutation.valid_digest(fields[4]) or not fields[5] is Array):
+		return []
+	if fields[1] == VERSION and frame_count <= LEGACY_MAX_FRAMES and fields[5].size() == frame_count:
+		return fields
+	if fields[1] == COMPRESSED_VERSION and _valid_blocks(fields[5], frame_count):
+		return fields
+	return []
+
+
+static func _valid_blocks(blocks: Array, frame_count: int) -> bool:
+	if blocks.is_empty() or blocks.size() > mini(MAX_BLOCKS, frame_count):
+		return false
+	for block: Variant in blocks:
+		if not block is Array or not _valid_block(block):
+			return false
+	return true
+
+
+static func _valid_block(block: Array) -> bool:
+	return (block.size() == 2 and block[0] is int and block[0] > ARRAY_HEADER_BYTES and block[0] <= FRAME_BLOCK_BYTES
+		and block[1] is PackedByteArray and not block[1].is_empty())
+
+
+static func read_block(block: Array) -> Array:
+	if not _valid_block(block):
+		return []
+	var raw: PackedByteArray = block[1].decompress(block[0], FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != block[0]:
+		return []
+	var frames: Variant = bytes_to_var(raw)
+	return frames if frames is Array and var_to_bytes(frames) == raw else []
+
+
+static func _valid_frames(frames: Array, run: StringName, before: int, through: int) -> bool:
+	if frames.is_empty() or frames.size() > through - before:
+		return false
 	for index: int in frames.size():
 		var frame: Variant = frames[index]
 		if (not frame is Dictionary or not frame.get("tick") is int
-				or frame["tick"] != start["tick"] + index + 1 or frame.get("run") != start["identity"]["run"]):
+				or frame["tick"] != before + index + 1 or frame.get("run") != run):
 			return false
-	if verify_cut.is_valid() and not verify_cut.call(start["tick"]):
-		return false
-	for frame: Dictionary in frames:
-		if not authority.stage_recovered_inputs(frame) or not authority.close_tick():
-			return false
-		if verify_cut.is_valid() and not verify_cut.call(frame["tick"]):
-			return false
-	return _checkpoint_digest(authority.checkpoint()) == fields[4]
+	return true
 
 
 static func _shared_checkpoint(authority: RunAuthority) -> Dictionary:
