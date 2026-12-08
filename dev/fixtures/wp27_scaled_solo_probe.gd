@@ -1,6 +1,8 @@
 extends "res://dev/fixtures/wp23_solo_entry_probe.gd"
 ## Sample the scaled actor after the ordinary opening fight, before settling the run.
 
+const Primeval := preload("res://dev/fixtures/wp27_primeval_reinforcement_trial.gd")
+
 func _end_second_run(second: SoloStarterRun) -> void:
 	# Verify that a new run opens, then close it before it can earn currency.
 	_click(second._end.get_global_rect().get_center())
@@ -18,11 +20,40 @@ func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
 		return false
 	var recipe: Array = bytes_to_var(run._opening_image)
 	var enemy := run.authority._kernel.actor_vitals(SoloStarterRun.OPENING_ENEMIES[1])
-	if recipe[0] != SoloStarterRun.WORLD_SCALING_VERSION or enemy == null or enemy.hp.sign_value != 0:
+	var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
+	if (recipe[0] != SoloStarterRun.OPENING_VERSION or not seat.combat._transmutation_resonance
+			or enemy == null or enemy.hp.sign_value != 0):
 		return false
 	print("WP27_SCALED_SOLO ", JSON.stringify({"run": id, "recipe": recipe[0], "tick": run.authority.next_tick() - 1,
 		"maximum": enemy.maximum.native_at_scale(6), "hp": enemy.hp.native_at_scale(6)}))
-	return true
+	return await _observe_primeval(run, recipe[0])
+
+
+func _observe_primeval(run: SoloStarterRun, recipe: int) -> bool:
+	var authority := run.authority
+	for _step: int in 120:
+		if Primeval.ready(authority):
+			break
+		await get_tree().physics_frame
+	if not Primeval.stage(authority):
+		return false
+	var shown: WorldEnemy.Threat
+	for _step: int in 8:
+		await get_tree().physics_frame
+		shown = Primeval.warning(authority.view_for(SoloStarterRun.SEAT))
+		if shown != null:
+			break
+	if shown == null:
+		return false
+	await _capture("primeval-warning.png")
+	for _step: int in 120:
+		await get_tree().physics_frame
+		var view := authority.view_for(SoloStarterRun.SEAT)
+		if Primeval.arrival(view) != null:
+			var passed := Primeval.report("solo", recipe, shown, view)
+			await _capture("primeval-arrival.png")
+			return passed
+	return false
 
 
 func _read_back() -> void:
@@ -46,7 +77,8 @@ func _read_back() -> void:
 		var opening := SoloStarterRun.rebuild_opening(profile, catalog, id)
 		if opening != null:
 			var recipe: Array = bytes_to_var(opening._opening_image)
-			replayed = recipe[0] == SoloStarterRun.WORLD_SCALING_VERSION
+			replayed = (recipe[0] == SoloStarterRun.OPENING_VERSION
+				and opening.authority._activity.snapshot()["opportunities"].get(Primeval.SOURCE) == Primeval.ARRIVAL)
 			opening.free()
 	elif tick > 0:
 		replayed = SoloStarterRun.replay_discoveries(profile, catalog, id).get("tick") == tick

@@ -335,6 +335,65 @@ func test_legacy_opening_retains_its_original_object_layout_on_rebuild() -> void
 	assert_true(store.close())
 
 
+func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-transmutation-opening-recipe")
+	var store := ProfileStore.new()
+	var root := scratch.get_current_dir()
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	var catalog := ROSTER.compile()
+	var hero := StarterCombatRules.ALCHEMIST
+	var power := StarterCombatRules.LINGERING_ESSENCE
+	var cards: Array[StringName] = []
+	cards.resize(RunPreparation.CANDIDATE_SLOTS)
+	cards.fill(&"")
+	cards[0] = power
+	var prep := RunPreparation.select(catalog, hero, &"W01", [&"R04", &"R05"], cards,
+		{hero: true, power: true, &"R04": true, &"R05": true})
+	assert_not_null(prep)
+	if prep == null:
+		return
+	var versions := [10, 11, 12, 13, 14]
+	var images: Dictionary[int, PackedByteArray] = {}
+	for version: int in versions:
+		var id := StringName("transmutation-recipe-%d" % version)
+		var setup := SoloStarterRun._opening_setup(id, 3207, catalog.revision)
+		var run := SoloStarterRun._assemble_opening(store, prep, setup, version)
+		assert_not_null(run)
+		if run == null:
+			return
+		autofree(run)
+		var opening := run.opening_frontier()
+		images[version] = opening.image
+		assert_true(run.authority.begin_ordinary_session(store, opening))
+		assert_true(run.authority.settle_orderly_quit())
+	assert_true(store.close())
+	assert_eq(store.open("alice", root), ProfileStore.OpenResult.OPENED)
+	for version: int in versions:
+		var id := StringName("transmutation-recipe-%d" % version)
+		var run := SoloStarterRun.rebuild_opening(store, catalog, id)
+		assert_not_null(run)
+		if run == null:
+			continue
+		autofree(run)
+		var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
+		assert_eq(run.opening_frontier().image, images[version])
+		assert_eq(seat.combat._transmutation_resonance, version in [11, 13, 14], "Resonance for recipe %d" % version)
+		assert_eq(run.authority._activity._party_hp != null, version in [12, 13, 14], "Scaling for recipe %d" % version)
+		var schedule: Dictionary = run.authority._activity.snapshot()["opportunities"]
+		var expected := {SoloStarterRun.PRIMEVAL_REINFORCEMENT: SoloStarterRun.PRIMEVAL_FIRST_ARRIVAL} if version == 14 else {}
+		assert_eq(schedule, expected, "Reinforcements for recipe %d" % version)
+		if version == 14:
+			var activity := run.authority._activity
+			var site := activity._sites[SoloStarterRun.PRIMEVAL_REINFORCEMENT].site
+			for point: RealmSweep.Point in site.positions:
+				assert_true(activity._spawn_clearance(site.realm, point, site.rules.radius),
+					"An authored arrival position is clear of the opening population and objects.")
+		assert_not_null(run._floor.geometry().circle_center(WildbornQuills.THORNBACK, 0))
+	assert_true(store.close())
+
+
 func test_regional_openings_place_visible_variants_in_their_own_anchor_and_leave_routes() -> void:
 	if not OS.has_feature("windows"):
 		return

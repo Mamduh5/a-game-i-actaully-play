@@ -73,7 +73,7 @@ func _exercise() -> void:
 		_fail("live encounter and earnings")
 		return
 	await _capture("cleared.png")
-	if "advanced-owner" in OS.get_cmdline_user_args() and not _exercise_advanced_owner(run):
+	if "advanced-owner" in OS.get_cmdline_user_args() and not await _exercise_advanced_owner(run):
 		_fail("frontier advancement and original owner")
 		return
 	_click(run._end.get_global_rect().get_center())
