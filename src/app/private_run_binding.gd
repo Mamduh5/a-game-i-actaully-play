@@ -109,6 +109,38 @@ func guest_grants() -> ProfileGrantGuest:
 	return _guest if _retained and _current() else null
 
 
+func confirm_interruption(epoch: int, tick: int) -> bool:
+	return (_host != null and _acknowledged and _entry.owns_profile(_profile)
+		and SharedRunInterruption.confirm(_profile, String(_run_id), _signer, _entry.generation, epoch, tick))
+
+
+func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String,
+		publications: PackedByteArray, rewards: PackedByteArray, combatants: String) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
+		return false
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, publications, rewards, combatants,
+		_entry.parked_guest_verifier(), _entry.parked_host_endpoint())
+	if frontier == null:
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = frontier.run
+	mutation.rules = _local.rules
+	mutation.catalog = _local.catalog
+	mutation.claims.append(mutation.id)
+	mutation.claims.append(SharedAdmissionSuffix.publication_seal_claim(mutation.id))
+	mutation.frontier = frontier
+	var receipt := _profile.commit_confirmed(mutation)
+	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+
+
+## Retire a retained cut before the host changes credential custody or publishes a new baseline.
+func confirm_recovery_publication(epoch: int, tick: int) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile):
+		return false
+	var parked := SharedAdmissionSuffix.parked_operation(_run_id, _entry.generation, epoch, tick)
+	return SharedAdmissionSuffix.confirm_republication(_profile, parked, _local.rules, _local.catalog)
+
+
 func ready_host_preparation(preparation: RunPreparation) -> bool:
 	if (host_grants() == null or _frozen_host != null or preparation == null
 			or String(preparation.catalog_revision) != _local.catalog):
@@ -267,7 +299,7 @@ static func _prepare(entry: PrivateCooperativeEntry, profile: ProfileStore, sign
 	if not ProfileGrant.valid_field(String(rules)) or not ProfileGrant.valid_field(String(catalog)):
 		return null
 	var result := PrivateRunBinding.new()
-	result._run_id = StringName("coop-" + entry.run.hex_encode())
+	result._run_id = StringName(SharedStarterOpening.RUN_PREFIX + entry.run.hex_encode())
 	result._entry = entry
 	result._profile = profile
 	result._signer = signer

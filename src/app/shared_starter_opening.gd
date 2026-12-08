@@ -7,6 +7,7 @@ const GUEST := &"guest"
 const RECIPE := &"shared_starter"
 const RECIPE_VERSION := 1
 const REGION := WorldTopology.OVERWORLD
+const RUN_PREFIX := "coop-"
 
 var _encounter: StarterEncounter
 var _profile: ProfileStore
@@ -85,6 +86,73 @@ static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog
 		if discoveries == null or not encounter.bind_shared_discoveries(discoveries):
 			return null
 	return encounter
+
+
+## Verify an opening-to-park cut. The reconstructed encounter stays detached.
+static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
+		observed: SharedRecoveryFrame = null, original_host: PackedByteArray = PackedByteArray()) -> String:
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	if not payload.has("world"):
+		return ""
+	if payload.has("reclaim"):
+		var binding := profile.grant_binding(String(run), guest)
+		var native_run := String(run).trim_prefix(RUN_PREFIX)
+		if (binding == null or not String(run).begins_with(RUN_PREFIX) or not ProfileMutation.valid_digest(native_run)
+				or not NativeAdmission.matches_parked_guest_verifier(payload["reclaim"], original_host,
+					native_run.hex_decode(), generation, PrivateCooperativeEntry.GUEST_SEAT,
+					NativeJoinChallenge.key_fingerprint(binding.recipient_key))):
+			return ""
+	var publications: Array[SharedRecoveryFrame] = []
+	if payload.has("publications"):
+		publications.assign(payload["publications"])
+	if observed != null and not publications.any(observed.matches):
+		return ""
+	var rewards: Array[SharedRewardWire.Publication] = []
+	if payload.has("rewards"):
+		rewards.assign(payload["rewards"])
+	var detached := rebuild_for_replay(profile, catalog, run, guest, issuer)
+	if detached == null or not detached._begin_detached_shared_opening_replay():
+		return ""
+	publications.reverse()
+	rewards.reverse()
+	var verify_cut := func(closed_tick: int) -> bool:
+		while not publications.is_empty() and publications.back().tick == closed_tick:
+			if not detached._matches_replayed_guest_view(publications.pop_back()):
+				return false
+		while not rewards.is_empty() and rewards.back().tick == closed_tick:
+			if not detached._matches_replayed_guest_reward(rewards.pop_back()):
+				return false
+		return true
+	var inputs: PackedByteArray = payload["inputs"]
+	if (not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut)
+			or not publications.is_empty() or not rewards.is_empty()):
+		return ""
+	var witness := detached.closed_shared_replay_witness()
+	if witness != payload["world"]:
+		return ""
+	if payload.has("combatants") and payload["combatants"] != detached.closed_shared_combatant_ledgers():
+		return ""
+	return witness
+
+
+## Recover admission custody from an unconsumed original cut. Play remains detached.
+static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> NativeAdmission:
+	if (original == null or not SharedRunInterruption.permits_parked_admission(profile, String(run))
+			or not SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)):
+		return null
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	var binding := profile.grant_binding(String(run), guest)
+	var host := original.certificate_fingerprint()
+	if (not payload.has("reclaim") or binding == null
+			or verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
+				null, host).is_empty()):
+		return null
+	return NativeAdmission.reopen_parked_guest(payload["reclaim"], host, String(run).trim_prefix(RUN_PREFIX).hex_decode(),
+		generation, PrivateCooperativeEntry.GUEST_SEAT, binding.recipient_key)
 
 
 static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,

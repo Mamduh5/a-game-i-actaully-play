@@ -184,7 +184,7 @@ func _poll_live_recovery(now: int) -> void:
 	elif not _entry.is_open() and now >= _next_recovery_attempt:
 		_next_recovery_attempt = now + RECOVERY_RETRY_MSEC
 		if _host:
-			_entry.retry_host_link(_identity)
+			_entry.retry_host_link(_identity, _play.confirm_parked_recovery_interval)
 		else:
 			_entry.retry_guest_link(_identity)
 

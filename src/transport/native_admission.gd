@@ -5,6 +5,9 @@ extends RefCounted
 
 const MAX_GUESTS := 3
 const MAX_ATTEMPT := 9223372036854775807
+const PARKED_VERIFIER := &"native-parked-guest-verifier"
+const PARKED_VERIFIER_VERSION := 1
+const MAX_PARKED_VERIFIER_BYTES := 512
 
 class Offer:
 	var guest: CryptoKey
@@ -96,7 +99,7 @@ func begin(connection: int, generation: int, seat_id: int, purpose: NativeJoinCh
 	return attempt.transcript.duplicate()
 
 
-func complete(connection: int, proof: PackedByteArray, now: int) -> Admission:
+func complete(connection: int, proof: PackedByteArray, now: int, before_reclaim := Callable()) -> Admission:
 	var attempt: Attempt = _attempts.get(connection)
 	if attempt == null:
 		return null
@@ -108,6 +111,9 @@ func complete(connection: int, proof: PackedByteArray, now: int) -> Admission:
 		return null
 	var replacement := _crypto.generate_random_bytes(NativeJoinChallenge.DIGEST_SIZE)
 	if replacement.size() != NativeJoinChallenge.DIGEST_SIZE:
+		return null
+	if (attempt.purpose == NativeJoinChallenge.Purpose.RECLAIM and not before_reclaim.is_null()
+			and (not before_reclaim.is_valid() or not before_reclaim.call())):
 		return null
 	var seat: Seat = _seats.get(attempt.seat)
 	if seat == null:
@@ -144,6 +150,65 @@ func drop_connection(connection: int) -> void:
 	var seat_id := _controller_seat(connection)
 	if seat_id > 0:
 		_seats[seat_id].controller = 0
+
+
+## Snapshot the original private room's verifier after its live controllers are detached.
+func parked_guest_verifier(seat_id: int) -> PackedByteArray:
+	var seat: Seat = _seats.get(seat_id)
+	if (seat == null or seat.controller != 0 or _seats.size() != 1
+			or not _offers.is_empty() or not _attempts.is_empty()):
+		return PackedByteArray()
+	var image := var_to_bytes([PARKED_VERIFIER, PARKED_VERIFIER_VERSION, _host, _run, _generation, seat_id,
+		NativeJoinChallenge.key_fingerprint(seat.guest), seat.credential_hash, seat.retry_hash])
+	return image if not read_parked_guest_verifier(image).is_empty() else PackedByteArray()
+
+
+static func read_parked_guest_verifier(image: PackedByteArray) -> Array:
+	if image.is_empty() or image.size() > MAX_PARKED_VERIFIER_BYTES:
+		return []
+	var fields: Variant = bytes_to_var(image)
+	if (not fields is Array or fields.size() != 9 or fields[0] != PARKED_VERIFIER
+			or not fields[1] is int or fields[1] != PARKED_VERIFIER_VERSION
+			or not fields[4] is int or fields[4] < 1 or not fields[5] is int or fields[5] < 1 or fields[5] > MAX_GUESTS):
+		return []
+	for index: int in [2, 3, 6, 7]:
+		if not fields[index] is PackedByteArray or fields[index].size() != NativeJoinChallenge.DIGEST_SIZE:
+			return []
+	if (not fields[8] is PackedByteArray or fields[8].size() not in [0, NativeJoinChallenge.DIGEST_SIZE]
+			or fields[8] == fields[7]):
+		return []
+	return fields if var_to_bytes(fields) == image else []
+
+
+static func matches_parked_guest_verifier(image: PackedByteArray, host: PackedByteArray, run: PackedByteArray,
+		generation: int, seat_id: int, guest: PackedByteArray) -> bool:
+	return _matches_parked_scope(read_parked_guest_verifier(image), host, run, generation, seat_id, guest)
+
+
+## Restore only the original seat. The next controller still needs a fresh proof.
+static func reopen_parked_guest(image: PackedByteArray, host: PackedByteArray, run: PackedByteArray,
+		generation: int, seat_id: int, guest: CryptoKey) -> NativeAdmission:
+	if guest == null or not guest.is_public_only():
+		return null
+	var fields := read_parked_guest_verifier(image)
+	if not _matches_parked_scope(fields, host, run, generation, seat_id, NativeJoinChallenge.key_fingerprint(guest)):
+		return null
+	var seat := Seat.new()
+	seat.guest = _copy_public_key(guest)
+	if seat.guest == null:
+		return null
+	seat.credential_hash = fields[7]
+	seat.retry_hash = fields[8]
+	var reopened := NativeAdmission.new(host, run, generation)
+	reopened._seats[seat_id] = seat
+	reopened.seal_new_seats()
+	return reopened
+
+
+static func _matches_parked_scope(fields: Array, host: PackedByteArray, run: PackedByteArray,
+		generation: int, seat_id: int, guest: PackedByteArray) -> bool:
+	return (not fields.is_empty() and fields[2] == host and fields[3] == run
+		and fields[4] == generation and fields[5] == seat_id and fields[6] == guest)
 
 
 func owns(connection: int, generation: int, seat_id: int) -> bool:

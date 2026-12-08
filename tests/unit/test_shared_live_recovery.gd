@@ -69,3 +69,30 @@ func test_only_the_original_exact_publication_matches_a_recovery_prefix() -> voi
 	assert_false(history.contains(SharedRecoveryFrame.publication(1, 88, 2, "disclosed view".to_utf8_buffer())))
 	native.kind = NativeSessionFrame.Kind.SEQUENCED
 	assert_null(ReplicationMessage.read(native))
+
+
+func test_parked_opening_requires_original_contiguous_publication_scope() -> void:
+	var history := SharedRecoveryFrame.History.new()
+	var first := SharedRecoveryFrame.publication(1, 0, 1, "first view".to_utf8_buffer())
+	var latest := SharedRecoveryFrame.publication(1, 8, 2, "replacement".to_utf8_buffer())
+	history.remember(latest)
+	assert_eq(history.opening_image(1, 8), PackedByteArray(), "A retained tail cannot stand for the opening.")
+	history = SharedRecoveryFrame.History.new()
+	history.remember(first)
+	history.remember(latest)
+	history.remember(latest)
+	var bytes := history.opening_image(1, 8)
+	var retained := SharedRecoveryFrame.read_opening_image(bytes, 1, 8)
+	assert_eq(retained.size(), 2)
+	if retained.size() == 2:
+		assert_true(first.matches(retained[0]))
+		assert_true(latest.matches(retained[1]))
+	assert_true(SharedRecoveryFrame.read_opening_image(bytes.slice(0, -1), 1, 8).is_empty())
+	assert_true(SharedRecoveryFrame.read_opening_image(bytes, 2, 8).is_empty())
+	assert_true(SharedRecoveryFrame.read_opening_image(bytes, 1, 7).is_empty())
+	var skipped := bytes.duplicate()
+	skipped.encode_s64(SharedRecoveryFrame.PUBLICATION_BYTES + 16, 3)
+	assert_true(SharedRecoveryFrame.read_opening_image(skipped, 1, 8).is_empty())
+	history.remember(SharedRecoveryFrame.publication(1, 8, 2, "conflicting view".to_utf8_buffer()))
+	assert_eq(history.opening_image(1, 8), PackedByteArray())
+	assert_true(history.contains(latest), "The exact live observation remains available.")

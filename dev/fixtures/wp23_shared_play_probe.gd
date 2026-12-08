@@ -111,7 +111,7 @@ func _guest() -> bool:
 		return false
 	if not await _before_guest_exit():
 		return false
-	var active := not _play._terminal_visible()
+	var active := not _play._ending and not _play._terminal_visible()
 	if active:
 		if not await _until(_has_confirmed_guest_movement, 6500):
 			print("WP23_GUEST_MOVEMENT_WAIT ", JSON.stringify(_guest_frontier()))
