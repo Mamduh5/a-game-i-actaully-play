@@ -52,9 +52,7 @@ func present(tick: int, realm: StringName, active: bool) -> void:
 	_tick = tick
 	_tier = tier
 	_world_active = world
-	@warning_ignore("integer_division")
-	var elapsed := _as_minutes(tick / RunParty.LOGICAL_HZ)
-	_time_label.text = "Run time %s" % elapsed
+	_time_label.text = "Run time %s" % elapsed(tick)
 	_tier_label.visible = tier > 0
 	if tier > 0:
 		_show_tier()
@@ -83,6 +81,11 @@ func _show_tier() -> void:
 static func _as_minutes(seconds: int) -> String:
 	@warning_ignore("integer_division")
 	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+static func elapsed(ticks: int) -> String:
+	@warning_ignore("integer_division")
+	return _as_minutes(ticks / RunParty.LOGICAL_HZ)
 
 
 ## Original two-note, non-spatial cue. The damped harmonics give each note a
