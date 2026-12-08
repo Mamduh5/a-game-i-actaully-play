@@ -2,7 +2,11 @@
 
 ## R258 paced authored host-learner engagement
 
-**IN PROGRESS.** Codex owns the Dev-only correction for `WP21-R237-F1` on `work/r258-wp21-signed-p16` in `.qa-evidence/R258/signed-p16-worktree`. Candidate `47a15b60ec9eabf48e00879ea36fe1b73ac3e561` (tree `c2fe8db7d2d684aac981ba262bee870841805215`) composes the R237 fixture with the corrected R257 base. The host learner uses visible health changes to pace Bow shots, diverts to a visible secondary target or withdraws briefly, then renews contact. The proof requires the original authored target, uninterrupted owned Bleed and the signed recipient's receipt. [Independent finding](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
+**IN PROGRESS.** Codex owns the Dev-only correction for `WP21-R237-F1` on `work/r258-wp21-signed-p16` in `.qa-evidence/R258/signed-p16-worktree`. Candidate `460c679a0829a9097eb85e06ed6b4f96bc7bac7a` (tree `5ed6e7ef70bb999fc621c773ef7c5d490dd1dcd0`) composes the R237 fixture with the R257 landing inputs. The host learner uses exact visible health changes to pace Bow shots, diverts to a visible secondary target or withdraws briefly, then renews contact. The proof requires the original authored target, uninterrupted owned Bleed and the signed recipient's receipt. [Independent finding](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
+
+The Dev export of `47a15b60` detected Variant inference in the health reader. The corrected fixture compares the view's `Quantity` values directly and supports fractional remaining health.
+
+Storage job closed bf29ba5d86fc4cfd96908aff4265a8d4 failed
 
 ## R237 authored signed Enduring Influence
 
