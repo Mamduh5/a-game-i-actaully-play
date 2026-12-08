@@ -69,6 +69,10 @@ class EnemyEarning:
 	var occurrence: String
 	var presence: RunEncounterPresence
 
+class ReinforcementRewards:
+	var common: int
+	var experience: int
+
 class ContainerPickup:
 	var contents: WorldExploration.ContainerContents
 	var recipients: Array[OrdinaryCurrency] = []
@@ -132,6 +136,7 @@ var _enemies: Array[StringName] = []
 var _earning_accounts: Dictionary[StringName, OrdinaryCurrency] = {}
 var _enemy_earnings: Dictionary[StringName, EnemyEarning] = {}
 var _enemy_experience: Dictionary[StringName, Quantity] = {}
+var _reinforcement_rewards: Dictionary[StringName, ReinforcementRewards] = {}
 var _pending_pickups: Array[ContainerPickup] = []
 var _progression: PartyProgression
 var _pending_reward: Dictionary = {}
@@ -402,6 +407,27 @@ func enable_world_scaling() -> bool:
 		and _activity.enable_enemy_scaling(_party.initialized_seats().size()))
 
 
+func configure_world_population(world: WorldActivity.PopulationLimit,
+		regions: Dictionary[StringName, WorldActivity.PopulationLimit]) -> bool:
+	return (_party != null and _host_opening == null and _ordinary_session == null
+		and next_tick() == 1 and not has_unpublished_tick() and _activity.configure_population_limits(world, regions))
+
+
+## The opening owns the source and its reward amounts for the lifetime of the run.
+func schedule_reinforcement(site: WorldActivity.SpawnSite, common_reward: int, experience_reward: int) -> bool:
+	if (_party == null or _host_opening != null or _ordinary_session != null or next_tick() != 1
+			or has_unpublished_tick() or site == null or site.realm != _geometry.realm_id
+			or site.warning_ticks <= 0 or common_reward < 0 or experience_reward < 0
+			or (common_reward > 0 and _earning_accounts.is_empty())
+			or (experience_reward > 0 and _progression == null) or not _activity.schedule_spawn(site)):
+		return false
+	var rewards := ReinforcementRewards.new()
+	rewards.common = common_reward
+	rewards.experience = experience_reward
+	_reinforcement_rewards[site.id] = rewards
+	return true
+
+
 func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		common_reward: int = 0, experience_reward: int = 0) -> bool:
 	if (_party == null or _host_opening != null or next_tick() != 1 or has_unpublished_tick() or common_reward < 0 or experience_reward < 0
@@ -410,21 +436,43 @@ func place_enemy(id: StringName, rules: WorldEnemy.Rules, at: RealmSweep.Point,
 		return false
 	var earning: EnemyEarning
 	if common_reward > 0:
-		earning = EnemyEarning.new()
-		earning.amount = Quantity.from_count(common_reward)
-		earning.radius = rules.radius
-		earning.occurrence = "enemy/" + JSON.stringify([_geometry.realm_id, id]).sha256_text()
-		if not _sample_presence(earning, 1, at, CombatInstant.at_tick(0)):
+		earning = _enemy_earning(id, common_reward, rules.radius, at, 0)
+		if earning == null:
 			return false
 	if not _activity.introduce_enemy(id, _geometry.realm_id, rules, at):
 		return false
+	_track_enemy(id, earning, experience_reward)
+	return true
+
+
+func _admit_reinforcement(site: StringName, id: StringName, radius: float, at: RealmSweep.Point, tick: int) -> bool:
+	var rewards: ReinforcementRewards = _reinforcement_rewards.get(site)
+	if rewards == null:
+		return false
+	var earning: EnemyEarning
+	if rewards.common > 0:
+		earning = _enemy_earning(id, rewards.common, radius, at, tick)
+		if earning == null:
+			return false
+	_track_enemy(id, earning, rewards.experience)
+	return true
+
+
+func _enemy_earning(id: StringName, common: int, radius: float, at: RealmSweep.Point, tick: int) -> EnemyEarning:
+	var earning := EnemyEarning.new()
+	earning.amount = Quantity.from_count(common)
+	earning.radius = radius
+	earning.occurrence = "enemy/" + JSON.stringify([_geometry.realm_id, id]).sha256_text()
+	return earning if _sample_presence(earning, 1, at, CombatInstant.at_tick(tick)) else null
+
+
+func _track_enemy(id: StringName, earning: EnemyEarning, experience: int) -> void:
 	if earning != null:
 		_enemy_earnings[id] = earning
-	if experience_reward > 0:
-		_enemy_experience[id] = Quantity.from_count(experience_reward)
+	if experience > 0:
+		_enemy_experience[id] = Quantity.from_count(experience)
 	_enemies.append(id)
 	_enemies.sort()
-	return true
 
 
 func fault() -> StringName:
@@ -748,6 +796,7 @@ func _finish_gateway(result: GatewayResult) -> bool:
 	_enemies.clear()
 	_enemy_earnings.clear()
 	_enemy_experience.clear()
+	_reinforcement_rewards.clear()
 	for id: StringName in _seats:
 		var seat := _seats[id]
 		_floor.observe_seat(id, &"", null)
@@ -776,7 +825,8 @@ func _resolve_tick(_tick: int, accepted: Array[RunIntent], _streams: RunRandom) 
 
 func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	if _resolved_frame == null:
-		_resolved_frame = _activity.advance(tick, self, _play.bind(tick, _staged_inputs, outcomes), _observe_wave)
+		_resolved_frame = _activity.advance(tick, self, _prepare_player_turn.bind(tick, _staged_inputs, outcomes),
+			_observe_wave, _admit_reinforcement, _play.bind(tick, _staged_inputs, outcomes))
 		if _resolved_frame == null and _activity.waiting_for_storage():
 			return false
 		_staged_inputs.clear()
@@ -897,7 +947,8 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 	return true
 
 
-func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
+## Move before the announced position is checked for clearance.
+func _prepare_player_turn(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
 	if not _pending_reward.is_empty():
 		var seat: StringName = _pending_reward["seat"]
 		var ordinal: int = _pending_reward["ordinal"]
@@ -910,7 +961,6 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			outcomes.append(outcome)
 		if intent.action in [PlayerCommand.MOVE_AXES, PlayerCommand.MOVE_TO, PlayerCommand.AIM]:
 			_party.apply_input(intent.seat_id, intent.command)
-	var targets: Dictionary[StringName, Array] = {}
 	for id: StringName in _seats:
 		var member := _seats[id]
 		member.tempo_bonus = 0
@@ -935,7 +985,14 @@ func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -
 			return false
 		if before != null:
 			_activity.record_ground_step(id, before, at)
-		targets[id] = _targets(at, _seats[id], tick)
+	return true
+
+
+## Newly admitted bodies and their earning rules are available to every delivery.
+func _play(tick: int, accepted: Array[RunIntent], outcomes: Array[Dictionary]) -> bool:
+	var targets: Dictionary[StringName, Array] = {}
+	for id: StringName in _seats:
+		targets[id] = _targets(_geometry.circle_center(id, 0), _seats[id], tick)
 	if not _sample_enemy_earnings(CombatInstant.at_tick(tick)):
 		return false
 	if not _stage_container_pickups():

@@ -266,7 +266,7 @@ func schedule_spawn(site: SpawnSite) -> bool:
 ## A caller retains its open input cursor across a storage wait. Resume with
 ## the same tick to avoid redoing decisions, releases and spawn opportunities.
 func advance(tick: int, authority: RunAuthority = null, play: Callable = Callable(),
-		settled: Callable = Callable()) -> Frame:
+		settled: Callable = Callable(), admit_spawn: Callable = Callable(), after_arrivals: Callable = Callable()) -> Frame:
 	_storage_wait = false
 	if (_kernel == null or _kernel.arena_started() != _arena_phase or not _fault.is_empty()
 			or tick != _tick + 1 or tick > RunAuthority.MAX_TICK
@@ -294,8 +294,11 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 		if play.is_valid() and not play.call():
 			_fault = &"player_turn"
 			return null
-		_spawn_due(tick)
+		_spawn_due(tick, admit_spawn)
 		if not _fault.is_empty():
+			return null
+		if after_arrivals.is_valid() and not after_arrivals.call():
+			_fault = &"player_turn"
 			return null
 		var likeness := _subjects()
 		var ids := _sorted(_enemies.keys())
@@ -817,7 +820,7 @@ func _advance_enemy_scaling(tick: int) -> bool:
 	return true
 
 
-func _spawn_due(tick: int) -> void:
+func _spawn_due(tick: int, admit_spawn: Callable) -> void:
 	for id: StringName in _sorted(_sites.keys()):
 		var plan := _sites[id]
 		var site := plan.site
@@ -848,6 +851,9 @@ func _spawn_due(tick: int) -> void:
 		if point != null and _spawn(spawned, site.realm, site.rules, point):
 			plan.members.append(spawned)
 			_frame.spawns.append([id, spawned])
+			if admit_spawn.is_valid() and not admit_spawn.call(id, spawned, site.rules.radius, point, tick):
+				_fault = &"reinforcement_admission"
+				return
 		elif not _fault.is_empty():
 			return
 		else:
