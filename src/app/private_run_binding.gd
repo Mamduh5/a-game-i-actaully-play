@@ -115,10 +115,10 @@ func confirm_interruption(epoch: int, tick: int) -> bool:
 
 
 func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String,
-		history: SharedRecoveryFrame.History) -> bool:
+		publications: PackedByteArray) -> bool:
 	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
 		return false
-	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, history)
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, publications)
 	if frontier == null:
 		return false
 	var mutation := ProfileMutation.new()

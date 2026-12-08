@@ -61,7 +61,7 @@ func image() -> PackedByteArray:
 
 ## Retain only a segment that ends at the actual parked authority cut.
 func parked_frontier(run: StringName, generation: int, world_digest: String = "",
-		history: SharedRecoveryFrame.History = null) -> ProfileMutation.Frontier:
+		publications: PackedByteArray = PackedByteArray()) -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
 			or _frames.is_empty() or cut["tick"] != _start_tick + _frames.size()
@@ -79,12 +79,11 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 		frontier.image = var_to_bytes([PARKED_FORMAT, VERSION, inputs, world_digest])
 		if frontier.image.size() > ProfileMutation.MAX_BYTES:
 			return null
-		if _start_tick == 0 and history != null:
-			var publications := history.opening_image(frontier.epoch, frontier.tick)
-			if not publications.is_empty():
-				var extended := var_to_bytes([PARKED_FORMAT, PARKED_PUBLICATION_VERSION, inputs, world_digest, publications])
-				if extended.size() <= ProfileMutation.MAX_BYTES:
-					frontier.image = extended
+		if (_start_tick == 0 and not publications.is_empty()
+				and not SharedRecoveryFrame.read_opening_image(publications, frontier.epoch, frontier.tick).is_empty()):
+			var extended := var_to_bytes([PARKED_FORMAT, PARKED_PUBLICATION_VERSION, inputs, world_digest, publications])
+			if extended.size() <= ProfileMutation.MAX_BYTES:
+				frontier.image = extended
 	return frontier
 
 

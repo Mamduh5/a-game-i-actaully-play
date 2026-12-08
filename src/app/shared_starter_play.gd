@@ -52,6 +52,7 @@ var _ending := false
 var _interruption_pending := false
 var _admission_suffix: SharedAdmissionSuffix
 var _parked_admission_saved := false
+var _parked_publications: PackedByteArray
 var _admission_retry_at: int
 var _host_finished := false
 var _host_recipe_choice_pending := false
@@ -159,6 +160,8 @@ func begin_link_recovery(park_authority: bool) -> bool:
 	if not _suspended:
 		_parked_admission_saved = false
 		_admission_retry_at = 0
+		if _authority != null and _view.tick <= SharedAdmissionSuffix.MAX_FRAMES:
+			_parked_publications = _published_frontiers.opening_image(_view.epoch, _view.tick)
 	_suspended = true
 	_suspend_controls()
 	if _authority == null:
@@ -226,6 +229,7 @@ func _finish_link_recovery() -> void:
 	_recovery_link = false
 	_recovery_request = null
 	_recovery_baseline = null
+	_parked_publications.clear()
 	_network = true
 	if restore_controls:
 		_router.set_process_input(true)
@@ -394,9 +398,12 @@ func _advance_host() -> void:
 			_capture_closed_admission()
 		if (not _parked_admission_saved and _admission_suffix != null
 				and _authority.fault().is_empty() and now >= _admission_retry_at):
-			_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
-				_authority.closed_shared_replay_witness(), _published_frontiers)
 			_admission_retry_at = now + RETRY_MSEC
+			if _authority.flush_ordinary_currency():
+				_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
+					_authority.closed_shared_replay_witness(), _parked_publications)
+			else:
+				_status.text = "Run suspended. Saving earned currency."
 		_advance_host_recovery()
 		return
 	_advance_host_recovery()
