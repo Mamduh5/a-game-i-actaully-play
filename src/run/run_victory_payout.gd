@@ -10,6 +10,7 @@ const SOLO_CONTEXT_FRONTIER := 3
 const SHARED_CONTEXT_FRONTIER := 4
 const SHARED_CONTEXT_VERSION := 1
 const GUEST_CONTEXT_PREFIX := "shared-victory-context/"
+const RECORDS_PER_PAGE := 12
 
 var _profile: ProfileStore
 var _profile_connection: int
@@ -109,12 +110,15 @@ static func guest_context_id(run: String) -> String:
 
 ## Read the host's committed terminal context or the original guest's signed record.
 static func shared_victory_context(profile: ProfileStore, run: String) -> Dictionary:
-	var local := _terminal_context(profile, run, SHARED_CONTEXT_FRONTIER)
+	var local := _terminal_context(profile, run, [SHARED_CONTEXT_FRONTIER])
 	if not local.is_empty():
 		return local
 	if profile == null or not ProfileGrant.valid_field(run):
 		return {}
-	var id := guest_context_id(run)
+	return _signed_guest_context(profile, guest_context_id(run), run)
+
+
+static func _signed_guest_context(profile: ProfileStore, id: String, run := "") -> Dictionary:
 	var claim := profile.lookup_claim(id)
 	if claim.status != ProfileStore.CommitResult.COMMITTED:
 		return {}
@@ -122,8 +126,13 @@ static func shared_victory_context(profile: ProfileStore, run: String) -> Dictio
 	if saved.get("operation") != claim.id:
 		return {}
 	var occurrence := profile.committed_occurrence(claim)
+	var envelope: PackedByteArray = occurrence.get("bytes", PackedByteArray())
+	if run.is_empty():
+		run = ProfileGrant.victory_context_run_hint(envelope, profile.identity())
+		if run.is_empty() or guest_context_id(run) != id:
+			return {}
 	var binding := profile.grant_binding(run, profile.identity())
-	var grant := ProfileGrant.open_authorization(occurrence.get("bytes", PackedByteArray()), binding)
+	var grant := ProfileGrant.open_authorization(envelope, binding)
 	if grant == null or grant.kind != ProfileGrant.Kind.VICTORY_CONTEXT:
 		return {}
 	var applied := grant.application()
@@ -158,29 +167,40 @@ static func _valid_shared_context(context: Dictionary, tick: int) -> bool:
 			or not _valid_context_fields(context, tick) or context["level"] < 1
 			or context["challenge"].is_empty() or context["hero"].is_empty() or context["weapon"].is_empty()):
 		return false
-	for rune: Variant in context["runes"]:
-		if not rune is StringName:
-			return false
 	var powers: Dictionary[StringName, bool] = {}
 	for power: Variant in context["powers"]:
-		if (not power is Array or power.size() != 3 or not power[0] is StringName or power[0].is_empty()
-				or not power[1] is int or power[1] <= 0 or not power[2] is StringName or powers.has(power[0])):
+		if power[0].is_empty() or power[1] <= 0 or powers.has(power[0]):
 			return false
 		powers[power[0]] = true
 	for bonuses: Dictionary in [context["upgrades"], context["overflow"]]:
 		for stat: Variant in bonuses:
-			if not stat is StringName or not bonuses[stat] is int or bonuses[stat] <= 0:
+			if bonuses[stat] <= 0:
 				return false
 	return true
 
 
+static func victory_page(profile: ProfileStore, before_generation: int = 0) -> Dictionary:
+	var records: Array[Dictionary] = []
+	var older := 0
+	if profile != null:
+		var rows := profile.frontier_keys(RECEIPT_PREFIX, before_generation, RECORDS_PER_PAGE + 1, GUEST_CONTEXT_PREFIX)
+		if rows.size() > RECORDS_PER_PAGE:
+			older = rows[RECORDS_PER_PAGE - 1]["generation"]
+		for index: int in mini(rows.size(), RECORDS_PER_PAGE):
+			var key: String = rows[index]["run_id"]
+			var context := (_signed_guest_context(profile, key) if key.begins_with(GUEST_CONTEXT_PREFIX)
+				else _terminal_context(profile, key, [SOLO_CONTEXT_FRONTIER, SHARED_CONTEXT_FRONTIER]))
+			if not context.is_empty():
+				records.append(context)
+	return {"records": records, "older": older}
+
+
 ## Read a settled solo build from the original confirmed terminal projection.
 static func solo_victory_context(profile: ProfileStore, run: String) -> Dictionary:
-	var context := _terminal_context(profile, run, SOLO_CONTEXT_FRONTIER)
-	return context if context.get("role") == RunSetup.Role.SOLO and context.get("party_size") == 1 else {}
+	return _terminal_context(profile, run, [SOLO_CONTEXT_FRONTIER])
 
 
-static func _terminal_context(profile: ProfileStore, run: String, version: int) -> Dictionary:
+static func _terminal_context(profile: ProfileStore, run: String, versions: Array[int]) -> Dictionary:
 	if profile == null or not ProfileMutation.valid_id(run):
 		return {}
 	var saved := profile.verified_frontier(run)
@@ -195,25 +215,39 @@ static func _terminal_context(profile: ProfileStore, run: String, version: int) 
 			and terminal[1] == COMBINED_FRONTIER and terminal[2] is PackedByteArray):
 		terminal = bytes_to_var(terminal[2])
 	if (not terminal is Array or terminal.size() != 10 or terminal[0] != RECEIPT_PREFIX
-			or terminal[1] != version or terminal[2] != run or terminal[5] != saved["epoch"]
+			or not terminal[1] is int or terminal[1] not in versions or terminal[2] != run or terminal[5] != saved["epoch"]
 			or terminal[6] != saved["tick"] or not terminal[9] is Dictionary):
 		return {}
 	var context: Dictionary = terminal[9]
-	if version == SHARED_CONTEXT_FRONTIER:
+	if terminal[1] == SHARED_CONTEXT_FRONTIER:
 		return context if _valid_shared_context(context, saved["tick"]) else {}
-	return context if _valid_context_fields(context, saved["tick"]) else {}
+	return context if (context.get("role") == RunSetup.Role.SOLO and context.get("party_size") == 1
+		and _valid_context_fields(context, saved["tick"])) else {}
 
 
 static func _valid_context_fields(context: Dictionary, tick: int) -> bool:
 	var world_ticks: Variant = context.get("world_ticks")
 	var arena_ticks: Variant = context.get("arena_ticks")
-	return (world_ticks is int and world_ticks > 0 and world_ticks <= tick
-		and arena_ticks is int and arena_ticks == tick - world_ticks
-		and context.get("challenge") is StringName and context.get("level") is int
-		and context.get("hero") is StringName and context.get("weapon") is StringName
-		and context.get("runes") is Array and context["runes"].size() == RunPreparation.RUNE_SLOTS
-		and context.get("powers") is Array and context["powers"].size() <= RunRewardQueue.POWER_SLOTS
-		and context.get("upgrades") is Dictionary and context.get("overflow") is Dictionary)
+	if (not world_ticks is int or world_ticks <= 0 or world_ticks > tick
+			or not arena_ticks is int or arena_ticks != tick - world_ticks
+			or not context.get("challenge") is StringName or not context.get("level") is int
+			or not context.get("hero") is StringName or not context.get("weapon") is StringName
+			or not context.get("runes") is Array or context["runes"].size() != RunPreparation.RUNE_SLOTS
+			or not context.get("powers") is Array or context["powers"].size() > RunRewardQueue.POWER_SLOTS
+			or not context.get("upgrades") is Dictionary or not context.get("overflow") is Dictionary):
+		return false
+	for rune: Variant in context["runes"]:
+		if not rune is StringName:
+			return false
+	for power: Variant in context["powers"]:
+		if (not power is Array or power.size() != 3 or not power[0] is StringName
+				or not power[1] is int or not power[2] is StringName):
+			return false
+	for bonuses: Dictionary in [context["upgrades"], context["overflow"]]:
+		for stat: Variant in bonuses:
+			if not stat is StringName or not bonuses[stat] is int:
+				return false
+	return true
 
 
 ## Merge the two proofs without replacing the terminal occurrence or the

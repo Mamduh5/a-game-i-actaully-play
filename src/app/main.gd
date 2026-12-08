@@ -391,7 +391,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _show_codex() -> void:
 	if _solo != null or _starting != null or _quit_requested:
 		return
-	if _codex.show_profile(_progression, _catalog, ROSTER.display_names):
+	if _codex.show_profile(_progression, _catalog, ROSTER.display_names, _profile):
 		_layout.hide()
 
 

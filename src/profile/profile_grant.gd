@@ -154,6 +154,18 @@ static func signed_route(bytes: PackedByteArray, signer: CryptoKey, issuer_finge
 	return contents[0]
 
 
+## Locate a candidate binding for an already stored record. Readback still verifies its signature.
+static func victory_context_run_hint(bytes: PackedByteArray, recipient: String) -> String:
+	var length := _payload_length(bytes)
+	if length == 0:
+		return ""
+	var fields := _read_fields(bytes.slice(HEADER, HEADER + length))
+	if (fields.size() != 11 or fields[7] != str(Kind.VICTORY_CONTEXT) or fields[3] != recipient
+			or not valid_field(fields[0])):
+		return ""
+	return fields[0]
+
+
 static func _authorization_fields(fields: Array[String]) -> bool:
 	return (fields.size() in [10, 11]
 		and (fields.size() == 11) == (fields[7] == str(Kind.VICTORY_CONTEXT)))
@@ -261,16 +273,25 @@ static func _sign(domain: String, fields: Array, key_value: CryptoKey) -> Packed
 
 
 static func _open(domain: String, bytes: PackedByteArray, key_value: CryptoKey) -> Array[String]:
-	if bytes.size() <= HEADER or bytes.size() > MAX_BYTES or bytes[0] != VERSION or key_value == null:
-		return []
-	var length := bytes.decode_u16(1)
-	var signature_length := bytes.size() - HEADER - length
-	if length <= 0 or length > MAX_BODY or signature_length <= 0 or signature_length > MAX_SIGNATURE:
+	var length := _payload_length(bytes)
+	if key_value == null or length == 0:
 		return []
 	var payload := bytes.slice(HEADER, HEADER + length)
 	var signature := bytes.slice(HEADER + length)
 	if not Crypto.new().verify(HashingContext.HASH_SHA256, _hash(domain, payload), signature, key_value):
 		return []
+	return _read_fields(payload)
+
+
+static func _payload_length(bytes: PackedByteArray) -> int:
+	if bytes.size() <= HEADER or bytes.size() > MAX_BYTES or bytes[0] != VERSION:
+		return 0
+	var length := bytes.decode_u16(1)
+	var signature_length := bytes.size() - HEADER - length
+	return length if 0 < length and length <= MAX_BODY and 0 < signature_length and signature_length <= MAX_SIGNATURE else 0
+
+
+static func _read_fields(payload: PackedByteArray) -> Array[String]:
 	var serialized := payload.get_string_from_utf8()
 	var fields: Variant = JSON.parse_string(serialized)
 	if not fields is Array or JSON.stringify(fields).to_utf8_buffer() != payload:

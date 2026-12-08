@@ -9,8 +9,8 @@ const CREATOR := &"fixture/creator"
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() == 5 and args[0] == "cold":
-		_cold(args[1], args[2], args[3], args[4] == "host")
+	if args.size() in [5, 6] and args[0] == "cold":
+		_cold(args[1], args[2], args[3], args[4], args[5] if args.size() == 6 else "")
 		return
 	super._ready()
 
@@ -166,9 +166,15 @@ static func _report_context(store: ProfileStore, run: String, role: String) -> b
 		and context["powers"][0][1] == 1)
 
 
-func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
-	var store := ProfileStore.new()
-	if store.open(profile) != ProfileStore.OpenResult.OPENED:
+func _cold(profile: String, run: String, recipient: String, role: String, capture_root: String) -> void:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = profile
+	_press(_app.get_node("%OpenProfile"))
+	await get_tree().process_frame
+	var store: ProfileStore = _app._profile
+	if store == null:
 		get_tree().quit(1)
 		return
 	var operation := RunVictoryPayout.receipt_id(run)
@@ -177,11 +183,54 @@ func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var passed := keys.size() == 3 and common >= 170 and rare == 5 and clear
-	passed = passed and _report_context(store, run, "host" if host else "guest")
-	if host:
+	passed = passed and _report_context(store, run, role)
+	if role == "host":
 		passed = passed and _acknowledged(store, keys, operation) and store.verified_frontier(run).get("operation") == operation
 	else:
 		passed = passed and _applied(store, keys)
-	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": "host" if host else "guest",
+	if not capture_root.is_empty():
+		passed = passed and await _inspect_cold_record(store, run, role, capture_root)
+	print("WP23_VICTORY_COLD ", JSON.stringify({"profile": profile, "role": role,
 		"keys": keys, "common": common, "rare": rare, "clear": clear, "passed": passed}))
-	get_tree().quit(0 if store.close() and passed else 1)
+	_app.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(0 if passed and store.open_connection_id() == 0 else 1)
+
+
+func _inspect_cold_record(store: ProfileStore, run: String, role: String, capture_root: String) -> bool:
+	var context := RunVictoryPayout.shared_victory_context(store, run)
+	var head := store.checkpoint()
+	_press(_app.get_node("%OpenCodex"))
+	await get_tree().process_frame
+	var panel: ProfileCodexPanel = _app.get_node("ProfileCodex")
+	if not panel.visible:
+		return false
+	var tab := panel._tabs.get_tab_rect(panel._record_tab)
+	for pressed: bool in [true, false]:
+		var input := InputEventMouseButton.new()
+		input.position = panel._tabs.get_global_transform() * tab.get_center()
+		input.global_position = input.position
+		input.pressed = pressed
+		input.button_index = MOUSE_BUTTON_LEFT
+		get_viewport().push_input(input, true)
+	await get_tree().process_frame
+	var names := SoloStarterRun.DISPLAY_NAMES.display_names
+	var power: Array = context["powers"][0]
+	var world := RunClockDisplay.elapsed(context["world_ticks"])
+	var arena := RunClockDisplay.elapsed(context["arena_ticks"])
+	var title := "%s · %s" % [names[context["hero"]], names[context["weapon"]]]
+	var status := "Co-op victory · 2 players · Normal Mode · Level %d" % context["level"]
+	var details := "World time · %s\nFinal arena time · %s\n%s · Rank 1" % [world, arena, names[power[0]]]
+	var passed := (panel._entries.item_count == 1 and panel._title.text == title and panel._status.text == status
+		and panel._requirements.text == details)
+	await RenderingServer.frame_post_draw
+	var captured := (get_viewport().get_texture().get_image().save_png(
+		capture_root.path_join(role + "-cold-codex.png")) == OK)
+	_press(panel._back)
+	await get_tree().process_frame
+	var unchanged := head == store.checkpoint()
+	passed = passed and captured and not panel.visible and _app.get_node("Layout").visible and unchanged
+	print("WP21_SHARED_CODEX_RECORD ", JSON.stringify({"role": role, "profile": store.identity(),
+		"count": panel._entries.item_count, "title": panel._title.text, "status": panel._status.text,
+		"details": panel._requirements.text, "unchanged": unchanged, "passed": passed}))
+	return passed

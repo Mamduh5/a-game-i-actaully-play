@@ -92,3 +92,21 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/line_spacing = 7
 autowrap_mode = 3
+
+[node name="RecordNavigation" type="HBoxContainer" parent="Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+alignment = 2
+
+[node name="NewerRecords" type="Button" parent="Content/RecordNavigation"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 34)
+layout_mode = 2
+text = "Newer"
+
+[node name="OlderRecords" type="Button" parent="Content/RecordNavigation"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 34)
+layout_mode = 2
+text = "Older"

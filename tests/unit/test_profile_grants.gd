@@ -210,6 +210,27 @@ func test_shared_victory_context_retains_each_final_build_with_the_original_awar
 	assert_eq(guest_context.get("arena_ticks"), 600)
 	assert_true(RunVictoryPayout.solo_victory_context(host, recipient.run).is_empty())
 	assert_true(RunVictoryPayout.shared_victory_context(guest, "another-run").is_empty())
+	assert_eq(RunVictoryPayout.victory_page(host), {"records": [host_context], "older": 0})
+	assert_eq(RunVictoryPayout.victory_page(guest), {"records": [guest_context], "older": 0})
+	var solo := host_context.duplicate(true)
+	solo["role"] = RunSetup.Role.SOLO
+	solo["party_size"] = 1
+	var solo_run := "guest-earns-solo-victory"
+	var recent := ProfileMutation.new()
+	recent.id = RunVictoryPayout.receipt_id(solo_run)
+	recent.rules = recipient.rules
+	recent.catalog = recipient.catalog
+	recent.claims.append(recent.id)
+	recent.frontier = ProfileMutation.Frontier.new()
+	recent.frontier.run = solo_run
+	recent.frontier.epoch = 2
+	recent.frontier.tick = 700
+	recent.frontier.image = var_to_bytes([RunVictoryPayout.RECEIPT_PREFIX, RunVictoryPayout.SOLO_CONTEXT_FRONTIER,
+		solo_run, recent.rules, recent.catalog, 2, 700, &"creator", 1, solo])
+	assert_eq(guest.commit_confirmed(recent).status, Commit.COMMITTED)
+	var before_browsing := guest.checkpoint()
+	assert_eq(RunVictoryPayout.victory_page(guest), {"records": [solo, guest_context], "older": 0})
+	assert_eq(guest.checkpoint(), before_browsing)
 	var retry := ProfileGrantSettlement.apply(guest, recipient, _guest, record)
 	assert_eq(retry.receipt.status, Commit.DUPLICATE)
 	assert_eq(retry.acknowledgement, application.acknowledgement)
