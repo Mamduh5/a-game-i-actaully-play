@@ -144,7 +144,7 @@ func filter_assets() -> void:
 	visible_assets.clear()
 	var category := groups.get_item_text(groups.selected)
 	for entry: Dictionary in library.assets:
-		if groups.selected == 0 or (groups.selected == 1 and entry.stage in ["production","landed"]) or category == entry.category:
+		if groups.selected == 0 or (groups.selected == 1 and entry.stage in ["production","landed"]) or (groups.selected > 1 and category == entry.category):
 			assets.add_item("%s  ·  %s" % [entry.title,entry.asset])
 			visible_assets.append(entry)
 	show_asset(0)

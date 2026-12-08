@@ -82,9 +82,7 @@ func mount() -> void:
 			view.add_child(tex)
 			tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"clock":
-			subject = (resource as Script).new()
-			view.add_child(subject)
-			(subject as Control).position = Vector2(16, 32)
+			pass # seek creates a fresh monotonic clock for each replay.
 		"scene":
 			subject = (resource as PackedScene).instantiate()
 			if subject is Node3D:
@@ -117,6 +115,12 @@ func frame_camera() -> void:
 func seek(to: int) -> void:
 	tick = 0
 	remainder = 0
+	if art.adapter == "clock":
+		if is_instance_valid(subject):
+			subject.free()
+		subject = (load(art.resource) as Script).new()
+		view.add_child(subject)
+		(subject as Control).position = Vector2(16,32)
 	if art.adapter == "scene" and animator != null:
 		var clips: Array = art.get("clips",[])
 		if motion < clips.size() and animator.has_animation(clips[motion]):
@@ -157,7 +161,7 @@ func paint(delta: float) -> void:
 				subject.set("guard", facing)
 		if motion == 3:
 			subject.set("ability_tick", 28)
-		if motion in [4,5]:
+		if motion in [4,5] and tick >= 35:
 			subject.set("hit_tick", 35)
 		var vault := -1.0
 		if motion == 3 and kind == 1 and tick >= 28 and tick <= 55:

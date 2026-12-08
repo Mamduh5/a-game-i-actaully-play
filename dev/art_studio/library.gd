@@ -30,11 +30,12 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 	if identities.has(asset.asset) or asset.stage not in ["study", "reference", "landed", "production"]:
 		return false
 	identities[asset.asset] = true
-	if asset.stage in ["landed", "production"] and (not FileAccess.file_exists(asset.get("technical_record", "")) or str(asset.get("acceptance", "")).is_empty()):
-		return false
+	if asset.stage in ["landed","production"]:
+		if not _review_record(asset.get("technical_record")) or not asset.get("acceptance") is String or asset.acceptance.is_empty():
+			return false
 	if asset.stage == "production":
 		for gate: String in ["art_record","owner_acceptance"]:
-			if not FileAccess.file_exists(asset.get(gate,"")):
+			if not _review_record(asset.get(gate)):
 				return false
 	if not asset.get("candidates") is Array or asset.candidates.is_empty():
 		return false
@@ -64,6 +65,35 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 	return true
 
 
+func _review_record(path: Variant) -> bool:
+	return path is String and path.begins_with("res://docs/records/") and path.simplify_path()==path and FileAccess.file_exists(path)
+
+
+func _wall_millis() -> int:
+	return int(Time.get_unix_time_from_system()*1000)
+
+
+## Claim a journal position with atomic mkdir. A crashed writer leaves an occupied
+## position; other sessions can still append. Old timestamp-nonce files remain readable.
+func _claim_position(directory: String) -> String:
+	var order := _wall_millis()
+	for name: String in DirAccess.get_files_at(directory):
+		if name.ends_with(".json"):
+			order = maxi(order, name.get_slice("-",0).to_int()+1)
+	while true:
+		var stem := directory.path_join("%013d-entry" % order)
+		var claim := stem+".pending"
+		var result := DirAccess.make_dir_absolute(claim)
+		if result == OK:
+			if not FileAccess.file_exists(stem+".json"):
+				return stem
+			DirAccess.remove_absolute(claim)
+		elif result != ERR_ALREADY_EXISTS and not DirAccess.dir_exists_absolute(claim) and not FileAccess.file_exists(stem+".json"):
+			return ""
+		order += 1
+	return ""
+
+
 func record(directory: String, asset: Dictionary, choice: String, candidate: Dictionary, feedback: String, preview: Dictionary) -> Error:
 	if not assets.has(asset) or asset.stage != "study" or choice not in ["select", "reject-all", "refine"]:
 		return ERR_INVALID_PARAMETER
@@ -73,8 +103,10 @@ func record(directory: String, asset: Dictionary, choice: String, candidate: Dic
 		return ERR_INVALID_PARAMETER
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		return ERR_CANT_CREATE
-	var name := "%s-%s" % [int(Time.get_unix_time_from_system()*1000), Crypto.new().generate_random_bytes(12).hex_encode()]
-	var temp := directory.path_join(name + ".part")
+	var stem := _claim_position(directory)
+	if stem.is_empty():
+		return ERR_CANT_CREATE
+	var temp := (stem+".pending").path_join("event.part")
 	var handle := FileAccess.open(temp, FileAccess.WRITE)
 	if handle == null:
 		return FileAccess.get_open_error()
@@ -85,7 +117,10 @@ func record(directory: String, asset: Dictionary, choice: String, candidate: Dic
 	handle.close()
 	if not stored:
 		return ERR_FILE_CANT_WRITE
-	return DirAccess.rename_absolute(temp, directory.path_join(name + ".json"))
+	var result := DirAccess.rename_absolute(temp,stem+".json")
+	if result==OK:
+		DirAccess.remove_absolute(stem+".pending")
+	return result
 
 
 func history(directory: String, asset_id: String) -> Array[Dictionary]:

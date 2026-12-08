@@ -6,6 +6,11 @@ var checks := {}
 var destination: String
 
 
+class FixedClockLibrary extends Studio.Library:
+	func _wall_millis() -> int:
+		return 1700000000000
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -48,6 +53,14 @@ func run() -> void:
 		return
 	checks["registry"] = app.library.errors.is_empty() and app.library.assets.size() >= 8
 	checks["three_source_revisions"] = app.slots[0].art.revision != app.slots[1].art.revision and app.slots[1].art.revision != app.slots[2].art.revision
+	for action: int in [4,5]:
+		app.set_value("motion",action)
+		for slot: Studio.Slot in app.slots:
+			slot.seek(5)
+			var early := float(slot.subject.get("hurt_started")) < 0.0 and int(slot.subject.get("hit_tick")) < 0
+			slot.seek(36)
+			var hurt := float(slot.subject.get("hurt_started"))
+			checks["hit_timing_%d_%s" % [action,slot.art.id]] = early and hurt >= 0.0 and hurt < 0.20
 	app.motion.select(2)
 	app.motion.item_selected.emit(2)
 	for slot: Studio.Slot in app.slots:
@@ -82,6 +95,20 @@ func run() -> void:
 		app.save_choice(decision,1 if decision=="select" else -1)
 	var events := Studio.Library.new().history(app.journal,app.asset.asset)
 	checks["persistent_three_decisions"] = events.size()==3 and events[0].candidate.revision==app.slots[1].art.revision and events[2].feedback.ends_with("refine")
+	var tied := FixedClockLibrary.new()
+	tied.discover()
+	var shared_path := destination.replace("\\","/").path_join("same-millisecond")
+	var ordered := true
+	for i: int in 12:
+		# Alternate writers, each with its own library instance and identical clock.
+		var writer := FixedClockLibrary.new() if i % 2 == 1 else tied
+		writer.assets = tied.assets
+		ordered = writer.record(shared_path,tied.assets[0],"refine",{},str(i),app.snapshot()) == OK and ordered
+	var replayed := Studio.Library.new().history(shared_path,tied.assets[0].asset)
+	ordered = ordered and replayed.size()==12
+	for i: int in replayed.size():
+		ordered = ordered and replayed[i].feedback==str(i)
+	checks["same_millisecond_two_writers"] = ordered
 	var escaped := app.asset.duplicate(true)
 	escaped.candidates[0].resource = "res://dev/../src/app/main.tscn"
 	var changed := app.asset.duplicate(true)
@@ -92,6 +119,15 @@ func run() -> void:
 	app.groups.select(1)
 	app.filter_assets()
 	checks["separate_production_view"] = app.asset.stage=="landed" and not app.decisions.visible and app.slots[0].subject is RunClockDisplay and not app.slots[1].visible
+	var clock_slot := app.slots[0]
+	clock_slot.seek(65)
+	app.transport("back")
+	var back_ok := (clock_slot.subject as RunClockDisplay)._tick == 90540+64
+	app.transport("replay")
+	var replay_ok := (clock_slot.subject as RunClockDisplay)._tick == 90540
+	clock_slot.seek(119)
+	clock_slot.advance()
+	checks["clock_back_replay_wrap"] = back_ok and replay_ok and (clock_slot.subject as RunClockDisplay)._tick==90540
 	await still("production-clock")
 	app.groups.select(0)
 	app.filter_assets()
@@ -161,8 +197,10 @@ func still(name: String) -> void:
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	if name == "comparison":
+	if name == "comparison" and app.asset.candidates[0].adapter == "figure":
 		for slot: Studio.Slot in app.slots:
+			if not slot.visible:
+				continue
 			var image := slot.view.get_texture().get_image()
 			var background := image.get_pixel(4,4)
 			var contrasting := 0
