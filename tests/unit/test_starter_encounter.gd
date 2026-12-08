@@ -27,6 +27,36 @@ class EarningClock:
 		return now
 
 
+func test_local_contact_ink_requires_the_viewed_realm_and_resolved_life() -> void:
+	var encounter := _assemble({SEAT: 62.0}, &"H01", &"W01")
+	assert_not_null(encounter)
+	encounter.enable_illustrated_local_view()
+	var other := encounter._kernel.actor_snapshot(SEAT)
+	other.id = &"other_realm_actor"
+	other.realm = &"other_realm"
+	assert_true(encounter._kernel.add_actor(other))
+	var point := encounter.view_for(SEAT).player.at
+	var hit := CombatKernel.Hit.new()
+	hit.displacement = RealmGeometry.Displacement.new()
+	hit.displacement.start = point
+	hit.displacement.finish = RealmSweep.Point.new(point.x + 0.25, point.y)
+	hit.target = other.id
+	hit.target_life = other.life
+	encounter._collect_contact_ink(hit, 0)
+	assert_true(encounter.view_for(SEAT).contact_ink.is_empty())
+	hit.target = SEAT
+	hit.target_life = other.life + 1
+	encounter._collect_contact_ink(hit, 0)
+	assert_true(encounter.view_for(SEAT).contact_ink.is_empty())
+	hit.target_life = other.life
+	encounter._collect_contact_ink(hit, 0)
+	var visible := encounter.view_for(SEAT).contact_ink
+	assert_eq(visible.size(), 1)
+	if visible.size() == 1:
+		assert_eq(visible[0].realm, REALM)
+		assert_eq(visible[0].finish.x, point.x + 0.25)
+
+
 func test_playable_gateway_waits_for_storage_and_continues_the_closed_arena_clock() -> void:
 	if not OS.has_feature("windows"):
 		return

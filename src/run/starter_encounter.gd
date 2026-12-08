@@ -82,7 +82,9 @@ class Fighter:
 	var maximum: Quantity
 	var enemy: bool
 	var chilled: bool
-
+	var attack_preparing: bool
+	var attack_start_tick := -1
+	var attack_impact_tick := -1
 	func at_pose(pose: RealmSweep.Point) -> Fighter:
 		var fighter := Fighter.new()
 		fighter.id = id
@@ -92,7 +94,25 @@ class Fighter:
 		fighter.maximum = maximum
 		fighter.enemy = enemy
 		fighter.chilled = chilled
+		fighter.attack_preparing = attack_preparing
+		fighter.attack_start_tick = attack_start_tick
+		fighter.attack_impact_tick = attack_impact_tick
 		return fighter
+
+class ContactInk:
+	var family: StringName
+	var realm: StringName
+	var start: RealmSweep.Point
+	var finish: RealmSweep.Point
+	var tick: int
+
+class ImpactInk:
+	var target: StringName
+	var family: StringName
+	var realm: StringName
+	var at: RealmSweep.Point
+	var tick: int
+	var eliminated: bool
 
 class View:
 	var player: Fighter
@@ -111,6 +131,14 @@ class View:
 	var observatory: Array[RunObservatoryGateway.Mark] = []
 	var preparation: RunAuthority.ArenaPreparation
 	var barrier: Quantity
+	# Local presentation fields. Guest projection stays on the existing wire view.
+	var harvest: Quantity
+	var siphon: Quantity
+	var resonance: int
+	var resonance_cap: int
+	var vault_progress := -1.0
+	var contact_ink: Array[ContactInk] = []
+	var impact_ink: Array[ImpactInk] = []
 	var selected: StringName
 	var manual_ready: bool
 	var terminal: CombatKernel.Terminal
@@ -142,6 +170,9 @@ var _terminal_award: ProfileMutation
 var _fault: StringName
 var _staged_inputs: Array[RunIntent] = []
 var _resolved_frame: WorldActivity.Frame
+var _illustrated_local_view := false
+var _contact_ink: Array[ContactInk] = []
+var _impact_ink: Array[ImpactInk] = []
 var _normal_gateway: RunFinalGateway
 var _observatory_gateway: RunObservatoryGateway
 var _final_floor: RealmGeometry
@@ -791,6 +822,8 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 		return true
 	var frame := _resolved_frame
 	_resolved_frame = null
+	_contact_ink.clear()
+	_impact_ink.clear()
 	for pulse: WorldExploration.FormationPulse in frame.formation_pulses:
 		var architect: Seat = _seats.get(pulse.origin.owner)
 		if architect != null and architect.formation != null:
@@ -803,6 +836,9 @@ func _finish_resolved_tick(tick: int, outcomes: Array[Dictionary]) -> bool:
 		var area: BeyondTheBoundary
 		for hit: CombatKernel.Hit in closed.hits:
 			if hit.accepted:
+				if _illustrated_local_view:
+					_collect_contact_ink(hit, closed.due.tick)
+					_collect_impact_ink(hit, tick)
 				var owner: Seat = _seats.get(hit.source)
 				var tempo_rank := owner.powers.rank(BattleTempo.ID) if owner != null else 0
 				if tempo_rank > 0:
@@ -1237,6 +1273,71 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 	return result
 
 
+## The solo illustrated court opts in before its first view. Wire projections use the normal path.
+func enable_illustrated_local_view() -> void:
+	_illustrated_local_view = true
+
+
+func _collect_contact_ink(hit: CombatKernel.Hit, tick: int) -> void:
+	var motion := hit.displacement
+	var displaced := motion != null and (motion.start.x != motion.finish.x or motion.start.y != motion.finish.y)
+	var blood := hit.family in [&"R01.bleed", &"RP01.thunder_rupture"] and hit.dealt_hostile_damage()
+	if not displaced and not blood:
+		return
+	var target := _kernel.actor_vitals(hit.target)
+	if target == null or target.life != hit.target_life or target.realm != _geometry.realm_id:
+		return
+	if displaced:
+		var streak := ContactInk.new()
+		streak.family = &"ink.displacement"
+		streak.realm = target.realm
+		streak.start = motion.start
+		streak.finish = motion.finish
+		streak.tick = tick
+		_contact_ink.append(streak)
+	if blood:
+		var point := hit.contact_position
+		if point == null:
+			point = _geometry.circle_center(hit.target, hit.shape)
+		if point != null:
+			var mark := ContactInk.new()
+			mark.family = hit.family
+			mark.realm = target.realm
+			mark.start = point
+			mark.finish = point
+			mark.tick = tick
+			_contact_ink.append(mark)
+
+
+func _collect_impact_ink(hit: CombatKernel.Hit, tick: int) -> void:
+	if not hit.dealt_hostile_damage():
+		return
+	var target := _kernel.actor_vitals(hit.target)
+	if target == null or target.life != hit.target_life or target.realm != _geometry.realm_id:
+		return
+	# Use the settled body anchor so a moving target cannot inherit an
+	# earlier open sight line at the delivery contact.
+	var point := _geometry.circle_center(hit.target, 0)
+	if point == null:
+		return
+	var impact := ImpactInk.new()
+	impact.target = hit.target
+	impact.family = hit.family
+	impact.realm = target.realm
+	impact.at = point
+	impact.tick = tick
+	impact.eliminated = hit.eliminated
+	_impact_ink.append(impact)
+
+
+## Local visual residue can only remain in the same published, visible realm.
+func visible_surface_for_seat(id: StringName, realm: StringName, at: RealmSweep.Point) -> bool:
+	if realm != _geometry.realm_id or has_unpublished_tick() or _host_opening_pending():
+		return false
+	var viewer := _kernel.actor_vitals(id)
+	return viewer != null and viewer.realm == realm and _visible(_geometry.circle_center(id, 0), at)
+
+
 ## Shared with the local renderer and evidence sampler. It omits off-view
 ## actors, their projectiles, and hidden source identities for warnings.
 func view_for(id: StringName) -> View:
@@ -1261,6 +1362,8 @@ func view_for(id: StringName) -> View:
 		and (seat.guardian == null or seat.guardian.ready_at(view.tick + 1))
 		and actor.cooldown_ready(seat.manual, CombatInstant.at_tick(view.tick + 1)))
 	view.barrier = _total_barrier(actor)
+	if _illustrated_local_view:
+		_populate_illustrated_view(view, seat, actor, pose)
 	var momentum := seat.combat.momentum_meter(view.tick)
 	if momentum != null:
 		view.cues.append(momentum)
@@ -1270,6 +1373,12 @@ func view_for(id: StringName) -> View:
 		if target.hp.sign_value > 0:
 			view.cleared = false
 			if _visible(pose, target.at):
+				if _illustrated_local_view:
+					var preparation := _activity.enemy_threat(view.realm, enemy)
+					target.attack_preparing = preparation != null and _visible(pose, preparation.center) and (preparation.origin == null or _visible(pose, preparation.origin))
+					if target.attack_preparing:
+						target.attack_start_tick = preparation.start_tick
+						target.attack_impact_tick = preparation.impact_tick
 				view.others.append(target)
 				if enemy == seat.selected:
 					view.selected = enemy
@@ -1355,6 +1464,26 @@ func view_for(id: StringName) -> View:
 			if _visible(pose, stock):
 				view.cues.append(_object_cue(WorldObjectField.CURRENCY_CUE, stock, 4.0, view.tick))
 	return view
+
+
+func _populate_illustrated_view(view: View, seat: Seat, actor: CombatantState, pose: RealmSweep.Point) -> void:
+	view.harvest = Quantity.from_count(0)
+	view.siphon = Quantity.from_count(0)
+	view.resonance = seat.combat.resonance
+	view.resonance_cap = _tuning.resonance_cap
+	if seat.vault != null:
+		view.vault_progress = seat.vault.progress()
+	for barrier: CombatantState.Barrier in actor.barriers:
+		if barrier.id == StarterCombatRules.HARVEST:
+			view.harvest = view.harvest.add(barrier.pool.amount)
+		elif barrier.id == StarterCombatRules.SIPHON:
+			view.siphon = view.siphon.add(barrier.pool.amount)
+	for mark: ContactInk in _contact_ink:
+		if mark.realm == view.realm and _visible(pose, mark.start) and _visible(pose, mark.finish):
+			view.contact_ink.append(mark)
+	for impact: ImpactInk in _impact_ink:
+		if impact.realm == view.realm and impact.tick == view.tick and _visible(pose, impact.at):
+			view.impact_ink.append(impact)
 
 
 static func _total_barrier(actor: CombatantState) -> Quantity:

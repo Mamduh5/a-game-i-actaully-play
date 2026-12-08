@@ -1,0 +1,15 @@
+{
+  "asset": "kite.gate",
+  "title": "Regulator frame",
+  "category": "Environment",
+  "stage": "reference",
+  "candidates": [
+    {
+      "id": "kite.gate.illustrated",
+      "revision": "d6bffd56e1ffed7344a25a744381e4267214b137",
+      "label": "Illustrated court",
+      "adapter": "texture",
+      "resource": "res://dev/fixtures/kite_weir/illustrated/regulator.svg"
+    }
+  ]
+}

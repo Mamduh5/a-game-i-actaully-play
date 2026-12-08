@@ -42,6 +42,10 @@ func airborne() -> bool:
 	return _sample < _steps
 
 
+func progress() -> float:
+	return float(_sample) / float(_steps)
+
+
 func advance(floor: RealmGeometry) -> bool:
 	if floor == null or not airborne():
 		return false

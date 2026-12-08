@@ -1,0 +1,97 @@
+extends RefCounted
+## Manifests belong to the developer checkout. Feedback is a separate append-only local journal.
+const REGISTRY := "res://dev/art_studio/registry"
+var assets: Array[Dictionary] = []
+var errors: PackedStringArray = []
+
+
+func discover() -> void:
+	assets.clear()
+	errors.clear()
+	var identities := {}
+	var files := DirAccess.get_files_at(REGISTRY)
+	files.sort()
+	for file: String in files:
+		if file.get_extension() != "json":
+			continue
+		var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY.path_join(file)))
+		if not value is Dictionary or not _valid(value, identities):
+			errors.append(file)
+			continue
+		assets.append(value)
+	if not errors.is_empty():
+		assets.clear()
+
+
+func _valid(asset: Dictionary, identities: Dictionary) -> bool:
+	for field: String in ["asset", "category", "title", "stage"]:
+		if not asset.get(field) is String or asset[field].is_empty():
+			return false
+	if identities.has(asset.asset) or asset.stage not in ["study", "reference", "landed", "production"]:
+		return false
+	identities[asset.asset] = true
+	if asset.stage in ["landed", "production"] and (not FileAccess.file_exists(asset.get("technical_record", "")) or str(asset.get("acceptance", "")).is_empty()):
+		return false
+	if asset.stage == "production":
+		for gate: String in ["art_record","owner_acceptance"]:
+			if not FileAccess.file_exists(asset.get(gate,"")):
+				return false
+	if not asset.get("candidates") is Array or asset.candidates.is_empty():
+		return false
+	for item: Variant in asset.candidates:
+		if not item is Dictionary:
+			return false
+		for field: String in ["id", "revision", "label", "resource", "adapter"]:
+			if not item.get(field) is String or item[field].is_empty():
+				return false
+		var key := "%s@%s" % [item.id, item.revision]
+		if identities.has(key) or item.revision.length() != 40 or not item.revision.is_valid_hex_number(false):
+			return false
+		identities[key] = true
+		var path := str(item.resource)
+		var prefix := "res://src/" if asset.stage in ["landed","production"] else "res://dev/"
+		if not path.begins_with(prefix) or path.simplify_path() != path or not ResourceLoader.exists(path):
+			return false
+		if item.adapter not in ["figure", "clock", "texture", "scene"]:
+			return false
+		if item.adapter == "figure" and int(item.get("kind", -1)) not in range(4):
+			return false
+	return true
+
+
+func record(directory: String, asset: Dictionary, choice: String, candidate: Dictionary, feedback: String, preview: Dictionary) -> Error:
+	if not assets.has(asset) or asset.stage != "study" or choice not in ["select", "reject-all", "refine"]:
+		return ERR_INVALID_PARAMETER
+	if choice == "select" and not asset.candidates.has(candidate):
+		return ERR_INVALID_PARAMETER
+	if choice == "refine" and feedback.strip_edges().is_empty():
+		return ERR_INVALID_PARAMETER
+	if DirAccess.make_dir_recursive_absolute(directory) != OK:
+		return ERR_CANT_CREATE
+	var name := "%s-%s" % [int(Time.get_unix_time_from_system()*1000), Crypto.new().generate_random_bytes(12).hex_encode()]
+	var temp := directory.path_join(name + ".part")
+	var handle := FileAccess.open(temp, FileAccess.WRITE)
+	if handle == null:
+		return FileAccess.get_open_error()
+	var event := {"schema":1, "utc":Time.get_datetime_string_from_system(true),
+		"asset":asset.asset, "choice":choice, "candidate":candidate if choice == "select" else {},
+		"compared":preview.slots, "feedback":feedback, "preview":preview}
+	var stored := handle.store_string(JSON.stringify(event, "\t") + "\n")
+	handle.close()
+	if not stored:
+		return ERR_FILE_CANT_WRITE
+	return DirAccess.rename_absolute(temp, directory.path_join(name + ".json"))
+
+
+func history(directory: String, asset_id: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if not DirAccess.dir_exists_absolute(directory):
+		return entries
+	var files := DirAccess.get_files_at(directory)
+	files.sort()
+	for name: String in files:
+		if name.get_extension() == "json":
+			var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(name)))
+			if value is Dictionary and value.get("asset") == asset_id:
+				entries.append(value)
+	return entries

@@ -1,0 +1,32 @@
+{
+  "asset": "watcher",
+  "title": "Watcher",
+  "category": "Enemies",
+  "stage": "study",
+  "candidates": [
+    {
+      "id": "watcher.study-1",
+      "revision": "d72989d5f3f8c5f98f64e478b0757dfb3d6dc835",
+      "label": "First study",
+      "adapter": "figure",
+      "resource": "res://dev/art_studio/candidates/d72989d/figure.gd",
+      "kind": 3
+    },
+    {
+      "id": "watcher.study-2",
+      "revision": "704c91925a44be4571f3f7b3fccdd7000682ba0c",
+      "label": "Guard and impact pass",
+      "adapter": "figure",
+      "resource": "res://dev/art_studio/candidates/704c919/figure.gd",
+      "kind": 3
+    },
+    {
+      "id": "watcher.study-3",
+      "revision": "d6bffd56e1ffed7344a25a744381e4267214b137",
+      "label": "Closed-view pass",
+      "adapter": "figure",
+      "resource": "res://dev/fixtures/kite_weir/illustrated/figure.gd",
+      "kind": 3
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "method": "OpenAI built-in ImageGen",
+  "assets": [
+    {
+      "file": "limestone.png",
+      "generated": "exec-1e9ad327-42fc-4767-b2ff-9979c47b9bef.png",
+      "prompt": "Use case: stylized-concept. Create an original painted orthographic terrain MATERIAL SWATCH for a fantasy game named Kite Weir, full bleed square and directly overhead ninety-degree view. The entire image is a single uninterrupted expanse of weathered pale sage-green and cool cream limestone with broad flat gouache marks, faint warm ochre lichen and broken thin dark jade seams in irregular large flat slabs. The stones lie perfectly flat, no raised edges or boulders. A shallow flood-weir court material, beautiful restrained expressive brush grouping and subtle use of dry brush. At gameplay scale this surface is a quiet middle value for high contrast characters, no large changes in luminance. Even diffuse lighting, no cast shadows, no wall, no props, no landscape, no border, no centerpiece, no text. Original visually distinct fantasy illustration, broad painted forms, cool jade and sage supported by restrained ochre. Texture should feel like a real hand-painted game material, no tiny high contrast grit. Make material seamless at the edges if possible."
+    },
+    {
+      "file": "alder.png",
+      "generated": "exec-c3bc8c84-d540-42d5-bd51-4626dc84f6db.png",
+      "prompt": "Use case: stylized-concept. Hand-painted 2D gameplay prop on genuinely transparent background, originally designed for the fantasy flood court Kite Weir: a gnarled alder growing from a single rugged root flare, crown of deep blue spruce green, teal and small citron leaf planes, scored mauve charcoal bark, asymmetrical wind-swept branching sweeping up to the right. Heavy shape grouping, expressive ink and broad dry gouache planes, mature and atmospheric. Seen in a high three-quarter game view (45-degree elevated camera), one tree from root flare to crown entirely visible with spacious transparent margins. Use large overlapping masses with irregular expressive edges that read when reduced to 180px tall. No ground ellipse, no cast shadow, no border, no text, no checker pattern, no bloom, no objects or extra trees."
+    }
+  ]
+}

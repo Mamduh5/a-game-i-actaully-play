@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="310" viewBox="0 0 740 310">
+<defs><linearGradient id="wood" x2="30%" y2="100%" gradientUnits="objectBoundingBox"><stop stop-color="#b38c66"/><stop offset=".48" stop-color="#6e554a"/><stop offset="1" stop-color="#304a50"/></linearGradient></defs>
+<g stroke="#263c43" stroke-width="3.3" stroke-linejoin="round">
+<path fill="url(#wood)" d="M63 300L94 70L127 54L141 66L130 296Z M594 296L575 74L606 57L639 83L678 300Z"/>
+<path fill="#464f51" d="M71 236L219 113L231 136L101 250Z M642 234L503 117L483 139L633 261Z"/>
+<path fill="url(#wood)" d="M61 72L122 46Q367 61 605 46L663 84L637 112Q354 90 79 112Z"/>
+<path fill="#b27b50" d="M73 85L122 54L602 54L648 80L532 71L150 72Z"/>
+<path fill="#788071" stroke="none" d="M95 125L114 118L112 146L101 182L96 205L84 240Z M611 130L631 145L647 220L632 207L620 163Z M180 85L300 83L294 88L236 92L187 94L150 101L116 101Z"/>
+<path fill="#8a6453" stroke="none" d="M221 82L346 78L474 85L526 89L411 89L325 83Z M111 143L119 130L116 185L111 209L103 224Z M626 159L639 195L644 229L633 205Z"/>
+<path fill="#d3aa6a" d="M95 286L114 111L120 111L111 262L107 287Z M614 107L626 113L653 284L643 278Z"/>
+<path fill="#234952" d="M96 232L120 221L136 227L132 251L109 270L92 271Z M636 226L650 238L663 270L643 272L621 251L619 232Z"/>
+</g>
+<g fill="#e8bf82"><path d="M102 241l7 -7l8 5l-6 8Z M636 242l6 -7l7 8l-6 6Z M147 75l5 -5l5 5l-5 5Z M577 72l5 -5l6 5l-6 6Z"/><path d="M327 58h86l-20 8h-48Z" opacity=".65"/></g></svg>

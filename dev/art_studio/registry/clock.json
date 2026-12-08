@@ -1,0 +1,17 @@
+{
+  "asset": "ui.run-clock",
+  "title": "Run clock",
+  "category": "HUD",
+  "stage": "landed",
+  "technical_record": "res://docs/records/DEV-INTEGRATION-R209.md",
+  "acceptance": "Landed functional HUD at R209. Artistic finish remains AWP-09.",
+  "candidates": [
+    {
+      "id": "ui.run-clock.landed",
+      "revision": "2240a01ae88b83bd64f9727a630093bfb2941227",
+      "label": "Landed HUD",
+      "adapter": "clock",
+      "resource": "res://src/presentation/run_clock_display.gd"
+    }
+  ]
+}

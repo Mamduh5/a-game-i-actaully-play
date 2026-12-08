@@ -642,6 +642,12 @@ func record_ground_step(id: StringName, before: RealmSweep.Point, after: RealmSw
 	track.position = after
 
 
+func enemy_threat(realm: StringName, id: StringName) -> WorldEnemy.Threat:
+	var enemy: WorldEnemy = _enemies.get(id)
+	var actor := _kernel.actor_vitals(id) if enemy != null else null
+	return enemy.threat(actor) if actor != null and actor.realm == realm else null
+
+
 func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
 	var result: Array[WorldEnemy.Threat] = []
 	for id: StringName in _sorted(_enemies.keys()):
