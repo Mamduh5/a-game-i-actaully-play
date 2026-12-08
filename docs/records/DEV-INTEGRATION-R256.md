@@ -28,3 +28,5 @@ Open **Codex → Records** from preparation after a settled victory. A private r
 The original reviews and the landed writer composition have durable records. The candidate is reachable from `dev` and `work/r256-reviewed-m4-dev`. The build, receipts and failed historical attempt are outside the linked worktree. The only ignored output was the regenerable Godot import cache, 498 files and 1,482,688 bytes, with no reparse points or referencing process.
 
 Storage worktree closed becf1bae3858a64ebb27b2a98eecc9d97b53a5d5 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R256\reviewed-m4-worktree
+
+Managed job `786f34e00e2e4c60be5f01f3109dbe48` retired the verified cache. The eligibility check passed and ordinary `git worktree remove` retired the linked checkout. The measured D volume increase was 17,518,592 free bytes. The candidate refs and all retained evidence remain available.
