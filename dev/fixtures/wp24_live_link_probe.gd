@@ -466,8 +466,8 @@ func _exercise_prior_guest_loss(authority: StarterEncounter) -> bool:
 	if during <= before or _play._suspended or member == null or not member.within_grace:
 		return false
 	if not await _until(func() -> bool:
-		return _play._network and _panel._link_recovery == null
-			and FileAccess.file_exists(_folder.path_join(FIRST_GUEST_RETURNED)), 12000):
+		return (_play._network and _panel._link_recovery == null
+			and FileAccess.file_exists(_folder.path_join(FIRST_GUEST_RETURNED))), 12000):
 		return false
 	var after := authority.next_tick() - 1
 	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"before": before, "during": during, "after": after,
@@ -490,8 +490,9 @@ func _observe_prior_guest_loss() -> bool:
 	var resumed := _play._view.tick
 	var acknowledged := _play._movement.confirmed_scope().state.acknowledged
 	_move_after_return()
-	if not await _until(func() -> bool: return _has_confirmed_guest_movement() and _play._view.tick > resumed
-			and _play._movement.confirmed_scope().state.acknowledged > acknowledged, 5500):
+	if not await _until(func() -> bool:
+		return (_has_confirmed_guest_movement() and _play._view.tick > resumed
+			and _play._movement.confirmed_scope().state.acknowledged > acknowledged), 5500):
 		return false
 	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"held": held, "resumed": resumed, "role": "guest",
 		"run": _play._binding.run_id, "old_baseline": old, "new_baseline": _play._movement.confirmed_scope().state.baseline}))
