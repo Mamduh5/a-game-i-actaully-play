@@ -4,7 +4,7 @@
 
 **IN PROGRESS.** Codex owns the authored native learner route on `work/r237-wp21-signed-enduring-influence` in `.qa-evidence/R237/signed-enduring-influence-worktree` from `1c580878`. The learner prepares the starter Bow and Bleed through the normal room and pursues a visible durable Wildborn. The original authority and the separate signed recipient stores supply the continuous status and cold personal award evidence. [P16 discovery](../GDS.md#catalog-p16)
 
-The first export at `b2742b82` rejected the fixture's viewport aim call (`4e55a2b1d9f1468693707e15f4b06ba8`). The corrected aim export at `cad2b8c1` reached the paired room and inherited a legacy recipe assertion (`f17ddf6b8d00403592a1ce66625abbf0`). Candidate `b8abc0d78408c99494add1f5c8038ea1ffbdbe6a` lets the fixture require the current recipe. The exact Dev stamp is in `.qa-evidence/R237/build-b8abc0d7`, with native results under `native-b8abc0d7`.
+The first export at `b2742b82` rejected the fixture's viewport aim call (`4e55a2b1d9f1468693707e15f4b06ba8`). The corrected aim export at `cad2b8c1` reached the paired room and inherited a legacy recipe assertion (`f17ddf6b8d00403592a1ce66625abbf0`). Candidate `b8abc0d78408c99494add1f5c8038ea1ffbdbe6a` required the current recipe and started the authored encounter in each trial. All five host learner runs reached the pilot deadline before the discovery (`7c20b75c3197499d8531c9c7acbc1490`). Candidate `063ee1bfc52f69a127f002802be3313621f51b4b` adds a rendered terrain patrol and samples the longest eligible Bleed from the host's closed state for evidence. The learner still uses its own visible target and movement cues.
 
 ## Authenticated Enduring Influence writer claim
 
