@@ -166,7 +166,8 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 	var interval := _publication_interval(profile, {"run": run, "generation": generation,
 		"epoch": epoch, "through": tick})
 	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
-	var passed := received and fenced[0] and not interval["closed"] and not interval["digest"].is_empty() and reused == null
+	var passed: bool = (received and fenced[0] and not interval["closed"]
+		and not interval["digest"].is_empty() and reused == null)
 	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
 		"tick": tick, "observed": request[0].tick if not request.is_empty() else 0, "passed": passed,
 		"fence": interval["digest"], "duplicate_refused": reused == null}))
