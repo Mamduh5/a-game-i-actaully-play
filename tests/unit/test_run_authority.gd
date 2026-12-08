@@ -381,10 +381,12 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	setup.initial_realms[&"seat-b"] = &"side"
 	var source := ReplayRules.new()
 	assert_true(source.start(setup, &"original"))
+	var opening_suffix := SharedAdmissionSuffix.begin(source)
 	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
 		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
 	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	var opening := source.checkpoint()
 	var suffix := SharedAdmissionSuffix.begin(source)
 	var missed := SharedAdmissionSuffix.begin(source)
@@ -403,11 +405,13 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_false(suffix.append_closed_frame())
 	source.hold = false
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	assert_true(suffix.append_closed_frame())
 	var first_image := suffix.image()
 	var first_end := source.checkpoint()
 	assert_false(suffix.append_closed_frame())
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	assert_true(suffix.append_closed_frame())
 	assert_false(missed.append_closed_frame(), "An idle tick cannot cover a missed frame.")
 	assert_true(missed.image().is_empty())
@@ -468,9 +472,10 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 		var verifier := var_to_bytes([NativeAdmission.PARKED_VERIFIER, NativeAdmission.PARKED_VERIFIER_VERSION,
 			"host".sha256_buffer(), "run".sha256_buffer(), generation, 1, "guest".sha256_buffer(),
 			"credential".sha256_buffer(), PackedByteArray()])
-		var parked := suffix.parked_frontier(&"run", generation, world_digest, published, rewards,
+		var parked := opening_suffix.parked_frontier(&"run", generation, world_digest, published, rewards,
 			"b".repeat(64), verifier, endpoint)
-		if parked == null:
+		if parked == null or SharedAdmissionSuffix.parked_payload({"image": parked.image,
+				"epoch": parked.epoch, "tick": parked.tick}).get("endpoint", []) != endpoint:
 			return false
 		var receipt := ProfileMutation.new()
 		receipt.id = parked.run
