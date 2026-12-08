@@ -175,6 +175,36 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		retained.claims.append(parked.run)
 		retained.frontier = parked
 		assert_eq(store.commit_confirmed(retained).status, Commit.COMMITTED)
+	assert_true(encounter.set_shared_guest_connected(false))
+	assert_true(encounter.closed_shared_replay_witness().is_empty())
+	var disconnected_at := encounter.next_tick()
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.closed_input_frame().get("guest_links"), [false])
+	assert_eq(encounter.closed_input_frame()["watermarks"][GUEST][1], 0)
+	assert_true(reward_prefix.append_closed_frame())
+	assert_true(encounter.close_tick())
+	assert_false(encounter.closed_input_frame().has("guest_links"))
+	assert_true(reward_prefix.append_closed_frame())
+	assert_true(encounter._party.view(GUEST, CombatInstant.at_tick(disconnected_at + 1)).within_grace)
+	assert_true(encounter.set_shared_guest_connected(true))
+	assert_true(encounter.close_tick())
+	assert_eq(encounter.closed_input_frame().get("guest_links"), [true])
+	assert_true(reward_prefix.append_closed_frame())
+	var returned_at := encounter.next_tick() - 1
+	var continued := reward_prefix.parked_frontier(RUN, 1, encounter.closed_shared_replay_witness(),
+		view_image, published_rewards.image(), encounter.closed_shared_combatant_ledgers())
+	assert_not_null(continued)
+	if continued == null:
+		store.close()
+		return
+	var connection_history := ProfileMutation.new()
+	connection_history.id = continued.run
+	connection_history.rules = String(setup.rules_revision)
+	connection_history.catalog = String(setup.catalog_revision)
+	connection_history.claims.append(continued.run)
+	connection_history.frontier = continued
+	assert_eq(store.commit_confirmed(connection_history).status, Commit.COMMITTED)
+	var returned_world := encounter.closed_shared_replay_witness()
 	assert_true(encounter.settle_orderly_quit())
 	assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 3, 1, &""), RunAuthority.Admission.INACTIVE)
 	var advance := ProfileMutation.new()
@@ -191,6 +221,32 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	assert_eq(ProfileOrdinarySession.original_opening(store, run, String(setup.rules_revision),
 		String(setup.catalog_revision), setup.epoch), original)
 	var generation: int = store.checkpoint().generation
+	assert_eq(SharedStarterOpening.verify_parked_replay(store, catalog, RUN, "bob", issuer, 1,
+		setup.epoch, returned_at), returned_world)
+	var after_links := SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", issuer)
+	assert_not_null(after_links)
+	if after_links != null:
+		assert_true(after_links._begin_detached_shared_opening_replay())
+		var link_prefix := reward_prefix.image()
+		var traced: Array[bool] = []
+		var verify_link := func(closed_tick: int) -> bool:
+			if closed_tick in [disconnected_at, disconnected_at + 1, returned_at]:
+				var member := after_links._party.view(GUEST, CombatInstant.at_tick(closed_tick))
+				traced.append(member.connected)
+				return member.within_grace == (closed_tick < returned_at)
+			return true
+		assert_true(SharedAdmissionSuffix.replay(after_links, link_prefix,
+			ProfileMutation.sha256(link_prefix), returned_at, verify_link))
+		assert_eq(traced, [false, false, true])
+		var changed := SharedAdmissionSuffix.read_image(link_prefix, returned_at)
+		assert_eq(changed[1], SharedAdmissionSuffix.VERSION)
+		changed[5][disconnected_at - 1].erase("guest_links")
+		var missing := var_to_bytes(changed)
+		var unproved := SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", issuer)
+		assert_not_null(unproved)
+		if unproved != null:
+			assert_true(unproved._begin_detached_shared_opening_replay())
+			assert_false(SharedAdmissionSuffix.replay(unproved, missing, ProfileMutation.sha256(missing), returned_at))
 	for index: int in combat_variants.size():
 		var cold := SharedAdmissionSuffix.read_parked(store, RUN, index + 1, setup.epoch, reward_cut)
 		var payload := SharedAdmissionSuffix.parked_payload(cold)
@@ -220,7 +276,9 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 					if entry.tick == tick and not rebuilt._matches_replayed_guest_reward(entry):
 						return false
 				return true
-			var closed_inputs := reward_prefix.image()
+			var original_cut := SharedAdmissionSuffix.parked_payload(
+				SharedAdmissionSuffix.read_parked(store, RUN, 1, setup.epoch, reward_cut))
+			var closed_inputs: PackedByteArray = original_cut["inputs"]
 			assert_true(SharedAdmissionSuffix.replay(rebuilt, closed_inputs, ProfileMutation.sha256(closed_inputs),
 				reward_cut, matches))
 			var result: SharedRewardWire.Publication = published.back()

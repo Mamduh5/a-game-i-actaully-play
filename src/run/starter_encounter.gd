@@ -147,6 +147,8 @@ var _observatory_gateway: RunObservatoryGateway
 var _final_floor: RealmGeometry
 var _gateway_inputs: Array[RunIntent] = []
 var _enduring_minimum_hp := Quantity.from_count(150)
+var _guest_link_changes: Array[bool] = []
+var _closed_guest_links: Array[bool] = []
 
 
 ## The run owner supplies already prepared builds and their own reward queues.
@@ -353,7 +355,7 @@ func _begin_detached_shared_opening_replay() -> bool:
 func closed_shared_replay_witness() -> String:
 	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]
 			or _progression == null or _party == null or _party.terminal != CombatKernel.Terminal.ACTIVE
-			or _fault != &"" or checkpoint().is_empty()):
+			or _fault != &"" or not _guest_link_changes.is_empty() or checkpoint().is_empty()):
 		return ""
 	var world := _activity.snapshot()
 	var floor_state := _floor.checkpoint()
@@ -629,7 +631,46 @@ func set_shared_guest_connected(connected: bool) -> bool:
 		return false
 	if not connected:
 		retire_reliable_interactions(_identity["run"], _epoch, guest, _realms[guest])
+	_guest_link_changes.append(connected)
 	return true
+
+
+func close_tick() -> bool:
+	var published := super.close_tick()
+	if published and (not _guest_link_changes.is_empty() or not _closed_guest_links.is_empty()):
+		_closed_guest_links.assign(_guest_link_changes)
+		_guest_link_changes.clear()
+	return published
+
+
+func closed_input_frame() -> Dictionary:
+	var frame := super.closed_input_frame()
+	if not frame.is_empty() and not _closed_guest_links.is_empty():
+		frame["guest_links"] = _closed_guest_links.duplicate()
+	return frame
+
+
+## Reapply the original host's connection changes before admitting that tick's inputs.
+func stage_recovered_inputs(frame: Dictionary) -> bool:
+	if not frame.has("guest_links"):
+		return super.stage_recovered_inputs(frame)
+	var changes: Variant = frame["guest_links"]
+	if (not _detached_replay or _host_opening == null or _replay_staged or _resolving or has_unpublished_tick()
+			or not can_open_earning_group() or frame.size() != 8 or frame.get("run") != _identity["run"]
+			or frame.get("epoch") != _epoch or frame.get("tick") != next_tick() or not changes is Array
+			or changes.is_empty()):
+		return false
+	var connected: bool = _party.status_ids().get(SharedStarterOpening.GUEST) != &"disconnected"
+	for change: Variant in changes:
+		if not change is bool or change == connected:
+			return false
+		connected = change
+	for change: bool in changes:
+		if not set_shared_guest_connected(change):
+			return false
+	var admitted := frame.duplicate()
+	admitted.erase("guest_links")
+	return super.stage_recovered_inputs(admitted)
 
 
 func recipient_exploration(seat: StringName) -> WorldExploration:

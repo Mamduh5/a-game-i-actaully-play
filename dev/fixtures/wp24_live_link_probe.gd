@@ -6,9 +6,12 @@ const AFTER_RETURN := "guest-recovery-settled"
 const PROCESS_LOSS := "process-loss"
 const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
 const PROCESS_READY := "host-process-loss-ready"
+const FIRST_GUEST_READY := "guest-before-prior-loss"
+const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
+var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK") == "1"
 
 
 func _run() -> void:
@@ -146,6 +149,8 @@ func _read_process_loss(args: PackedStringArray) -> bool:
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
+	if _lose_guest_before_park and not await _exercise_prior_guest_loss(authority):
+		return _fail_recovery("recover the original guest before parking the original host")
 	var ready := _folder.path_join(BEFORE_LOSS)
 	if not await _until(func() -> bool: return (FileAccess.file_exists(ready)
 			and not FileAccess.get_file_as_string(ready).is_empty()), 4000):
@@ -358,6 +363,8 @@ func _sample_late_guest_wait() -> bool:
 
 
 func _before_guest_exit() -> bool:
+	if _lose_guest_before_park and not await _observe_prior_guest_loss():
+		return _fail_recovery("observe both sides of the earlier guest-only loss")
 	if not await _until(_has_confirmed_guest_movement, 4000):
 		return _fail_recovery("initial movement confirmation")
 	var closed := _play._movement.confirmed_scope()
@@ -436,6 +443,53 @@ static func _encode_observation(run: StringName, published: SharedRecoveryFrame)
 		"baseline": published.baseline, "digest": published.digest.hex_encode()})
 
 
+func _exercise_prior_guest_loss(authority: StarterEncounter) -> bool:
+	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(FIRST_GUEST_READY)), 5000):
+		return false
+	var before := authority.next_tick() - 1
+	if not _panel._begin_link_recovery(false):
+		return false
+	_panel._entry.drop_guest_link()
+	if not await _until(func() -> bool:
+		return authority.party_statuses().get(SharedStarterOpening.GUEST) == &"disconnected", 4000):
+		return false
+	var during := authority.next_tick() - 1
+	var member := authority._party.view(SharedStarterOpening.GUEST, CombatInstant.at_tick(during))
+	if during <= before or _play._suspended or member == null or not member.within_grace:
+		return false
+	if not await _until(func() -> bool:
+		return _play._network and _panel._link_recovery == null
+			and FileAccess.file_exists(_folder.path_join(FIRST_GUEST_RETURNED)), 12000):
+		return false
+	var after := authority.next_tick() - 1
+	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"before": before, "during": during, "after": after,
+		"run": _play._binding.run_id, "role": "host", "within_grace": member.within_grace}))
+	return after > during and authority.party_statuses().get(SharedStarterOpening.GUEST) != &"disconnected"
+
+
+func _observe_prior_guest_loss() -> bool:
+	if not await _until(_has_confirmed_guest_movement, 4000):
+		return false
+	var old := _play._movement.confirmed_scope().state.baseline
+	if (not _write(FIRST_GUEST_READY, "ready")
+			or not await _until(func() -> bool: return _play._suspended, 8000)):
+		return false
+	var held := _play._view.tick
+	if not await _until(func() -> bool:
+		var scope := _play._movement.confirmed_scope()
+		return _play._network and not _play._suspended and scope != null and scope.state.baseline > old, 12000):
+		return false
+	var resumed := _play._view.tick
+	var acknowledged := _play._movement.confirmed_scope().state.acknowledged
+	_move_after_return()
+	if not await _until(func() -> bool: return _has_confirmed_guest_movement() and _play._view.tick > resumed
+			and _play._movement.confirmed_scope().state.acknowledged > acknowledged, 5500):
+		return false
+	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"held": held, "resumed": resumed, "role": "guest",
+		"run": _play._binding.run_id, "old_baseline": old, "new_baseline": _play._movement.confirmed_scope().state.baseline}))
+	return await _capture("guest-prior-return.png") and _write(FIRST_GUEST_RETURNED, "ready")
+
+
 func _expire_after_process_loss(run: StringName, before: int, held: int, generation: int) -> bool:
 	var deadline := _panel._link_recovery.deadline()
 	_panel._poll_live_recovery(deadline + 1)
@@ -474,6 +528,7 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 	var compressed: bool = fields[1] == SharedAdmissionSuffix.COMPRESSED_VERSION
 	var blocks: Array = fields[5] if compressed else [fields[5]]
 	var active := 0
+	var link_changes: Array[Array] = []
 	var through := first
 	for block: Array in blocks:
 		var frames := SharedAdmissionSuffix.read_block(block) if compressed else block
@@ -482,6 +537,8 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 			if frame["tick"] != through or frame["run"] != run:
 				return {}
 			active += int(not frame["accepted"].is_empty())
+			for connected: bool in frame.get("guest_links", []):
+				link_changes.append([through, connected])
 	if through != tick:
 		return {}
 	var result := {"run": run, "generation": generation, "epoch": epoch, "first": first, "through": tick,
@@ -490,6 +547,8 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 	if compressed:
 		result["compressed_blocks"] = blocks.size()
 		result["input_bytes"] = payload["inputs"].size()
+	if not link_changes.is_empty():
+		result["guest_links"] = link_changes
 	if payload.has("world"):
 		result["world"] = payload["world"]
 	if payload.has("combatants"):
