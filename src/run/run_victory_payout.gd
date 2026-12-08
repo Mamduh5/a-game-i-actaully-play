@@ -64,10 +64,10 @@ static func prepare(profile: ProfileStore, identity: Dictionary, host: StringNam
 ## The owning party calls this on the held closed causal group.
 func draft(creator: StringName, life: int, epoch: int, tick: int) -> ProfileMutation:
 	var terminal := [RECEIPT_PREFIX, 1, _run, _rules, _catalog, epoch, tick, creator, life]
-	var shared_context := _progression != null and _identity["role"] == RunSetup.Role.HOST
+	var shared_context: bool = _progression != null and _identity["role"] == RunSetup.Role.HOST
 	if _progression != null:
 		var context := _progression.victory_context(_identity, _host, epoch, tick)
-		if context.is_empty():
+		if context.is_empty() or (shared_context and not _valid_shared_context(context, tick)):
 			return null
 		terminal[1] = SHARED_CONTEXT_FRONTIER if shared_context else SOLO_CONTEXT_FRONTIER
 		terminal.append(context)
@@ -153,8 +153,10 @@ static func shared_context_frontier(run: String, record: PackedByteArray) -> Pro
 
 static func _valid_shared_context(context: Dictionary, tick: int) -> bool:
 	var seats: Variant = context.get("party_size")
-	if (context.get("role") != RunSetup.Role.HOST or not seats is int or seats < 2 or seats > RunSetup.MAX_SEATS
-			or not _valid_context_fields(context, tick) or context["level"] < 1):
+	if (context.size() != 12 or not context.get("role") is int or context.get("role") != RunSetup.Role.HOST
+			or not seats is int or seats < 2 or seats > RunSetup.MAX_SEATS
+			or not _valid_context_fields(context, tick) or context["level"] < 1
+			or context["challenge"].is_empty() or context["hero"].is_empty() or context["weapon"].is_empty()):
 		return false
 	for rune: Variant in context["runes"]:
 		if not rune is StringName:
