@@ -100,6 +100,12 @@ func test_only_the_original_exact_publication_matches_a_recovery_prefix() -> voi
 	assert_false(history.contains(SharedRecoveryFrame.publication(1, 88, 2, "disclosed view".to_utf8_buffer())))
 	native.kind = NativeSessionFrame.Kind.SEQUENCED
 	assert_null(ReplicationMessage.read(native))
+	var handoff := publication.packet(SharedRecoveryFrame.Stage.GENERATION, RUN).slice(ReplicationMessage.HEADER_SIZE)
+	var offered := SharedRecoveryFrame.read(handoff, RUN)
+	assert_true(publication.matches(offered))
+	assert_eq(offered.stage, SharedRecoveryFrame.Stage.GENERATION)
+	handoff[0] = SharedRecoveryFrame.Stage.GENERATION + 1
+	assert_null(SharedRecoveryFrame.read(handoff, RUN))
 
 
 func test_parked_opening_requires_original_contiguous_publication_scope() -> void:

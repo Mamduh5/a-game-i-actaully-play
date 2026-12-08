@@ -2,7 +2,7 @@ class_name SharedRecoveryFrame
 extends RefCounted
 ## Each stage identifies the exact filtered publication observed by the recipient.
 
-enum Stage { REQUEST = 1, READY = 2, RESUME = 3 }
+enum Stage { REQUEST = 1, READY = 2, RESUME = 3, GENERATION = 4 }
 
 const DIGEST_BYTES := 32
 const CUT_BYTES := 24
@@ -79,7 +79,7 @@ func matches(other: SharedRecoveryFrame) -> bool:
 
 
 func packet(step: Stage, run: StringName) -> PackedByteArray:
-	if run.is_empty() or not valid() or step < Stage.REQUEST or step > Stage.RESUME:
+	if run.is_empty() or not valid() or step < Stage.REQUEST or step > Stage.GENERATION:
 		return PackedByteArray()
 	var body := PackedByteArray([step]) + String(run).sha256_buffer() + _publication_bytes()
 	return ReplicationMessage.pack(ReplicationMessage.Kind.RUN_RECOVERY, body)
@@ -96,7 +96,7 @@ func _publication_bytes() -> PackedByteArray:
 
 static func read(bytes: PackedByteArray, run: StringName) -> SharedRecoveryFrame:
 	const CUT_START := 1 + DIGEST_BYTES
-	if (run.is_empty() or bytes.size() != BODY_SIZE or bytes[0] < Stage.REQUEST or bytes[0] > Stage.RESUME
+	if (run.is_empty() or bytes.size() != BODY_SIZE or bytes[0] < Stage.REQUEST or bytes[0] > Stage.GENERATION
 			or bytes.slice(1, CUT_START) != String(run).sha256_buffer()):
 		return null
 	var result := _read_publication(bytes, CUT_START)

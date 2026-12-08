@@ -18,6 +18,7 @@ var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
 var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK") == "1"
 var _cold_sync := OS.get_environment("AGIP_WP24_COLD_SYNCHRONIZE") == "1"
 var _cold_generation := OS.get_environment("AGIP_WP24_COLD_GENERATION") == "1"
+var _cold_handoff := OS.get_environment("AGIP_WP24_COLD_HANDOFF") == "1"
 
 
 func _run() -> void:
@@ -243,15 +244,41 @@ func _synchronize_parked_listener(socket: NativeSessionHost, room: SharedStarter
 	for index: int in baseline.packets.size():
 		if socket.send(connection, NativeSessionFrame.Kind.RELIABLE, index + 1, baseline.packets[index]) != OK:
 			return false
+	var ready_commands: Array[NativeSessionHost.Command] = []
 	var ready := await _until(func() -> bool:
 		for emitted: NativeSessionHost.Command in socket.pump().commands:
 			if emitted.connection == connection and room.matches_ready(_cold_recovery_frame(emitted, run)):
-				return not _cold_generation or _verify_generation_receipt(socket, room, emitted, run)
+				if _cold_generation and not _verify_generation_receipt(socket, room, emitted, run):
+					return false
+				ready_commands.append(emitted)
+				return true
 		return false, 8000)
+	if ready and _cold_handoff:
+		ready = await _check_generation_handoff(socket, room, ready_commands[0], baseline.packets.size() + 1, run)
 	if ready:
 		print("WP24_COLD_BASELINE ", JSON.stringify({"run": run, "tick": baseline.frontier.tick,
 			"baseline": baseline.frontier.baseline, "packets": baseline.packets.size()}))
 	return ready
+
+
+func _check_generation_handoff(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
+		ready: NativeSessionHost.Command, sequence: int, run: StringName) -> bool:
+	if (not room.offer_next_generation(socket, ready, sequence) or socket.controls_command(ready)
+			or room.matches_generation_ack(socket, ready)):
+		return false
+	var acknowledgements: Array[NativeSessionHost.Command] = []
+	if not await _until(func() -> bool:
+		for command: NativeSessionHost.Command in socket.pump().commands:
+			if room.matches_generation_ack(socket, command):
+				acknowledgements.append(command)
+				return true
+		return false, 8000):
+		return false
+	var acknowledged := acknowledgements[0]
+	var frame := _cold_recovery_frame(acknowledged, run)
+	print("WP24_GENERATION_ACK ", JSON.stringify({"run": run, "generation": acknowledged.frame.generation,
+		"ready": frame.publication_key(), "old_refused": true}))
+	return true
 
 
 static func _verify_generation_receipt(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
@@ -669,6 +696,14 @@ func _before_guest_exit() -> bool:
 		if installed != null:
 			print("WP24_COLD_GUEST_BASELINE ", JSON.stringify({"run": run, "tick": installed.tick,
 				"baseline": installed.baseline, "suspended": _play._suspended}))
+		if _cold_handoff:
+			var token := await _panel._entry._custody.reopen()
+			if (token == null or token.generation != generation + 1 or token.generation != _panel.game_generation()
+					or installed == null or not _play._generation_acknowledged or not _play._suspended):
+				return _fail_recovery("retain and acknowledge the reserved authority generation")
+			token.bytes.fill(0)
+			print("WP24_COLD_GUEST_GENERATION ", JSON.stringify({"run": run, "generation": token.generation,
+				"ready": installed.publication_key(), "suspended": _play._suspended}))
 		print("WP24_COLD_GUEST ", JSON.stringify({"run": run, "generation": generation, "held": held,
 			"elapsed_msec": window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC),
 			"remaining_msec": window.deadline() - Time.get_ticks_msec()}))

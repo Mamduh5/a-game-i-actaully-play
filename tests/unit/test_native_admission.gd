@@ -211,10 +211,20 @@ func test_new_admission_owner_reopens_only_the_paired_parked_seat() -> void:
 	assert_ne(retry, first)
 	assert_null(reopened.complete(2, _sign(first, RECLAIM), 3))
 	var fresh := reopened.begin(3, 2, 1, RECLAIM, admitted.credential, 3, 10)
-	assert_not_null(reopened.complete(3, _sign(fresh, RECLAIM), 4))
+	var current_admission := reopened.complete(3, _sign(fresh, RECLAIM), 4)
+	assert_not_null(current_admission)
+	if current_admission == null:
+		return
+	assert_false(reopened.advance_recovery_generation(3, 1, 3))
 	assert_true(reopened.acknowledge(3, 2))
+	assert_false(reopened.advance_recovery_generation(3, 1, 4))
+	assert_true(reopened.advance_recovery_generation(3, 1, 3))
+	assert_false(reopened.owns(3, 2, 1))
+	assert_true(reopened.owns(3, 3, 1))
 	reopened.drop_connection(3)
 	assert_true(reopened.begin(4, 2, 1, RECLAIM, admitted.credential, 5, 15).is_empty())
+	assert_true(reopened.begin(5, 3, 1, RECLAIM, admitted.credential, 5, 15).is_empty())
+	assert_false(reopened.begin(6, 3, 1, RECLAIM, current_admission.credential, 5, 15).is_empty())
 
 
 func _sign(challenge: PackedByteArray, purpose: NativeJoinChallenge.Purpose) -> PackedByteArray:

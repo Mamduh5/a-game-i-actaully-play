@@ -132,6 +132,16 @@ func ready() -> bool:
 	return (_host.controls(_guest_connection) if _host != null else _guest != null and _guest.ready())
 
 
+func advance_guest_recovery_generation(next: int) -> bool:
+	var socket := _guest
+	if socket == null or not ready() or not await socket.advance_recovery_generation(next, _retain):
+		return false
+	if socket != _guest or not ready():
+		return false
+	_generation = next
+	return true
+
+
 func owns_profile(profile: ProfileStore) -> bool:
 	return profile == _profile and _owns_profile()
 

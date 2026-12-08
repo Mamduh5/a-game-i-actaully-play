@@ -145,6 +145,15 @@ func acknowledge(connection: int, generation: int) -> bool:
 	return true
 
 
+func advance_recovery_generation(connection: int, seat_id: int, next: int) -> bool:
+	if (not _sealed or _seats.size() != 1 or _generation == Quantity.INT_MAX or next != _generation + 1
+			or not owns(connection, _generation, seat_id) or not _seats[seat_id].retry_hash.is_empty()):
+		return false
+	_generation = next
+	_attempts.clear()
+	return true
+
+
 func drop_connection(connection: int) -> void:
 	_attempts.erase(connection)
 	var seat_id := _controller_seat(connection)

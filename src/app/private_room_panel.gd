@@ -189,6 +189,16 @@ func parked_return_deadline() -> Variant:
 	return null if _parked_clock_pending else _parked_deadline
 
 
+func adopt_recovery_generation() -> bool:
+	var window := _link_recovery
+	var entry := _entry
+	if (_host or _leaving_play or window == null or entry == null or entry.generation == Quantity.INT_MAX
+			or not window.check(Time.get_ticks_msec())):
+		return false
+	var changed := await entry.advance_guest_recovery_generation(entry.generation + 1)
+	return changed and _entry == entry and _link_recovery == window and window.check(Time.get_ticks_msec())
+
+
 func _admitted_recovery_link() -> void:
 	if (_link_recovery == null or not _link_recovery.authenticated_return(Time.get_ticks_msec())
 			or not _binding.restore_live_link(_identity, _paired_fingerprint)):

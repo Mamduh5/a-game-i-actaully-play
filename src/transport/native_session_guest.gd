@@ -19,6 +19,7 @@ var _deadline: int
 var _leaving := false
 var _ended := false
 var _retention_pending := false
+var _previous_generation: int
 
 
 func dial(address: String, port: int, pin: NativeHostPin, generation: int, run: PackedByteArray,
@@ -107,6 +108,26 @@ func _acknowledgement_status() -> Error:
 	return OK
 
 
+func advance_recovery_generation(next: int, retain: Callable) -> bool:
+	if (not ready() or _retention_pending or not retain.is_valid()
+			or _generation == Quantity.INT_MAX or next != _generation + 1):
+		return false
+	var current := _generation
+	var credential := _admission.proposed_credential()
+	if credential.size() != NativeJoinChallenge.DIGEST_SIZE:
+		return false
+	_retention_pending = true
+	var retained: Variant = await retain.call(next, credential)
+	credential.fill(0)
+	_retention_pending = false
+	if not retained is bool or not retained or not ready() or _generation != current:
+		return false
+	_previous_generation = current
+	_generation = next
+	_admission._generation = next
+	return true
+
+
 func send(kind: NativeSessionFrame.Kind, sequence: int, payload: PackedByteArray) -> Error:
 	if not ready() or kind == NativeSessionFrame.Kind.ADMISSION:
 		return ERR_UNAUTHORIZED
@@ -177,6 +198,8 @@ func _expire_wait(batch: Batch) -> void:
 
 
 func _receive(frame: NativeSessionFrame, batch: Batch) -> bool:
+	if frame != null and ready() and frame.generation == _previous_generation:
+		return true
 	if frame == null or frame.generation != _generation:
 		return false
 	if frame.kind != NativeSessionFrame.Kind.ADMISSION:

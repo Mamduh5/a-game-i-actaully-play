@@ -32,6 +32,8 @@ class ParkedRoom:
 	var _fenced := false
 	var _baseline: ColdBaseline
 	var _return_window: RunRecoveryWindow
+	var _offered_generation: int
+	var _generation_connection: int
 
 	func confirm_reclaim() -> bool:
 		if not _current() or (_return_window != null
@@ -108,6 +110,30 @@ class ParkedRoom:
 		var receipt := _profile.commit_confirmed(mutation)
 		return next if (receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
 			and _within_window()) else 0
+
+	func offer_next_generation(socket: NativeSessionHost, command: NativeSessionHost.Command, sequence: int) -> bool:
+		if _offered_generation != 0:
+			return false
+		var next := confirm_next_generation(socket, command)
+		if next == 0:
+			return false
+		var offer := _baseline.frontier.packet(SharedRecoveryFrame.Stage.GENERATION, _run)
+		if (socket.send(command.connection, NativeSessionFrame.Kind.RELIABLE, sequence, offer) != OK
+				or not socket.advance_recovery_generation(admission, command, next)):
+			return false
+		_offered_generation = next
+		_generation_connection = command.connection
+		return true
+
+	func matches_generation_ack(socket: NativeSessionHost, command: NativeSessionHost.Command) -> bool:
+		if (_offered_generation == 0 or not _current() or not _within_window() or socket == null
+				or not socket.controls_admission_command(admission, command)
+				or command.connection != _generation_connection or command.seat != PrivateCooperativeEntry.GUEST_SEAT
+				or command.frame.generation != _offered_generation or command.frame.kind != NativeSessionFrame.Kind.RELIABLE):
+			return false
+		var wire := ReplicationMessage.read(command.frame)
+		var frame := SharedRecoveryFrame.read(wire.body, _run) if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY else null
+		return frame != null and frame.stage == SharedRecoveryFrame.Stage.GENERATION and frame.matches(_baseline.frontier)
 
 	func _within_window() -> bool:
 		return _return_window == null or _return_window.check(Time.get_ticks_msec())

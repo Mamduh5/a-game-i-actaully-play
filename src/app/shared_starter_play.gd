@@ -67,6 +67,8 @@ var _observed_frontier: SharedRecoveryFrame
 var _recovery_request: SharedRecoveryFrame
 var _recovery_baseline: SharedRecoveryFrame
 var _recovery_acknowledged := false
+var _generation_offered := false
+var _generation_acknowledged := false
 var _sent_storage_wait := PackedByteArray()
 var _storage_wait: SharedStorageWait
 
@@ -162,6 +164,8 @@ func begin_link_recovery(park_authority: bool) -> bool:
 	_recovery_request = null
 	_recovery_baseline = null
 	_recovery_acknowledged = false
+	_generation_offered = false
+	_generation_acknowledged = false
 	if _authority != null and not park_authority and not _suspended:
 		return true
 	if not _suspended:
@@ -210,7 +214,10 @@ func receive_recovery(frame: SharedRecoveryFrame) -> void:
 	if _ending or not _recovery_link or frame == null:
 		return
 	if _authority == null:
-		if frame.stage == SharedRecoveryFrame.Stage.RESUME and frame.matches(_recovery_baseline):
+		if frame.stage == SharedRecoveryFrame.Stage.GENERATION and frame.matches(_recovery_baseline):
+			_adopt_recovery_generation(frame)
+		elif (frame.stage == SharedRecoveryFrame.Stage.RESUME and frame.matches(_recovery_baseline)
+				and (not _generation_offered or _generation_acknowledged)):
 			_guest_offers.clear()
 			_shown_ordinals.clear()
 			_shown_reward = 0
@@ -225,6 +232,15 @@ func receive_recovery(frame: SharedRecoveryFrame) -> void:
 			_recovery_request = frame
 	elif frame.stage == SharedRecoveryFrame.Stage.READY and frame.matches(_recovery_baseline):
 		_recovery_acknowledged = true
+
+
+func _adopt_recovery_generation(frontier: SharedRecoveryFrame) -> void:
+	if _generation_offered or not _suspended:
+		return
+	_generation_offered = true
+	var changed := await _room.adopt_recovery_generation()
+	if changed and _suspended and _recovery_link and frontier.matches(_recovery_baseline):
+		_generation_acknowledged = _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.GENERATION, _binding.run_id), true)
 
 
 func expire_link_recovery() -> void:
