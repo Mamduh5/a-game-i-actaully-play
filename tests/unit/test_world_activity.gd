@@ -1137,6 +1137,193 @@ func test_world_health_samples_are_detached_and_refresh_after_cap_change() -> vo
 	assert_eq(observed[8], ["30", 0])
 
 
+func test_warned_reinforcement_waits_for_its_exact_clear_opportunity() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	var site := WorldActivity.SpawnSite.new()
+	site.id = &"watch"
+	site.realm = Realm
+	site.rules = room.rules_for(&"reinforcement")
+	var at := room.point(24, 0)
+	var clear := room.point(0, 0)
+	site.positions = [at]
+	site.first_tick = 4
+	site.period = 6
+	site.limit = 1
+	site.warning_ticks = 4
+	assert_false(room.world.schedule_spawn(site), "a positive warning must open after the current tick")
+	site.warning_ticks = 2
+	assert_true(room.world.schedule_spawn(site))
+	assert_true(room.world.advance(1).spawns.is_empty())
+	assert_true(room.world.threats(Realm).is_empty())
+	assert_true(room.world.advance(2).spawns.is_empty())
+	var warnings := room.world.threats(Realm)
+	assert_eq(warnings.size(), 1)
+	if warnings.size() != 1:
+		return
+	assert_eq(warnings[0].start_tick, 2)
+	assert_eq(warnings[0].impact_tick, 4)
+	assert_eq(warnings[0].center.x, at.x)
+	assert_eq(warnings[0].center.y, at.y)
+	assert_eq(warnings[0].radius, site.rules.radius)
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	var saved := room.world.snapshot()
+	assert_eq(saved["spawn_warnings"][site.id], [Realm, at.x, at.y, site.rules.radius, 2, 4])
+	warnings[0].center.x += 100.0
+	assert_eq(room.world.threats(Realm)[0].center.x, at.x)
+	assert_eq(room.world.snapshot(), saved, "taking a view preserves the announced point and RNG")
+	var geometry := room.exploration.geometry()
+	assert_true(geometry.commit_circle_pose(Hero, 0, at))
+	assert_true(room.world.advance(3).spawns.is_empty())
+	assert_eq(room.world.advance(4).spawns, [[site.id, &"no_clearance"]])
+	assert_false(room.world.has_enemy(&"spawn/5:watch/4"))
+	assert_true(room.world.threats(Realm).is_empty())
+	assert_eq(room.world.snapshot()["opportunities"][site.id], 10)
+	assert_true(geometry.commit_circle_pose(Hero, 0, clear))
+	for tick: int in range(5, 8):
+		assert_true(room.world.advance(tick).spawns.is_empty())
+		assert_true(room.world.threats(Realm).is_empty())
+	assert_true(room.world.advance(8).spawns.is_empty())
+	assert_eq(room.world.threats(Realm)[0].impact_tick, 10)
+	assert_true(room.world.advance(9).spawns.is_empty())
+	var spawned := &"spawn/5:watch/10"
+	assert_eq(room.world.advance(10).spawns, [[site.id, spawned]])
+	assert_true(room.world.threats(Realm).is_empty())
+	var spawned_at := geometry.circle_center(spawned, 0)
+	assert_not_null(spawned_at)
+	if spawned_at != null:
+		assert_eq(spawned_at.x, at.x)
+		assert_eq(spawned_at.y, at.y)
+	for tick: int in range(11, 16):
+		assert_true(room.world.advance(tick).spawns.is_empty())
+		assert_true(room.world.threats(Realm).is_empty())
+	assert_eq(room.world.advance(16).spawns, [[site.id, &"full"]])
+	assert_eq(room.world.snapshot()["opportunities"][site.id], 22)
+
+
+func test_source_pressure_keeps_its_party_factor_warning_and_independent_limits() -> void:
+	var observer := Room.new()
+	var headless := Room.new()
+	var boundary := RunParty.COLLAPSE_TICK
+	var site := WorldActivity.SpawnSite.new()
+	site.id = &"tier_source"
+	site.realm = Realm
+	site.rules = observer.rules_for(&"reinforcement")
+	site.positions = [observer.point(24, 0)]
+	site.first_tick = boundary - 1
+	site.period = 20
+	site.limit = 4
+	site.warning_ticks = 2
+	site.pressure = WorldActivity.SourcePressure.new()
+	site.pressure.maximum_living = 7
+	site.pressure.added_living_per_tier = 1
+	site.pressure.minimum_period = 12
+	site.pressure.frequency_basis_points_per_tier = 2500
+	for room: Room in [observer, headless]:
+		assert_true(room.enter())
+		assert_false(room.world.schedule_spawn(site), "pressure needs the initialized party")
+		assert_true(room.world.enable_enemy_scaling(2))
+		assert_true(room.world.schedule_spawn(site))
+		room.world._tick = boundary - 4
+	site.pressure.maximum_living = 4
+	site.pressure.minimum_period = 20
+	var retained := observer.world._sites[site.id].site
+	assert_eq(observer.world._site_limit(retained), 5)
+	assert_eq(observer.world._site_period(retained), 16, "25% more frequent means one opportunity every 16 ticks")
+	for tick: int in range(boundary - 3, boundary + 16):
+		var visible := observer.world.advance(tick)
+		var unseen := headless.world.advance(tick)
+		assert_eq(visible.spawns, unseen.spawns)
+		assert_eq(observer.world.snapshot(), headless.world.snapshot())
+		var warnings := observer.world.threats(Realm)
+		if tick == boundary - 3:
+			assert_eq(warnings.size(), 1)
+			assert_eq(warnings[0].impact_tick, boundary - 1)
+		if tick == boundary:
+			assert_eq(observer.world.snapshot()["opportunities"][site.id], boundary + 15)
+			assert_eq(observer.world._site_limit(retained), 6, "a 6.25 allowance fits six whole enemies")
+			assert_eq(observer.world._site_period(retained), 13, "the two rate factors multiply before rounding up")
+	assert_eq(observer.world.snapshot()["opportunities"][site.id], boundary + 28)
+	# A synthetic high-tier arithmetic cut challenges the separate authored limits.
+	observer.world._world_tier = 1_280_000_000_000_000
+	assert_eq(observer.world._site_limit(retained), 7)
+	assert_eq(observer.world._site_period(retained), 12)
+
+
+func test_warned_overworld_sources_share_world_and_assigned_region_capacity() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	assert_true(room.world.enable_enemy_scaling(2))
+	var overworld := WorldExploration.create(WorldTopology.generate(122), [Hero])
+	assert_true(room.world.register_realm(overworld))
+	var primeval := overworld.module_center(WorldTopology.ANCHORS[0])
+	var runic := overworld.module_center(WorldTopology.ANCHORS[1])
+	var forgotten := overworld.module_center(WorldTopology.ANCHORS[2])
+	var world_limit := WorldActivity.PopulationLimit.new()
+	world_limit.base_living = 2
+	world_limit.maximum_living = 3
+	world_limit.added_living_per_tier = 1
+	var regional_limit := WorldActivity.PopulationLimit.new()
+	regional_limit.base_living = 1
+	regional_limit.maximum_living = 2
+	regional_limit.added_living_per_tier = 1
+	assert_true(room.world.configure_population_limits(world_limit,
+		{&"primeval_wilds": regional_limit, &"runic_expanse": regional_limit}))
+	world_limit.base_living = 3
+	regional_limit.base_living = 2
+	var resident := RealmSweep.Point.new(primeval.x - 35, primeval.y)
+	assert_true(room.world.introduce_enemy(Enemy, WorldTopology.OVERWORLD, room.rules_for(Enemy), resident))
+	var moved := RealmSweep.Point.new(forgotten.x - 35, forgotten.y)
+	assert_true(overworld.geometry().commit_circle_pose(Enemy, 0, moved))
+	assert_eq(overworld.spawn_region(moved), &"forgotten_lands")
+
+	var ids: Array[StringName] = [&"primeval", &"a_runic", &"b_forgotten", &"c_hunter", &"d_trial"]
+	var hunter_at := RealmSweep.Point.new(runic.x + 40, runic.y)
+	var locations: Array[RealmSweep.Point] = [primeval, runic, forgotten, hunter_at, room.point(26, 0)]
+	var sources: Array[WorldActivity.SpawnSite] = []
+	for index: int in ids.size():
+		var site := WorldActivity.SpawnSite.new()
+		site.id = ids[index]
+		site.realm = Realm if index == 4 else WorldTopology.OVERWORLD
+		site.rules = room.rules_for(site.id, [], index == 3)
+		site.positions = [locations[index]]
+		site.first_tick = 4
+		site.period = 8
+		site.limit = 2
+		if index == 0:
+			assert_false(room.world.schedule_spawn(site), "A budgeted ordinary source must warn.")
+		site.warning_ticks = 2
+		assert_true(room.world.schedule_spawn(site))
+		sources.append(site)
+
+	assert_not_null(room.world.advance(1))
+	assert_not_null(room.world.advance(2))
+	var warned := room.world.snapshot()
+	assert_eq(warned["ordinary_spawn_regions"], {Enemy: &"primeval_wilds"})
+	assert_eq(warned["population_blocked"], [&"primeval"])
+	assert_false(warned["spawn_warnings"].has(&"primeval"))
+	assert_true(warned["spawn_warnings"].has(&"a_runic"))
+	assert_true(warned["spawn_warnings"].has(&"b_forgotten"))
+	assert_not_null(room.world.advance(3))
+	var due := room.world.advance(4)
+	assert_not_null(due)
+	if due == null:
+		return
+	assert_eq(due.spawns, [[&"a_runic", &"spawn/7:a_runic/4"], [&"b_forgotten", &"full"],
+		[&"c_hunter", &"spawn/8:c_hunter/4"], [&"d_trial", &"spawn/7:d_trial/4"], [&"primeval", &"full"]])
+	var settled := room.world.snapshot()
+	assert_eq(settled["ordinary_spawn_regions"], {Enemy: &"primeval_wilds", &"spawn/7:a_runic/4": &"runic_expanse"})
+	assert_eq(settled["opportunities"][&"b_forgotten"], 12)
+	assert_true(room.world.has_enemy(Enemy))
+	assert_false(room.world.introduce_enemy(&"unwarned", WorldTopology.OVERWORLD, room.rules_for(Enemy), forgotten))
+	assert_false(room.world._population_has_capacity(sources[0], primeval))
+	# The same living population fits at tier one without retiring an actor or
+	# moving the skipped opportunity forward.
+	room.world._world_tier = 1
+	assert_true(room.world._population_has_capacity(sources[0], primeval))
+	assert_eq(room.world.snapshot()["opportunities"][&"primeval"], 12)
+
+
 func test_collapse_preserves_wounds_barrier_and_committed_damage() -> void:
 	var room := Room.new()
 	assert_true(room.enter(null, 100))
