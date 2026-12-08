@@ -2,11 +2,27 @@
 
 ## R258 paced authored host-learner engagement
 
-**IN PROGRESS.** Codex owns the Dev-only correction for `WP21-R237-F1` on `work/r258-wp21-signed-p16` in `.qa-evidence/R258/signed-p16-worktree`. Candidate `460c679a0829a9097eb85e06ed6b4f96bc7bac7a` (tree `5ed6e7ef70bb999fc621c773ef7c5d490dd1dcd0`) composes the R237 fixture with the R257 landing inputs. The host learner uses exact visible health changes to pace Bow shots, diverts to a visible secondary target or withdraws briefly, then renews contact. The proof requires the original authored target, uninterrupted owned Bleed and the signed recipient's receipt. [Independent finding](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
+**REVIEW REQUIRED.** Codex releases the Dev-only correction for `WP21-R237-F1` from `82ee6199345519f9e1dc947b49056c402ec95631` to `460c679a0829a9097eb85e06ed6b4f96bc7bac7a` (tree `5ed6e7ef70bb999fc621c773ef7c5d490dd1dcd0`) on `work/r258-wp21-signed-p16` in `.qa-evidence/R258/signed-p16-worktree`. The host learner uses exact visible health changes to pace Bow shots, diverts to a visible secondary target or withdraws briefly, then renews contact. The proof requires the authored durable target, uninterrupted owned Bleed and the signed recipient's receipt. [Independent finding](REVIEW-2026-12-09-antigravity.md#wp21-records-and-enduring-dispositions)
 
 The Dev export of `47a15b60` detected Variant inference in the health reader. The corrected fixture compares the view's `Quantity` values directly and supports fractional remaining health.
 
 Storage job closed bf29ba5d86fc4cfd96908aff4265a8d4 failed
+
+All inputs outside `dev/` match the 859-test and Player-qualified R257 candidate. Cold import and exact stamped Dev export passed in `e39ab3a912de48bd8837fda6492abc0b`. The writer's first paired batch `25d392a9b20a45b582bf5721be7caf62` passed the host and guest at ticks 579 and 465 on their first attempts. Two fresh host batches `b0422835daef450c95c4421b9832c4ef` and `b7fe26a900404e898ba30445840a6706` both passed at tick 639, on attempts two and one. The first repeated attempt reached its deadline and remains in evidence. The writer observed three successful host attempts out of four and one successful guest attempt out of one.
+
+Each successful authority recorded 210 elapsed own-weapon Bleed ticks on the authored Dreadstalker. Cold profiles retained one discovery for the earner and zero for the observer. The guest's original signed issue, envelope, application and acknowledgement agreed, with cold host acknowledgement generation 10. Both learner combat captures were inspected.
+
+| Evidence under `.qa-evidence/R258/` | SHA-256 |
+|---|---|
+| `build-460c679a/dispatch-source.json` | `2a2cec38e6d93561b343e0d2bd701d1b110dbe7c1413518ca4ec3a0e1a989671` |
+| `native-460c679a/enduring-influence-room.json` | `1bdb4b884371fdbcf2aeb39cc2898b48a1f227723fe913e787d6f4673ebcee68` |
+| `host-repeat-one-460c679a/enduring-influence-room.json` | `cecbc8bda428cfb51e1fce0d1bd0970b9cf0c353d9399e2b3193e290b9431eb0` |
+| `host-repeat-two-460c679a/enduring-influence-room.json` | `2da8a06675a7d3fbcf287c09a49c6b472df1fc07ef88d042b4fe8143491fd081` |
+| `host-repeat-one-460c679a/rooms/host/1/host.log` | `5c2d89990ea3f7f09bcc40a0df0b99a6d2424a5d1a11473e9452e797d88a77e0` |
+| `native-460c679a/rooms/host/1/host-enduring.png` | `cffb5eba11c0855d4fb6016492a21d142091adbb3f1444b69962ed67b964a4ce` |
+| `native-460c679a/rooms/guest/1/guest-enduring.png` | `fee6bb3b4462259a5d1a1fca73b0c3ccfa0a6a65b9ec20ccb4710de4f33ae204` |
+
+Use `.qa-evidence/R242/build_exact.py <checkout> <build> <full-sha> dispatch-only` and `.qa-evidence/R237/verify_enduring_scout.py <checkout> <build> <fresh-output> <full-sha>` with separate managed reviewer evidence. The scout driver SHA-256 is `91ee1081193c59758b2b9e610294164a7159071d3e6533cb39bbcfbd0b1d1337`. Repeat the host arm in a fresh pair. Challenge the owned status on a living original target and the late application from the original guest issue.
 
 ## R237 authored signed Enduring Influence
 

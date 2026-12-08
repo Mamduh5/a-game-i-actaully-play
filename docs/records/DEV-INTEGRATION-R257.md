@@ -32,3 +32,5 @@ WP27 still requires Hunter and hazard escalation and sustained native qualificat
 The R257 candidate is reachable through `dev` and `work/r257-reviewed-content-dev`. The original independent reviews and exact composition evidence are retained outside the linked checkout. Its only ignored output was the regenerable import cache, 500 files and 1,484,232 bytes, with no reparse points. R258 and R259 have separate working checkouts.
 
 Storage worktree closed 82ee6199345519f9e1dc947b49056c402ec95631 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R257\reviewed-content-worktree
+
+Managed job `595b18e649c247a8812828331c4bd744` retired the verified cache. The eligibility check passed and normal `git worktree remove` retired the checkout. D volume free space increased by 18,710,528 bytes over the measured interval. The refs and evidence remain retrievable.
