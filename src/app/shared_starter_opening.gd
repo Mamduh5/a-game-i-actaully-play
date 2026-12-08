@@ -17,6 +17,7 @@ class ParkedReplay:
 class ColdBaseline:
 	var packets: Array[PackedByteArray]
 	var frontier: SharedRecoveryFrame
+	var movement: StarterRecipientMovement
 
 class ParkedRoom:
 	var admission: NativeAdmission
@@ -68,6 +69,7 @@ class ParkedRoom:
 		_baseline = ColdBaseline.new()
 		_baseline.packets = terrain + views
 		_baseline.frontier = frontier
+		_baseline.movement = scope
 		return _baseline
 
 	func matches_request(frame: SharedRecoveryFrame) -> bool:
@@ -94,13 +96,12 @@ class ParkedRoom:
 		if not matches_ready(ready):
 			return 0
 		var next := _generation + 1
-		var cut := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)
 		var operation := SharedStarterOpening.recovery_generation_operation(_run, next)
 		var frontier := ProfileMutation.Frontier.new()
 		frontier.run = operation
 		frontier.epoch = _epoch
 		frontier.tick = _tick
-		frontier.image = var_to_bytes([1, _run, _generation, next, cut, ready.publication_key(), _binding.fields()])
+		frontier.image = _generation_image(next, ready)
 		var mutation := ProfileMutation.new()
 		mutation.id = operation
 		mutation.rules = _binding.rules
@@ -134,6 +135,23 @@ class ParkedRoom:
 		var wire := ReplicationMessage.read(command.frame)
 		var frame := SharedRecoveryFrame.read(wire.body, _run) if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY else null
 		return frame != null and frame.stage == SharedRecoveryFrame.Stage.GENERATION and frame.matches(_baseline.frontier)
+
+	func activate_authority(socket: NativeSessionHost, command: NativeSessionHost.Command) -> StarterEncounter:
+		if not matches_generation_ack(socket, command):
+			return null
+		var operation := SharedStarterOpening.recovery_generation_operation(_run, _offered_generation)
+		var saved := _profile.verified_frontier(operation)
+		var receipt := _profile.lookup_claim(operation)
+		if (saved.get("operation") != operation or saved.get("epoch") != _epoch or saved.get("tick") != _tick
+				or saved.get("image") != _generation_image(_offered_generation, _baseline.frontier)
+				or receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.id != operation
+				or not _within_window() or not _authority._activate_detached_shared(_profile)):
+			return null
+		return _authority if _within_window() else null
+
+	func _generation_image(next: int, frontier: SharedRecoveryFrame) -> PackedByteArray:
+		var cut := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)
+		return var_to_bytes([1, _run, _generation, next, cut, frontier.publication_key(), _binding.fields()])
 
 	func _within_window() -> bool:
 		return _return_window == null or _return_window.check(Time.get_ticks_msec())

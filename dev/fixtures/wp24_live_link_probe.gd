@@ -9,6 +9,7 @@ const PROCESS_LOSS_AT_PARK := "process-loss-at-park"
 const PROCESS_READY := "host-process-loss-ready"
 const COLD_GUEST_READY := "guest-cold-admission"
 const COLD_REQUEST_MATCHED := "host-cold-request-matched"
+const COLD_ACTIVE_DONE := "guest-cold-movement-applied"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
@@ -19,6 +20,8 @@ var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK")
 var _cold_sync := OS.get_environment("AGIP_WP24_COLD_SYNCHRONIZE") == "1"
 var _cold_generation := OS.get_environment("AGIP_WP24_COLD_GENERATION") == "1"
 var _cold_handoff := OS.get_environment("AGIP_WP24_COLD_HANDOFF") == "1"
+var _cold_activation := OS.get_environment("AGIP_WP24_COLD_ACTIVATION") == "1"
+var _generation_ack: NativeSessionHost.Command
 
 
 func _run() -> void:
@@ -158,6 +161,7 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 		print("WP24_COLD_ADMISSION_FAILURE opening proof")
 		profile.close()
 		return false
+	var authority_held := not room._authority.close_tick() and room._authority.next_tick() == tick + 1
 	var remaining := room._return_window.deadline() - Time.get_ticks_msec() if room._return_window != null else 0
 	var alternate := SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
 		generation, epoch, tick, clock) if _cold_sync else null
@@ -190,6 +194,8 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 			marker.store_string("ready")
 			marker.close()
 			received = await _until(func() -> bool: return FileAccess.file_exists(guest_ready), 5000)
+	if received and _cold_activation:
+		received = await _exercise_resumed_authority(socket, room, folder)
 	print("WP24_COLD_ADMISSION_DRAINING")
 	socket.request_close()
 	var drained := await _until(func() -> bool:
@@ -200,7 +206,6 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original,
 		generation, epoch, tick, clock)
 	var hidden := SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()
-	var authority_held := not room._authority.close_tick() and room._authority.next_tick() == tick + 1
 	var second_owner_refused := alternate != null and not alternate.confirm_reclaim()
 	var passed: bool = (received and drained and authority_held and not interval["closed"]
 		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden)
@@ -275,10 +280,82 @@ func _check_generation_handoff(socket: NativeSessionHost, room: SharedStarterOpe
 		return false, 8000):
 		return false
 	var acknowledged := acknowledgements[0]
+	_generation_ack = acknowledged
 	var frame := _cold_recovery_frame(acknowledged, run)
 	print("WP24_GENERATION_ACK ", JSON.stringify({"run": run, "generation": acknowledged.frame.generation,
 		"ready": frame.publication_key(), "old_refused": true}))
 	return true
+
+
+func _exercise_resumed_authority(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
+		folder: String) -> bool:
+	var profile := room._profile
+	var opening := profile.latest_ordinary_session()
+	var before := profile.checkpoint()
+	var authority := room.activate_authority(socket, _generation_ack)
+	if authority == null or profile.checkpoint() != before or room.activate_authority(socket, _generation_ack) != null:
+		return false
+	var frontier := room._baseline.frontier
+	var seat := SharedStarterOpening.GUEST
+	var link_generation := _generation_ack.frame.generation
+	var connection := _generation_ack.connection
+	var bridge := HostMovementBridge.new(authority, true)
+	if not bridge.bind(_generation_ack.seat, connection, link_generation, room._run, frontier.epoch,
+			authority.world_scope(seat), seat, frontier.baseline):
+		return false
+	var serial := 2
+	var sequence := room._baseline.packets.size() + 2
+	var movement := authority.movement_state(seat, frontier.baseline, 1)
+	if (movement == null or socket.send(connection, NativeSessionFrame.Kind.RELIABLE, sequence,
+			frontier.packet(SharedRecoveryFrame.Stage.RESUME, room._run)) != OK):
+		return false
+	if not await _until(func() -> bool:
+		for command: NativeSessionHost.Command in socket.pump().commands:
+			if socket.controls_command(command) and bridge.submit(authority, command) == RunAuthority.Admission.QUEUED:
+				return true
+		return false, 6000):
+		return false
+	if not authority.close_tick() or authority.next_tick() != frontier.tick + 2:
+		return false
+	var view := authority.view_for(seat)
+	var sample := room._baseline.movement.sample(view, serial)
+	if (sample == null or sample.snapshot.acknowledged <= movement.acknowledged
+			or not _send_resumed_view(socket, connection, sequence + 1, authority, view, sample)):
+		return false
+	if not await _until(func() -> bool:
+		socket.pump()
+		return FileAccess.file_exists(folder.path_join(COLD_ACTIVE_DONE)), 6000):
+		return false
+	if not authority.settle_orderly_quit():
+		return false
+	var settled := profile.latest_ordinary_session()
+	if (settled.status != ProfileStore.CommitResult.COMMITTED
+			or settled.id != opening.id.trim_suffix("/open") + "/settled"):
+		return false
+	print("WP24_ACTIVE_HOST ", JSON.stringify({"run": room._run, "generation": link_generation,
+		"before": frontier.tick, "tick": sample.snapshot.tick, "ack": sample.snapshot.acknowledged,
+		"opening": opening.id, "settlement": settled.id, "passed": true}))
+	return true
+
+
+static func _send_resumed_view(socket: NativeSessionHost, connection: int, sequence: int,
+		authority: StarterEncounter, view: StarterEncounter.View, sample: StarterRecipientMovement.Sample) -> bool:
+	var packed := RecipientView.pack_encounter(view, sample.snapshot, view.realm,
+		authority.party_statuses(), authority.recipient_exploration(SharedStarterOpening.GUEST))
+	if sample.baseline != null:
+		var serial := sample.snapshot.serial
+		var packets := sample.baseline.envelopes(serial) + ReplicationChunks.split(ReplicationMessage.Kind.VIEW, serial, packed)
+		for index: int in packets.size():
+			if socket.send(connection, NativeSessionFrame.Kind.RELIABLE, sequence + index, packets[index]) != OK:
+				return false
+		return not packets.is_empty()
+	var paired := RecipientView.pack_room_state(sample.snapshot, packed)
+	if not paired.is_empty():
+		return socket.send(connection, NativeSessionFrame.Kind.SEQUENCED, 1, paired) == OK
+	return (socket.send(connection, NativeSessionFrame.Kind.SEQUENCED, 1,
+			ReplicationMessage.pack(ReplicationMessage.Kind.STATE, sample.snapshot.pack())) == OK
+		and socket.send(connection, NativeSessionFrame.Kind.SEQUENCED, 2,
+			ReplicationMessage.pack(ReplicationMessage.Kind.VIEW_STATE, packed)) == OK)
 
 
 static func _verify_generation_receipt(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
@@ -707,7 +784,11 @@ func _before_guest_exit() -> bool:
 		print("WP24_COLD_GUEST ", JSON.stringify({"run": run, "generation": generation, "held": held,
 			"elapsed_msec": window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC),
 			"remaining_msec": window.deadline() - Time.get_ticks_msec()}))
-		return _write(COLD_GUEST_READY, "ready") and await _expire_after_process_loss(run, before, held, generation)
+		if not _write(COLD_GUEST_READY, "ready"):
+			return false
+		if _cold_activation:
+			return await _observe_resumed_movement(run, generation + 1)
+		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == "expire-listener":
 		_panel._poll_live_recovery(_panel._link_recovery.deadline() + 1)
 		var store: ProfileStore = _app._profile
@@ -737,6 +818,25 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS_AFTER_RETURN:
 		return await _observe_second_loss(run, generation, resumed)
 	return _write(AFTER_RETURN, "ready")
+
+
+func _observe_resumed_movement(run: StringName, generation: int) -> bool:
+	if not await _until(func() -> bool: return _play._network and not _play._suspended, 6000):
+		return _fail_recovery("activate the guest view on the reserved generation")
+	var cut := _play._movement.confirmed_scope()
+	if cut == null or _panel.game_generation() != generation or not _play._router.is_processing_input():
+		return false
+	var before := cut.state.tick
+	var acknowledged := cut.state.acknowledged
+	_move_after_return()
+	if not await _until(func() -> bool:
+		var current := _play._movement.confirmed_scope()
+		return current != null and current.state.tick > before and current.state.acknowledged > acknowledged, 6000):
+		return _fail_recovery("confirm ordinary movement from the restored host")
+	var after := _play._movement.confirmed_scope().state
+	print("WP24_ACTIVE_GUEST ", JSON.stringify({"run": run, "generation": generation, "before": before,
+		"tick": after.tick, "ack": after.acknowledged, "passed": true}))
+	return await _capture("guest-cold-resumed.png") and _write(COLD_ACTIVE_DONE, "acknowledged")
 
 
 func _observe_second_loss(run: StringName, generation: int, resumed: int) -> bool:

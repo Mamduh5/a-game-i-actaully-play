@@ -355,6 +355,31 @@ func _begin_detached_shared_opening_replay() -> bool:
 	return true
 
 
+func _activate_detached_shared(profile: ProfileStore) -> bool:
+	if (not _detached_replay or not _parked_projection or _ordinary_session != null or _replay_staged
+			or _ordinary_ending or _gateway != null or _resolving or has_unpublished_tick()
+			or not _fault.is_empty() or _party.terminal != CombatKernel.Terminal.ACTIVE):
+		return false
+	var session := ProfileOrdinarySession.reopen_confirmed(profile, _host_opening, _identity["rules"], _identity["catalog"])
+	if session == null or _earning_accounts.size() != _seats.size():
+		return false
+	var accounts: Array[OrdinaryCurrency] = []
+	for seat: StringName in _party.initialized_seats():
+		var account: OrdinaryCurrency = _earning_accounts.get(seat)
+		if account == null or not session.tracks(account) or account.oldest_eligible_usec() >= 0:
+			return false
+		accounts.append(account)
+	if (_party.status_ids().get(SharedStarterOpening.GUEST) == &"disconnected"
+			and not set_shared_guest_connected(true)):
+		return false
+	_ordinary_session = session
+	_ordinary_currency = accounts
+	_ordinary_opening_required = true
+	_detached_replay = false
+	_parked_projection = false
+	return true
+
+
 ## Compare the closed starter projection before the final-arena transition.
 func closed_shared_replay_witness() -> String:
 	if (_identity.get("role") != RunSetup.Role.HOST or _epoch != _identity["epoch"]

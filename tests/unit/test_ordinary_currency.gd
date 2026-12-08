@@ -249,6 +249,39 @@ func test_orderly_quit_after_a_refused_opening_leaves_no_activity_to_close() -> 
 	assert_true(store.close())
 
 
+func test_confirmed_activity_reopens_and_settles_the_original_marker_once() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-ordinary-resumed")
+	var store := ProfileStore.new()
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var opening := ProfileMutation.Frontier.new()
+	opening.run = "original-activity"
+	opening.epoch = 1
+	opening.image = "original preparation".to_utf8_buffer()
+	var original := ProfileOrdinarySession.prepare(store, opening.run, "rules", "catalog", opening, true)
+	assert_true(original.open())
+	var operation := store.latest_ordinary_session().id
+	assert_true(store.close())
+	assert_eq(store.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var head := store.checkpoint()
+	assert_null(ProfileOrdinarySession.reopen_confirmed(store, opening, "other-rules", "catalog"))
+	var resumed := ProfileOrdinarySession.reopen_confirmed(store, opening, "rules", "catalog")
+	assert_not_null(resumed)
+	if resumed == null:
+		store.close()
+		return
+	assert_true(resumed.is_open())
+	assert_true(resumed.open())
+	assert_eq(store.checkpoint(), head)
+	assert_true(resumed.settle())
+	assert_true(resumed.settle())
+	assert_eq(store.latest_ordinary_session().id, operation.trim_suffix("/open") + "/settled")
+	assert_eq(store.checkpoint().generation, head.generation + 1)
+	assert_null(ProfileOrdinarySession.reopen_confirmed(store, opening, "rules", "catalog"))
+	assert_true(store.close())
+
+
 func test_suspension_resolves_an_uncertain_opening_receipt_before_closing_it() -> void:
 	if not OS.has_feature("windows"):
 		return
