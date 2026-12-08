@@ -122,6 +122,104 @@ func test_important_issue_applies_once_after_reopen_and_ack_compacts_exact_recei
 	assert_true(guest.close())
 
 
+func test_shared_victory_context_retains_each_final_build_with_the_original_award() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var scratch := DirAccess.create_temp("agip-shared-victory-context")
+	var root := scratch.get_current_dir()
+	var host := UnconfirmedStore.new()
+	var guest := ProfileStore.new()
+	assert_eq(host.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", root), ProfileStore.OpenResult.OPENED)
+	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
+	var recipient := _binding()
+	recipient.catalog = String(catalog.revision)
+	var local := _binding()
+	local.catalog = recipient.catalog
+	local.recipient = host.identity()
+	local.recipient_key = local.issuer
+	host.persist = true
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, local, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(host, recipient, _issuer).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.retain_original_binding(guest, recipient, _guest).status, Commit.COMMITTED)
+	var setup := RunSetup.new()
+	setup.role = RunSetup.Role.HOST
+	setup.run_id = StringName(recipient.run)
+	setup.authority_id = &"host"
+	setup.epoch = 1
+	setup.rules_revision = StringName(recipient.rules)
+	setup.catalog_revision = catalog.revision
+	setup.challenge_id = &"normal"
+	setup.initial_realms = {&"host": &"overworld", &"guest": &"overworld"}
+	var candidates: Array[StringName] = []
+	candidates.resize(RunPreparation.CANDIDATE_SLOTS)
+	candidates.fill(&"")
+	var host_build := RunPreparation.select(catalog, &"H01", &"W01", [&"R01", &""], candidates, {})
+	var guest_build := RunPreparation.select(catalog, &"H03", &"W02", [&"R01", &""], candidates, {})
+	var progression := PartyProgression.begin(setup, {&"host": host_build, &"guest": guest_build})
+	assert_not_null(progression)
+	if progression == null:
+		return
+	var accounts: Dictionary[StringName, OrdinaryCurrency] = {
+		&"host": OrdinaryCurrency.begin(host, local, _issuer, ProfileShop.COMMON),
+		&"guest": OrdinaryCurrency.begin(host, recipient, _issuer, ProfileShop.COMMON),
+	}
+	progression.enter_gateway(100)
+	var payout := RunVictoryPayout.prepare(host, setup.identity(), &"host", accounts,
+		Quantity.from_count(70), Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100), progression)
+	var queue := progression.reward_queue(&"guest")
+	var offer := queue.read_offer(queue.earn(108))
+	assert_not_null(offer)
+	assert_eq(offer.kind, RunRewardQueue.Kind.POWER)
+	var power: StringName = offer.options.keys()[0]
+	assert_eq(queue.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
+	var draft := payout.draft(&"creator", 1, 2, 700)
+	assert_not_null(draft)
+	if draft == null:
+		return
+	host.persist = false
+	assert_false(payout.confirm(draft))
+	assert_true(host.pending_grants().is_empty())
+	assert_true(RunVictoryPayout.shared_victory_context(host, recipient.run).is_empty())
+	host.persist = true
+	assert_true(payout.confirm(draft))
+	assert_true(payout.confirm(draft))
+	assert_eq(host.pending_grants().size(), 3)
+	var record: PackedByteArray
+	for row: Dictionary in host.pending_grants():
+		var grant := ProfileGrant.open_authorization(row.body, recipient)
+		if grant.kind == ProfileGrant.Kind.VICTORY_CONTEXT:
+			record = row.body
+		else:
+			assert_eq(ProfileGrantSettlement.apply(guest, recipient, _guest, row.body).receipt.status, Commit.COMMITTED)
+	assert_false(record.is_empty())
+	assert_eq(ProfileGrantSettlement.apply(guest, recipient, _outsider, record).receipt.status, Commit.INVALID)
+	var application := ProfileGrantSettlement.apply(guest, recipient, _guest, record)
+	assert_eq(application.receipt.status, Commit.COMMITTED)
+	assert_true(host.close())
+	assert_true(guest.close())
+	assert_eq(host.open("alice", root), ProfileStore.OpenResult.OPENED)
+	assert_eq(guest.open("bob", root), ProfileStore.OpenResult.OPENED)
+	var host_context := RunVictoryPayout.shared_victory_context(host, recipient.run)
+	var guest_context := RunVictoryPayout.shared_victory_context(guest, recipient.run)
+	assert_eq(host_context.get("weapon"), &"W01")
+	assert_eq(host_context.get("powers"), [])
+	assert_eq(guest_context.get("weapon"), &"W02")
+	assert_eq(guest_context.get("powers"), [[power, 1, &""]])
+	assert_eq(guest_context.get("world_ticks"), 100)
+	assert_eq(guest_context.get("arena_ticks"), 600)
+	assert_true(RunVictoryPayout.solo_victory_context(host, recipient.run).is_empty())
+	assert_true(RunVictoryPayout.shared_victory_context(guest, "another-run").is_empty())
+	var retry := ProfileGrantSettlement.apply(guest, recipient, _guest, record)
+	assert_eq(retry.receipt.status, Commit.DUPLICATE)
+	assert_eq(retry.acknowledgement, application.acknowledgement)
+	assert_eq(ProfileGrantSettlement.acknowledge(host, recipient, retry.acknowledgement).status, Commit.COMMITTED)
+	assert_eq(guest.balance(ProfileShop.COMMON).native_at_scale(0), 170)
+	assert_eq(guest.balance(ProfileShop.RARE).native_at_scale(0), 5)
+	assert_true(host.close())
+	assert_true(guest.close())
+
+
 func test_terminal_and_shared_discovery_commit_as_one_original_frontier() -> void:
 	if not OS.has_feature("windows"):
 		return

@@ -60,6 +60,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	if (frontier.get("operation") != operation or frontier.get("tick") != tick
 			or receipt.status != ProfileStore.CommitResult.COMMITTED or rare != 5
+			or not _report_context(store, String(run), "host")
 			or ProfileOrdinarySession.reopen_status(store) != ProfileOrdinarySession.ReopenStatus.CLEAR):
 		return _failed("verify committed issuer frontier before displaying victory")
 	print("WP23_VICTORY_AUTHORITY ", JSON.stringify({"run": run, "tick": tick, "epoch": frontier.epoch,
@@ -71,7 +72,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join("guest-victory")), 12000):
 		return _failed("the original guest presents victory and confirms the payout")
 	var keys: Array = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join("guest-victory")))
-	if keys.size() != 2 or not await _until(func() -> bool: return _acknowledged(store, keys, operation), 5000):
+	if keys.size() != 3 or not await _until(func() -> bool: return _acknowledged(store, keys, operation), 5000):
 		return _failed("the original issuer confirms receipt of the award")
 	print("WP23_VICTORY_ACK ", JSON.stringify({"keys": keys, "issuer": operation}))
 	return authority.next_tick() == tick + 1
@@ -103,8 +104,9 @@ func _before_guest_exit() -> bool:
 	if not await _until(func() -> bool: return store.balance(ProfileShop.RARE).native_at_scale(0) == 5, 5500):
 		return _failed("original recipient applied the rare payout")
 	var run := String(_panel.ready_binding().run_id)
-	var keys := _payout_keys(store.grant_binding(run, store.identity()), RunVictoryPayout.receipt_id(run))
-	if keys.size() != 2 or not _applied(store, keys) or not _write("guest-victory", JSON.stringify(keys)):
+	var keys := _victory_keys(store.grant_binding(run, store.identity()), RunVictoryPayout.receipt_id(run))
+	if (keys.size() != 3 or not await _until(func() -> bool: return _applied(store, keys), 5000)
+			or not _report_context(store, run, "guest") or not _write("guest-victory", JSON.stringify(keys))):
 		return false
 	print("WP23_VICTORY_GUEST ", JSON.stringify({"tick": tick, "epoch": _play._view.epoch, "keys": keys,
 		"baseline": baseline, "resync_baseline": _play._movement.confirmed_scope().state.baseline,
@@ -121,7 +123,7 @@ func _failed(step: String) -> bool:
 	return false
 
 
-static func _payout_keys(binding: ProfileGrant.Binding, operation: String) -> Array[String]:
+static func _victory_keys(binding: ProfileGrant.Binding, operation: String) -> Array[String]:
 	var keys: Array[String] = []
 	if binding == null:
 		return keys
@@ -129,6 +131,8 @@ static func _payout_keys(binding: ProfileGrant.Binding, operation: String) -> Ar
 	for account: String in [ProfileShop.COMMON, ProfileShop.RARE]:
 		keys.append(ProfileGrant._identity([fields[4], fields[0], operation, str(ProfileGrant.Kind.CURRENCY),
 			account, fields[3], fields[5]]))
+	keys.append(ProfileGrant._identity([fields[4], fields[0], operation, str(ProfileGrant.Kind.VICTORY_CONTEXT),
+		ProfileGrant.VICTORY_CONTEXT_ID, fields[3], fields[5]]))
 	return keys
 
 
@@ -150,17 +154,30 @@ static func _applied(store: ProfileStore, keys: Array) -> bool:
 	return true
 
 
+static func _report_context(store: ProfileStore, run: String, role: String) -> bool:
+	var context := RunVictoryPayout.shared_victory_context(store, run)
+	print("WP21_SHARED_VICTORY_CONTEXT ", JSON.stringify({"profile": store.identity(), "run": run,
+		"role": role, "record": context}))
+	return (context.get("party_size") == 2 and context.get("challenge") == &"normal"
+		and context.get("hero") == (&"H01" if role == "host" else &"H03")
+		and context.get("weapon") == (&"W01" if role == "host" else &"W02")
+		and context.get("world_ticks") == RunParty.COLLAPSE_TICK and context.get("arena_ticks", 0) >= 600
+		and context.get("powers") is Array and context["powers"].size() == 1
+		and context["powers"][0][1] == 1)
+
+
 func _cold(profile: String, run: String, recipient: String, host: bool) -> void:
 	var store := ProfileStore.new()
 	if store.open(profile) != ProfileStore.OpenResult.OPENED:
 		get_tree().quit(1)
 		return
 	var operation := RunVictoryPayout.receipt_id(run)
-	var keys := _payout_keys(store.grant_binding(run, recipient), operation)
+	var keys := _victory_keys(store.grant_binding(run, recipient), operation)
 	var common: int = store.balance(ProfileShop.COMMON).native_at_scale(0)
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
-	var passed := keys.size() == 2 and common >= 170 and rare == 5 and clear
+	var passed := keys.size() == 3 and common >= 170 and rare == 5 and clear
+	passed = passed and _report_context(store, run, "host" if host else "guest")
 	if host:
 		passed = passed and _acknowledged(store, keys, operation) and store.verified_frontier(run).get("operation") == operation
 	else:
