@@ -19,9 +19,10 @@ var _cells: Array[Vector2i] = []
 var _terrain_revision := -1
 
 
-func _init(authority: StarterEncounter, seat: StringName) -> void:
+func _init(authority: StarterEncounter, seat: StringName, previous_baseline := 0) -> void:
 	_authority = authority
 	_seat = seat
+	_baseline = previous_baseline
 
 
 func sample(view: StarterEncounter.View, serial: int, resend: bool = false) -> Sample:

@@ -142,6 +142,7 @@ var _progression: PartyProgression
 var _pending_reward: Dictionary = {}
 var _solo_discovery_gate: Callable
 var _shared_discoveries: SharedStarterDiscoveries
+var _parked_projection := false
 var _terminal_receipt_pending := false
 var _terminal_payout: RunVictoryPayout
 var _terminal_award: ProfileMutation
@@ -643,11 +644,12 @@ func _solo_witness(saved: Dictionary, observation: Dictionary) -> String:
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
-	return {} if has_unpublished_tick() or _host_opening_pending() else _party.status_ids()
+	var unavailable: Dictionary[StringName, StringName] = {}
+	return unavailable if _projection_pending() else _party.status_ids()
 
 
 func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSnapshot:
-	if has_unpublished_tick() or _host_opening_pending():
+	if _projection_pending():
 		return null
 	var tick := _party.closed_tick
 	var member := _party.view(seat, CombatInstant.at_tick(tick))
@@ -669,7 +671,7 @@ func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSna
 
 
 func world_scope(seat: StringName) -> StringName:
-	if _resolving or has_unpublished_tick() or _host_opening_pending():
+	if _resolving or _projection_pending():
 		return &""
 	return _realms.get(seat, &"")
 
@@ -1415,9 +1417,21 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 ## Shared with the local renderer and evidence sampler. It omits off-view
 ## actors, their projectiles, and hidden source identities for warnings.
 func view_for(id: StringName) -> View:
-	if has_unpublished_tick() or _host_opening_pending():
+	if _projection_pending():
 		return null
 	return _closed_view_for(id)
+
+
+## A verified detached cut can supply a filtered snapshot during synchronization.
+func _allow_parked_projection() -> bool:
+	if not _detached_replay or has_unpublished_tick() or not _fault.is_empty():
+		return false
+	_parked_projection = true
+	return true
+
+
+func _projection_pending() -> bool:
+	return has_unpublished_tick() or (_host_opening_pending() and not _parked_projection)
 
 
 func _closed_view_for(id: StringName) -> View:
