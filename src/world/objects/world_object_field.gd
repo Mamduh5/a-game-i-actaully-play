@@ -312,7 +312,7 @@ func discover(id: StringName) -> bool:
 func attack_candidates(damage_mask: int) -> Array[PlayerTargeting.Candidate]:
 	var result: Array[PlayerTargeting.Candidate] = []
 	var ids := _placed.keys()
-	ids.sort()
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	var geometry := _world.geometry()
 	for id: StringName in ids:
 		var placement := _placed[id]
