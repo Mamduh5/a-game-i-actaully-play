@@ -99,7 +99,7 @@ func begin(connection: int, generation: int, seat_id: int, purpose: NativeJoinCh
 	return attempt.transcript.duplicate()
 
 
-func complete(connection: int, proof: PackedByteArray, now: int) -> Admission:
+func complete(connection: int, proof: PackedByteArray, now: int, before_reclaim := Callable()) -> Admission:
 	var attempt: Attempt = _attempts.get(connection)
 	if attempt == null:
 		return null
@@ -111,6 +111,9 @@ func complete(connection: int, proof: PackedByteArray, now: int) -> Admission:
 		return null
 	var replacement := _crypto.generate_random_bytes(NativeJoinChallenge.DIGEST_SIZE)
 	if replacement.size() != NativeJoinChallenge.DIGEST_SIZE:
+		return null
+	if (attempt.purpose == NativeJoinChallenge.Purpose.RECLAIM and not before_reclaim.is_null()
+			and (not before_reclaim.is_valid() or not before_reclaim.call())):
 		return null
 	var seat: Seat = _seats.get(attempt.seat)
 	if seat == null:

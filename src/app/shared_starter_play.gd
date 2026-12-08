@@ -186,6 +186,23 @@ func confirm_recovery_link() -> void:
 		_room.send_game(_observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, _binding.run_id), true)
 
 
+## The original listener calls this after proof of identity, before rotating a credential.
+func confirm_parked_recovery_interval() -> bool:
+	if _ending or _authority == null:
+		return false
+	if not _suspended or _recovery_publication_fenced:
+		return true
+	if _authority.has_unpublished_tick() or not _authority.fault().is_empty():
+		return false
+	var recipient := _authority.view_for(GUEST)
+	if recipient == null:
+		return false
+	_recovery_publication_fenced = _binding.confirm_recovery_publication(recipient.epoch, recipient.tick)
+	if not _recovery_publication_fenced:
+		_status.text = "Run suspended. Saving recovery state."
+	return _recovery_publication_fenced
+
+
 func receive_recovery(frame: SharedRecoveryFrame) -> void:
 	if _ending or not _recovery_link or frame == null:
 		return
@@ -470,12 +487,9 @@ func _advance_host_recovery() -> void:
 		if recipient == null:
 			_room.game_transport_failed()
 			return
-		if _suspended and not _recovery_publication_fenced:
-			if not _binding.confirm_recovery_publication(recipient.epoch, recipient.tick):
-				_status.text = "Run suspended. Saving recovery state."
-				_retry_at = Time.get_ticks_msec() + RETRY_MSEC
-				return
-			_recovery_publication_fenced = true
+		if _suspended and not confirm_parked_recovery_interval():
+			_retry_at = Time.get_ticks_msec() + RETRY_MSEC
+			return
 		_serial += 1
 		var remote := _guest_scope.sample(recipient, _serial, true)
 		if remote == null or remote.baseline == null:

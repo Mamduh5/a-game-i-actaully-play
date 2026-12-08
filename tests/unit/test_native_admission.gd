@@ -146,6 +146,40 @@ func test_parked_guest_verifier_keeps_the_original_retry_after_lost_acceptance()
 		assert_true(after[8].is_empty())
 
 
+func test_reclaim_waits_for_durable_custody_before_changing_the_original_seat() -> void:
+	var calls: Array[bool] = []
+	var refuse := func() -> bool:
+		calls.append(false)
+		return false
+	var token := _admission.offer(1, _public_key, 0, 30)
+	var challenge := _admission.begin(10, 2, 1, INITIAL, token, 1, 10)
+	var admitted := _admission.complete(10, _sign(challenge, INITIAL), 2, refuse)
+	assert_not_null(admitted)
+	if admitted == null:
+		return
+	assert_true(_admission.acknowledge(10, 2))
+	_admission.drop_connection(10)
+	var parked := _admission.parked_guest_verifier(1)
+	assert_false(parked.is_empty())
+	var invalid := _admission.begin(11, 2, 1, RECLAIM, admitted.credential, 3, 13)
+	assert_false(invalid.is_empty())
+	assert_null(_admission.complete(11, PackedByteArray(), 4, refuse))
+	assert_eq(calls.size(), 0)
+	var refused := _admission.begin(12, 2, 1, RECLAIM, admitted.credential, 5, 15)
+	assert_null(_admission.complete(12, _sign(refused, RECLAIM), 6, refuse))
+	assert_eq(calls, [false])
+	assert_false(_admission.owns(12, 2, 1))
+	assert_eq(_admission.parked_guest_verifier(1), parked)
+	var confirm := func() -> bool:
+		calls.append(true)
+		return not _admission.owns(13, 2, 1) and _admission.parked_guest_verifier(1) == parked
+	var retry := _admission.begin(13, 2, 1, RECLAIM, admitted.credential, 7, 17)
+	var returned := _admission.complete(13, _sign(retry, RECLAIM), 8, confirm)
+	assert_not_null(returned)
+	assert_true(_admission.owns(13, 2, 1))
+	assert_eq(calls, [false, true])
+
+
 func _sign(challenge: PackedByteArray, purpose: NativeJoinChallenge.Purpose) -> PackedByteArray:
 	var attempt := challenge.decode_s64(NativeJoinChallenge.ATTEMPT_OFFSET)
 	return NativeJoinChallenge.sign_challenge(challenge, purpose, 2, attempt, _host, _run, _key)

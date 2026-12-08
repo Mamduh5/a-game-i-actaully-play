@@ -165,11 +165,11 @@ func parked_guest_verifier() -> PackedByteArray:
 	return _parked_guest_verifier.duplicate() if _owns_profile() and not _closing else PackedByteArray()
 
 
-func retry_host_link(local: ProfileLocalIdentity) -> bool:
+func retry_host_link(local: ProfileLocalIdentity, before_reclaim: Callable) -> bool:
 	if (_closing or _host == null or _host.is_open() or local == null
-			or not owns_pairing(_profile, local, _peer_fingerprint)):
+			or not before_reclaim.is_valid() or not owns_pairing(_profile, local, _peer_fingerprint)):
 		return false
-	return _host.listen(_address, _port, local.signing_key(), local.certificate()) == OK
+	return _host.listen(_address, _port, local.signing_key(), local.certificate(), before_reclaim) == OK
 
 
 func retry_guest_link(local: ProfileLocalIdentity) -> bool:

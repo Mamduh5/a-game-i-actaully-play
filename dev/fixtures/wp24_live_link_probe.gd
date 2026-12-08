@@ -221,7 +221,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		print("WP24_PARKED_INTERVAL ", JSON.stringify(interval))
 		if OS.get_environment("AGIP_WP24_REPUBLICATION_REFUSAL") == "1":
 			if not await _refuse_republication(profile, parked_cut):
-				return _fail_recovery("withhold the recovery baseline until the publication fence is durable")
+				return _fail_recovery("withhold native reclaim and the recovery baseline until the fence is durable")
 	var returned := _folder.path_join(AFTER_RETURN)
 	if not await _until(func() -> bool:
 		return (FileAccess.file_exists(returned) and not FileAccess.get_file_as_string(returned).is_empty()
@@ -267,12 +267,29 @@ func _refuse_republication(profile: ProfileStore, parked: Dictionary) -> bool:
 	if not await _until(func() -> bool: return _play._status.text == "Run suspended. Saving recovery state.", 6500):
 		return false
 	var interval := _publication_interval(profile, parked)
+	var entry: PrivateCooperativeEntry = _panel._entry
+	var transport: NativeAdmission = entry._host._driver._authority
+	var original := entry.parked_guest_verifier()
+	var current := transport.parked_guest_verifier(PrivateCooperativeEntry.GUEST_SEAT)
+	var unchanged := not original.is_empty() and current == original
 	if (not interval["closed"] or _play._recovery_publication_fenced or _play._recovery_baseline != null
+			or not unchanged or _play._recovery_link or _panel.game_connection() != 0
 			or not _play._suspended or _play._router.is_processing_input()
 			or not await _capture("host-republication-wait.png")):
 		return false
 	print("WP24_REPUBLICATION_BLOCKED ", JSON.stringify(interval))
-	return ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_republication")
+	print("WP24_RECLAIM_FENCE_BLOCKED ", JSON.stringify({"run": parked["run"], "unchanged_verifier": unchanged,
+		"accepted": false, "baseline_sent": false}))
+	_play.set_physics_process(false)
+	var lifted := ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_republication")
+	var accepted := await _until(func() -> bool: return _play._recovery_link or not lifted, 6500)
+	var opened := _publication_interval(profile, parked)
+	var before_baseline := _play._recovery_baseline == null and _play._suspended
+	_play.set_physics_process(true)
+	if not lifted or not accepted or not before_baseline or opened["closed"] or opened["digest"].is_empty():
+		return false
+	print("WP24_RECLAIM_BEFORE_BASELINE ", JSON.stringify(opened))
+	return true
 
 
 func _refuse_parked_earnings(authority: StarterEncounter) -> Dictionary:

@@ -133,7 +133,7 @@ func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String
 	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
 
 
-## Retire a retained cut before the original authority advertises a later interval.
+## Retire a retained cut before the host changes credential custody or publishes a new baseline.
 func confirm_recovery_publication(epoch: int, tick: int) -> bool:
 	if _host == null or not _acknowledged or not _entry.owns_profile(_profile):
 		return false
