@@ -62,6 +62,20 @@ static func host(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint
 	return entry
 
 
+static func reopen_host(profile: ProfileStore, local: ProfileLocalIdentity,
+		room: SharedStarterOpening.ParkedRoom) -> PrivateCooperativeEntry:
+	if (room == null or room.pairing == null or room._profile != profile or local == null
+			or local.certificate_fingerprint() != room.admission._host or not room._current()):
+		return null
+	var run_value := String(room._run).trim_prefix(SharedStarterOpening.RUN_PREFIX).hex_decode()
+	var socket := NativeSessionHost.new(room.admission, room._generation, ADMISSION_MSEC)
+	if socket.listen(room.address, room.port, local.signing_key(), local.certificate(), room.confirm_reclaim) != OK:
+		return null
+	var entry := _bound_endpoint(profile, local, room.pairing, room.address, room.port, run_value, room._generation)
+	entry._host = socket
+	return entry
+
+
 static func join(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: String,
 		invitation: String, tree: SceneTree) -> PrivateCooperativeEntry:
 	var pair := ProfilePeerPairing.reopen(profile, local, fingerprint)
@@ -137,6 +151,14 @@ func advance_guest_recovery_generation(next: int) -> bool:
 	if socket == null or not ready() or not await socket.advance_recovery_generation(next, _retain):
 		return false
 	if socket != _guest or not ready():
+		return false
+	_generation = next
+	return true
+
+
+func follow_host_recovery_generation(next: int) -> bool:
+	if (_host == null or not ready() or _generation == Quantity.INT_MAX
+			or next != _generation + 1 or _host._generation != next):
 		return false
 	_generation = next
 	return true
@@ -253,13 +275,18 @@ func _owns_profile() -> bool:
 
 static func _bound(profile: ProfileStore, local: ProfileLocalIdentity, pair: ProfilePeerPairing,
 		offer: NativeSessionInvitation) -> PrivateCooperativeEntry:
+	return _bound_endpoint(profile, local, pair, offer.address, offer.port, offer.run, offer.generation)
+
+
+static func _bound_endpoint(profile: ProfileStore, local: ProfileLocalIdentity, pair: ProfilePeerPairing,
+		address: String, port: int, run_value: PackedByteArray, generation_value: int) -> PrivateCooperativeEntry:
 	var entry := PrivateCooperativeEntry.new()
 	entry._profile = profile
 	entry._profile_connection = profile.open_connection_id()
 	entry._local_signer = local.signing_fingerprint()
 	entry._peer_fingerprint = pair.card_fingerprint
-	entry._run = offer.run
-	entry._generation = offer.generation
-	entry._address = offer.address
-	entry._port = offer.port
+	entry._run = run_value
+	entry._generation = generation_value
+	entry._address = address
+	entry._port = port
 	return entry

@@ -44,6 +44,22 @@ static func host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: P
 	return result
 
 
+static func reopen_host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
+		fingerprint: String, rules: StringName, catalog: StringName) -> PrivateRunBinding:
+	var binding := host(entry, profile, local, fingerprint, rules, catalog)
+	if binding == null:
+		return null
+	var run := String(binding.run_id)
+	var own := profile.grant_binding(run, binding._local.recipient)
+	var guest_binding := profile.grant_binding(run, binding._remote.recipient)
+	if (own == null or guest_binding == null or own.fields() != binding._local.fields()
+			or guest_binding.fields() != binding._remote.fields()):
+		return null
+	binding._retained = true
+	binding._acknowledged = true
+	return binding
+
+
 static func guest(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
 		fingerprint: String, rules: StringName, catalog: StringName) -> PrivateRunBinding:
 	var pair := _peer(entry, profile, local, fingerprint)

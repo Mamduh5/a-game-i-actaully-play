@@ -146,6 +146,31 @@ func start_host() -> void:
 	_publish_host(true)
 
 
+func start_restored(room: SharedStarterOpening.ParkedRoom) -> bool:
+	var recovered := room._baseline
+	var frontier := recovered.frontier
+	var view := _authority.view_for(HOST)
+	if view == null or not _bridge.bind(PrivateCooperativeEntry.GUEST_SEAT, _room.game_connection(),
+			_room.game_generation(), _binding.run_id, frontier.epoch, _authority.world_scope(GUEST), GUEST, frontier.baseline):
+		return false
+	var cut := _authority.checkpoint()
+	var reliable: Dictionary = cut.get("reliable_sequences", {})
+	_local_sequence = maxi(cut["sequences"].get(HOST, 0), reliable.get(HOST, 0))
+	_serial = 1
+	_guest_scope = recovered.movement
+	_guest_epoch = frontier.epoch
+	for published: SharedRecoveryFrame in room._published:
+		_published_frontiers.remember(published)
+	_published_frontiers.remember(frontier)
+	var local := _host_scope.sample(view, _serial)
+	if local == null or not _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.RESUME, _binding.run_id), true):
+		return false
+	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
+	_present(view, _authority.recipient_terrain_cells(HOST), _host_scope.disclosed_edges, local.snapshot.baseline)
+	_resend = true
+	return true
+
+
 func disconnect_peer() -> void:
 	_network = false
 	if _authority == null:

@@ -21,6 +21,9 @@ class ColdBaseline:
 
 class ParkedRoom:
 	var admission: NativeAdmission
+	var pairing: ProfilePeerPairing
+	var address: String
+	var port: int
 	var _profile: ProfileStore
 	var _connection: int
 	var _run: StringName
@@ -308,6 +311,34 @@ static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCa
 		clock: RecoveryElapsedClock = null) -> NativeAdmission:
 	var room := prepare_parked_room(profile, catalog, run, guest, original, generation, epoch, tick, clock)
 	return room.admission if room != null else null
+
+
+static func prepare_original_room(profile: ProfileStore, catalog: DefinitionCatalog, original: ProfileLocalIdentity,
+		cut: Dictionary, clock: RecoveryElapsedClock) -> ParkedRoom:
+	if cut.is_empty() or clock == null:
+		return null
+	var run: StringName = cut["run"]
+	var generation: int = cut["generation"]
+	var epoch: int = cut["epoch"]
+	var tick: int = cut["tick"]
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	if not payload.has("return_deadline") or not payload.has("endpoint"):
+		return null
+	var retained := NativeAdmission.read_parked_guest_verifier(payload["reclaim"])
+	if retained.is_empty():
+		return null
+	var signer: PackedByteArray = retained[6]
+	var pair := ProfilePeerPairing.reopen_for_signer(profile, original, signer.hex_encode())
+	if pair == null:
+		return null
+	var room := prepare_parked_room(profile, catalog, run, pair.peer_profile, original, generation, epoch, tick, clock)
+	if room == null:
+		return null
+	room.pairing = pair
+	room.address = payload["endpoint"][0]
+	room.port = payload["endpoint"][1]
+	return room
 
 
 static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,

@@ -21,6 +21,7 @@ var _cold_sync := OS.get_environment("AGIP_WP24_COLD_SYNCHRONIZE") == "1"
 var _cold_generation := OS.get_environment("AGIP_WP24_COLD_GENERATION") == "1"
 var _cold_handoff := OS.get_environment("AGIP_WP24_COLD_HANDOFF") == "1"
 var _cold_activation := OS.get_environment("AGIP_WP24_COLD_ACTIVATION") == "1"
+var _normal_recovery := OS.get_environment("AGIP_WP24_NORMAL_RECOVERY") == "1"
 var _generation_ack: NativeSessionHost.Command
 
 
@@ -122,6 +123,8 @@ func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
 
 
 func _reopen_parked_listener(args: PackedStringArray) -> bool:
+	if _normal_recovery and args[0] == "reopen-original-listener":
+		return await _recover_from_preparation(args[1], args[3])
 	var profile := ProfileStore.new()
 	if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
 		return false
@@ -136,6 +139,54 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 	var cut := {"run": StringName(args[2]), "generation": args[4].to_int(), "epoch": args[5].to_int(),
 		"tick": args[6].to_int(), "address": "127.0.0.1", "port": args[7].to_int()}
 	return await _serve_parked_listener(profile, cut, args[3], args[8], false)
+
+
+func _recover_from_preparation(identity: String, folder: String) -> bool:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = identity
+	_press(_app.get_node("%OpenProfile"))
+	var profile: ProfileStore = _app._profile
+	if profile == null:
+		return false
+	var opening := profile.latest_ordinary_session()
+	var run := StringName(SharedRunInterruption.unfinished_original_run(profile))
+	if run.is_empty():
+		return false
+	_panel = _app.get_node("PrivateRoom")
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _panel._cold_room != null, 12000):
+		print("WP24_PREPARATION_RECOVERY_FAILURE ", _app._status.text)
+		return false
+	var room := _panel._cold_room
+	if (_app._layout.visible or not _panel.visible or room._run != run
+			or room._authority.close_tick() or room._authority.next_tick() != room._tick + 1):
+		return false
+	if not await _until(_visible_play, 22000):
+		print("WP24_PREPARATION_RECOVERY_FAILURE ", _panel._status.text)
+		return false
+	_play = _panel._play
+	if (_play._authority != room._authority or _panel.game_generation() != room._generation + 1
+			or profile.latest_ordinary_session().id != opening.id):
+		return false
+	if not await _until(func() -> bool: return FileAccess.file_exists(folder.path_join(COLD_ACTIVE_DONE)), 6000):
+		return false
+	var clock_tick := room._authority.next_tick() - 1
+	var ack := room._authority.movement_acknowledgement(SharedStarterOpening.GUEST)
+	var link_generation := _panel.game_generation()
+	print("WP24_NORMAL_COLD_DRAINING")
+	_press(_play._end)
+	if not await _until(_back_at_preparation, 8500):
+		return false
+	var settled := profile.latest_ordinary_session()
+	var passed := settled.status == ProfileStore.CommitResult.COMMITTED and settled.id == opening.id.trim_suffix("/open") + "/settled"
+	print("WP24_PREPARATION_HOST ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": link_generation,
+		"before": room._tick, "tick": clock_tick, "ack": ack, "baseline": room._baseline.frontier.baseline,
+		"opening": opening.id, "settlement": settled.id, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
 
 
 func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: String, folder: String,
@@ -760,6 +811,8 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS:
 		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == PROCESS_LOSS_AT_PARK:
+		if _normal_recovery:
+			return await _observe_preparation_recovery(run, generation, held)
 		var window := _panel._link_recovery
 		var matched := _folder.path_join(COLD_REQUEST_MATCHED)
 		if (not await _until(func() -> bool: return _play._recovery_link and FileAccess.file_exists(matched), 22000)
@@ -818,6 +871,22 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS_AFTER_RETURN:
 		return await _observe_second_loss(run, generation, resumed)
 	return _write(AFTER_RETURN, "ready")
+
+
+func _observe_preparation_recovery(run: StringName, generation: int, held: int) -> bool:
+	var window := _panel._link_recovery
+	if not await _until(func() -> bool: return _play._recovery_baseline != null, 22000):
+		return _fail_recovery("install the normal application's recovered baseline")
+	var installed := _play._recovery_baseline
+	if not _play._suspended or _play._view.tick != held or installed.tick < held or window._sync_due <= 0:
+		return false
+	var elapsed := window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
+	print("WP24_PREPARATION_GUEST_BASELINE ", JSON.stringify({"run": run, "generation": generation,
+		"held": held, "tick": installed.tick, "baseline": installed.baseline, "elapsed_msec": elapsed}))
+	if not await _observe_resumed_movement(run, generation + 1):
+		return false
+	_order = "host-first"
+	return await _until(func() -> bool: return _play._host_finished, 7000)
 
 
 func _observe_resumed_movement(run: StringName, generation: int) -> bool:
