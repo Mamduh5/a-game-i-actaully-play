@@ -369,7 +369,7 @@ func configure_creator_victory(creator: StringName, profile: ProfileStore, commo
 			or not _ordinary_session.is_open() or not _ordinary_session.uses(profile)):
 		return false
 	var payout := RunVictoryPayout.prepare(profile, _identity, _party.host_seat(),
-		_earning_accounts, common, rare, bonus_account, bonus)
+		_earning_accounts, common, rare, bonus_account, bonus, _progression)
 	return _party.configure_creator_victory(creator, payout)
 
 
