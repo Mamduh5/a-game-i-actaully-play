@@ -177,6 +177,6 @@ func elapse(delta: float) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"id":art.id,"revision":art.revision,"resource":art.resource,"tick":tick,
+	return {"id":art.id,"revision":art.revision,"resource":art.resource,"inputs":art.inputs,"tick":tick,
 		"direction":heading,"weapon":weapon,"lighting":lighting,"pixels":pixels,"motion":motion,
 		"playing":playing,"speed":rate}

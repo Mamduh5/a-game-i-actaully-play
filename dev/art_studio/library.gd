@@ -52,6 +52,11 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 		var prefix := "res://src/" if asset.stage in ["landed","production"] else "res://dev/"
 		if not path.begins_with(prefix) or path.simplify_path() != path or not ResourceLoader.exists(path):
 			return false
+		if not item.get("inputs") is Dictionary or not item.inputs.has(path):
+			return false
+		for input: String in item.inputs:
+			if input.simplify_path() != input or not input.begins_with(prefix) or FileAccess.get_sha256(input) != item.inputs[input] or str(item.inputs[input]).length() != 64:
+				return false
 		if item.adapter not in ["figure", "clock", "texture", "scene"]:
 			return false
 		if item.adapter == "figure" and int(item.get("kind", -1)) not in range(4):

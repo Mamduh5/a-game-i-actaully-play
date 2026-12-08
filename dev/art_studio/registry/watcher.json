@@ -10,7 +10,11 @@
       "label": "First study",
       "adapter": "figure",
       "resource": "res://dev/art_studio/candidates/d72989d/figure.gd",
-      "kind": 3
+      "kind": 3,
+      "inputs": {
+        "res://dev/art_studio/candidates/d72989d/figure.gd": "5c5f670bb2bd3ab1b895696aaa555ee75c8b3a4a90407791cb558b688e4b4898",
+        "res://dev/fixtures/kite_weir/illustrated/poses.gd": "9111e1b57f3a294089021c48189e6efc206f8e3896c4d0d7c67237c16606264d"
+      }
     },
     {
       "id": "watcher.study-2",
@@ -18,7 +22,11 @@
       "label": "Guard and impact pass",
       "adapter": "figure",
       "resource": "res://dev/art_studio/candidates/704c919/figure.gd",
-      "kind": 3
+      "kind": 3,
+      "inputs": {
+        "res://dev/art_studio/candidates/704c919/figure.gd": "8db4c1a85f1af884e2581a2b0f45d1808918a1989965bd887f50aa2e6cd4ab47",
+        "res://dev/fixtures/kite_weir/illustrated/poses.gd": "9111e1b57f3a294089021c48189e6efc206f8e3896c4d0d7c67237c16606264d"
+      }
     },
     {
       "id": "watcher.study-3",
@@ -26,7 +34,11 @@
       "label": "Closed-view pass",
       "adapter": "figure",
       "resource": "res://dev/fixtures/kite_weir/illustrated/figure.gd",
-      "kind": 3
+      "kind": 3,
+      "inputs": {
+        "res://dev/fixtures/kite_weir/illustrated/figure.gd": "686926a08cfacc6c65b1ae8dd98a116f512e78677eb64e053aa0663592a2ab06",
+        "res://dev/fixtures/kite_weir/illustrated/poses.gd": "9111e1b57f3a294089021c48189e6efc206f8e3896c4d0d7c67237c16606264d"
+      }
     }
   ]
 }

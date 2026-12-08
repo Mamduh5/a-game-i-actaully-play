@@ -9,7 +9,10 @@
       "revision": "d6bffd56e1ffed7344a25a744381e4267214b137",
       "label": "Illustrated court",
       "adapter": "texture",
-      "resource": "res://dev/fixtures/kite_weir/illustrated/alder.png"
+      "resource": "res://dev/fixtures/kite_weir/illustrated/alder.png",
+      "inputs": {
+        "res://dev/fixtures/kite_weir/illustrated/alder.png": "a2ab9009d75da6d9f0f288c1b3f533decc57938d356c865c6aaba34e752058f8"
+      }
     }
   ]
 }

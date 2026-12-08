@@ -43,8 +43,8 @@ func run() -> void:
 		return
 	if mode == "still":
 		await still("comparison")
-		save("still",{"passed":true,"configuration":app.snapshot()})
-		quit()
+		save("still",{"passed":not checks.values().has(false),"configuration":app.snapshot()})
+		quit(1 if checks.values().has(false) else 0)
 		return
 	checks["registry"] = app.library.errors.is_empty() and app.library.assets.size() >= 8
 	checks["three_source_revisions"] = app.slots[0].art.revision != app.slots[1].art.revision and app.slots[1].art.revision != app.slots[2].art.revision
@@ -84,6 +84,9 @@ func run() -> void:
 	checks["persistent_three_decisions"] = events.size()==3 and events[0].candidate.revision==app.slots[1].art.revision and events[2].feedback.ends_with("refine")
 	var escaped := app.asset.duplicate(true)
 	escaped.candidates[0].resource = "res://dev/../src/app/main.tscn"
+	var changed := app.asset.duplicate(true)
+	changed.candidates[0].inputs[changed.candidates[0].resource] = "0".repeat(64)
+	checks["changed_candidate_bytes_rejected"] = not app.library._valid(changed,{})
 	checks["invalid_path_rejected"] = not app.library._valid(escaped,{})
 	checks["feedback_cannot_promote"] = app.library.record(app.journal,app.asset,"approve",{}, "",app.snapshot()) != OK
 	app.groups.select(1)
@@ -96,6 +99,8 @@ func run() -> void:
 	await physics_frame
 	await process_frame
 	checks["live_court"] = app.pilot.view != null and not app.pilot.adapter_failed
+	app.pilot.set_process(false)
+	app.pilot.set_physics_process(false)
 	app.pilot.set_night(false,true)
 	app.pilot._present(0)
 	await still("combat-court")
@@ -128,7 +133,7 @@ func restore(state: Dictionary) -> bool:
 		var index := -1
 		for j: int in slot.candidates.size():
 			var item: Dictionary = slot.candidates[j]
-			if item.id == saved.get("id") and item.revision == saved.get("revision") and item.resource == saved.get("resource"):
+			if item.id == saved.get("id") and item.revision == saved.get("revision") and item.resource == saved.get("resource") and item.inputs == saved.get("inputs"):
 				index = j
 		if index < 0 or int(saved.get("direction",-1)) not in range(8) or int(saved.get("motion",-1)) not in range(6) or int(saved.get("weapon",-1)) not in range(3) or int(saved.get("lighting",-1)) not in range(3) or int(saved.get("pixels",0)) not in Studio.PIXELS or float(saved.get("speed",0)) not in Studio.RATES or int(saved.get("tick",-1)) not in range(Studio.Slot.TICKS):
 			return false
@@ -168,7 +173,14 @@ func still(name: String) -> void:
 			checks["drawn_"+slot.art.id] = contrasting > 30
 	var result := root.get_texture().get_image().save_png(destination.path_join(name+".png"))
 	checks["render_"+name] = result == OK
-	save(name+"-state",app.snapshot())
+	var configuration := app.snapshot()
+	if is_instance_valid(app.pilot):
+		var p := app.pilot
+		configuration = {"mode":"combat","foundation":configuration.foundation,"engine":configuration.engine,
+			"viewport":configuration.viewport,"hero":p.hero,"weapon":p.weapon,"runes":p.runes,
+			"watchers":p.group_size,"seed":p.trial.SEED,"tick":p.view.tick,"night":p.night,
+			"reduced":p.reduced,"framing":p.VIEW_SIZES[p.lens],"diagnostic":p.combat.diagnostics}
+	save(name+"-state",configuration)
 
 
 func save(name: String, data: Dictionary) -> void:

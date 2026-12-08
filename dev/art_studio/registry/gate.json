@@ -9,7 +9,10 @@
       "revision": "d6bffd56e1ffed7344a25a744381e4267214b137",
       "label": "Illustrated court",
       "adapter": "texture",
-      "resource": "res://dev/fixtures/kite_weir/illustrated/regulator.svg"
+      "resource": "res://dev/fixtures/kite_weir/illustrated/regulator.svg",
+      "inputs": {
+        "res://dev/fixtures/kite_weir/illustrated/regulator.svg": "153a85c66a27f107a9e1cb2d57a4d964a786b72710ce1909907afd994975ca00"
+      }
     }
   ]
 }

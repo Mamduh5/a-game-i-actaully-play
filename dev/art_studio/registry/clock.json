@@ -11,7 +11,10 @@
       "revision": "2240a01ae88b83bd64f9727a630093bfb2941227",
       "label": "Landed HUD",
       "adapter": "clock",
-      "resource": "res://src/presentation/run_clock_display.gd"
+      "resource": "res://src/presentation/run_clock_display.gd",
+      "inputs": {
+        "res://src/presentation/run_clock_display.gd": "56c7b0a264db747bb8a13594ba27058e909da63d68a66ed052f0351557976722"
+      }
     }
   ]
 }

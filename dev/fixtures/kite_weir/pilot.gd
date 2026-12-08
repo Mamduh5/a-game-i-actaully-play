@@ -162,7 +162,7 @@ func _make_interface() -> void:
 	_info.text = "[font_size=28][color=#f2d39d]Kite Weir[/color][/font_size]\nWASD / right-click move · Q selects · Left-click hero ability · Auto weapon attacks\nN light · K graphics · 1–3 framing · F4 diagnostics · H hide · Esc exit"
 	add_child(_info)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(26.0, 94.0)
+	panel.position = Vector2(26.0, 113.0)
 	var backing := StyleBoxFlat.new()
 	backing.bg_color = Color("#213948f0")
 	backing.set_content_margin_all(8.0)
@@ -187,7 +187,7 @@ func _make_interface() -> void:
 	_badge.add_theme_color_override("font_color", Color("#f5e2cc"))
 	_badge.add_theme_color_override("font_outline_color", Color("#33313c"))
 	_badge.add_theme_constant_override("outline_size", 6)
-	_badge.position = Vector2(28.0, 151.0)
+	_badge.position = Vector2(28.0, 170.0)
 
 
 func _selector(labels: PackedStringArray, use: Callable) -> OptionButton:

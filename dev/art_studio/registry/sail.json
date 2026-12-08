@@ -9,7 +9,10 @@
       "revision": "d6bffd56e1ffed7344a25a744381e4267214b137",
       "label": "Illustrated court",
       "adapter": "texture",
-      "resource": "res://dev/fixtures/kite_weir/illustrated/sail.svg"
+      "resource": "res://dev/fixtures/kite_weir/illustrated/sail.svg",
+      "inputs": {
+        "res://dev/fixtures/kite_weir/illustrated/sail.svg": "6e6626e4b0cb5d4a2bc3c837f8c398ab47a491a50715a3c7d1077b6ad7a0dcde"
+      }
     }
   ]
 }
