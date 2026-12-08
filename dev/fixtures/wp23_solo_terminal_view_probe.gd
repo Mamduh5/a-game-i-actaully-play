@@ -49,9 +49,28 @@ func _exercise() -> void:
 	var ordinary: int = profile.balance(ProfileShop.COMMON).native_at_scale(0)
 	if (not TerminalProbe._spawn(authority, arena, CREATOR, 155, 5)
 			or not authority.configure_creator_victory(CREATOR, profile, Quantity.from_count(70),
-				Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100))
-			or not TerminalProbe._strike(authority._kernel, arena, CREATOR if defeat else PLAYER,
-				PLAYER if defeat else CREATOR, tick)):
+				Quantity.from_count(5), ProfileShop.COMMON, Quantity.from_count(100))):
+		_fail("arm the controlled Creator")
+		return
+	var reward := &""
+	if not defeat:
+		var progression := authority._progression
+		if progression.grant_xp(&"fixture/terminal-earned-xp", PartyProgression.xp_to_next(1),
+				tick) != PartyProgression.Award.APPLIED:
+			_fail("earn a reward after arming the Creator")
+			return
+		var offer := authority.reward_offer(PLAYER, 1)
+		if offer == null or offer.options.is_empty():
+			_fail("offer an ordinary level reward")
+			return
+		var choices: Array[StringName] = offer.options.keys()
+		choices.sort()
+		reward = choices.front()
+		if not authority.request_local_reward(PLAYER, offer.ordinal, reward):
+			_fail("choose the final applied build reward")
+			return
+	if not TerminalProbe._strike(authority._kernel, arena, CREATOR if defeat else PLAYER,
+			PLAYER if defeat else CREATOR, tick):
 		_fail("arm and resolve the controlled Creator")
 		return
 	if not await _until(run, func() -> bool: return authority.next_tick() > tick, 60):
@@ -62,6 +81,7 @@ func _exercise() -> void:
 	var common: int = profile.balance(ProfileShop.COMMON).native_at_scale(0)
 	var rare: int = profile.balance(ProfileShop.RARE).native_at_scale(0)
 	var receipt := profile.lookup(RunVictoryPayout.receipt_id(String(id)))
+	var context := RunVictoryPayout.solo_victory_context(profile, String(id))
 	var status := ProfileOrdinarySession.reopen_status(profile)
 	if (view == null or view.terminal != terminal or view.tick != tick or view.epoch != 2
 			or status != ProfileOrdinarySession.ReopenStatus.CLEAR or common != ordinary + (0 if defeat else 170)
@@ -74,7 +94,8 @@ func _exercise() -> void:
 	var displayed := (run._finished and run._status.text.contains("\n" + verdict)
 		and run._end.text == "Return to preparation" and not run._reward_button.visible and not run._reward_panel.visible)
 	print("WP23_SOLO_TERMINAL_VIEW ", JSON.stringify({"run": id, "tick": tick, "epoch": 2, "verdict": verdict,
-		"common": common, "rare": rare, "receipt": receipt.id, "displayed": displayed, "status": run._status.text}))
+		"common": common, "rare": rare, "receipt": receipt.id, "displayed": displayed, "status": run._status.text,
+		"reward": reward, "context": context}))
 	if not displayed or authority.next_tick() != tick + 1:
 		_fail("keep the match result visible on later frames")
 		return
@@ -102,6 +123,7 @@ func _read_back() -> void:
 	var rare: int = store.balance(ProfileShop.RARE).native_at_scale(0)
 	var frontier := store.verified_frontier(id)
 	var receipt := store.lookup(RunVictoryPayout.receipt_id(id))
+	var context := RunVictoryPayout.solo_victory_context(store, id)
 	var clear := ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR
 	var passed := clear and common == args[4].to_int()
 	if victory:
@@ -110,5 +132,5 @@ func _read_back() -> void:
 	else:
 		passed = passed and receipt.status == ProfileStore.CommitResult.MISSING and rare == 0
 	print("WP23_SOLO_TERMINAL_COLD ", JSON.stringify({"passed": passed, "run": id, "common": common,
-		"rare": rare, "clear": clear, "frontier": frontier.get("tick")}))
+		"rare": rare, "clear": clear, "frontier": frontier.get("tick"), "context": context}))
 	get_tree().quit(0 if passed and store.close() else 1)
