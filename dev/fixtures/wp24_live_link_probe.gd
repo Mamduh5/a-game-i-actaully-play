@@ -8,6 +8,7 @@ const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
 const PROCESS_LOSS_AT_PARK := "process-loss-at-park"
 const PROCESS_READY := "host-process-loss-ready"
 const COLD_GUEST_READY := "guest-cold-admission"
+const COLD_REQUEST_MATCHED := "host-cold-request-matched"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
@@ -151,8 +152,9 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 		profile.close()
 		return false
 	var guest_ready := args[8].path_join(COLD_GUEST_READY)
+	var host_ready := args[8].path_join(COLD_REQUEST_MATCHED)
 	var request: Array[SharedRecoveryFrame] = []
-	var received := await _until(func() -> bool:
+	var matched := await _until(func() -> bool:
 		var batch := socket.pump()
 		for command: NativeSessionHost.Command in batch.commands:
 			var wire := ReplicationMessage.read(command.frame)
@@ -161,12 +163,23 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 			var frame := SharedRecoveryFrame.read(wire.body, run)
 			if frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST and published.any(frame.matches):
 				request.append(frame)
-		return not request.is_empty() and FileAccess.file_exists(guest_ready), 16000)
+		return not request.is_empty(), 16000)
+	var received := false
+	if matched:
+		var marker := FileAccess.open(host_ready, FileAccess.WRITE)
+		if marker != null:
+			marker.store_string("ready")
+			marker.close()
+			received = await _until(func() -> bool: return FileAccess.file_exists(guest_ready), 5000)
+	print("WP24_COLD_ADMISSION_DRAINING")
 	socket.request_close()
+	var drained := await _until(func() -> bool:
+		socket.pump()
+		return not socket.is_open(), 2000)
 	var interval := _publication_interval(profile, {"run": run, "generation": generation,
 		"epoch": epoch, "through": tick})
 	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
-	var passed: bool = (received and fenced[0] and not interval["closed"]
+	var passed: bool = (received and drained and fenced[0] and not interval["closed"]
 		and not interval["digest"].is_empty() and reused == null)
 	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
 		"tick": tick, "observed": request[0].tick if not request.is_empty() else 0, "passed": passed,
@@ -508,7 +521,8 @@ func _before_guest_exit() -> bool:
 		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == PROCESS_LOSS_AT_PARK:
 		var window := _panel._link_recovery
-		if (not await _until(func() -> bool: return _play._recovery_link, 22000)
+		var matched := _folder.path_join(COLD_REQUEST_MATCHED)
+		if (not await _until(func() -> bool: return _play._recovery_link and FileAccess.file_exists(matched), 22000)
 				or _panel._link_recovery != window or window._sync_due <= 0
 				or _play._network or not _play._suspended or _play._view.tick != held
 				or _play._router.is_processing_input()):
