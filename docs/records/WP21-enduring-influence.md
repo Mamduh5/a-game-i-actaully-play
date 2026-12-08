@@ -2,9 +2,23 @@
 
 ## R237 authored signed Enduring Influence
 
-**IN PROGRESS.** Codex owns the authored native learner route on `work/r237-wp21-signed-enduring-influence` in `.qa-evidence/R237/signed-enduring-influence-worktree` from `1c580878`. The learner prepares the starter Bow and Bleed through the normal room and pursues a visible durable Wildborn. The original authority and the separate signed recipient stores supply the continuous status and cold personal award evidence. [P16 discovery](../GDS.md#catalog-p16)
+**REVIEW REQUIRED.** Codex releases the Dev-only witness `1c5808788db5942f5695931993bdf6f1bb1b40b6..063ee1bfc52f69a127f002802be3313621f51b4b` (tree `16fa3718fa37bcd1dc8b6540cba39be2983c58f1`) on `work/r237-wp21-signed-enduring-influence` in `.qa-evidence/R237/signed-enduring-influence-worktree`. The learner prepares the starter Bow and Bleed through the normal signed room, takes rank-one Sharpsight and pursues a visible durable Wildborn. The original authority records continuous status on one target life. [P16 discovery](../GDS.md#catalog-p16)
 
-The first export at `b2742b82` rejected the fixture's viewport aim call (`4e55a2b1d9f1468693707e15f4b06ba8`). The corrected aim export at `cad2b8c1` reached the paired room and inherited a legacy recipe assertion (`f17ddf6b8d00403592a1ce66625abbf0`). Candidate `b8abc0d78408c99494add1f5c8038ea1ffbdbe6a` required the current recipe and started the authored encounter in each trial. All five host learner runs reached the pilot deadline before the discovery (`7c20b75c3197499d8531c9c7acbc1490`). Candidate `063ee1bfc52f69a127f002802be3313621f51b4b` adds a rendered terrain patrol and samples the longest eligible Bleed from the host's closed state for evidence. The learner still uses its own visible target and movement cues.
+The first export at `b2742b82` rejected the fixture's viewport aim call (`4e55a2b1d9f1468693707e15f4b06ba8`). The corrected aim export at `cad2b8c1` reached the paired room and inherited a legacy recipe assertion (`f17ddf6b8d00403592a1ce66625abbf0`). The five `b8abc0d7` runs on the current recipe reached the pilot deadline before the host discovery (`7c20b75c3197499d8531c9c7acbc1490`). The final candidate adds a patrol driven by the learner's visible terrain and combat cues. The host samples continuous Bleed from its closed state for evidence.
+
+The GUT and Player inputs match `712045747d62bdcfb8d298a7bac5d3f6cc4fa7d7`. The R229 proof covers 842/842 GUT, 51,000 assertions and the 373-file Player audit and boot. The exact R237 cold import and stamped dispatch passed in `1308e0deb694430c99b848538cbc4b68`. [Reused evidence](DEV-INTEGRATION-R230.md)
+
+In native job `d2619d475b3d48cca669f629b6ddb8d0` the first host attempt ended at tick 1039 with zero verified Bleed ticks. The host earned P16 on attempt two at tick 556 and the guest earned it on attempt one at tick 413. In both runs the visible target was the authored `wildborn/dreadstalker/0` with more than 150 max HP. Each authority recorded exactly 210 elapsed ticks of owned Bleed on the target life. Cold readback retained one discovery for the learner and zero for the observer. The guest's original issue, envelope digest, application receipt and host acknowledgement matched across the live and cold stores. Both rendered combat captures were inspected.
+
+| Evidence under `.qa-evidence/` | SHA-256 |
+|---|---|
+| `R237/build-063ee1bf/dispatch-source.json` | `a17cc5bbe58dbe2581498f983568a4c937f63ea9cd21c301cafbb262739f0134` |
+| `R237/native-063ee1bf/enduring-influence-room.json` | `157dffd7f3fa4608ef6553f945087f312cc96f8c38bcb4e3d9b8d4091115b911` |
+| `R237/native-063ee1bf/rooms/host/2/host-enduring.png` | `b4bd6bb7325ca959674b0a6508995dc4093b45ddc7708d75c89d6022e46cb7d9` |
+| `R237/native-063ee1bf/rooms/guest/1/guest-enduring.png` | `9579e83e2880c5cb0d81536c9f8ea24e62194e21e4cce5e99cb7636ef709ff00` |
+| `R237/verify_enduring_scout.py` | `91ee1081193c59758b2b9e610294164a7159071d3e6533cb39bbcfbd0b1d1337` |
+
+Use `python -B .qa-evidence/R237/verify_enduring_scout.py <checkout> <stamped-build> <fresh-output> <full-sha>` in a managed reviewer directory. Challenge the original signed recipient, the 210-tick span and the observer's locked discovery with the retained R20 lifetime and max-HP controls.
 
 ## Authenticated Enduring Influence writer claim
 
