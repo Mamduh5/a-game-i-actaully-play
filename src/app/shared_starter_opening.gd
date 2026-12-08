@@ -100,7 +100,6 @@ static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: Ru
 	if ring_index < 0:
 		return null
 	var direction: Vector2i = WorldTopology.RING[(ring_index + 1) % WorldTopology.RING.size()] - cell
-	var version := SoloStarterRun.OPENING_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {
 		HOST: _build(host, progression.reward_queue(HOST), center, 0.0, version),
 		GUEST: _build(guest, progression.reward_queue(GUEST), center, -38.0, version),
