@@ -302,7 +302,7 @@ static func _read_recovery_generation(identity: String, run: StringName, generat
 		profile.close()
 		return false
 	var binding := profile.grant_binding(String(run), image[6][3])
-	var passed := binding != null and image[6] == binding.fields()
+	var passed: bool = binding != null and image[6] == binding.fields()
 	print("WP24_COLD_GENERATION ", JSON.stringify({"operation": operation, "generation": generation,
 		"tick": saved["tick"], "ready": image[5], "digest": ProfileMutation.sha256(saved["image"]), "passed": passed}))
 	return profile.close() and passed
