@@ -77,11 +77,12 @@ static func issue(store: ProfileStore, issuer: CryptoKey, entitlements: Array[En
 ## A closed group can contain discoveries and recipes for different recipients.
 ## The exact run boundary owns one issuer receipt for the entire group.
 static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitlements: Array[Entitlement],
-		frontier: ProfileMutation.Frontier, victory: ProfileMutation = null) -> ProfileStore.Receipt:
+		frontier: ProfileMutation.Frontier, victory: ProfileMutation = null,
+		verify_existing := false) -> ProfileStore.Receipt:
 	if (store == null or issuer == null or frontier == null or frontier.tick < 1 or frontier.epoch < 1
 			or not ProfileGrant.valid_field(frontier.run) or frontier.image.is_empty()
 			or frontier.image.size() > ProfileMutation.MAX_BYTES or entitlements.is_empty()
-			or entitlements.size() > ProfileMutation.MAX_ITEMS):
+			or entitlements.size() > ProfileMutation.MAX_ITEMS or (verify_existing and victory != null)):
 		return _invalid()
 	var signer_fingerprint := ProfileGrant.fingerprint(issuer)
 	if signer_fingerprint.is_empty() or issuer.is_public_only():
@@ -97,12 +98,18 @@ static func issue_discovery_group(store: ProfileStore, issuer: CryptoKey, entitl
 		if mutation == null:
 			return _invalid()
 	var previous := store.lookup(mutation.id)
+	if verify_existing and previous.status != ProfileStore.CommitResult.COMMITTED:
+		return previous
 	if previous.status not in [ProfileStore.CommitResult.MISSING, ProfileStore.CommitResult.COMMITTED]:
 		return previous
 	var local_accounts: Dictionary[String, Quantity] = {}
 	for entitlement: Entitlement in entitlements:
 		if not _add_discovery(store, issuer, entitlement, mutation, local_accounts, previous):
 			return _invalid()
+	if verify_existing:
+		if previous.digest != mutation.record().sha256_text():
+			previous.status = ProfileStore.CommitResult.CONFLICT
+		return previous
 	return store.commit_confirmed(mutation)
 
 

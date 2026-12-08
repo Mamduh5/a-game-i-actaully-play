@@ -7,6 +7,8 @@ const POWERS := [SketchFamiliar.FAMILY, SpinningBlade.ID, SpectralLance.FAMILY, 
 const ELITES := [WildbornBites.RAZOR, WildbornPounces.DREADSTALKER, WildbornQuills.QUILLSTORM]
 const WITNESS := "unified-offensive.json"
 const CONTACTS := "original-contacts.json"
+const DISCOVERY_RECOVERY_VIEW := "guest-discovery-recovery-view"
+const DISCOVERY_PARKED := "host-discovery-parked"
 
 var _earner_role: String
 var _active: StringName
@@ -14,6 +16,7 @@ var _witness := {}
 var _witness_error: String
 var _contacts := {}
 var _contact_tick := -1
+var _park_discovery := OS.get_environment("AGIP_WP24_SETTLED_DISCOVERY_PARK") == "1"
 
 
 func _ready() -> void:
@@ -65,6 +68,46 @@ func _exercise_opening_manual() -> bool:
 func _opening_manual_complete() -> bool:
 	var observer := SharedStarterOpening.HOST if _earner_role == "guest" else SharedStarterOpening.GUEST
 	return _manual.has(observer)
+
+
+func _after_host_play(authority: StarterEncounter) -> bool:
+	if not _park_discovery:
+		return true
+	var observation := _folder.path_join(DISCOVERY_RECOVERY_VIEW)
+	if not await _until(func() -> bool: return FileAccess.file_exists(observation), 6500):
+		return _failed("guest discovery recovery observation")
+	var run := _play._binding.run_id
+	var generation := _panel.game_generation()
+	var epoch := _play._view.epoch
+	var tick := authority.next_tick() - 1
+	print("WP24_DISCOVERY_PARKING")
+	if not _panel._begin_link_recovery(true):
+		return _failed("host park after the signed discovery")
+	_panel._next_recovery_attempt = Time.get_ticks_msec() + 1000
+	if (not await _until(func() -> bool: return _play._parked_admission_saved, 4000)
+			or not _play._suspended or authority.next_tick() - 1 != tick):
+		return _failed("parked discovery cut")
+	print("WP24_DISCOVERY_PARK ", JSON.stringify({"run": run, "generation": generation, "epoch": epoch,
+		"tick": tick, "request": FileAccess.get_file_as_string(observation)}))
+	if not _write(DISCOVERY_PARKED, "ready"):
+		return false
+	return await _until(func() -> bool:
+		return _play._network and not _play._suspended and authority.next_tick() > tick + 1, 18000)
+
+
+func _before_guest_exit() -> bool:
+	if not _park_discovery:
+		return true
+	var observed := _play._observed_frontier
+	if observed == null or observed.tick <= 0:
+		return _failed("closed guest discovery view")
+	var request := observed.packet(SharedRecoveryFrame.Stage.REQUEST, _play._binding.run_id)
+	if not _write(DISCOVERY_RECOVERY_VIEW, request.hex_encode()):
+		return false
+	var parked := _folder.path_join(DISCOVERY_PARKED)
+	return await _until(func() -> bool:
+		return (FileAccess.file_exists(parked) and _play._network and not _play._suspended
+			and _play._observed_frontier.baseline > observed.baseline), 20000)
 
 
 func _walk(target: Vector2, deadline_msec: int) -> bool:

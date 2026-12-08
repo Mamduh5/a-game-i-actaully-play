@@ -344,7 +344,6 @@ func _begin_detached_shared_opening_replay() -> bool:
 		return false
 	_detached_replay = true
 	_ordinary_opening_required = false
-	_shared_discoveries = null
 	_ordinary_currency.clear()
 	_earning_accounts.clear()
 	_enemy_earnings.clear()
@@ -721,8 +720,8 @@ func settle_terminal_currency() -> bool:
 
 
 func _has_discovery_writer() -> bool:
-	return (_shared_discoveries != null
-		or (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid()))
+	return (not _detached_replay and (_shared_discoveries != null
+		or (_identity["role"] == RunSetup.Role.SOLO and _solo_discovery_gate.is_valid())))
 
 
 func _settle_victory_award(payout: RunVictoryPayout, mutation: ProfileMutation) -> bool:
@@ -746,10 +745,7 @@ func _confirm_resolved_tick(tick: int, closing: ClosingTick) -> bool:
 	if _detached_replay:
 		if not _fault.is_empty() or _party.terminal != CombatKernel.Terminal.ACTIVE:
 			return false
-		for outcome: Dictionary in closing.outcomes:
-			if outcome.has("discovery") or _acquired_recipe(outcome):
-				return false
-		return true
+		return _confirm_shared_discovery(tick, closing, true)
 	if not closing.important_grants_confirmed:
 		if _fault.is_empty():
 			if _shared_discoveries != null and not _confirm_shared_discovery(tick, closing):
@@ -795,7 +791,7 @@ func _settle_solo_discovery(tick: int, closing: ClosingTick) -> bool:
 	return bool(_solo_discovery_gate.call(_epoch, observation, witness, _terminal_award))
 
 
-func _confirm_shared_discovery(tick: int, closing: ClosingTick) -> bool:
+func _confirm_shared_discovery(tick: int, closing: ClosingTick, verify_existing := false) -> bool:
 	var facts: Array[Dictionary] = []
 	for outcome: Dictionary in closing.outcomes:
 		if outcome.has("discovery"):
@@ -805,14 +801,14 @@ func _confirm_shared_discovery(tick: int, closing: ClosingTick) -> bool:
 				"ordinal": outcome["reward"], "tick": tick})
 	if not facts.is_empty():
 		var progress := _progression.frontier(tick)
-		if progress == null or not flush_ordinary_currency():
+		if _shared_discoveries == null or progress == null or (not verify_existing and not flush_ordinary_currency()):
 			return false
 		var input := [closing.accepted, closing.conflicts, closing.overflowed, closing.watermarks]
 		if not _shared_discoveries.confirm(_epoch, tick, _host_opening.image, _checkpoint_at(tick),
-				progress.image, input, facts, _terminal_award):
+				progress.image, input, facts, _terminal_award, verify_existing):
 			return false
 	elif _terminal_award != null:
-		return _terminal_payout.confirm(_terminal_award)
+		return not verify_existing and _terminal_payout.confirm(_terminal_award)
 	return true
 
 
