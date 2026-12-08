@@ -100,9 +100,10 @@ static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: Ru
 	if ring_index < 0:
 		return null
 	var direction: Vector2i = WorldTopology.RING[(ring_index + 1) % WorldTopology.RING.size()] - cell
+	var version := SoloStarterRun.OPENING_VERSION if discoveries != null else SoloStarterRun.WILDBORN_FULL_VERSION
 	var builds: Dictionary[StringName, StarterEncounter.Build] = {
-		HOST: _build(host, progression.reward_queue(HOST), center, 0.0),
-		GUEST: _build(guest, progression.reward_queue(GUEST), center, -38.0),
+		HOST: _build(host, progression.reward_queue(HOST), center, 0.0, version),
+		GUEST: _build(guest, progression.reward_queue(GUEST), center, -38.0, version),
 	}
 	var encounter := StarterEncounter.assemble(setup, HOST, floor, builds, progression)
 	var arena := SoloStarterRun._preparation_floor()
@@ -129,10 +130,11 @@ func owns_encounter(encounter: StarterEncounter) -> bool:
 
 
 static func _build(preparation: RunPreparation, powers: RunRewardQueue, center: RealmSweep.Point,
-		vertical_offset: float) -> StarterEncounter.Build:
+		vertical_offset: float, version: int) -> StarterEncounter.Build:
 	var build := StarterEncounter.Build.new()
 	build.preparation = preparation
 	build.powers = powers
 	build.start = RealmSweep.Point.new(center.x - 78.0, center.y + vertical_offset)
 	build.maximum_hp = Quantity.from_count(100)
+	build.transmutation_resonance = SoloStarterRun.opening_has_transmutation_resonance(version)
 	return build
