@@ -60,3 +60,5 @@ Storage job closed 404eb5cbff264affb7c5d7ae547efd62 complete
 Storage job closed f94243a765884562b576803d6625fc05 complete
 
 Storage worktree closed 90df9a90ca4e1527b0cbc0719a0d879857b624d0 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\AWP-00\technical-review\checkout
+
+The six-entry manifest retired 1,101,802 logical scratch bytes. The detached reviewer passed the final reachability, clean-source, process and lease gate and was removed normally. The writer checkout remains available for owner review. Observed free space on D: rose by 51,228,672 bytes across storage closeout, ending at 23,057,653,760 bytes. ART-04B was the only remaining open lease. [Dry-run manifest](../../../storage-plan.json) · [Cleanup receipts](../../../storage-cleanup.json) · [Final worktree gate](../../../technical-review/worktree-final-gate.json) · [Measured space](../../../storage-closeout.json)
