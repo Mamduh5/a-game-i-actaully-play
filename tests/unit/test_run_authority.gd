@@ -468,14 +468,16 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	history.remember(SharedRecoveryFrame.publication(setup.epoch, 0, 1, "opening".to_utf8_buffer()))
 	var published := history.opening_image(setup.epoch, retained.tick)
 	var rewards := SharedRewardWire.PublicationHistory.new().image()
-	var retain_listener := func(generation: int, endpoint: Array) -> bool:
+	var retain_listener := func(generation: int, endpoint: Array, deadline: Array) -> bool:
 		var verifier := var_to_bytes([NativeAdmission.PARKED_VERIFIER, NativeAdmission.PARKED_VERIFIER_VERSION,
 			"host".sha256_buffer(), "run".sha256_buffer(), generation, 1, "guest".sha256_buffer(),
 			"credential".sha256_buffer(), PackedByteArray()])
 		var parked := opening_suffix.parked_frontier(&"run", generation, world_digest, published, rewards,
-			"b".repeat(64), verifier, endpoint)
-		if parked == null or SharedAdmissionSuffix.parked_payload({"image": parked.image,
-				"epoch": parked.epoch, "tick": parked.tick}).get("endpoint", []) != endpoint:
+			"b".repeat(64), verifier, endpoint, deadline)
+		if parked == null:
+			return false
+		var payload := SharedAdmissionSuffix.parked_payload({"image": parked.image, "epoch": parked.epoch, "tick": parked.tick})
+		if payload.get("endpoint", []) != endpoint or payload.get("return_deadline", []) != deadline:
 			return false
 		var receipt := ProfileMutation.new()
 		receipt.id = parked.run
@@ -484,12 +486,14 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 		receipt.frontier = parked
 		receipt.claims.assign([receipt.id, SharedAdmissionSuffix.publication_seal_claim(receipt.id)])
 		return profile.commit_confirmed(receipt).status == ProfileStore.CommitResult.COMMITTED
-	assert_false(retain_listener.call(3, ["8.8.8.8", 7272]))
-	assert_true(retain_listener.call(3, ["127.0.0.1", 7272]))
+	assert_false(retain_listener.call(3, ["8.8.8.8", 7272], []))
+	assert_true(retain_listener.call(3, ["127.0.0.1", 7272], []))
 	var listener := SharedAdmissionSuffix.latest_parked_listener(profile, &"run")
 	assert_eq(listener, {"run": &"run", "generation": 3, "epoch": setup.epoch, "tick": retained.tick,
 		"address": "127.0.0.1", "port": 7272})
-	assert_true(retain_listener.call(4, ["127.0.0.1", 7273]))
+	var deadline := ["a".repeat(32), 900_000_000]
+	assert_false(retain_listener.call(4, ["127.0.0.1", 7273], [deadline[0], -1]))
+	assert_true(retain_listener.call(4, ["127.0.0.1", 7273], deadline))
 	assert_eq(SharedAdmissionSuffix.latest_parked_listener(profile, &"run").get("port"), 7273)
 	var latest_operation := SharedAdmissionSuffix.parked_operation(&"run", 4, setup.epoch, retained.tick)
 	assert_true(SharedAdmissionSuffix.confirm_republication(profile, latest_operation, mutation.rules, mutation.catalog))

@@ -28,6 +28,37 @@ func test_first_return_fixes_sync_window_and_elapsed_time_never_rolls_back() -> 
 	assert_null(RunRecoveryWindow.begin(Quantity.INT_MAX))
 
 
+func test_retained_deadline_uses_conservative_bounds_across_processes() -> void:
+	const EPOCH := "11000000000000000000000000000022"
+	var original := RecoveryElapsedClock.from_sample(EPOCH, 50_006_000, 1_000_000, 5_999, 6_001)
+	var retained := original.retain_deadline(10_000)
+	assert_eq(retained, [EPOCH, 239_999_998])
+	var fresh := RecoveryElapsedClock.from_sample(EPOCH, 238_004_000, 1_000_000, 3_999, 4_001)
+	var window := fresh.reopen_window(retained, 1_000)
+	assert_not_null(window)
+	assert_eq(window.deadline(), 1_998)
+	assert_true(window.authenticated_return(1_998))
+	assert_eq(window.deadline(), 31_998)
+	assert_true(window.authenticated_return(1_999))
+	assert_true(window.check(31_998))
+	assert_false(window.check(31_999))
+	assert_null(fresh.reopen_window(retained, 1_999))
+
+
+func test_retained_deadline_refuses_stale_epochs_and_invalid_samples() -> void:
+	const EPOCH := "11000000000000000000000000000022"
+	const OTHER_EPOCH := "22000000000000000000000000000011"
+	var clock := RecoveryElapsedClock.from_sample(EPOCH, 50_006_000, 1_000_000, 5_999, 6_001)
+	assert_null(clock.reopen_window([OTHER_EPOCH, 239_999_998], 10_000))
+	assert_null(clock.reopen_window([EPOCH, 240_010_000], 10_000), "An interval cannot buy extra time.")
+	assert_null(clock.reopen_window([EPOCH, 900_000_000_000], 10_000))
+	assert_false(RecoveryElapsedClock.valid_deadline([EPOCH, "239999998"]))
+	assert_null(RecoveryElapsedClock.from_sample(EPOCH, 50_006_000, 1_000_000, 6_001, 5_999))
+	assert_null(RecoveryElapsedClock.from_sample(EPOCH, 50_006_000, 1_000_000, 5_999, 5_006_001))
+	assert_null(RecoveryElapsedClock.from_sample(EPOCH, Quantity.INT_MAX, 1, 5_999, 6_001))
+	assert_null(RecoveryElapsedClock.from_sample(EPOCH, 5_000, 1_000_000, 5_999, 6_001))
+
+
 func test_healthy_host_waits_for_the_guest_and_bounds_each_admitted_sync() -> void:
 	var loss := 10_000
 	var guest_wait := RunRecoveryWindow.begin(loss, true)

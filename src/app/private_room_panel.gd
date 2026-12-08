@@ -49,6 +49,8 @@ var _end_ack_due: int
 var _leaving_play := false
 var _link_recovery: RunRecoveryWindow
 var _next_recovery_attempt: int
+var _parked_clock_pending := false
+var _parked_deadline: Array = []
 
 
 func _ready() -> void:
@@ -158,14 +160,33 @@ func game_transport_failed() -> void:
 
 
 func _begin_link_recovery(park_host: bool) -> bool:
+	var declared_at := Time.get_ticks_msec()
 	if _leaving_play or not _play.begin_link_recovery(park_host):
 		return false
 	if park_host:
 		_entry.park_host_link()
 	if _link_recovery == null or _link_recovery.is_guest_link():
-		_link_recovery = RunRecoveryWindow.begin(Time.get_ticks_msec(), _host and not park_host)
+		_link_recovery = RunRecoveryWindow.begin(declared_at, _host and not park_host)
 		_next_recovery_attempt = 0
+		_parked_clock_pending = false
+		_parked_deadline.clear()
+		if _host and park_host and _link_recovery != null:
+			_capture_parked_deadline(_link_recovery, declared_at)
 	return _link_recovery != null
+
+
+func _capture_parked_deadline(window: RunRecoveryWindow, declared_at: int) -> void:
+	_parked_clock_pending = true
+	var clock := await RecoveryElapsedClock.observe(get_tree())
+	if _link_recovery != window:
+		return
+	if clock != null:
+		_parked_deadline = clock.retain_deadline(declared_at)
+	_parked_clock_pending = false
+
+
+func parked_return_deadline() -> Variant:
+	return null if _parked_clock_pending else _parked_deadline
 
 
 func _admitted_recovery_link() -> void:
@@ -201,6 +222,8 @@ func _expire_link_recovery() -> void:
 func complete_link_recovery() -> void:
 	_link_recovery = null
 	_next_recovery_attempt = 0
+	_parked_clock_pending = false
+	_parked_deadline.clear()
 
 
 func _open_shared_game() -> void:

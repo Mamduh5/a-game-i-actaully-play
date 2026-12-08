@@ -30,15 +30,17 @@ class ParkedRoom:
 	var _published: Array[SharedRecoveryFrame]
 	var _fenced := false
 	var _baseline: ColdBaseline
+	var _return_window: RunRecoveryWindow
 
 	func confirm_reclaim() -> bool:
-		if not _current():
+		if not _current() or (_return_window != null
+				and not _return_window.authenticated_return(Time.get_ticks_msec())):
 			return false
 		if not _fenced and SharedAdmissionSuffix.parked_publication_interval_closed(_profile, _run,
 				_generation, _epoch, _tick):
 			var parked := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)
 			_fenced = SharedAdmissionSuffix.confirm_republication(_profile, parked, _binding.rules, _binding.catalog)
-		return _fenced
+		return _fenced and _within_window()
 
 	func baseline_for(request: SharedRecoveryFrame) -> ColdBaseline:
 		if not matches_request(request):
@@ -58,7 +60,7 @@ class ParkedRoom:
 		var terrain := sample.baseline.envelopes(1)
 		var views := ReplicationChunks.split(ReplicationMessage.Kind.VIEW, 1, bytes)
 		var frontier := SharedRecoveryFrame.publication(view.epoch, view.tick, sample.snapshot.baseline, bytes)
-		if terrain.is_empty() or views.is_empty() or frontier == null:
+		if terrain.is_empty() or views.is_empty() or frontier == null or not _within_window():
 			return null
 		_baseline = ColdBaseline.new()
 		_baseline.packets = terrain + views
@@ -66,12 +68,17 @@ class ParkedRoom:
 		return _baseline
 
 	func matches_request(frame: SharedRecoveryFrame) -> bool:
-		return (_fenced and _current() and frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST
+		return (_fenced and _current() and _within_window()
+			and frame != null and frame.stage == SharedRecoveryFrame.Stage.REQUEST
 			and _published.any(frame.matches))
 
 	func matches_ready(frame: SharedRecoveryFrame) -> bool:
-		return (_baseline != null and _current() and frame != null and frame.stage == SharedRecoveryFrame.Stage.READY
+		return (_baseline != null and _current() and _within_window()
+			and frame != null and frame.stage == SharedRecoveryFrame.Stage.READY
 			and _baseline.frontier.matches(frame))
+
+	func _within_window() -> bool:
+		return _return_window == null or _return_window.check(Time.get_ticks_msec())
 
 	func _current() -> bool:
 		return (_profile.open_connection_id() == _connection
@@ -217,13 +224,15 @@ static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCata
 
 ## Recover admission custody from an unconsumed original cut. Play remains detached.
 static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
-		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> NativeAdmission:
-	var room := prepare_parked_room(profile, catalog, run, guest, original, generation, epoch, tick)
+		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int,
+		clock: RecoveryElapsedClock = null) -> NativeAdmission:
+	var room := prepare_parked_room(profile, catalog, run, guest, original, generation, epoch, tick, clock)
 	return room.admission if room != null else null
 
 
 static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
-		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> ParkedRoom:
+		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int,
+		clock: RecoveryElapsedClock = null) -> ParkedRoom:
 	if (original == null or not SharedRunInterruption.permits_parked_admission(profile, String(run))
 			or not SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)):
 		return null
@@ -233,9 +242,16 @@ static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalo
 	var host := original.certificate_fingerprint()
 	if not payload.has("reclaim") or binding == null:
 		return null
+	var window: RunRecoveryWindow
+	if payload.has("return_deadline"):
+		if clock == null:
+			return null
+		window = clock.reopen_window(payload["return_deadline"], Time.get_ticks_msec())
+		if window == null:
+			return null
 	var replayed := _verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
 		null, host)
-	if replayed == null:
+	if replayed == null or (window != null and not window.check(Time.get_ticks_msec())):
 		return null
 	var native_run := String(run).trim_prefix(RUN_PREFIX).hex_decode()
 	var admission := NativeAdmission.reopen_parked_guest(payload["reclaim"], host, native_run, generation,
@@ -253,6 +269,7 @@ static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalo
 	room._binding = binding
 	room._authority = replayed.authority
 	room._published.assign(payload["publications"])
+	room._return_window = window
 	return room
 
 

@@ -139,14 +139,23 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 	var tick: int = cut["tick"]
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
 	var head := profile.checkpoint()
+	var retained := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var timed := SharedAdmissionSuffix.parked_payload(retained).has("return_deadline")
+	var clock: RecoveryElapsedClock
+	var unwitnessed_refused := false
+	if timed:
+		unwitnessed_refused = SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
+			generation, epoch, tick) == null
+		clock = await RecoveryElapsedClock.observe(get_tree())
 	var room := SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
-		generation, epoch, tick)
+		generation, epoch, tick, clock)
 	if room == null or profile.checkpoint() != head:
 		print("WP24_COLD_ADMISSION_FAILURE opening proof")
 		profile.close()
 		return false
+	var remaining := room._return_window.deadline() - Time.get_ticks_msec() if room._return_window != null else 0
 	var alternate := SharedStarterOpening.prepare_parked_room(profile, catalog, run, guest, original,
-		generation, epoch, tick) if _cold_sync else null
+		generation, epoch, tick, clock) if _cold_sync else null
 	if _cold_sync and (alternate == null or profile.checkpoint() != head):
 		profile.close()
 		return false
@@ -183,17 +192,19 @@ func _serve_parked_listener(profile: ProfileStore, cut: Dictionary, guest: Strin
 		return not socket.is_open(), 2000)
 	var interval := _publication_interval(profile, {"run": run, "generation": generation,
 		"epoch": epoch, "through": tick})
-	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original, generation, epoch, tick)
+	var reused := SharedStarterOpening.reopen_parked_admission(profile, catalog, run, guest, original,
+		generation, epoch, tick, clock)
 	var hidden := SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()
 	var authority_held := not room._authority.close_tick() and room._authority.next_tick() == tick + 1
 	var second_owner_refused := alternate != null and not alternate.confirm_reclaim()
 	var passed: bool = (received and drained and authority_held and not interval["closed"]
 		and not interval["digest"].is_empty() and reused == null and (not retained_endpoint or hidden)
-		and (not _cold_sync or second_owner_refused))
+		and (not _cold_sync or second_owner_refused) and (not timed or unwitnessed_refused))
 	print("WP24_COLD_ADMISSION ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": generation,
 		"tick": tick, "observed": request.tick if request != null else 0, "passed": passed,
 		"fence": interval["digest"], "duplicate_refused": reused == null, "authority_held": authority_held,
 		"synchronized": synchronized, "second_owner_refused": second_owner_refused,
+		"retained_deadline": timed, "remaining_msec": remaining, "unwitnessed_refused": unwitnessed_refused,
 		"retained_endpoint": retained_endpoint, "retained_cut_refused_after_return": hidden}))
 	return profile.close() and passed
 

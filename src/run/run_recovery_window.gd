@@ -22,6 +22,15 @@ static func begin(lost_at: int, guest_link_only: bool = false) -> RunRecoveryWin
 	return window
 
 
+static func from_retained_deadline(now: int, return_due: int) -> RunRecoveryWindow:
+	if now < 0 or return_due < now or return_due - now > RETURN_MSEC:
+		return null
+	var window := RunRecoveryWindow.new()
+	window._last_sample = now
+	window._return_due = return_due
+	return window
+
+
 func is_guest_link() -> bool:
 	return _guest_link_only
 
