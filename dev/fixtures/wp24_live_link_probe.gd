@@ -8,6 +8,7 @@ const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
 const PROCESS_READY := "host-process-loss-ready"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
+const LATE_PARK := "host-late-park"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
@@ -158,7 +159,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if _drop == PROCESS_LOSS:
 		return await _arm_process_loss(authority)
 	if _park_after_tick > 0 and not await _until(func() -> bool:
-		return authority.next_tick() > _park_after_tick, 30000):
+		return authority.next_tick() > _park_after_tick, 45000):
 		return _fail_recovery("reach the later closed park through the original room")
 	var connection := _panel.game_connection()
 	var generation := _panel.game_generation()
@@ -171,6 +172,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		if settlement.is_empty():
 			return _fail_recovery("stage the parked earnings refusal")
 	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
+	if _park_after_tick > 0 and not _write(LATE_PARK, str(tick)):
+		return _fail_recovery("authorize the planned later park in the fixture")
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
 	if parked:
@@ -376,8 +379,6 @@ func _before_guest_exit() -> bool:
 	var baseline := closed.state.baseline
 	var ready := "ready"
 	var wait_msec := 3500
-	if _park_after_tick > 0:
-		wait_msec = 35000
 	if _drop in ["listener", PROCESS_LOSS_AFTER_RETURN]:
 		var request := _play._observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, run)
 		print("WP24_GUEST_OBSERVATION ", JSON.stringify({"run": run, "packet": request.hex_encode(),
@@ -385,7 +386,14 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS:
 		ready = _encode_observation(run, _play._observed_frontier)
 		wait_msec = 35000
-	if not _write(BEFORE_LOSS, ready) or not await _until(func() -> bool: return _play._suspended, wait_msec):
+	if not _write(BEFORE_LOSS, ready):
+		return _fail_recovery("signal the guest observation")
+	if _park_after_tick > 0:
+		var mark := _folder.path_join(LATE_PARK)
+		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark), 48000)
+				or not FileAccess.file_exists(mark)):
+			return _fail_recovery("guest suspended before the intended later park")
+	if not await _until(func() -> bool: return _play._suspended, wait_msec):
 		return _fail_recovery("host loss did not suspend")
 	var held := _play._view.tick
 	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
