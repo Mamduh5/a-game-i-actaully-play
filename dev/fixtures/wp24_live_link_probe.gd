@@ -400,6 +400,11 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 		result["world"] = payload["world"]
 	if payload.has("publications"):
 		result["publications"] = payload["publications"].size()
+	if payload.has("rewards"):
+		var rewards: Array = payload["rewards"]
+		result["reward_offers"] = rewards.filter(func(row: SharedRewardWire.Publication) -> bool:
+			return row.stage == SharedRewardWire.Stage.OFFER).size()
+		result["reward_results"] = rewards.size() - result["reward_offers"]
 	return result
 
 

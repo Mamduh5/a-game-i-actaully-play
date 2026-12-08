@@ -119,12 +119,17 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		encounter.party_statuses(), encounter.recipient_exploration(GUEST))
 	var publication := SharedRecoveryFrame.publication(1, 0, 1, bytes)
 	assert_not_null(publication)
+	var reward_prefix := SharedAdmissionSuffix.begin(encounter)
+	var published_rewards := SharedRewardWire.PublicationHistory.new()
 	while encounter.next_tick() <= 90 and encounter.reward_ordinals(GUEST).is_empty():
 		if not encounter.close_tick():
 			break
+		assert_true(reward_prefix.append_closed_frame())
 	var offer := encounter.reward_offer(GUEST, 1)
 	assert_not_null(offer)
 	if offer != null:
+		published_rewards.remember(SharedRewardWire.offer(RUN, setup.epoch, offer), SharedRewardWire.Stage.OFFER,
+			RUN, setup.epoch, encounter.next_tick() - 1)
 		var option: StringName = offer.options.keys()[0]
 		var requested := RunIntent.choose_reward(RUN, setup.epoch, REALM, GUEST,
 			encounter.next_tick(), 1, 1, option)
@@ -135,13 +140,20 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, option), RunAuthority.Admission.DUPLICATE)
 		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, &"another-option"), RunAuthority.Admission.CONFLICT)
 		assert_true(encounter.close_tick())
+		assert_true(reward_prefix.append_closed_frame())
 		assert_eq(encounter.reward_offer(GUEST, 1).options, offer.options)
 		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 1, 1, option), RunAuthority.Admission.STALE_SEQUENCE)
 		assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 2, 1, option), RunAuthority.Admission.QUEUED)
 		assert_not_null(encounter.reward_offer(GUEST, 1))
 		assert_true(encounter.close_tick())
+		assert_true(reward_prefix.append_closed_frame())
+		for outcome: Dictionary in encounter.closed_result()["outcomes"]:
+			if outcome.get("seat") == GUEST and outcome.get("request_sequence") == 2:
+				published_rewards.remember(SharedRewardWire.result(RUN, setup.epoch, outcome),
+					SharedRewardWire.Stage.RESULT, RUN, setup.epoch, encounter.next_tick() - 1)
 		assert_null(encounter.reward_offer(GUEST, 1))
 		assert_not_null(encounter.reward_offer(HOST, 1))
+	var reward_cut := encounter.next_tick() - 1
 	assert_true(encounter.settle_orderly_quit())
 	assert_eq(encounter.stage_shared_reward(GUEST, setup.epoch, 3, 1, &""), RunAuthority.Admission.INACTIVE)
 	var advance := ProfileMutation.new()
@@ -172,6 +184,23 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		assert_false(rebuilt._matches_replayed_guest_view(
 			SharedRecoveryFrame.publication(1, 0, 1, "changed opening view".to_utf8_buffer())))
 		assert_null(rebuilt.view_for(GUEST), "Detached projection cannot publish an unopened guest view.")
+		var published: Variant = SharedRewardWire.published_through(published_rewards.image(), 1, reward_cut)
+		assert_not_null(published)
+		if published != null and published.size() == 2:
+			var matches := func(tick: int) -> bool:
+				for entry: SharedRewardWire.Publication in published:
+					if entry.tick == tick and not rebuilt._matches_replayed_guest_reward(entry):
+						return false
+				return true
+			var closed_inputs := reward_prefix.image()
+			assert_true(SharedAdmissionSuffix.replay(rebuilt, closed_inputs, ProfileMutation.sha256(closed_inputs),
+				reward_cut, matches))
+			var result: SharedRewardWire.Publication = published.back()
+			assert_eq(result.stage, SharedRewardWire.Stage.RESULT)
+			result.digest = "0".repeat(64)
+			assert_false(rebuilt._matches_replayed_guest_reward(result))
+		else:
+			assert_eq(published.size() if published != null else 0, 2)
 	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "carol", issuer))
 	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", guest_key))
 	assert_eq(store.checkpoint().generation, generation)

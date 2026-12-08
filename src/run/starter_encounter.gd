@@ -375,6 +375,26 @@ func _matches_replayed_guest_view(publication: SharedRecoveryFrame) -> bool:
 	return publication.matches(SharedRecoveryFrame.publication(_epoch, _closed_tick, publication.baseline, bytes))
 
 
+func _matches_replayed_guest_reward(publication: SharedRewardWire.Publication) -> bool:
+	if (not _detached_replay or has_unpublished_tick() or not _fault.is_empty() or publication == null
+			or publication.tick != _closed_tick or _epoch != _identity["epoch"]):
+		return false
+	var run: StringName = _identity["run"]
+	var guest := SharedStarterOpening.GUEST
+	if publication.stage == SharedRewardWire.Stage.OFFER:
+		var offer := reward_offer(guest, publication.ordinal)
+		return (offer != null
+			and ProfileMutation.sha256(SharedRewardWire.offer(run, _epoch, offer)) == publication.digest)
+	if publication.stage != SharedRewardWire.Stage.RESULT:
+		return false
+	for outcome: Dictionary in closed_result()["outcomes"]:
+		if (outcome.get("seat") == guest and outcome.has("request_sequence")
+				and outcome.get("reward") == publication.ordinal
+				and ProfileMutation.sha256(SharedRewardWire.result(run, _epoch, outcome)) == publication.digest):
+			return true
+	return false
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))

@@ -11,9 +11,60 @@ const ORDINAL_OFFSET := 42
 const HEADER_SIZE := 50
 const RESULT_HEADER_SIZE := 9
 const MAX_OPTION_BYTES := 96
+const MAX_RETAINED_PUBLICATIONS := 1_024
+
+class Publication:
+	var tick: int
+	var stage: Stage
+	var ordinal: int
+	var digest: String
+
+class PublicationHistory:
+	var _entries: Array[Array] = []
+	var _intact := true
+
+	func remember(packet: PackedByteArray, stage: Stage, run: StringName, epoch: int, tick: int) -> void:
+		if not _intact:
+			return
+		var native := NativeSessionFrame.new()
+		native.kind = NativeSessionFrame.Kind.RELIABLE
+		native.payload = packet
+		var reward := SharedRewardWire.read(native, stage, run, epoch)
+		if reward == null or _entries.size() >= MAX_RETAINED_PUBLICATIONS:
+			_intact = false
+			return
+		_entries.append([epoch, tick, stage, reward.ordinal, ProfileMutation.sha256(packet)])
+
+	func image() -> PackedByteArray:
+		return var_to_bytes(_entries) if _intact else PackedByteArray()
 
 var ordinal: int
 var body: PackedByteArray
+
+
+static func published_through(bytes: PackedByteArray, epoch: int, tick: int) -> Variant:
+	if bytes.is_empty() or bytes.size() > ProfileMutation.MAX_BYTES:
+		return null
+	var entries: Variant = bytes_to_var(bytes)
+	if not entries is Array or entries.size() > MAX_RETAINED_PUBLICATIONS:
+		return null
+	var result: Array[Publication] = []
+	var previous_tick := 0
+	for row: Variant in entries:
+		if (not row is Array or row.size() != 5 or not row[0] is int or row[0] != epoch
+				or not row[1] is int or row[1] < previous_tick or row[1] > tick
+				or not row[2] is int or row[2] not in [Stage.OFFER, Stage.RESULT]
+				or not row[3] is int or not RunIntent.valid_reward(row[3], &"")
+				or not row[4] is String or not ProfileMutation.valid_digest(row[4])):
+			return null
+		var entry := Publication.new()
+		entry.tick = row[1]
+		entry.stage = row[2] as Stage
+		entry.ordinal = row[3]
+		entry.digest = row[4]
+		result.append(entry)
+		previous_tick = entry.tick
+	return result
 
 
 static func offer(run: StringName, epoch: int, reward: RunRewardQueue.Offer) -> PackedByteArray:

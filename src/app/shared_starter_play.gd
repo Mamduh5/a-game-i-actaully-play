@@ -53,12 +53,14 @@ var _interruption_pending := false
 var _admission_suffix: SharedAdmissionSuffix
 var _parked_admission_saved := false
 var _parked_publications: PackedByteArray
+var _parked_reward_publications: PackedByteArray
 var _admission_retry_at: int
 var _host_finished := false
 var _host_recipe_choice_pending := false
 var _suspended := false
 var _recovery_link := false
 var _published_frontiers: SharedRecoveryFrame.History
+var _published_rewards: SharedRewardWire.PublicationHistory
 var _observed_frontier: SharedRecoveryFrame
 var _recovery_request: SharedRecoveryFrame
 var _recovery_baseline: SharedRecoveryFrame
@@ -81,6 +83,7 @@ func configure(room: PrivateRoomPanel, binding: PrivateRunBinding, catalog: Defi
 		_host_scope = StarterRecipientMovement.new(authority, HOST)
 		_guest_scope = StarterRecipientMovement.new(authority, GUEST)
 		_published_frontiers = SharedRecoveryFrame.History.new()
+		_published_rewards = SharedRewardWire.PublicationHistory.new()
 	return _rewards != null
 
 
@@ -162,6 +165,7 @@ func begin_link_recovery(park_authority: bool) -> bool:
 		_admission_retry_at = 0
 		if _authority != null and _view.tick <= SharedAdmissionSuffix.MAX_FRAMES:
 			_parked_publications = _published_frontiers.opening_image(_view.epoch, _view.tick)
+			_parked_reward_publications = _published_rewards.image()
 	_suspended = true
 	_suspend_controls()
 	if _authority == null:
@@ -230,6 +234,7 @@ func _finish_link_recovery() -> void:
 	_recovery_request = null
 	_recovery_baseline = null
 	_parked_publications.clear()
+	_parked_reward_publications.clear()
 	_network = true
 	if restore_controls:
 		_router.set_process_input(true)
@@ -401,7 +406,7 @@ func _advance_host() -> void:
 			_admission_retry_at = now + RETRY_MSEC
 			if _authority.flush_ordinary_currency():
 				_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
-					_authority.closed_shared_replay_witness(), _parked_publications)
+					_authority.closed_shared_replay_witness(), _parked_publications, _parked_reward_publications)
 			else:
 				_status.text = "Run suspended. Saving earned currency."
 		_advance_host_recovery()
@@ -443,6 +448,7 @@ func _advance_host() -> void:
 		for packet: PackedByteArray in _rewards.closed_guest_results():
 			if not _room.send_game(packet, true):
 				return
+			_remember_guest_reward(packet, SharedRewardWire.Stage.RESULT, _authority.shared_reward_epoch())
 	_refresh_rewards()
 	_publish_host(false)
 
@@ -508,9 +514,17 @@ func _publish_host(first: bool) -> void:
 		return
 	for ordinal: int in _rewards.guest_ordinals():
 		if not _sent_offers.has(ordinal):
-			if not _room.send_game(_rewards.packet_for_guest(ordinal), true):
+			var packet := _rewards.packet_for_guest(ordinal)
+			if not _room.send_game(packet, true):
 				return
+			_remember_guest_reward(packet, SharedRewardWire.Stage.OFFER, recipient.epoch)
 			_sent_offers[ordinal] = true
+
+
+func _remember_guest_reward(packet: PackedByteArray, stage: SharedRewardWire.Stage, epoch: int) -> void:
+	var tick := _authority.next_tick() - 1
+	if tick <= SharedAdmissionSuffix.MAX_FRAMES:
+		_published_rewards.remember(packet, stage, _binding.run_id, epoch, tick)
 
 
 func _send_recipient_view(recipient: StarterEncounter.View,

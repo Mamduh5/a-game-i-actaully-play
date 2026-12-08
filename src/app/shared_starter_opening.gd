@@ -100,18 +100,25 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 		publications.assign(payload["publications"])
 	if observed != null and not publications.any(observed.matches):
 		return ""
+	var rewards: Array[SharedRewardWire.Publication] = []
+	if payload.has("rewards"):
+		rewards.assign(payload["rewards"])
 	var detached := rebuild_for_replay(profile, catalog, run, guest, issuer)
 	if detached == null or not detached._begin_detached_shared_opening_replay():
 		return ""
 	publications.reverse()
+	rewards.reverse()
 	var verify_cut := func(closed_tick: int) -> bool:
 		while not publications.is_empty() and publications.back().tick == closed_tick:
 			if not detached._matches_replayed_guest_view(publications.pop_back()):
 				return false
+		while not rewards.is_empty() and rewards.back().tick == closed_tick:
+			if not detached._matches_replayed_guest_reward(rewards.pop_back()):
+				return false
 		return true
 	var inputs: PackedByteArray = payload["inputs"]
 	if (not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut)
-			or not publications.is_empty()):
+			or not publications.is_empty() or not rewards.is_empty()):
 		return ""
 	var witness := detached.closed_shared_replay_witness()
 	return witness if witness == payload["world"] else ""
