@@ -221,8 +221,9 @@ func _inspect_cold_record(store: ProfileStore, run: String, role: String, captur
 	var title := "%s · %s" % [names[context["hero"]], names[context["weapon"]]]
 	var status := "Co-op victory · 2 players · Normal Mode · Level %d" % context["level"]
 	var details := "World time · %s\nFinal arena time · %s\n%s · Rank 1" % [world, arena, names[power[0]]]
+	var first_victory: bool = panel.get_node("Content/Header/Title").text == "Codex · First victory earned"
 	var passed := (panel._entries.item_count == 1 and panel._title.text == title and panel._status.text == status
-		and panel._requirements.text == details)
+		and panel._requirements.text == details and first_victory)
 	await RenderingServer.frame_post_draw
 	var captured := (get_viewport().get_texture().get_image().save_png(
 		capture_root.path_join(role + "-cold-codex.png")) == OK)
@@ -232,5 +233,5 @@ func _inspect_cold_record(store: ProfileStore, run: String, role: String, captur
 	passed = passed and captured and not panel.visible and _app.get_node("Layout").visible and unchanged
 	print("WP21_SHARED_CODEX_RECORD ", JSON.stringify({"role": role, "profile": store.identity(),
 		"count": panel._entries.item_count, "title": panel._title.text, "status": panel._status.text,
-		"details": panel._requirements.text, "unchanged": unchanged, "passed": passed}))
+		"details": panel._requirements.text, "first_victory": first_victory, "unchanged": unchanged, "passed": passed}))
 	return passed

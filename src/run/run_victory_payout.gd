@@ -11,6 +11,7 @@ const SHARED_CONTEXT_FRONTIER := 4
 const SHARED_CONTEXT_VERSION := 1
 const GUEST_CONTEXT_PREFIX := "shared-victory-context/"
 const RECORDS_PER_PAGE := 12
+const VICTORY_SEARCH_BATCH := 64
 
 var _profile: ProfileStore
 var _profile_connection: int
@@ -200,29 +201,87 @@ static func solo_victory_context(profile: ProfileStore, run: String) -> Dictiona
 	return _terminal_context(profile, run, [SOLO_CONTEXT_FRONTIER])
 
 
-static func _terminal_context(profile: ProfileStore, run: String, versions: Array[int]) -> Dictionary:
+## Recognize the original settled achievement even on profiles that predate final build records.
+static func foundational_challenges_available(profile: ProfileStore) -> bool:
+	if profile == null:
+		return false
+	var before := 0
+	while true:
+		var rows := profile.frontier_keys(RECEIPT_PREFIX, before, VICTORY_SEARCH_BATCH, GUEST_CONTEXT_PREFIX)
+		for row: Dictionary in rows:
+			var key: String = row["run_id"]
+			if key.begins_with(GUEST_CONTEXT_PREFIX):
+				if not _signed_guest_context(profile, key).is_empty():
+					return true
+			elif not _terminal_record(profile, key).is_empty():
+				return true
+		if rows.size() < VICTORY_SEARCH_BATCH:
+			break
+		before = rows.back()["generation"]
+	return _has_historical_guest_victory(profile)
+
+
+static func _has_historical_guest_victory(profile: ProfileStore) -> bool:
+	var before := 0
+	while true:
+		var rows := profile.grant_binding_keys(before, VICTORY_SEARCH_BATCH)
+		for row: Dictionary in rows:
+			var receipt := profile.lookup(row["operation"])
+			var binding := receipt.grant_binding
+			if binding == null or binding.recipient != profile.identity():
+				continue
+			var victory := receipt_id(binding.run)
+			if (_historic_currency_application(profile, binding, victory, COMMON)
+					and _historic_currency_application(profile, binding, victory, RARE)):
+				return true
+		if rows.size() < VICTORY_SEARCH_BATCH:
+			break
+		before = rows.back()["generation"]
+	return false
+
+
+static func _historic_currency_application(profile: ProfileStore, binding: ProfileGrant.Binding,
+		victory: String, account: String) -> bool:
+	var operation := ProfileGrant.application_id(binding, victory, ProfileGrant.Kind.CURRENCY, account)
+	var receipt := profile.lookup(operation)
+	var claim := profile.sole_committed_claim(receipt)
+	return claim.begins_with("grant-body/") and ProfileMutation.valid_digest(claim.trim_prefix("grant-body/"))
+
+
+static func _terminal_record(profile: ProfileStore, run: String) -> Array:
 	if profile == null or not ProfileMutation.valid_id(run):
-		return {}
+		return []
 	var saved := profile.verified_frontier(run)
 	var operation := receipt_id(run)
 	if saved.get("operation") != operation:
-		return {}
+		return []
 	var claim := profile.lookup_claim(operation)
 	if claim.status != ProfileStore.CommitResult.COMMITTED or claim.id != operation:
-		return {}
+		return []
 	var terminal: Variant = bytes_to_var(saved["image"])
 	if (terminal is Array and terminal.size() == 4 and terminal[0] == RECEIPT_PREFIX
 			and terminal[1] == COMBINED_FRONTIER and terminal[2] is PackedByteArray):
 		terminal = bytes_to_var(terminal[2])
-	if (not terminal is Array or terminal.size() != 10 or terminal[0] != RECEIPT_PREFIX
-			or not terminal[1] is int or terminal[1] not in versions or terminal[2] != run or terminal[5] != saved["epoch"]
-			or terminal[6] != saved["tick"] or not terminal[9] is Dictionary):
+	if (not terminal is Array or terminal.size() not in [9, 10] or terminal[0] != RECEIPT_PREFIX
+			or not terminal[1] is int or terminal[2] != run or terminal[5] != saved["epoch"] or terminal[6] != saved["tick"]
+			or not terminal[7] is StringName or terminal[7].is_empty() or not terminal[8] is int or terminal[8] < 1):
+		return []
+	if terminal[1] == 1 and terminal.size() == 9:
+		return terminal
+	if terminal[1] in [SOLO_CONTEXT_FRONTIER, SHARED_CONTEXT_FRONTIER] and terminal.size() == 10 and terminal[9] is Dictionary:
+		return terminal
+	return []
+
+
+static func _terminal_context(profile: ProfileStore, run: String, versions: Array[int]) -> Dictionary:
+	var terminal := _terminal_record(profile, run)
+	if terminal.is_empty() or terminal[1] not in versions:
 		return {}
 	var context: Dictionary = terminal[9]
 	if terminal[1] == SHARED_CONTEXT_FRONTIER:
-		return context if _valid_shared_context(context, saved["tick"]) else {}
+		return context if _valid_shared_context(context, terminal[6]) else {}
 	return context if (context.get("role") == RunSetup.Role.SOLO and context.get("party_size") == 1
-		and _valid_context_fields(context, saved["tick"])) else {}
+		and _valid_context_fields(context, terminal[6])) else {}
 
 
 static func _valid_context_fields(context: Dictionary, tick: int) -> bool:

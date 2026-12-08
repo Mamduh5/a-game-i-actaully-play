@@ -181,6 +181,7 @@ func test_shared_victory_context_retains_each_final_build_with_the_original_awar
 	assert_false(payout.confirm(draft))
 	assert_true(host.pending_grants().is_empty())
 	assert_true(RunVictoryPayout.shared_victory_context(host, recipient.run).is_empty())
+	assert_false(RunVictoryPayout.foundational_challenges_available(host))
 	host.persist = true
 	assert_true(payout.confirm(draft))
 	assert_true(payout.confirm(draft))
@@ -212,6 +213,8 @@ func test_shared_victory_context_retains_each_final_build_with_the_original_awar
 	assert_true(RunVictoryPayout.shared_victory_context(guest, "another-run").is_empty())
 	assert_eq(RunVictoryPayout.victory_page(host), {"records": [host_context], "older": 0})
 	assert_eq(RunVictoryPayout.victory_page(guest), {"records": [guest_context], "older": 0})
+	assert_true(RunVictoryPayout.foundational_challenges_available(host))
+	assert_true(RunVictoryPayout.foundational_challenges_available(guest))
 	var solo := host_context.duplicate(true)
 	solo["role"] = RunSetup.Role.SOLO
 	solo["party_size"] = 1
@@ -317,7 +320,10 @@ func test_terminal_and_shared_discovery_commit_as_one_original_frontier() -> voi
 	assert_eq(host.lookup_claim("discovery/W04").generation, saved.generation)
 	assert_eq(host.lookup_claim(local_claim).generation, saved.generation)
 	assert_eq(host.lookup_claim(guest_claim).status, Commit.MISSING)
+	assert_true(RunVictoryPayout.foundational_challenges_available(host))
+	assert_true(RunVictoryPayout.victory_page(host)["records"].is_empty())
 	var recipe_envelope: PackedByteArray
+	var currency_envelopes: Dictionary[String, PackedByteArray] = {}
 	var signed: Dictionary[String, int] = {}
 	for row: Dictionary in host.pending_grants():
 		var grant := ProfileGrant.open_authorization(row.body, recipient)
@@ -325,6 +331,8 @@ func test_terminal_and_shared_discovery_commit_as_one_original_frontier() -> voi
 		signed[grant.award] = grant.amount.native_at_scale(0)
 		if grant.kind == ProfileGrant.Kind.RECIPE:
 			recipe_envelope = row.body
+		elif grant.kind == ProfileGrant.Kind.CURRENCY:
+			currency_envelopes[grant.award] = row.body
 	assert_eq(signed, {ProfileShop.COMMON: 170, ProfileShop.RARE: 5, "W04": 1, "F06": 1})
 	assert_true(host.close())
 	var guest := ProfileStore.new()
@@ -336,6 +344,25 @@ func test_terminal_and_shared_discovery_commit_as_one_original_frontier() -> voi
 	assert_eq(guest.lookup_claim(local_claim).status, Commit.MISSING)
 	assert_eq(guest.balance(ProfileShop.COMMON).sign_value, 0)
 	assert_eq(ProfileGrantSettlement.apply(guest, recipient, _guest, recipe_envelope).receipt.status, Commit.DUPLICATE)
+	var regular := ProfileGrant.sign_authorization(recipient, _issuer, "ordinary-discovery-payout",
+		ProfileGrant.Kind.CURRENCY, ProfileShop.RARE, Quantity.from_count(5))
+	assert_eq(ProfileGrantSettlement.apply(guest, recipient, _guest, regular).receipt.status, Commit.COMMITTED)
+	assert_false(RunVictoryPayout.foundational_challenges_available(guest))
+	var common := ProfileGrantSettlement.apply(guest, recipient, _guest, currency_envelopes[ProfileShop.COMMON])
+	assert_eq(common.receipt.status, Commit.COMMITTED)
+	assert_false(RunVictoryPayout.foundational_challenges_available(guest))
+	var rare := ProfileGrantSettlement.apply(guest, recipient, _guest, currency_envelopes[ProfileShop.RARE])
+	assert_eq(rare.receipt.status, Commit.COMMITTED)
+	assert_eq(host.open("alice", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	assert_eq(ProfileGrantSettlement.acknowledge(host, recipient, common.acknowledgement).status, Commit.COMMITTED)
+	assert_eq(ProfileGrantSettlement.acknowledge(host, recipient, rare.acknowledgement).status, Commit.COMMITTED)
+	assert_true(host.close())
+	assert_true(guest.close())
+	assert_eq(guest.open("bob", scratch.get_current_dir()), ProfileStore.OpenResult.OPENED)
+	var before_browsing := guest.checkpoint()
+	assert_true(RunVictoryPayout.victory_page(guest)["records"].is_empty())
+	assert_true(RunVictoryPayout.foundational_challenges_available(guest))
+	assert_eq(guest.checkpoint(), before_browsing)
 	assert_true(guest.close())
 
 

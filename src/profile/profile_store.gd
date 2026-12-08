@@ -165,6 +165,17 @@ func frontier_keys(operation_prefix: String, before_generation: int, limit: int,
 	return _db.get(&"query_result") if _query(_db, sql, values) else []
 
 
+## Seek retained grant bindings in receipt order for historical recipient checks.
+func grant_binding_keys(before_generation: int, limit: int) -> Array:
+	if not _available() or before_generation < 0 or limit < 1 or limit > 64:
+		return []
+	var sql := ("SELECT operation, generation FROM receipts WHERE operation>=? AND operation<? "
+		+ "AND (?=0 OR generation<?) ORDER BY generation DESC LIMIT ?")
+	var prefix := ProfileGrant.BINDING_PREFIX
+	return _db.get(&"query_result") if _query(_db, sql, [prefix, prefix + String.chr(127),
+		before_generation, before_generation, limit]) else []
+
+
 func grant(key: String) -> Dictionary:
 	return _grant(_db, key) if _available() and ProfileMutation.valid_id(key) else {}
 

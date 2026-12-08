@@ -106,6 +106,8 @@ func _populate(tab: int, keep_selected: StringName = &"") -> void:
 	if tab == _record_tab:
 		_populate_records()
 		return
+	if _record_profile != null:
+		$Content/Header/Title.text = "Codex"
 	var recipes := tab == EQUIPMENT_TABS.size()
 	if recipes:
 		for kind: CatalogEntry.Kind in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
@@ -159,6 +161,8 @@ func _inspect(index: int) -> void:
 
 
 func _populate_records() -> void:
+	var first_victory := RunVictoryPayout.foundational_challenges_available(_record_profile)
+	$Content/Header/Title.text = "Codex · First victory earned" if first_victory else "Codex"
 	var page := RunVictoryPayout.victory_page(_record_profile, _record_history.back())
 	_records = page["records"]
 	_older_records = page["older"]

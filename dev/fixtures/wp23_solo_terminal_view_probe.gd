@@ -162,7 +162,8 @@ func _inspect_cold_codex(shell: Control, context: Dictionary) -> Dictionary:
 	var tab := panel._tabs.get_tab_rect(panel._record_tab)
 	_click(panel._tabs.get_global_transform() * tab.get_center())
 	await get_tree().process_frame
-	var passed := panel._tabs.current_tab == panel._record_tab
+	var first_victory: bool = panel.get_node("Content/Header/Title").text == "Codex · First victory earned"
+	var passed := panel._tabs.current_tab == panel._record_tab and first_victory == (not context.is_empty())
 	if context.is_empty():
 		passed = passed and panel._entries.item_count == 0 and panel._title.text == "No victory records yet."
 	else:
@@ -173,7 +174,7 @@ func _inspect_cold_codex(shell: Control, context: Dictionary) -> Dictionary:
 			and panel._status.text == "Solo victory · Normal Mode · Level %d" % context["level"]
 			and panel._requirements.text == "World time · 25:00\nFinal arena time · 0:10\n%s · Rank 1" % names[power[0]])
 	var observed := {"count": panel._entries.item_count, "title": panel._title.text,
-		"status": panel._status.text, "details": panel._requirements.text}
+		"status": panel._status.text, "details": panel._requirements.text, "first_victory": first_victory}
 	await _capture("solo-codex-record.png")
 	_click(panel._back.get_global_rect().get_center())
 	await get_tree().process_frame

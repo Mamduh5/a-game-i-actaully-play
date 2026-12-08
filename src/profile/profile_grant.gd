@@ -138,7 +138,7 @@ static func open_authorization(bytes: PackedByteArray, binding: Binding) -> Prof
 		if opened._victory_context == null:
 			return null
 		opened._authorization = bytes
-	opened.key = _identity([expected[4], expected[0], source, encoded_kind, award_id, expected[3], expected[5]])
+	opened.key = _award_key(expected, source, encoded_kind, award_id)
 	opened.digest = ProfileMutation.sha256(bytes)
 	return opened
 
@@ -236,6 +236,16 @@ static func fingerprint(key_value: CryptoKey) -> String:
 
 static func binding_id(run: String, recipient: String) -> String:
 	return BINDING_PREFIX + _identity([run, recipient])
+
+
+static func application_id(binding: Binding, source: String, award_kind: Kind, award_id: String) -> String:
+	if binding == null or not binding.is_valid() or not valid_field(source) or not valid_field(award_id):
+		return ""
+	return "apply/" + _award_key(binding.fields(), source, str(award_kind), award_id)
+
+
+static func _award_key(fields: Array[String], source: String, kind: String, award: String) -> String:
+	return _identity([fields[4], fields[0], source, kind, award, fields[3], fields[5]])
 
 
 static func valid_field(value: String) -> bool:
