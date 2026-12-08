@@ -75,6 +75,7 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, 
 	print("WP24_PARKED_WORLD ", JSON.stringify({"run": run, "digest": recovered,
 		"matches": not recovered.is_empty() and saved.get("world") == recovered,
 		"wrong_guest_refused": wrong_guest.is_empty(), "unchanged": unchanged}))
+	print("WP24_PARKED_INTERVAL_COLD ", JSON.stringify(_publication_interval(profile, saved)))
 	return (not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty()
 		and unchanged and wrong_publication_refused)
 
@@ -173,6 +174,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _fail_recovery("ordinary guest loss stopped healthy host")
 	if _drop == "expire-listener":
 		return await _expire_host(run, tick, authority)
+	var parked_cut := {}
 	if parked:
 		var profile: ProfileStore = _app._profile
 		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
@@ -184,6 +186,14 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 				or saved.get("world") != authority.closed_shared_replay_witness()):
 			return _fail_recovery("retain the exact parked admission cut")
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
+		parked_cut = saved
+		var interval := _publication_interval(profile, parked_cut)
+		if not interval["closed"]:
+			return _fail_recovery("closed interval before the return baseline")
+		print("WP24_PARKED_INTERVAL ", JSON.stringify(interval))
+		if OS.get_environment("AGIP_WP24_REPUBLICATION_REFUSAL") == "1":
+			if not await _refuse_republication(profile, parked_cut):
+				return _fail_recovery("withhold the recovery baseline until the publication fence is durable")
 	if not await _until(func() -> bool:
 		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
 			and _play._network and authority.next_tick() - 1 > sampled), 12000):
@@ -191,10 +201,44 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var passed := (_play._authority == authority and not _play._suspended and _panel.game_connection() > connection
 		and _panel.game_generation() == generation and _play._binding.run_id == run
 		and authority.reward_offer(SharedStarterOpening.GUEST, 1) == null)
+	if parked:
+		var interval := _publication_interval(_app._profile, parked_cut)
+		if interval["closed"] or interval["digest"].is_empty():
+			return _fail_recovery("retire the parked interval before republishing")
+		print("WP24_PARKED_REPUBLICATION ", JSON.stringify(interval))
 	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "host", "drop": _drop,
 		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
 		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
 	return passed and await _capture("host-recovered.png")
+
+
+static func _publication_interval(profile: ProfileStore, parked: Dictionary) -> Dictionary:
+	var run: StringName = parked["run"]
+	var generation: int = parked["generation"]
+	var epoch: int = parked["epoch"]
+	var tick: int = parked["through"]
+	var operation := SharedAdmissionSuffix.parked_operation(run, generation, epoch, tick)
+	var fence := profile.lookup_claim(SharedAdmissionSuffix.republication_operation(operation))
+	var closed := SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)
+	return {"run": run, "generation": generation, "epoch": epoch, "tick": tick, "closed": closed,
+		"digest": fence.digest if fence.status == ProfileStore.CommitResult.COMMITTED else ""}
+
+
+func _refuse_republication(profile: ProfileStore, parked: Dictionary) -> bool:
+	if not ProfileStore._query(profile._db,
+		"CREATE TEMP TRIGGER refuse_republication BEFORE INSERT ON main.receipts " +
+		"WHEN NEW.operation LIKE 'parked-host-republication/%' " +
+		"BEGIN SELECT RAISE(ABORT, 'Recovery publication refused'); END"):
+		return false
+	if not await _until(func() -> bool: return _play._status.text == "Run suspended. Saving recovery state.", 6500):
+		return false
+	var interval := _publication_interval(profile, parked)
+	if (not interval["closed"] or _play._recovery_publication_fenced or _play._recovery_baseline != null
+			or not _play._suspended or _play._router.is_processing_input()
+			or not await _capture("host-republication-wait.png")):
+		return false
+	print("WP24_REPUBLICATION_BLOCKED ", JSON.stringify(interval))
+	return ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_republication")
 
 
 func _refuse_parked_earnings(authority: StarterEncounter) -> Dictionary:

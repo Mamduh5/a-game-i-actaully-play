@@ -7,6 +7,8 @@ const FORMAT := &"shared-admission-suffix"
 const VERSION := 1
 const MAX_FRAMES := 600
 const PARKED_PREFIX := "parked-host-admission/"
+const PUBLICATION_SEAL_PREFIX := "parked-host-publication-seal/"
+const REPUBLICATION_PREFIX := "parked-host-republication/"
 const PARKED_FORMAT := &"parked-host-world"
 const PARKED_PUBLICATION_VERSION := 2
 const PARKED_REWARD_VERSION := 3
@@ -97,6 +99,27 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 
 static func parked_operation(run: StringName, generation: int, epoch: int, tick: int) -> String:
 	return PARKED_PREFIX + "%s/%d/%d/%d" % [String(run).sha256_text(), generation, epoch, tick]
+
+
+static func republication_operation(parked: String) -> String:
+	return REPUBLICATION_PREFIX + parked.sha256_text()
+
+
+static func publication_seal_claim(parked: String) -> String:
+	return PUBLICATION_SEAL_PREFIX + parked.sha256_text()
+
+
+## The exact parked proof remains available for audit after live publication resumes.
+static func parked_publication_interval_closed(profile: ProfileStore, run: StringName,
+		generation: int, epoch: int, tick: int) -> bool:
+	var saved := read_parked(profile, run, generation, epoch, tick)
+	if saved.is_empty():
+		return false
+	var seal := profile.lookup_claim(publication_seal_claim(saved["operation"]))
+	if seal.status != ProfileStore.CommitResult.COMMITTED or seal.id != saved["operation"]:
+		return false
+	var fence := profile.lookup_claim(republication_operation(saved["operation"]))
+	return fence.status == ProfileStore.CommitResult.MISSING
 
 
 static func read_parked(profile: ProfileStore, run: StringName, generation: int, epoch: int, tick: int) -> Dictionary:

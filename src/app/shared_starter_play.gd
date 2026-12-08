@@ -52,6 +52,7 @@ var _ending := false
 var _interruption_pending := false
 var _admission_suffix: SharedAdmissionSuffix
 var _parked_admission_saved := false
+var _recovery_publication_fenced := false
 var _parked_publications: PackedByteArray
 var _parked_reward_publications: PackedByteArray
 var _admission_retry_at: int
@@ -162,6 +163,7 @@ func begin_link_recovery(park_authority: bool) -> bool:
 		return true
 	if not _suspended:
 		_parked_admission_saved = false
+		_recovery_publication_fenced = false
 		_admission_retry_at = 0
 		if _authority != null and _view.tick <= SharedAdmissionSuffix.MAX_FRAMES:
 			_parked_publications = _published_frontiers.opening_image(_view.epoch, _view.tick)
@@ -401,7 +403,7 @@ func _advance_host() -> void:
 				_retry_at = now + RETRY_MSEC
 				return
 			_capture_closed_admission()
-		if (not _parked_admission_saved and _admission_suffix != null
+		if (not _parked_admission_saved and not _recovery_publication_fenced and _admission_suffix != null
 				and _authority.fault().is_empty() and now >= _admission_retry_at):
 			_admission_retry_at = now + RETRY_MSEC
 			if _authority.flush_ordinary_currency():
@@ -463,8 +465,17 @@ func _advance_host_recovery() -> void:
 			or not _authority.fault().is_empty()):
 		return
 	if _recovery_baseline == null:
-		_serial += 1
 		var recipient := _authority.view_for(GUEST)
+		if recipient == null:
+			_room.game_transport_failed()
+			return
+		if _suspended and not _recovery_publication_fenced:
+			if not _binding.confirm_recovery_publication(recipient.epoch, recipient.tick):
+				_status.text = "Run suspended. Saving recovery state."
+				_retry_at = Time.get_ticks_msec() + RETRY_MSEC
+				return
+			_recovery_publication_fenced = true
+		_serial += 1
 		var remote := _guest_scope.sample(recipient, _serial, true)
 		if remote == null or remote.baseline == null:
 			_room.game_transport_failed()

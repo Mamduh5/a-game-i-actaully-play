@@ -126,7 +126,27 @@ func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String
 	mutation.rules = _local.rules
 	mutation.catalog = _local.catalog
 	mutation.claims.append(mutation.id)
+	mutation.claims.append(SharedAdmissionSuffix.publication_seal_claim(mutation.id))
 	mutation.frontier = frontier
+	var receipt := _profile.commit_confirmed(mutation)
+	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+
+
+## Retire a retained cut before the original authority advertises a later interval.
+func confirm_recovery_publication(epoch: int, tick: int) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile):
+		return false
+	var parked := SharedAdmissionSuffix.parked_operation(_run_id, _entry.generation, epoch, tick)
+	var previous := _profile.lookup_claim(parked)
+	if previous.status == ProfileStore.CommitResult.MISSING:
+		return true
+	if previous.status != ProfileStore.CommitResult.COMMITTED or previous.id != parked:
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = SharedAdmissionSuffix.republication_operation(parked)
+	mutation.rules = _local.rules
+	mutation.catalog = _local.catalog
+	mutation.claims.append(mutation.id)
 	var receipt := _profile.commit_confirmed(mutation)
 	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
 

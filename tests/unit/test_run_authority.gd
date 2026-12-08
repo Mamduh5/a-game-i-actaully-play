@@ -440,6 +440,7 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	mutation.catalog = String(setup.catalog_revision)
 	mutation.frontier = retained
 	mutation.claims.append(mutation.id)
+	mutation.claims.append(SharedAdmissionSuffix.publication_seal_claim(mutation.id))
 	assert_eq(profile.commit_confirmed(mutation).status, ProfileStore.CommitResult.COMMITTED)
 	assert_true(profile.close())
 	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
@@ -447,6 +448,28 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 2, setup.epoch, retained.tick), {})
 	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick + 1), {})
 	assert_eq(saved.get("image"), bytes)
+	assert_true(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 1, setup.epoch, retained.tick))
+	var historical := suffix.parked_frontier(&"run", 2)
+	var legacy := ProfileMutation.new()
+	legacy.id = historical.run
+	legacy.rules = mutation.rules
+	legacy.catalog = mutation.catalog
+	legacy.claims.append(legacy.id)
+	legacy.frontier = historical
+	assert_eq(profile.commit_confirmed(legacy).status, ProfileStore.CommitResult.COMMITTED)
+	assert_false(SharedAdmissionSuffix.read_parked(profile, &"run", 2, setup.epoch, retained.tick).is_empty())
+	assert_false(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 2, setup.epoch, retained.tick))
+	var republished := ProfileMutation.new()
+	republished.id = SharedAdmissionSuffix.republication_operation(retained.run)
+	republished.rules = mutation.rules
+	republished.catalog = mutation.catalog
+	republished.claims.append(republished.id)
+	assert_eq(profile.commit_confirmed(republished).status, ProfileStore.CommitResult.COMMITTED)
+	var fenced := profile.checkpoint()
+	assert_eq(profile.commit_confirmed(republished).status, ProfileStore.CommitResult.DUPLICATE)
+	assert_eq(profile.checkpoint(), fenced)
+	assert_false(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 1, setup.epoch, retained.tick))
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick), saved)
 	if saved.is_empty():
 		profile.close()
 		return
