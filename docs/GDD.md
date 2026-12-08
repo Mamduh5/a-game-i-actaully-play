@@ -39,7 +39,7 @@ A top-down fantasy PvE roguelite about discovering, assembling and playing extra
 
 Play solo or with friends sharing one world and its progression clock. The world contains distinct hostile ecosystems, landmarks, secrets, NPCs, environmental mechanisms, optional realms and autonomous invading threats. Regional bosses provide optional run-long blessings. A final gateway leads to the Forgotten Creator and a complete victory. Remaining in the collapsing overworld instead becomes an increasingly extreme endurance choice.
 
-The visual identity is expressive hand-drawn graphite on white paper, with restrained colored-pencil or watercolor accents for magic. The world is incomplete not only in its appearance but in its fiction: its inhabitants have grown beyond the Forgotten Creator's original design. The playable heroes, the **Unwritten**, embody that independence.
+The visual identity is [STYLE-01B Expressive Illustrated Fantasy](ART_BIBLE.md), grounded in the owner-selected illustrated Kite Weir runtime. The world is incomplete not only in its appearance but in its fiction: its inhabitants have grown beyond the Forgotten Creator's original design. The playable heroes, the **Unwritten**, embody that independence.
 
 This is a separate product direction from the old Jangan Lari reference project and the earlier mobile-first Diep-like tank/PvP concept. Historical prototypes can inform deliberate reuse, but they do not determine the new game's weapons, controls, multiplayer scope or technical architecture. The project should remain one coherent design rather than an accumulation of unrelated feature experiments.
 
@@ -679,9 +679,9 @@ That delegation is not permission to change a mechanic silently. Replacing a rea
 
 **Authority:** Visible V22-V23 decisions and earlier inspected presentation notes. Functional requirements: [GDS - presentation](GDS.md#gds-presentation).
 
-### 14.1 An expressive graphite fantasy
+### 14.1 Expressive Illustrated Fantasy
 
-The world is predominantly monochrome graphite on white paper. Forms should feel hand-drawn rather than like generic polished vector assets placed on a paper texture. Restrained colored-pencil or watercolor accents distinguish magic, elements and meaningful interactions without turning the battlefield into a fully saturated visual field.
+The owner selected STYLE-01B on 2026-12-09. Build character identity through illustrated silhouettes, articulated poses and distinct color masses. At gameplay scale, weapon motion, danger and contact must read against the environment. The maintained [art bible](ART_BIBLE.md) identifies the viewed references and provisional treatments.
 
 The style accommodates natural creatures, geometric constructs, undead silhouettes, incomplete invading entities and the Creator's unfinished arena within one visual language. Fragmentation, erasure, disconnected strokes and incomplete geometry express world instability. They should not conceal collision boundaries or turn attacks into deceptive decoration.
 
@@ -772,7 +772,7 @@ Detailed damage breakdowns, combat timelines, replay analysis and integrated fee
 
 The Creator never completed the world's laws. Nature, civilization, magic and death developed through incomplete and contradictory principles, eventually forming independent histories and identities. The Collapse is the destabilization of those laws, not simply a villain activating a countdown.
 
-The Unravelling expresses instability. Erasure expresses existential removal. The Unfinished Canvas is the underlying foundation of reality. Graphite structure and restrained magical color make these ideas visible without requiring the player to read lore before understanding attacks.
+The Unravelling expresses instability. Erasure expresses existential removal. The Unfinished Canvas is the underlying foundation of reality. Illustrated form, color and authored marks make these ideas visible without requiring the player to read lore before understanding attacks.
 
 ### 16.2 The Unwritten
 

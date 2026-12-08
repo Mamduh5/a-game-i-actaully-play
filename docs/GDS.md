@@ -2485,7 +2485,7 @@ The following table is mechanically derived from the approved formulas. It separ
 
 ### 24.1 Art and animation
 
-Top-down/oblique 2.5D-feeling sprites use a coherent handmade graphite/pencil-on-white-paper identity. Keep the world predominantly monochrome, with restrained colored-pencil/watercolor accents for magic and elemental identity. Animation is expressive and fluid without sacrificing immediate movement responsiveness. Do not replace physical melee with sword-shaped ranged projectiles to simplify assets.
+The owner selected STYLE-01B Expressive Illustrated Fantasy on 2026-12-09. Use its oblique illustrated runtime as the direction reference. Historical graphite studies retain their provenance. Named creature and lore motifs retain their authored identity. [Runtime art bible](ART_BIBLE.md) Animation is expressive and fluid without sacrificing immediate movement responsiveness. Do not replace physical melee with sword-shaped ranged projectiles to simplify assets.
 
 Attack impact uses adjustable restrained camera shake and automatic moderation of repeated effects. Large attacks/chain reactions may feel spectacular while cosmetic particles are reduced or grouped. Personal and teammate effects have separate customization. Maintain attack identities and enemy tells; do not secretly reduce damage, source counts or valid reactions when reducing visual clutter.
 
