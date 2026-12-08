@@ -8,6 +8,7 @@ const RECIPE := &"shared_starter"
 const RECIPE_VERSION := 1
 const REGION := WorldTopology.OVERWORLD
 const RUN_PREFIX := "coop-"
+const RECOVERY_GENERATION_PREFIX := "host-restart-generation/"
 
 class ParkedReplay:
 	var authority: StarterEncounter
@@ -77,6 +78,37 @@ class ParkedRoom:
 			and frame != null and frame.stage == SharedRecoveryFrame.Stage.READY
 			and _baseline.frontier.matches(frame))
 
+	## Reserve the durable next generation. The transport remains suspended until handoff.
+	func confirm_next_generation(socket: NativeSessionHost, command: NativeSessionHost.Command) -> int:
+		if (_return_window == null or not _fenced or _generation == Quantity.INT_MAX or socket == null
+				or not socket.controls_admission_command(admission, command)
+				or command.frame.kind != NativeSessionFrame.Kind.RELIABLE or command.frame.generation != _generation
+				or command.seat != PrivateCooperativeEntry.GUEST_SEAT):
+			return 0
+		var wire := ReplicationMessage.read(command.frame)
+		if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
+			return 0
+		var ready := SharedRecoveryFrame.read(wire.body, _run)
+		if not matches_ready(ready):
+			return 0
+		var next := _generation + 1
+		var cut := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)
+		var operation := SharedStarterOpening.recovery_generation_operation(_run, next)
+		var frontier := ProfileMutation.Frontier.new()
+		frontier.run = operation
+		frontier.epoch = _epoch
+		frontier.tick = _tick
+		frontier.image = var_to_bytes([1, _run, _generation, next, cut, ready.publication_key(), _binding.fields()])
+		var mutation := ProfileMutation.new()
+		mutation.id = operation
+		mutation.rules = _binding.rules
+		mutation.catalog = _binding.catalog
+		mutation.frontier = frontier
+		mutation.claims.append(operation)
+		var receipt := _profile.commit_confirmed(mutation)
+		return next if (receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+			and _within_window()) else 0
+
 	func _within_window() -> bool:
 		return _return_window == null or _return_window.check(Time.get_ticks_msec())
 
@@ -87,6 +119,10 @@ class ParkedRoom:
 var _encounter: StarterEncounter
 var _profile: ProfileStore
 var _connection_current: Callable
+
+
+static func recovery_generation_operation(run: StringName, generation: int) -> String:
+	return RECOVERY_GENERATION_PREFIX + String(run).sha256_text() + "/" + str(generation)
 
 
 static func assemble(profile: ProfileStore, setup: RunSetup, host: RunPreparation, guest: RunPreparation,

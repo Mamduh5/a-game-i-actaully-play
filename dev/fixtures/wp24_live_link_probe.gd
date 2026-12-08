@@ -17,6 +17,7 @@ var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
 var _lose_guest_before_park := OS.get_environment("AGIP_WP24_GUEST_BEFORE_PARK") == "1"
 var _cold_sync := OS.get_environment("AGIP_WP24_COLD_SYNCHRONIZE") == "1"
+var _cold_generation := OS.get_environment("AGIP_WP24_COLD_GENERATION") == "1"
 
 
 func _run() -> void:
@@ -42,6 +43,9 @@ func _run() -> void:
 			return
 		_report_interruption(store, args[2], "cold")
 		get_tree().quit(0 if store.close() else 2)
+		return
+	if args.size() == 4 and args[0] == "read-recovery-generation":
+		get_tree().quit(0 if _read_recovery_generation(args[1], StringName(args[2]), args[3].to_int()) else 2)
 		return
 	if args.size() == 7 and args[0] == "read-process-loss":
 		get_tree().quit(0 if await _read_process_loss(args) else 2)
@@ -224,6 +228,17 @@ func _synchronize_parked_listener(socket: NativeSessionHost, room: SharedStarter
 	wrong.stage = SharedRecoveryFrame.Stage.READY
 	if room.matches_ready(wrong):
 		return false
+	if _cold_generation:
+		var head := room._profile.checkpoint()
+		var changed := NativeSessionHost.Command.new()
+		changed.connection = command.connection
+		changed.seat = command.seat
+		var packet := NativeSessionFrame.pack(NativeSessionFrame.Kind.RELIABLE, command.frame.generation,
+			command.frame.sequence, wrong.packet(SharedRecoveryFrame.Stage.READY, run))
+		changed.frame = NativeSessionFrame.read(packet, NativeSessionFrame.channel(NativeSessionFrame.Kind.RELIABLE))
+		if (not socket.controls_command(changed) or room.confirm_next_generation(socket, changed) != 0
+				or room.confirm_next_generation(socket, command) != 0 or room._profile.checkpoint() != head):
+			return false
 	var connection := command.connection
 	for index: int in baseline.packets.size():
 		if socket.send(connection, NativeSessionFrame.Kind.RELIABLE, index + 1, baseline.packets[index]) != OK:
@@ -231,12 +246,66 @@ func _synchronize_parked_listener(socket: NativeSessionHost, room: SharedStarter
 	var ready := await _until(func() -> bool:
 		for emitted: NativeSessionHost.Command in socket.pump().commands:
 			if emitted.connection == connection and room.matches_ready(_cold_recovery_frame(emitted, run)):
-				return true
+				return not _cold_generation or _verify_generation_receipt(socket, room, emitted, run)
 		return false, 8000)
 	if ready:
 		print("WP24_COLD_BASELINE ", JSON.stringify({"run": run, "tick": baseline.frontier.tick,
 			"baseline": baseline.frontier.baseline, "packets": baseline.packets.size()}))
 	return ready
+
+
+static func _verify_generation_receipt(socket: NativeSessionHost, room: SharedStarterOpening.ParkedRoom,
+		command: NativeSessionHost.Command, run: StringName) -> bool:
+	var profile := room._profile
+	var next := command.frame.generation + 1
+	var operation := SharedStarterOpening.recovery_generation_operation(run, next)
+	var before := profile.checkpoint()
+	if not ProfileStore._query(profile._db,
+			"CREATE TEMP TRIGGER refuse_generation BEFORE INSERT ON main.receipts "
+			+ "WHEN NEW.operation LIKE 'host-restart-generation/%' "
+			+ "BEGIN SELECT RAISE(ABORT, 'Recovery generation refused'); END"):
+		return false
+	print("WP24_GENERATION_REFUSAL_ARMED")
+	var refused := room.confirm_next_generation(socket, command) == 0
+	var lifted := ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_generation")
+	if (not refused or not lifted or profile.checkpoint() != before
+			or profile.lookup_claim(operation).status != ProfileStore.CommitResult.MISSING):
+		return false
+	if room.confirm_next_generation(socket, command) != next:
+		return false
+	var confirmed := profile.checkpoint()
+	var saved := profile.verified_frontier(operation)
+	if (saved.get("operation") != operation or confirmed.get("generation") != before.get("generation") + 1
+			or room.confirm_next_generation(socket, command) != next or profile.checkpoint() != confirmed):
+		return false
+	print("WP24_RECOVERY_GENERATION ", JSON.stringify({"operation": operation, "generation": next,
+		"tick": saved["tick"], "ready": _cold_recovery_frame(command, run).publication_key(),
+		"digest": ProfileMutation.sha256(saved["image"]), "storage_refused": true, "retry_unchanged": true}))
+	return true
+
+
+static func _read_recovery_generation(identity: String, run: StringName, generation: int) -> bool:
+	var profile := ProfileStore.new()
+	if profile.open(identity) != ProfileStore.OpenResult.OPENED:
+		return false
+	var operation := SharedStarterOpening.recovery_generation_operation(run, generation)
+	var saved := profile.verified_frontier(operation)
+	var receipt := profile.lookup_claim(operation)
+	if (saved.get("operation") != operation or receipt.id != operation
+			or profile.sole_committed_claim(receipt) != operation):
+		profile.close()
+		return false
+	var image: Variant = bytes_to_var(saved["image"])
+	var cut := SharedAdmissionSuffix.parked_operation(run, generation - 1, saved["epoch"], saved["tick"])
+	if (not image is Array or image.size() != 7 or image.slice(0, 5) != [1, run, generation - 1, generation, cut]
+			or not image[5] is String or not image[6] is Array or image[6].size() != 6):
+		profile.close()
+		return false
+	var binding := profile.grant_binding(String(run), image[6][3])
+	var passed := binding != null and image[6] == binding.fields()
+	print("WP24_COLD_GENERATION ", JSON.stringify({"operation": operation, "generation": generation,
+		"tick": saved["tick"], "ready": image[5], "digest": ProfileMutation.sha256(saved["image"]), "passed": passed}))
+	return profile.close() and passed
 
 
 static func _cold_recovery_frame(command: NativeSessionHost.Command, run: StringName) -> SharedRecoveryFrame:

@@ -132,6 +132,10 @@ func controls_command(command: Command) -> bool:
 		and command.seat > 0 and _driver.controlled_seat(command.connection) == command.seat)
 
 
+func controls_admission_command(authority: NativeAdmission, command: Command) -> bool:
+	return authority != null and _driver._authority == authority and controls_command(command)
+
+
 func _attach(peer: ENetPacketPeer, now: int) -> bool:
 	if _closing or _next_connection == MAX_CONNECTION_ID or now > MAX_CONNECTION_ID - _admission_timeout:
 		_link.request_peer_close(peer)
