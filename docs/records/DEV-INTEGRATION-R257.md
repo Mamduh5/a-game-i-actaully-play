@@ -28,3 +28,7 @@ The native resonance matrix passed both authenticated caster assignments, all th
 | `verify_reviewed_content.py` | `fd958820fc65c8eb5dd78e9984a199631b15807b2934330b9ec6ff5f74c3e40d` |
 
 WP27 still requires Hunter and hazard escalation and sustained native qualification. C10 still requires its remaining Enduring Potency, expiry and acquisition witnesses.
+
+The R257 candidate is reachable through `dev` and `work/r257-reviewed-content-dev`. The original independent reviews and exact composition evidence are retained outside the linked checkout. Its only ignored output was the regenerable import cache, 500 files and 1,484,232 bytes, with no reparse points. R258 and R259 have separate working checkouts.
+
+Storage worktree closed 82ee6199345519f9e1dc947b49056c402ec95631 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R257\reviewed-content-worktree
