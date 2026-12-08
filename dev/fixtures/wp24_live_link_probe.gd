@@ -4,6 +4,7 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 const BEFORE_LOSS := "guest-recovery-observing"
 const AFTER_RETURN := "guest-recovery-settled"
 const PROCESS_LOSS := "process-loss"
+const PROCESS_LOSS_AFTER_RETURN := "process-loss-after-return"
 const PROCESS_READY := "host-process-loss-ready"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
@@ -150,7 +151,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var generation := _panel.game_generation()
 	var run := _play._binding.run_id
 	var tick := authority.next_tick() - 1
-	var parked := _drop in ["listener", "expire-listener"]
+	var parked := _drop in ["listener", "expire-listener", PROCESS_LOSS_AFTER_RETURN]
 	var settlement := {}
 	if _drop == "listener" and OS.get_environment("AGIP_WP24_PARKED_SETTLEMENT") == "1":
 		settlement = _refuse_parked_earnings(authority)
@@ -194,8 +195,10 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		if OS.get_environment("AGIP_WP24_REPUBLICATION_REFUSAL") == "1":
 			if not await _refuse_republication(profile, parked_cut):
 				return _fail_recovery("withhold the recovery baseline until the publication fence is durable")
+	var returned := _folder.path_join(AFTER_RETURN)
 	if not await _until(func() -> bool:
-		return (FileAccess.file_exists(_folder.path_join(AFTER_RETURN)) and _panel._link_recovery == null
+		return (FileAccess.file_exists(returned) and not FileAccess.get_file_as_string(returned).is_empty()
+			and _panel._link_recovery == null
 			and _play._network and authority.next_tick() - 1 > sampled), 12000):
 		return _fail_recovery("original authority did not resume")
 	var passed := (_play._authority == authority and not _play._suspended and _panel.game_connection() > connection
@@ -209,7 +212,11 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	print("WP24_LIVE_RETURN ", JSON.stringify({"passed": passed, "role": "host", "drop": _drop,
 		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
 		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
-	return passed and await _capture("host-recovered.png")
+	if not passed or not await _capture("host-recovered.png"):
+		return false
+	if _drop == PROCESS_LOSS_AFTER_RETURN:
+		return await _arm_process_loss(authority, AFTER_RETURN, sampled)
+	return true
 
 
 static func _publication_interval(profile: ProfileStore, parked: Dictionary) -> Dictionary:
@@ -288,8 +295,8 @@ func _retry_parked_earnings(authority: StarterEncounter, settlement: Dictionary,
 	return true
 
 
-func _arm_process_loss(authority: StarterEncounter) -> bool:
-	var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(BEFORE_LOSS)))
+func _arm_process_loss(authority: StarterEncounter, marker := BEFORE_LOSS, parked_tick := 0) -> bool:
+	var received: Variant = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join(marker)))
 	if not received is Dictionary:
 		return _fail_recovery("read the guest publication")
 	var observation := SharedRecoveryFrame.new()
@@ -299,7 +306,7 @@ func _arm_process_loss(authority: StarterEncounter) -> bool:
 	observation.digest = String(received["digest"]).hex_decode()
 	var profile: ProfileStore = _app._profile
 	var run := _play._binding.run_id
-	if (received["run"] != String(run) or observation.tick <= 0
+	if (received["run"] != String(run) or observation.tick <= parked_tick
 			or not _play._published_frontiers.contains(observation)
 			or not authority.flush_ordinary_currency(profile.identity())):
 		return _fail_recovery("confirm the observed frontier and settled host earnings before process loss")
@@ -352,14 +359,12 @@ func _before_guest_exit() -> bool:
 	var baseline := closed.state.baseline
 	var ready := "ready"
 	var wait_msec := 3500
-	if _drop == "listener":
+	if _drop in ["listener", PROCESS_LOSS_AFTER_RETURN]:
 		var request := _play._observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, run)
 		print("WP24_GUEST_OBSERVATION ", JSON.stringify({"run": run, "packet": request.hex_encode(),
 			"key": _play._observed_frontier.publication_key()}))
 	if _drop == PROCESS_LOSS:
-		var published := _play._observed_frontier
-		ready = JSON.stringify({"run": run, "epoch": published.epoch, "tick": published.tick,
-			"baseline": published.baseline, "digest": published.digest.hex_encode()})
+		ready = _encode_observation(run, _play._observed_frontier)
 		wait_msec = 35000
 	if not _write(BEFORE_LOSS, ready) or not await _until(func() -> bool: return _play._suspended, wait_msec):
 		return _fail_recovery("host loss did not suspend")
@@ -393,7 +398,30 @@ func _before_guest_exit() -> bool:
 		"run": run, "before": before, "during": held, "after": resumed, "generation": generation,
 		"old_baseline": baseline, "new_baseline": current.state.baseline,
 		"acknowledged": _play._movement.confirmed_scope().state.acknowledged}))
-	return passed and await _capture("guest-recovered.png") and _write(AFTER_RETURN, "ready")
+	if not passed or not await _capture("guest-recovered.png"):
+		return false
+	if _drop == PROCESS_LOSS_AFTER_RETURN:
+		return await _observe_second_loss(run, generation, resumed)
+	return _write(AFTER_RETURN, "ready")
+
+
+func _observe_second_loss(run: StringName, generation: int, resumed: int) -> bool:
+	if not await _until(func() -> bool:
+		return _has_confirmed_guest_movement() and _play._observed_frontier.tick > resumed, 5500):
+		return _fail_recovery("observe a newer published frontier after return")
+	var published := _play._observed_frontier
+	if (not _write(AFTER_RETURN, _encode_observation(run, published))
+			or not await _until(func() -> bool: return _play._suspended, 35000)):
+		return _fail_recovery("terminating the original host did not suspend the returned guest")
+	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
+			or not await _capture("guest-suspended-after-return.png")):
+		return _fail_recovery("input during the second suspension")
+	return await _expire_after_process_loss(run, published.tick, _play._view.tick, generation)
+
+
+static func _encode_observation(run: StringName, published: SharedRecoveryFrame) -> String:
+	return JSON.stringify({"run": run, "epoch": published.epoch, "tick": published.tick,
+		"baseline": published.baseline, "digest": published.digest.hex_encode()})
 
 
 func _expire_after_process_loss(run: StringName, before: int, held: int, generation: int) -> bool:
