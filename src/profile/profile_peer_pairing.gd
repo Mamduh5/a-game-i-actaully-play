@@ -104,7 +104,8 @@ static func reopen(profile: ProfileStore, local: ProfileLocalIdentity, fingerpri
 	return pair
 
 
-static func reopen_for_signer(profile: ProfileStore, local: ProfileLocalIdentity, signer: String) -> ProfilePeerPairing:
+static func reopen_original_peer(profile: ProfileStore, local: ProfileLocalIdentity, run: String,
+		signer: String) -> ProfilePeerPairing:
 	if profile == null or local == null or not ProfileMutation.valid_digest(signer):
 		return null
 	var before := 0
@@ -114,6 +115,9 @@ static func reopen_for_signer(profile: ProfileStore, local: ProfileLocalIdentity
 			var operation: String = row["operation"]
 			var fields := profile.sole_committed_claim(profile.lookup(operation)).split("/")
 			if fields.size() != 6 or fields[4] != signer:
+				continue
+			var original := profile.grant_binding(run, fields[3])
+			if original == null or ProfileGrant.fingerprint(original.recipient_key) != signer:
 				continue
 			var pair := reopen(profile, local, operation.trim_prefix(SELECTION_PREFIX))
 			if pair != null:

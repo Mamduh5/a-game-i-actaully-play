@@ -435,10 +435,10 @@ func _start_entry(entry: PrivateCooperativeEntry, peer: ProfilePeerPairing, host
 
 
 func _process(_delta: float) -> void:
-	var now := Time.get_ticks_msec()
 	if _cold_room != null:
-		_poll_cold_recovery(now)
+		_poll_cold_recovery()
 		return
+	var now := Time.get_ticks_msec()
 	if _leaving_play and now >= _retry_exit_at:
 		_finish_play_exit()
 	if _retry_open_at > 0 and now >= _retry_open_at:
@@ -463,8 +463,10 @@ func _process(_delta: float) -> void:
 			_reset_controls()
 
 
-func _poll_cold_recovery(now: int) -> void:
+func _poll_cold_recovery() -> void:
 	var events := _entry.poll_host()
+	# The admission callback can advance the retained window during the pump.
+	var now := Time.get_ticks_msec()
 	var room := _cold_room
 	if (not _owns_profile() or not _link_recovery.check(now) or not _entry.is_open() or events.failure
 			or events.departures > 0 or (room._offered_generation > 0 and not events.lost_seats.is_empty())):

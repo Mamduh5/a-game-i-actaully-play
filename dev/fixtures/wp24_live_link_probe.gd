@@ -22,6 +22,7 @@ var _cold_generation := OS.get_environment("AGIP_WP24_COLD_GENERATION") == "1"
 var _cold_handoff := OS.get_environment("AGIP_WP24_COLD_HANDOFF") == "1"
 var _cold_activation := OS.get_environment("AGIP_WP24_COLD_ACTIVATION") == "1"
 var _normal_recovery := OS.get_environment("AGIP_WP24_NORMAL_RECOVERY") == "1"
+var _real_expiry := OS.get_environment("AGIP_WP24_REAL_EXPIRY") == "1"
 var _generation_ack: NativeSessionHost.Command
 
 
@@ -154,6 +155,8 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	var run := StringName(SharedRunInterruption.unfinished_original_run(profile))
 	if run.is_empty():
 		return false
+	if _real_expiry:
+		return await _reopen_expired_preparation(profile, run)
 	_panel = _app.get_node("PrivateRoom")
 	_press(_app.get_node("%PrepareIdentity"))
 	if not await _until(func() -> bool: return _panel._cold_room != null, 12000):
@@ -184,6 +187,26 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	print("WP24_PREPARATION_HOST ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": link_generation,
 		"before": room._tick, "tick": clock_tick, "ack": ack, "baseline": room._baseline.frontier.baseline,
 		"opening": opening.id, "settlement": settled.id, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+func _reopen_expired_preparation(profile: ProfileStore, run: StringName) -> bool:
+	var sealed := SharedAdmissionSuffix.latest_parked_listener(profile, run)
+	if sealed.is_empty():
+		return false
+	_panel = _app.get_node("PrivateRoom")
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 12000):
+		return false
+	var operation := SharedStarterOpening.recovery_generation_operation(run, sealed["generation"] + 1)
+	var reserved := profile.lookup_claim(operation).status != ProfileStore.CommitResult.MISSING
+	var interruption := SharedRunInterruption.confirmed_cut(profile, String(run))
+	var passed: bool = (_app._layout.visible and not _panel.draining() and not reserved
+		and not interruption.is_empty() and "interrupted" in _app._status.text)
+	print("WP24_EXPIRED_PREPARATION ", JSON.stringify({"pid": OS.get_process_id(), "run": run,
+		"retained_tick": sealed["tick"], "generation_reserved": reserved, "passed": passed}))
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
@@ -811,6 +834,8 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS:
 		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == PROCESS_LOSS_AT_PARK:
+		if _real_expiry:
+			return await _observe_real_expiry(run, generation, held)
 		if _normal_recovery:
 			return await _observe_preparation_recovery(run, generation, held)
 		var window := _panel._link_recovery
@@ -887,6 +912,19 @@ func _observe_preparation_recovery(run: StringName, generation: int, held: int) 
 		return false
 	_order = "host-first"
 	return await _until(func() -> bool: return _play._host_finished, 7000)
+
+
+func _observe_real_expiry(run: StringName, generation: int, held: int) -> bool:
+	var window := _panel._link_recovery
+	if window == null or not await _until(func() -> bool: return _play._ending, 190000):
+		return false
+	var elapsed := Time.get_ticks_msec() - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
+	var after := _play._view.tick
+	var passed := (after == held and elapsed >= RunRecoveryWindow.RETURN_MSEC
+		and not _play._router.is_processing_input() and _play._status.text.begins_with("Run interrupted"))
+	print("WP24_REAL_EXPIRY ", JSON.stringify({"run": run, "generation": generation,
+		"held": held, "after": after, "elapsed_msec": elapsed, "passed": passed}))
+	return passed and await _capture("guest-interrupted.png")
 
 
 func _observe_resumed_movement(run: StringName, generation: int) -> bool:

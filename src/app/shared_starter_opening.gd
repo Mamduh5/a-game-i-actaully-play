@@ -329,7 +329,7 @@ static func prepare_original_room(profile: ProfileStore, catalog: DefinitionCata
 	if retained.is_empty():
 		return null
 	var signer: PackedByteArray = retained[6]
-	var pair := ProfilePeerPairing.reopen_for_signer(profile, original, signer.hex_encode())
+	var pair := ProfilePeerPairing.reopen_original_peer(profile, original, String(run), signer.hex_encode())
 	if pair == null:
 		return null
 	var room := prepare_parked_room(profile, catalog, run, pair.peer_profile, original, generation, epoch, tick, clock)
