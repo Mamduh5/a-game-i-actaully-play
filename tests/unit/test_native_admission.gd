@@ -180,6 +180,43 @@ func test_reclaim_waits_for_durable_custody_before_changing_the_original_seat() 
 	assert_eq(calls, [false, true])
 
 
+func test_new_admission_owner_reopens_only_the_paired_parked_seat() -> void:
+	var invite := _admission.offer(1, _public_key, 0, 30)
+	var initial := _admission.begin(10, 2, 1, INITIAL, invite, 1, 10)
+	var admitted := _admission.complete(10, _sign(initial, INITIAL), 2)
+	assert_not_null(admitted)
+	if admitted == null:
+		return
+	assert_true(_admission.acknowledge(10, 2))
+	_admission.drop_connection(10)
+	var first := _admission.begin(11, 2, 1, RECLAIM, admitted.credential, 3, 13)
+	var unconfirmed := _admission.complete(11, _sign(first, RECLAIM), 4)
+	assert_not_null(unconfirmed)
+	if unconfirmed == null:
+		return
+	_admission.drop_connection(11)
+	var parked := _admission.parked_guest_verifier(1)
+	assert_null(NativeAdmission.reopen_parked_guest(parked, _host, _run, 3, 1, _public_key))
+	assert_null(NativeAdmission.reopen_parked_guest(parked, _host, _run, 2, 1, _key))
+	var reopened := NativeAdmission.reopen_parked_guest(parked, _host, _run, 2, 1, _public_key)
+	assert_not_null(reopened)
+	if reopened == null:
+		return
+	assert_eq(reopened.parked_guest_verifier(1), parked)
+	assert_true(reopened.offer(2, _public_key, 0, 30).is_empty())
+	var current := reopened.begin(1, 2, 1, RECLAIM, unconfirmed.credential, 1, 10)
+	assert_false(current.is_empty())
+	reopened.drop_connection(1)
+	var retry := reopened.begin(2, 2, 1, RECLAIM, admitted.credential, 2, 10)
+	assert_ne(retry, first)
+	assert_null(reopened.complete(2, _sign(first, RECLAIM), 3))
+	var fresh := reopened.begin(3, 2, 1, RECLAIM, admitted.credential, 3, 10)
+	assert_not_null(reopened.complete(3, _sign(fresh, RECLAIM), 4))
+	assert_true(reopened.acknowledge(3, 2))
+	reopened.drop_connection(3)
+	assert_true(reopened.begin(4, 2, 1, RECLAIM, admitted.credential, 5, 15).is_empty())
+
+
 func _sign(challenge: PackedByteArray, purpose: NativeJoinChallenge.Purpose) -> PackedByteArray:
 	var attempt := challenge.decode_s64(NativeJoinChallenge.ATTEMPT_OFFSET)
 	return NativeJoinChallenge.sign_challenge(challenge, purpose, 2, attempt, _host, _run, _key)

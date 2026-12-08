@@ -137,6 +137,24 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 	return witness
 
 
+## Recover admission custody from an unconsumed original cut. Play remains detached.
+static func reopen_parked_admission(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
+		guest: String, original: ProfileLocalIdentity, generation: int, epoch: int, tick: int) -> NativeAdmission:
+	if (original == null or not SharedRunInterruption.permits_parked_admission(profile, String(run))
+			or not SharedAdmissionSuffix.parked_publication_interval_closed(profile, run, generation, epoch, tick)):
+		return null
+	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
+	var payload := SharedAdmissionSuffix.parked_payload(saved)
+	var binding := profile.grant_binding(String(run), guest)
+	var host := original.certificate_fingerprint()
+	if (not payload.has("reclaim") or binding == null
+			or verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
+				null, host).is_empty()):
+		return null
+	return NativeAdmission.reopen_parked_guest(payload["reclaim"], host, String(run).trim_prefix(RUN_PREFIX).hex_decode(),
+		generation, PrivateCooperativeEntry.GUEST_SEAT, binding.recipient_key)
+
+
 static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: RunPreparation,
 		accounts: Dictionary[StringName, OrdinaryCurrency], version: int) -> StarterEncounter:
 	var seats: Array[StringName] = [HOST, GUEST]

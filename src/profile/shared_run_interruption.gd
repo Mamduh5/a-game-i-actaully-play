@@ -48,6 +48,12 @@ static func unfinished_original_run(profile: ProfileStore) -> String:
 	return run if _original_host(profile, run).get("opening") == receipt.id else ""
 
 
+static func permits_parked_admission(profile: ProfileStore, run: String) -> bool:
+	return (ProfileMutation.valid_id(run) and unfinished_original_run(profile) == run
+		and profile.lookup(_operation(run)).status == Commit.MISSING
+		and profile.lookup_claim(RunVictoryPayout.receipt_id(run)).status == Commit.MISSING)
+
+
 ## Called after reopening with the original identity when no qualified restart is available.
 ## The stored tick identifies the verified opening. The last published cut remains unknown.
 static func confirm_unproved_restart(profile: ProfileStore, run: String, signer: CryptoKey) -> ColdOutcome:

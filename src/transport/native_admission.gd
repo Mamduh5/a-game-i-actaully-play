@@ -182,7 +182,31 @@ static func read_parked_guest_verifier(image: PackedByteArray) -> Array:
 
 static func matches_parked_guest_verifier(image: PackedByteArray, host: PackedByteArray, run: PackedByteArray,
 		generation: int, seat_id: int, guest: PackedByteArray) -> bool:
+	return _matches_parked_scope(read_parked_guest_verifier(image), host, run, generation, seat_id, guest)
+
+
+## Restore only the original seat. The next controller still needs a fresh proof.
+static func reopen_parked_guest(image: PackedByteArray, host: PackedByteArray, run: PackedByteArray,
+		generation: int, seat_id: int, guest: CryptoKey) -> NativeAdmission:
+	if guest == null or not guest.is_public_only():
+		return null
 	var fields := read_parked_guest_verifier(image)
+	if not _matches_parked_scope(fields, host, run, generation, seat_id, NativeJoinChallenge.key_fingerprint(guest)):
+		return null
+	var seat := Seat.new()
+	seat.guest = _copy_public_key(guest)
+	if seat.guest == null:
+		return null
+	seat.credential_hash = fields[7]
+	seat.retry_hash = fields[8]
+	var reopened := NativeAdmission.new(host, run, generation)
+	reopened._seats[seat_id] = seat
+	reopened.seal_new_seats()
+	return reopened
+
+
+static func _matches_parked_scope(fields: Array, host: PackedByteArray, run: PackedByteArray,
+		generation: int, seat_id: int, guest: PackedByteArray) -> bool:
 	return (not fields.is_empty() and fields[2] == host and fields[3] == run
 		and fields[4] == generation and fields[5] == seat_id and fields[6] == guest)
 

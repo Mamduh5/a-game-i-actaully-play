@@ -166,6 +166,22 @@ static func publication_seal_claim(parked: String) -> String:
 	return PUBLICATION_SEAL_PREFIX + parked.sha256_text()
 
 
+## An unretained cut leaves the original live authority free to continue.
+static func confirm_republication(profile: ProfileStore, parked: String, rules: String, catalog: String) -> bool:
+	var previous := profile.lookup_claim(parked)
+	if previous.status == ProfileStore.CommitResult.MISSING:
+		return true
+	if previous.status != ProfileStore.CommitResult.COMMITTED or previous.id != parked:
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = republication_operation(parked)
+	mutation.rules = rules
+	mutation.catalog = catalog
+	mutation.claims.append(mutation.id)
+	var receipt := profile.commit_confirmed(mutation)
+	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+
+
 ## The exact parked proof remains available for audit after live publication resumes.
 static func parked_publication_interval_closed(profile: ProfileStore, run: StringName,
 		generation: int, epoch: int, tick: int) -> bool:
