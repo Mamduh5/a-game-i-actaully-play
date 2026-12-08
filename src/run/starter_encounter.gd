@@ -363,6 +363,18 @@ func closed_shared_replay_witness() -> String:
 	return ProfileMutation.sha256(var_to_bytes([world, floor_state, progression.image, _party.status_ids()]))
 
 
+func _matches_replayed_guest_view(publication: SharedRecoveryFrame) -> bool:
+	if (not _detached_replay or has_unpublished_tick() or not _fault.is_empty() or publication == null
+			or publication.epoch != _epoch or publication.tick != _closed_tick or _epoch != _identity["epoch"]):
+		return false
+	var view := _closed_view_for(SharedStarterOpening.GUEST)
+	if view == null:
+		return false
+	var bytes := RecipientView.pack_encounter_cut(view, _epoch, publication.baseline, view.realm,
+		_party.status_ids(), _floor)
+	return publication.matches(SharedRecoveryFrame.publication(_epoch, _closed_tick, publication.baseline, bytes))
+
+
 func place_object(id: StringName, profile: StringName, at: RealmSweep.Point) -> bool:
 	return (_party != null and _host_opening == null and next_tick() == 1 and not has_unpublished_tick()
 		and _objects.place(id, profile, at))
@@ -1275,8 +1287,14 @@ func _targets(from: RealmSweep.Point, seat: Seat, tick: int) -> Array[PlayerTarg
 ## Shared with the local renderer and evidence sampler. It omits off-view
 ## actors, their projectiles, and hidden source identities for warnings.
 func view_for(id: StringName) -> View:
+	if has_unpublished_tick() or _host_opening_pending():
+		return null
+	return _closed_view_for(id)
+
+
+func _closed_view_for(id: StringName) -> View:
 	var seat: Seat = _seats.get(id)
-	if seat == null or has_unpublished_tick() or _host_opening_pending():
+	if seat == null:
 		return null
 	var actor := _kernel.actor_snapshot(id)
 	var pose := _geometry.circle_center(id, 0)

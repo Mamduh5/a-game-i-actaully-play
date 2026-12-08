@@ -395,7 +395,7 @@ func _advance_host() -> void:
 		if (not _parked_admission_saved and _admission_suffix != null
 				and _authority.fault().is_empty() and now >= _admission_retry_at):
 			_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
-				_authority.closed_shared_replay_witness())
+				_authority.closed_shared_replay_witness(), _published_frontiers)
 			_admission_retry_at = now + RETRY_MSEC
 		_advance_host_recovery()
 		return
@@ -527,8 +527,7 @@ func _send_recipient_view(recipient: StarterEncounter.View,
 	elif not _send_live_sample(remote.snapshot, packed):
 		return null
 	var frontier := SharedRecoveryFrame.publication(recipient.epoch, recipient.tick, remote.snapshot.baseline, packed)
-	if frontier != null:
-		_published_frontiers.remember(frontier)
+	_published_frontiers.remember(frontier)
 	return frontier
 
 

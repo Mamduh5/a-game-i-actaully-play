@@ -8,6 +8,7 @@ const VERSION := 1
 const MAX_FRAMES := 600
 const PARKED_PREFIX := "parked-host-admission/"
 const PARKED_FORMAT := &"parked-host-world"
+const PARKED_PUBLICATION_VERSION := 2
 
 var _source: RunAuthority
 var _start_tick: int
@@ -59,7 +60,8 @@ func image() -> PackedByteArray:
 
 
 ## Retain only a segment that ends at the actual parked authority cut.
-func parked_frontier(run: StringName, generation: int, world_digest: String = "") -> ProfileMutation.Frontier:
+func parked_frontier(run: StringName, generation: int, world_digest: String = "",
+		history: SharedRecoveryFrame.History = null) -> ProfileMutation.Frontier:
 	var cut := _shared_checkpoint(_source)
 	if (cut.is_empty() or generation <= 0 or cut["identity"]["run"] != run
 			or _frames.is_empty() or cut["tick"] != _start_tick + _frames.size()
@@ -69,13 +71,20 @@ func parked_frontier(run: StringName, generation: int, world_digest: String = ""
 	frontier.epoch = cut.get("world_epoch", cut["identity"]["epoch"])
 	frontier.tick = cut["tick"]
 	frontier.run = parked_operation(run, generation, frontier.epoch, frontier.tick)
-	frontier.image = image()
+	var inputs := image()
+	frontier.image = inputs
 	if not world_digest.is_empty():
 		if not ProfileMutation.valid_digest(world_digest):
 			return null
-		frontier.image = var_to_bytes([PARKED_FORMAT, VERSION, frontier.image, world_digest])
+		frontier.image = var_to_bytes([PARKED_FORMAT, VERSION, inputs, world_digest])
 		if frontier.image.size() > ProfileMutation.MAX_BYTES:
 			return null
+		if _start_tick == 0 and history != null:
+			var publications := history.opening_image(frontier.epoch, frontier.tick)
+			if not publications.is_empty():
+				var extended := var_to_bytes([PARKED_FORMAT, PARKED_PUBLICATION_VERSION, inputs, world_digest, publications])
+				if extended.size() <= ProfileMutation.MAX_BYTES:
+					frontier.image = extended
 	return frontier
 
 
@@ -103,6 +112,12 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 	if (fields is Array and fields.size() == 4 and fields[0] == PARKED_FORMAT and fields[1] == VERSION
 			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])):
 		return {"inputs": fields[2], "world": fields[3]}
+	if (fields is Array and fields.size() == 5 and fields[0] == PARKED_FORMAT and fields[1] == PARKED_PUBLICATION_VERSION
+			and fields[2] is PackedByteArray and fields[3] is String and ProfileMutation.valid_digest(fields[3])
+			and fields[4] is PackedByteArray and saved.get("epoch") is int and saved.get("tick") is int):
+		var publications := SharedRecoveryFrame.read_opening_image(fields[4], saved["epoch"], saved["tick"])
+		if not publications.is_empty():
+			return {"inputs": fields[2], "world": fields[3], "publications": publications}
 	if fields is Array and fields.size() == 6 and fields[0] == FORMAT and fields[1] == VERSION:
 		return {"inputs": bytes}
 	return {}
@@ -110,7 +125,8 @@ static func parked_payload(saved: Dictionary) -> Dictionary:
 
 ## Use an independently proved image digest and coverage boundary. Discard
 ## the detached authority on failure, even if some frames already ran.
-static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: String, through: int) -> bool:
+static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: String, through: int,
+		verify_cut: Callable = Callable()) -> bool:
 	var start := _shared_checkpoint(authority)
 	if (start.is_empty() or through <= start["tick"] or through > RunAuthority.MAX_TICK
 			or through - start["tick"] > MAX_FRAMES or bytes.is_empty()
@@ -129,8 +145,12 @@ static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: Stri
 		if (not frame is Dictionary or not frame.get("tick") is int
 				or frame["tick"] != start["tick"] + index + 1 or frame.get("run") != start["identity"]["run"]):
 			return false
+	if verify_cut.is_valid() and not verify_cut.call(start["tick"]):
+		return false
 	for frame: Dictionary in frames:
 		if not authority.stage_recovered_inputs(frame) or not authority.close_tick():
+			return false
+		if verify_cut.is_valid() and not verify_cut.call(frame["tick"]):
 			return false
 	return _checkpoint_digest(authority.checkpoint()) == fields[4]
 

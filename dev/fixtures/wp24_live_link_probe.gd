@@ -11,7 +11,7 @@ var _drop := OS.get_environment("AGIP_WP24_DROP")
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() in [6, 7] and args[0] == "read-parked":
+	if args.size() in [6, 7, 8] and args[0] == "read-parked":
 		var profile := ProfileStore.new()
 		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
 			get_tree().quit(2)
@@ -19,8 +19,8 @@ func _run() -> void:
 		var saved := _parked_evidence(profile, StringName(args[2]), args[3].to_int(), args[4].to_int(), args[5].to_int())
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
 		var passed := not saved.is_empty()
-		if passed and args.size() == 7:
-			passed = await _check_cold_world(profile, saved, args[6])
+		if passed and args.size() >= 7:
+			passed = await _check_cold_world(profile, saved, args[6], args[7] if args.size() == 8 else "")
 		get_tree().quit(0 if profile.close() and passed else 2)
 		return
 	if args.size() == 3 and args[0] == "read-interruption":
@@ -37,7 +37,7 @@ func _run() -> void:
 	await super._run()
 
 
-func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String) -> bool:
+func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String, request: String) -> bool:
 	var identity := await _cold_identity(profile)
 	if identity == null:
 		return false
@@ -45,15 +45,36 @@ func _check_cold_world(profile: ProfileStore, saved: Dictionary, guest: String) 
 	var catalog := SoloStarterRun.DISPLAY_NAMES.compile()
 	var run: StringName = saved["run"]
 	var key := identity.signing_key()
+	var observed: SharedRecoveryFrame
+	if not request.is_empty():
+		var frame := NativeSessionFrame.new()
+		frame.kind = NativeSessionFrame.Kind.RELIABLE
+		frame.payload = request.hex_decode()
+		var wire := ReplicationMessage.read(frame)
+		if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
+			return false
+		observed = SharedRecoveryFrame.read(wire.body, run)
+		if observed == null or observed.stage != SharedRecoveryFrame.Stage.REQUEST or observed.tick <= 0:
+			return false
 	var recovered := SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
-		saved["generation"], saved["epoch"], saved["through"])
+		saved["generation"], saved["epoch"], saved["through"], observed)
 	var wrong_guest := SharedStarterOpening.verify_parked_replay(profile, catalog, run, profile.identity(), key,
 		saved["generation"], saved["epoch"], saved["through"])
+	var wrong_publication_refused := true
+	if observed != null:
+		var wrong := SharedRecoveryFrame.publication(observed.epoch, observed.tick, observed.baseline,
+			"changed view".to_utf8_buffer())
+		wrong_publication_refused = SharedStarterOpening.verify_parked_replay(profile, catalog, run, guest, key,
+			saved["generation"], saved["epoch"], saved["through"], wrong).is_empty()
+		print("WP24_PARKED_PUBLICATION ", JSON.stringify({"run": run, "key": observed.publication_key(),
+			"publications": saved.get("publications", 0), "changed_digest_refused": wrong_publication_refused,
+			"replay_matches": not recovered.is_empty()}))
 	var unchanged := profile.checkpoint() == head
 	print("WP24_PARKED_WORLD ", JSON.stringify({"run": run, "digest": recovered,
 		"matches": not recovered.is_empty() and saved.get("world") == recovered,
 		"wrong_guest_refused": wrong_guest.is_empty(), "unchanged": unchanged}))
-	return not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty() and unchanged
+	return (not recovered.is_empty() and saved.get("world") == recovered and wrong_guest.is_empty()
+		and unchanged and wrong_publication_refused)
 
 
 func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
@@ -217,6 +238,10 @@ func _before_guest_exit() -> bool:
 	var baseline := closed.state.baseline
 	var ready := "ready"
 	var wait_msec := 3500
+	if _drop == "listener":
+		var request := _play._observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, run)
+		print("WP24_GUEST_OBSERVATION ", JSON.stringify({"run": run, "packet": request.hex_encode(),
+			"key": _play._observed_frontier.publication_key()}))
 	if _drop == PROCESS_LOSS:
 		var published := _play._observed_frontier
 		ready = JSON.stringify({"run": run, "epoch": published.epoch, "tick": published.tick,
@@ -303,6 +328,8 @@ static func _parked_evidence(profile: ProfileStore, run: StringName, generation:
 		"image_digest": ProfileMutation.sha256(saved["image"])}
 	if payload.has("world"):
 		result["world"] = payload["world"]
+	if payload.has("publications"):
+		result["publications"] = payload["publications"].size()
 	return result
 
 

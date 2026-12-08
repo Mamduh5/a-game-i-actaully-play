@@ -113,6 +113,12 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	assert_not_null(encounter.view_for(HOST))
 	assert_not_null(encounter.view_for(GUEST))
 	var initial := encounter.checkpoint()
+	var guest_view := encounter.view_for(GUEST)
+	var guest_scope := StarterRecipientMovement.new(encounter, GUEST).sample(guest_view, 1)
+	var bytes := RecipientView.pack_encounter(guest_view, guest_scope.snapshot, guest_view.realm,
+		encounter.party_statuses(), encounter.recipient_exploration(GUEST))
+	var publication := SharedRecoveryFrame.publication(1, 0, 1, bytes)
+	assert_not_null(publication)
 	while encounter.next_tick() <= 90 and encounter.reward_ordinals(GUEST).is_empty():
 		if not encounter.close_tick():
 			break
@@ -160,6 +166,12 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 		assert_null(rebuilt.view_for(HOST))
 		assert_false(rebuilt.begin_ordinary_session(store), "the original opening claim still owns live admission")
 		assert_false(rebuilt.close_tick())
+		assert_false(rebuilt._matches_replayed_guest_view(publication))
+		assert_true(rebuilt._begin_detached_shared_opening_replay())
+		assert_true(rebuilt._matches_replayed_guest_view(publication))
+		assert_false(rebuilt._matches_replayed_guest_view(
+			SharedRecoveryFrame.publication(1, 0, 1, "changed opening view".to_utf8_buffer())))
+		assert_null(rebuilt.view_for(GUEST), "Detached projection cannot publish an unopened guest view.")
 	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "carol", issuer))
 	assert_null(SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", guest_key))
 	assert_eq(store.checkpoint().generation, generation)

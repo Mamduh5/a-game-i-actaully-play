@@ -89,16 +89,29 @@ static func rebuild_for_replay(profile: ProfileStore, catalog: DefinitionCatalog
 
 ## Verify an opening-to-park cut. The reconstructed encounter stays detached.
 static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
-		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int) -> String:
+		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
+		observed: SharedRecoveryFrame = null) -> String:
 	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	if not payload.has("world"):
 		return ""
+	var publications: Array[SharedRecoveryFrame] = []
+	if payload.has("publications"):
+		publications.assign(payload["publications"])
+	if observed != null and not publications.any(observed.matches):
+		return ""
 	var detached := rebuild_for_replay(profile, catalog, run, guest, issuer)
 	if detached == null or not detached._begin_detached_shared_opening_replay():
 		return ""
+	publications.reverse()
+	var verify_cut := func(closed_tick: int) -> bool:
+		while not publications.is_empty() and publications.back().tick == closed_tick:
+			if not detached._matches_replayed_guest_view(publications.pop_back()):
+				return false
+		return true
 	var inputs: PackedByteArray = payload["inputs"]
-	if not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick):
+	if (not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut)
+			or not publications.is_empty()):
 		return ""
 	var witness := detached.closed_shared_replay_witness()
 	return witness if witness == payload["world"] else ""

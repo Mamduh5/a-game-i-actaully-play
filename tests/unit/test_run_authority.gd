@@ -464,7 +464,12 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_eq(prefix.checkpoint(), first_end)
 	assert_false(SharedAdmissionSuffix.replay(prefix, bytes, digest, saved["tick"]))
 	assert_eq(prefix.checkpoint(), first_end)
-	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"]))
+	var verified_ticks: Array[int] = []
+	var verify_cut := func(tick: int) -> bool:
+		verified_ticks.append(tick)
+		return recovered.checkpoint().get("tick") == tick
+	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"], verify_cut))
+	assert_eq(verified_ticks, [1, 2, 3])
 	assert_eq(recovered.checkpoint(), source.checkpoint())
 	assert_eq(recovered.closed_input_frame(), source.closed_input_frame())
 	assert_eq(recovered.closed_result(), source.closed_result())
