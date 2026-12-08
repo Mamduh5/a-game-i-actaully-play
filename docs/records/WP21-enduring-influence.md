@@ -1,5 +1,9 @@
 # WP21 Enduring Influence from starter Bleed
 
+## R237 authored signed Enduring Influence
+
+**IN PROGRESS.** Codex owns the authored native learner route on `work/r237-wp21-signed-enduring-influence` in `.qa-evidence/R237/signed-enduring-influence-worktree` from `1c580878`. The learner prepares the starter Bow and Bleed through the normal room and pursues a visible durable Wildborn. The original authority and the separate signed recipient stores supply the continuous status and cold personal award evidence. [P16 discovery](../GDS.md#catalog-p16)
+
 ## Authenticated Enduring Influence writer claim
 
 **RELEASED FOR REVIEW.** Codex owned the Dev-only role witness on `work/r20-enduring-influence-peers`.
