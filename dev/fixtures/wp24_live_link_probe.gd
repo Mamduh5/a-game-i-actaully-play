@@ -327,11 +327,11 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _fail_recovery("authorize the planned later park in the fixture")
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
+	var reopen_at := 0
 	if parked:
-		var wait_msec := 1900 if not settlement.is_empty() else 800
-		if _drop == PROCESS_LOSS_AT_PARK:
-			wait_msec = 45000
-		_panel._next_recovery_attempt = Time.get_ticks_msec() + wait_msec
+		var lost_at := Time.get_ticks_msec()
+		reopen_at = lost_at + (1900 if not settlement.is_empty() else 800)
+		_panel._next_recovery_attempt = lost_at + (45000 if _drop == PROCESS_LOSS_AT_PARK else 12000)
 	else:
 		_panel._entry.drop_guest_link()
 		if _drop == "late-guest" and not _sample_late_guest_wait():
@@ -347,6 +347,12 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return await _expire_host(run, tick, authority)
 	var parked_cut := {}
 	if parked:
+		var evidence_ready := await _until(func() -> bool:
+			if settlement.is_empty():
+				return _play._parked_admission_saved
+			return _play._status.text.begins_with("Run suspended. Saving earned currency."), 6500)
+		if not evidence_ready or authority.next_tick() - 1 != sampled:
+			return _fail_recovery("wait for the sealed cut or its storage refusal")
 		var profile: ProfileStore = _app._profile
 		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
 		if not settlement.is_empty():
@@ -371,6 +377,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 				return _fail_recovery("signal process loss at the sealed cut")
 			await get_tree().create_timer(12.0).timeout
 			return _fail_recovery("wait for external termination at the sealed cut")
+		_panel._next_recovery_attempt = maxi(reopen_at, Time.get_ticks_msec())
 		if OS.get_environment("AGIP_WP24_REPUBLICATION_REFUSAL") == "1":
 			if not await _refuse_republication(profile, parked_cut):
 				return _fail_recovery("withhold native reclaim and the recovery baseline until the fence is durable")
