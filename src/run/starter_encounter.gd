@@ -595,7 +595,8 @@ func _solo_witness(saved: Dictionary, observation: Dictionary) -> String:
 
 
 func party_statuses() -> Dictionary[StringName, StringName]:
-	return {} if has_unpublished_tick() or _host_opening_pending() else _party.status_ids()
+	var unavailable: Dictionary[StringName, StringName] = {}
+	return unavailable if _projection_pending() else _party.status_ids()
 
 
 func movement_state(seat: StringName, baseline: int, serial: int) -> MovementSnapshot:
