@@ -11,7 +11,7 @@ var _drop := OS.get_environment("AGIP_WP24_DROP")
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() in [6, 7, 8] and args[0] == "read-parked":
+	if args.size() in [6, 7, 8, 9] and args[0] == "read-parked":
 		var profile := ProfileStore.new()
 		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
 			get_tree().quit(2)
@@ -20,7 +20,9 @@ func _run() -> void:
 		print("WP24_PARKED_ADMISSION ", JSON.stringify(saved))
 		var passed := not saved.is_empty()
 		if passed and args.size() >= 7:
-			passed = await _check_cold_world(profile, saved, args[6], args[7] if args.size() == 8 else "")
+			passed = await _check_cold_world(profile, saved, args[6], args[7] if args.size() >= 8 else "")
+		if passed and args.size() == 9:
+			passed = _check_cold_parked_earnings(profile, args[8])
 		get_tree().quit(0 if profile.close() and passed else 2)
 		return
 	if args.size() == 3 and args[0] == "read-interruption":
@@ -83,6 +85,18 @@ func _cold_identity(profile: ProfileStore) -> ProfileLocalIdentity:
 	return await custody.open_identity(0, 0, false) if custody != null else null
 
 
+static func _check_cold_parked_earnings(profile: ProfileStore, expected: String) -> bool:
+	var operations: Variant = JSON.parse_string(expected)
+	if not operations is Dictionary or operations.is_empty():
+		return false
+	for operation: String in operations:
+		var receipt := profile.lookup(operation)
+		if receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.digest != operations[operation]:
+			return false
+	print("WP24_PARKED_COLD_EARNINGS ", JSON.stringify(operations))
+	return true
+
+
 func _read_process_loss(args: PackedStringArray) -> bool:
 	_app = SHELL.instantiate()
 	get_tree().root.add_child(_app)
@@ -136,11 +150,16 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var run := _play._binding.run_id
 	var tick := authority.next_tick() - 1
 	var parked := _drop in ["listener", "expire-listener"]
+	var settlement := {}
+	if _drop == "listener" and OS.get_environment("AGIP_WP24_PARKED_SETTLEMENT") == "1":
+		settlement = _refuse_parked_earnings(authority)
+		if settlement.is_empty():
+			return _fail_recovery("stage the parked earnings refusal")
 	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
 	if parked:
-		_panel._next_recovery_attempt = Time.get_ticks_msec() + 800
+		_panel._next_recovery_attempt = Time.get_ticks_msec() + (1900 if not settlement.is_empty() else 800)
 	else:
 		_panel._entry.drop_guest_link()
 		if _drop == "late-guest" and not _sample_late_guest_wait():
@@ -157,6 +176,10 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	if parked:
 		var profile: ProfileStore = _app._profile
 		var saved := _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
+		if not settlement.is_empty():
+			if not saved.is_empty() or not await _retry_parked_earnings(authority, settlement, sampled):
+				return _fail_recovery("withhold the parked cut until the original earnings settle")
+			saved = _parked_evidence(profile, run, generation, _play._view.epoch, sampled)
 		if (saved.is_empty() or saved["end_digest"] != ProfileMutation.sha256(var_to_bytes(authority.checkpoint()))
 				or saved.get("world") != authority.closed_shared_replay_witness()):
 			return _fail_recovery("retain the exact parked admission cut")
@@ -172,6 +195,53 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		"run": run, "before": tick, "during": sampled, "after": authority.next_tick() - 1,
 		"generation": generation, "old_connection": connection, "new_connection": _panel.game_connection()}))
 	return passed and await _capture("host-recovered.png")
+
+
+func _refuse_parked_earnings(authority: StarterEncounter) -> Dictionary:
+	var profile: ProfileStore = _app._profile
+	var host: int = authority.pending_seat_currency(SharedStarterOpening.HOST).native_at_scale(0)
+	var guest: int = authority.pending_seat_currency(SharedStarterOpening.GUEST).native_at_scale(0)
+	if host + guest <= 0 or not ProfileStore._query(profile._db,
+		"CREATE TEMP TRIGGER refuse_parked_earnings BEFORE INSERT ON main.receipts " +
+		"WHEN NEW.operation LIKE 'ordinary/%' OR NEW.operation LIKE 'issue/%' " +
+		"BEGIN SELECT RAISE(ABORT, 'Parked earnings refused'); END"):
+		return {}
+	return {"host_pending": host, "guest_pending": guest,
+		"host_before": profile.balance(ProfileShop.COMMON).native_at_scale(0)}
+
+
+func _retry_parked_earnings(authority: StarterEncounter, settlement: Dictionary, tick: int) -> bool:
+	if (_play._parked_admission_saved or not _play._status.text.begins_with("Run suspended. Saving earned currency.")
+			or _play._router.is_processing_input()):
+		return false
+	var profile: ProfileStore = _app._profile
+	var operations := {}
+	for tracker: OrdinaryCurrency in authority._earning_accounts.values():
+		for batch: OrdinaryCurrency.Batch in tracker._in_flight.values():
+			var operation := batch.mutation.id
+			if profile.lookup(operation).status != ProfileStore.CommitResult.MISSING:
+				return false
+			operations[operation] = batch.digest
+	if (operations.is_empty() or not await _capture("host-parked-storage-wait.png")
+			or not ProfileStore._query(profile._db, "DROP TRIGGER temp.refuse_parked_earnings")
+			or not await _until(func() -> bool: return _play._parked_admission_saved, 1150)):
+		return false
+	for operation: String in operations:
+		var receipt := profile.lookup(operation)
+		if receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.digest != operations[operation]:
+			return false
+	for tracker: OrdinaryCurrency in authority._earning_accounts.values():
+		if tracker.pending_amount().sign_value != 0:
+			return false
+	var host_after: int = profile.balance(ProfileShop.COMMON).native_at_scale(0)
+	if (host_after - settlement["host_before"] != settlement["host_pending"]
+			or authority.next_tick() - 1 != tick or not _play._suspended):
+		return false
+	settlement["operations"] = operations
+	settlement["host_after"] = host_after
+	settlement["tick"] = tick
+	print("WP24_PARKED_SETTLEMENT ", JSON.stringify(settlement))
+	return true
 
 
 func _arm_process_loss(authority: StarterEncounter) -> bool:
