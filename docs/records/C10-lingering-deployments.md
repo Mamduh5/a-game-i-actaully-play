@@ -1,5 +1,11 @@
 # C10 Lingering Essence on mines and tethers
 
+## R287 Arcane Tether Final Resonance
+
+**IN PROGRESS.** Codex owns the natural-expiry phase for Arcane Tether, the P16 rule and recipe 17 compatibility in the managed R287 writer checkout. Antigravity/Gemini independently reviews the shared combat and replay boundaries. The candidate uses the existing paid Tether origin, current segment and live target states after ordinary hits settle. Challenge the cleared, obstructed, retired and replaced endpoint cuts in both caster roles.
+
+The draft is `6f3ef9c6174d06f1eef383e8a99d5a6c810d56cc..f84a96229db449513e43e01ac213d56e644a7ab5` on `work/r287-c10-tether-resonance` at `%LOCALAPPDATA%/AGIP-QA/R287/tether-resonance-worktree`. The source, delayed damage controls and native verifier are present. Engine verification is pending. The shared combat, solo and private-room replay, Player export, and separate native caster roles retain their gates.
+
 ## R144 Authenticated Arcane Tether lifetime
 
 **R144 REVIEW REQUIRED.** Codex releases `0e16d5413c0ae4050c53e8ee85e89dcf223d5f7e..0ce94b38351a721e2f1bcb7009cd30da6eff110c` (tree `78c80114af449abf858a47b4ba897cccd17c205c`) on `work/r144-c10-tether-lifetime` to Antigravity/Gemini. The Dev fixture and verifier exercise the existing paid Arcane Tether path. The source preview with R127 merged cleanly.
