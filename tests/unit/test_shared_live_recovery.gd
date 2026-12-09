@@ -77,6 +77,39 @@ func test_healthy_host_waits_for_the_guest_and_bounds_each_admitted_sync() -> vo
 	assert_false(host_loss.authenticated_return(late + RunRecoveryWindow.RETURN_MSEC + 1))
 
 
+func test_guest_applies_the_exact_resume_only_while_synchronization_is_open() -> void:
+	var baseline := SharedRecoveryFrame.publication(1, 87, 2, "disclosed view".to_utf8_buffer())
+	var packet := baseline.packet(SharedRecoveryFrame.Stage.RESUME, RUN)
+	var resume := SharedRecoveryFrame.read(packet.slice(ReplicationMessage.HEADER_SIZE), RUN)
+	for expired: bool in [true, false]:
+		var room := PrivateRoomPanel.new()
+		autofree(room)
+		var play := SharedStarterPlay.new()
+		add_child_autofree(play)
+		play.set_physics_process(false)
+		play._room = room
+		play._suspended = true
+		play._network = false
+		play._recovery_link = true
+		play._recovery_baseline = baseline
+		var returned := Time.get_ticks_msec()
+		var window := RunRecoveryWindow.begin(returned)
+		assert_true(window.authenticated_return(returned))
+		room._link_recovery = window
+		if expired:
+			# Advance beyond a controlled cutoff while the room poll is paused.
+			window._sync_due = returned
+			await get_tree().create_timer(0.01).timeout
+			assert_gt(Time.get_ticks_msec(), window.deadline())
+			assert_false(window._expired, "The periodic room check has not yet observed expiry.")
+		play.receive_recovery(resume)
+		assert_eq(play._network, not expired)
+		assert_eq(play._suspended, expired)
+		assert_eq(room._link_recovery, window if expired else null)
+		assert_eq(window._expired, expired)
+		assert_eq(play._observed_frontier, null if expired else baseline)
+
+
 func test_only_the_original_exact_publication_matches_a_recovery_prefix() -> void:
 	var publication := SharedRecoveryFrame.publication(1, 87, 2, "disclosed view".to_utf8_buffer())
 	var history := SharedRecoveryFrame.History.new()
