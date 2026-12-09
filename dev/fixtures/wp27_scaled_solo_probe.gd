@@ -87,7 +87,8 @@ func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
 			break
 	if warning == null or view.player.hp.sign_value <= 0 or warning.center.x != center.x or warning.center.y != center.y:
 		return false
-	var before := view.player.hp.native_at_scale(6)
+	var before := view.player.hp
+	var expected_hp := before if evade else before.subtract(Quantity.from_count(10))
 	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
 	await _capture("foundry-warning.png")
 	if evade:
@@ -97,13 +98,14 @@ func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
 		view = authority.view_for(SoloStarterRun.SEAT)
 		if view.tick >= due:
 			var moved := authority.movement_acknowledgement(SoloStarterRun.SEAT) > ack
-			var final := view.player.hp.native_at_scale(6)
+			var final := view.player.hp
 			var distance := Vector2(view.player.at.x - center.x, view.player.at.y - center.y).length()
 			var escaped := moved and distance > warning.radius + view.player.radius
 			var passed := (view.tick <= due + 2 and authority._activity._vent_due == due + 1800
-				and (final == before and escaped if evade else before - final == 10_000_000 and not moved))
+				and final.compare(expected_hp) == 0 and (escaped if evade else not moved))
 			print("WP27_FOUNDRY_VENT ", JSON.stringify({"evade": evade, "warning": warning.start_tick,
-				"due": due, "tick": view.tick, "before": before, "after": final, "moved": moved,
+				"due": due, "tick": view.tick, "before": before.native_at_scale(6),
+				"after": final.native_at_scale(6), "moved": moved,
 				"distance": distance, "passed": passed, "position": [center.x, center.y]}))
 			await _capture("foundry-resolved.png")
 			return passed
