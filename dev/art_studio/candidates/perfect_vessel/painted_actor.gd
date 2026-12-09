@@ -32,14 +32,15 @@ var _hold_z := 0.0
 
 func _ready() -> void:
 	super()
-	_body.centered = false
+	_body.centered = true
+	_body.scale.x = 0.70710678
 	_body.region_enabled = true
 	_body.pixel_size = METRES_PER_PIXEL
 	_body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_body.alpha_scissor_threshold = 0.3
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_body.position = Vector3(-TILE.x*METRES_PER_PIXEL/2.0, (TILE.y-5)*METRES_PER_PIXEL, 0)
+	_body.position = Vector3(0, (TILE.y*0.5-5)*METRES_PER_PIXEL, 0)
 	add_child(_body)
 
 func reset(figure_kind: int, weapon_kind: int) -> void:
@@ -177,7 +178,7 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 
 func _socket(values: Array, start: int) -> Vector2:
-	return Vector2(float(values[start])-TILE.x/2.0,TILE.y-5-float(values[start+1]))*METRES_PER_PIXEL
+	return Vector2((float(values[start])-TILE.x/2.0)*0.70710678,TILE.y-5-float(values[start+1]))*METRES_PER_PIXEL
 
 func _push(point: Vector2, pigment: Color) -> void:
 	var local := (point-_tool_pivot)*_tool_scale
