@@ -2,7 +2,24 @@
 
 ## R275 repeatable authored host approach and Bleed upkeep
 
-**IN PROGRESS.** Codex owns `work/r275-wp21-enduring-influence` in `.qa-evidence/R275/enduring-influence-worktree` from R258 `460c679a0829a9097eb85e06ed6b4f96bc7bac7a`. Address `WP21-R258-F1` in the Dev-only pilot. Reach the authored Dreadstalker pocket through its map approach. Keep the observer clear and maintain owned weapon Bleed through ordinary movement, aiming and defense. Retest both roles and the original cold receipts across fresh rooms. [Independent finding](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
+**REVIEW REQUIRED.** Codex releases `460c679a0829a9097eb85e06ed6b4f96bc7bac7a..313184c9ebedcdc702e1e3ceb84e4e140b8bc791` (tree `c2d879ddde4126508a7bc807571ab7e7381ef113`) on `work/r275-wp21-enduring-influence` in `.qa-evidence/R275/enduring-influence-worktree` to Antigravity/Gemini. The Dev pilot starts targeting from the ordinary rally point and uses the Bow's range within the rendered viewport, while retaining visible evasion and the regular guest-first return. The observer stays clear. The production durability and original weapon Bleed predicate are identical to R258. [Independent finding](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
+
+Eight fresh rooms exercised this exact stamp. Three host arms and one guest arm completed their live and cold checks, each on its first room. All four observed 210 continuous ticks of owned Bow Bleed on one living Dreadstalker, a single original discovery, a locked observer and no outstanding discovery in the cold host outbox. Host facts verified at ticks 649, 648 and 421. The signed guest fact verified at 460, with original application acknowledged at stored generation 12. Rendered samples were inspected. One additional room per learner role recorded the valid live fact and ordinary return, then the strict older log parser rejected the known host DTLS teardown diagnostic because guest-first departure brought it before the host's drain marker. Their cold checks therefore did not run. Two early rooms were below the approved maximum-HP threshold. The four complete runs qualify the authored route where the opening pack contains a durable opponent. The regional and teardown cases remain in evidence.
+
+| Additional exact-candidate evidence under `.qa-evidence/R275/` | SHA-256 |
+|---|---|
+| `fresh-host-2-313184c9/host-1/enduring-influence-room.json` | `37929884f622c5e9ebc42f215540a583dad9725a4f59889e7392a348116e5f7c` |
+| `fresh-guest-2-313184c9/guest-1/enduring-influence-room.json` | `11366c3ff7e5b696ebbba4db1b9c9486847ee168c54add25f1caf13418f5dcb3` |
+| `fresh-guest-1-313184c9/guest-1/rooms/guest/1/host.log` | `91ef744f6c44c850731c7bdd15ac2aa6cd16ef2d51d53e10337bd15e5e2a57c8` |
+| `fresh-host-1-313184c9/host-1/rooms/host/1/host.log` | `7a76e6671dbae844db8489561758776fd288211743cd98a11422400c18714cbb` |
+| `fresh-host-2-313184c9/host-1/rooms/host/1/host-enduring.png` | `19209a846be8f525b694114d63ae80ba0ee57fba905cd82b201f62292e8fe483` |
+| `fresh-guest-2-313184c9/guest-1/rooms/guest/1/guest-enduring.png` | `41a44361bcdae66790671a626662b54b570d88c798acd43dca83c190d6710458` |
+
+Native job `79bafb3ae99f4e1eafe21b7b04c80533` passed the third host sample and `dd1f08da5c024059a4779a43cf60a5de` passed the signed guest sample. Replay `verify_core_enduring_influence.py <checkout> <build> <fresh-output> <full-sha> host` or `guest` in managed scratch for one fresh room. Review the actual original maximum HP and timing, application receipts, and the separate prior failed samples. Both teardown-diagnostic jobs exited, and their original logs and profiles remain retained.
+
+Storage job closed 9e3722247b804785b398d8d5d49ce25f failed
+
+Storage job closed 20dc890dba9c4f919ac15c928b0d391f failed
 
 Exact Dev candidate `75b7fe462dd13f9be6e8451e8dc3164a340cf209` exported in job `ca63a986d09340bd9c6e019531d38a7d`. It used a direct route through the pouncer's pocket and kept the learner's aim on the durable target. Native job `cd62c0023cca4eed9302e4dbee87589b` exercised three fresh host-learner rooms and one guest-learner room, one attempt each. All four timed out with zero verified Bleed ticks. Two hosts stopped making movement progress in the pouncer's room. The logs only captured the attempted path, so they do not establish whether the learner or durable target was defeated or covered. The diagnostic follow-up `47be11d16da48a79a4581acd0568db83ec7d68e7` checks the visible enemy earlier from the doorway, steers around visible walls and retains the displayed activity and exact durable enemy vitals as separate evidence.
 
