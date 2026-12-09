@@ -1,13 +1,16 @@
 extends "res://dev/fixtures/kite_weir/illustrated/player_figure.gd"
 ## Artist-drawn views are indexed in gameplay space, clockwise from toward camera.
 ## Foot position and deliveries remain owned by the encounter.
-const TILE := Vector2i(224,256)
+const TILE := Vector2i(320,256)
 const METRES_PER_PIXEL := 1.80/244.0
 var stand_sheet: Texture2D
 var acting_sheet: Texture2D
+var directions: Array[Texture2D] = []
 var walk_sheet: Texture2D
 var stride_cardinal: Texture2D
 var stride_diagonal: Texture2D
+var bow_cardinal: Texture2D
+var bow_diagonal: Texture2D
 var hit_cardinal: Texture2D
 var hit_diagonal: Texture2D
 var attachment_data: Dictionary
@@ -20,6 +23,12 @@ var source_sheet := ""
 var harvest_armor := false
 var siphon_armor := false
 var _body := Sprite3D.new()
+var _legs := Sprite3D.new()
+var _last_foot := Vector2.ZERO
+var _anchor_plane := Vector2.ZERO
+var _contact_half := -1
+var _contact_face := -1
+var planted_error := 0.0
 var _phase := 0.0
 var _elapsed := 0.0
 var _was_moving := false
@@ -42,9 +51,22 @@ func _ready() -> void:
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_body.position = Vector3(0, (TILE.y*0.5-5)*METRES_PER_PIXEL, 0)
 	add_child(_body)
+	_legs.centered = true
+	_legs.scale = _body.scale
+	_legs.region_enabled = true
+	_legs.pixel_size = METRES_PER_PIXEL
+	_legs.texture_filter = _body.texture_filter
+	_legs.alpha_cut = _body.alpha_cut
+	_legs.alpha_scissor_threshold = _body.alpha_scissor_threshold
+	_legs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_legs.visible = false
+	add_child(_legs)
 
 func reset(figure_kind: int, weapon_kind: int) -> void:
 	super(figure_kind,weapon_kind)
+	_contact_half = -1
+	_contact_face = -1
+	planted_error = 0.0
 	_phase = 0.0
 	_elapsed = 0.0
 	_was_moving = false
@@ -108,10 +130,13 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 		var cardinal := face%2==0
 		tex = hit_cardinal if cardinal else hit_diagonal
 		source_sheet = "cardinalstrike" if cardinal else "diagonalstrike"
+		if weapon==1 and attack and not powered and not bruised:
+			tex = bow_cardinal if cardinal else bow_diagonal
+			source_sheet = "cardinalbow" if cardinal else "diagonalbow"
 		frame_index = floori(face/2.0)*4+action_key
-	elif moving and face==1:
-		tex = walk_sheet
-		source_sheet = "walk"
+	elif moving and directions.size()==8:
+		tex = directions[face]
+		source_sheet = "walk" if face==1 else "walk"+str(face)
 		frame_index = mini(11,floori(_phase*12))
 	elif moving:
 		var cardinal := face%2==0
@@ -124,7 +149,7 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 			special = 8 if tick-hit_tick<5 else 9
 		elif powered:
 			special = 4+clampi(floori(power_age/6.0),0,3)
-		elif attack and alternate and action_key in [1,2]:
+		elif attack and weapon!=1 and alternate and action_key in [1,2]:
 			special = 9+action_key
 		elif not attack and not moving:
 			var idle_beat := fmod(_elapsed,4.2)
@@ -133,31 +158,67 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 			tex = acting_sheet
 			source_sheet = "acting"
 			frame_index = special
-	_body.texture = tex
-	_body.region_rect = Rect2(Vector2(frame_index%4,floori(frame_index/4.0))*Vector2(TILE),Vector2(TILE))
+	var moving_frame := mini(11,floori(_phase*12))
+	var leg_source := "walk" if travel_facing==1 else "walk"+str(travel_facing)
+	var shoulder_shift := Vector2.ZERO
+	var support := Vector2.ZERO
+	if moving and directions.size()==8 and not defeated and not powered:
+		support = _plant(moving_frame,leg_source)
+	else:
+		_contact_half = -1
+	# Deliveries use the aimed arm and shoulders over the continuously travelling base.
+	_legs.visible = moving and attack and not powered and not bruised and not defeated and directions.size()==8
+	if _legs.visible:
+		var torso_mark: Array = attachment_data[source_sheet][frame_index]
+		var hip_mark: Array = attachment_data[leg_source][moving_frame]
+		var pelvic_line := int(torso_mark[6])
+		var stride_line := int(hip_mark[6])
+		shoulder_shift = Vector2(float(hip_mark[5])-float(torso_mark[5]),float(pelvic_line-stride_line))
+		_set_piece(_legs,directions[travel_facing],moving_frame,stride_line-3,TILE.y,Vector2.ZERO,support,-0.002)
+		_set_piece(_body,tex,frame_index,0,pelvic_line+3,shoulder_shift,support,0.003)
+	else:
+		_set_piece(_body,tex,frame_index,0,TILE.y,Vector2.ZERO,support,0.0)
 	_body.modulate = Color.WHITE.lerp(Color("#aeb7df"),night*0.55)
 	if bruised:
 		_body.modulate = _body.modulate.lerp(Color("#ffadad"),0.3*(1.0-float(tick-hit_tick)/12.0))
 	_body.modulate.a = _alpha
+	_legs.modulate = _body.modulate
 	_light = _body.modulate
 	_vertices.clear()
 	_pigments.clear()
 	_poly_order = 0.0
 	_local_x = 1.0
 	var marks: Array = attachment_data[source_sheet][frame_index]
-	var grip := _socket(marks,0)
-	var back := _socket(marks,2)
-	var magnitude := 0.88 if face in [0,4] else 1.0
-	var turn_sign := -1.0 if face>=5 else 1.0
-	var key_angle := [0.30,1.00,-0.96,-0.47][action_key] as float if action_key>=0 else -0.29
+	var displacement := support+Vector2(shoulder_shift.x*0.70710678,shoulder_shift.y)*METRES_PER_PIXEL
+	var grip := _socket(marks,0)+displacement
+	var back := _socket(marks,2)+displacement
+	var forward := Vector2(sin(float(face)*PI/4.0),cos(float(face)*PI/4.0))
+	var carrying := not attack or powered or bruised or defeated
+	var blade_axis := Vector2(forward.x*0.86, -forward.y*0.54)
+	if carrying:
+		# The sword hangs at a frog on the outside hip, the bow and staff are
+		# slung against the back. Neither follows the free gesturing hand.
+		var x_side := -cos(float(face)*PI/4.0)
+		grip = support+Vector2(x_side*0.17,0.77 if weapon==0 else 0.99)
+		back = grip
+		blade_axis = Vector2(-0.28*forward.x+x_side*0.22,-1.0) if weapon==0 else Vector2(0.32+0.15*forward.x,1.0)
+	else:
+		match action_key:
+			0: blade_axis = Vector2(0.37*forward.x+0.13,0.94)
+			1: blade_axis = Vector2(-0.66*forward.x+0.20,0.86)
+			2: blade_axis = Vector2(forward.x,-forward.y*0.63+0.11)
+			3: blade_axis = Vector2(0.77*forward.x+0.12,-0.63)
+	if weapon==1 and not carrying:
+		blade_axis = Vector2(-0.18*forward.x,1.0)
 	_tool_pivot = grip
-	_tool_flip = turn_sign
-	_tool_scale = 0.79*magnitude
-	_tool_angle = key_angle
-	_hold_z = -0.045 if marks.size()>4 and marks[4]==0 else 0.05
-	if weapon>=0:
-		# Geometry and the representative equipment catalog come from the accepted figure.
-		_weapon(grip,back,1.0 if action_key==2 else 0.0)
+	_tool_flip = 1.0
+	_tool_scale = 0.62 if weapon==0 else 0.65
+	_tool_angle = atan2(-blade_axis.x,blade_axis.y) - ([0.62,-0.46,-0.37][weapon] as float) if weapon>=0 else 0.0
+	_hold_z = -0.07 if (carrying and face in [0,1,2,7]) or (not carrying and marks.size()>4 and marks[4]==0) else 0.05
+	if weapon==1 and not carrying:
+		_draw_bow(back,grip,forward,action_key)
+	elif weapon>=0:
+		_weapon(grip,back,0.0)
 	_tool_scale = 1.0
 	_tool_angle = 0.0
 	_tool_flip = 1.0
@@ -176,6 +237,63 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 		arrays[Mesh.ARRAY_VERTEX] = _vertices
 		arrays[Mesh.ARRAY_COLOR] = _pigments
 		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+
+func _draw_bow(palm: Vector2, draw_hand: Vector2, aim: Vector2, pose_key: int) -> void:
+	# World-space painted palm and nock locations, before the equipment layer is drawn.
+	_tool_pivot = Vector2.ZERO
+	_tool_angle = 0.0
+	_tool_scale = 1.0
+	var side := Vector2(aim.x,-0.48*aim.y)
+	var up := Vector2(-0.13*aim.x,1.0).normalized()
+	var dark := Color("#3b3541")
+	var wood := Color("#cd9963")
+	var ends: Array[Vector2] = []
+	for sign_at: float in [-1.0,1.0]:
+		var mid := palm+up*0.22*sign_at-side*0.014
+		var tip := palm+up*0.49*sign_at-side*0.15
+		var knot := palm+up*0.40*sign_at-side*0.075
+		_strip(palm,mid,0.022,dark)
+		_strip(mid,knot,0.018,dark)
+		_strip(knot,tip,0.012,dark)
+		_strip(palm,mid,0.012,wood)
+		_strip(mid,knot,0.009,wood)
+		_strip(knot,tip,0.005,wood)
+		ends.append(tip)
+	var neutral := (ends[0]+ends[1])*0.5
+	var nock := draw_hand if pose_key in [0,1] else neutral
+	for tip: Vector2 in ends:
+		_strip(tip,nock,0.005,Color("#e9d8ad"))
+	_poly_order += 0.001
+
+func _strip(a: Vector2,b: Vector2,radius: float,color: Color) -> void:
+	var normal := (b-a).normalized().orthogonal()*radius
+	for v: Vector2 in [a-normal,a+normal,b+normal,a-normal,b+normal,b-normal]:
+		_push(v,color)
+	_poly_order += 0.001
+
+func _set_piece(sprite: Sprite3D, atlas: Texture2D, index: int, first_y: int, end_y: int,
+		pixels: Vector2, support: Vector2, z: float) -> void:
+	var top := Vector2(index%4,floori(index/4.0))*Vector2(TILE)
+	sprite.texture = atlas
+	sprite.region_rect = Rect2(top+Vector2(0,first_y),Vector2(TILE.x,end_y-first_y))
+	sprite.position = Vector3(pixels.x*0.70710678*METRES_PER_PIXEL+support.x,
+		(TILE.y-5-(first_y+end_y)*0.5+pixels.y)*METRES_PER_PIXEL+support.y,z)
+
+func _plant(index: int, sheet: String) -> Vector2:
+	var marks: Array = attachment_data[sheet][index]
+	var foot := _socket(marks,7)
+	# The 45-degree camera projects vertical displacement against ground depth.
+	var world_at := global_position
+	var plane := Vector2(world_at.x,world_at.y-world_at.z)+foot
+	var half := floori(index/6.0)
+	if _contact_half!=half or _contact_face!=travel_facing:
+		_anchor_plane = plane
+		_contact_face = travel_facing
+		_contact_half = half
+	var shift := (_anchor_plane-plane).limit_length(0.25)
+	planted_error = (_anchor_plane-(plane+shift)).length()
+	_last_foot = plane+shift
+	return shift
 
 func _socket(values: Array, start: int) -> Vector2:
 	return Vector2((float(values[start])-TILE.x/2.0)*0.70710678,TILE.y-5-float(values[start+1]))*METRES_PER_PIXEL

@@ -4,54 +4,54 @@
     "facing": 1,
     "markers": 0,
     "extent": [
-      147,
-      237
+      181,
+      236
     ],
-    "left": 29,
-    "top": 14
+    "left": 55,
+    "top": 15
   },
   {
     "index": 1,
     "facing": 1,
     "markers": 0,
     "extent": [
-      149,
-      234
+      163,
+      229
     ],
-    "left": 43,
-    "top": 17
+    "left": 76,
+    "top": 22
   },
   {
     "index": 2,
     "facing": 1,
     "markers": 0,
     "extent": [
-      147,
-      228
+      170,
+      229
     ],
-    "left": 38,
-    "top": 23
+    "left": 54,
+    "top": 22
   },
   {
     "index": 3,
     "facing": 1,
     "markers": 0,
     "extent": [
-      153,
-      225
+      195,
+      234
     ],
-    "left": 40,
-    "top": 26
+    "left": 44,
+    "top": 17
   },
   {
     "index": 4,
     "facing": 1,
     "markers": 0,
     "extent": [
-      150,
+      169,
       227
     ],
-    "left": 40,
+    "left": 75,
     "top": 24
   },
   {
@@ -59,76 +59,76 @@
     "facing": 1,
     "markers": 0,
     "extent": [
-      152,
-      232
+      167,
+      236
     ],
-    "left": 24,
-    "top": 19
+    "left": 78,
+    "top": 15
   },
   {
     "index": 6,
     "facing": 1,
     "markers": 0,
     "extent": [
-      147,
-      234
+      197,
+      232
     ],
-    "left": 30,
-    "top": 17
+    "left": 44,
+    "top": 19
   },
   {
     "index": 7,
     "facing": 1,
     "markers": 0,
     "extent": [
-      131,
-      235
+      169,
+      224
     ],
-    "left": 42,
-    "top": 16
+    "left": 68,
+    "top": 27
   },
   {
     "index": 8,
     "facing": 1,
     "markers": 0,
     "extent": [
-      137,
-      244
+      172,
+      240
     ],
-    "left": 45,
-    "top": 7
+    "left": 67,
+    "top": 11
   },
   {
     "index": 9,
     "facing": 1,
     "markers": 0,
     "extent": [
-      145,
-      241
+      196,
+      234
     ],
-    "left": 35,
-    "top": 10
+    "left": 51,
+    "top": 17
   },
   {
     "index": 10,
     "facing": 1,
     "markers": 0,
     "extent": [
-      151,
-      242
+      163,
+      233
     ],
-    "left": 19,
-    "top": 9
+    "left": 71,
+    "top": 18
   },
   {
     "index": 11,
     "facing": 1,
     "markers": 0,
     "extent": [
-      160,
-      241
+      161,
+      244
     ],
-    "left": 16,
-    "top": 10
+    "left": 76,
+    "top": 7
   }
 ]

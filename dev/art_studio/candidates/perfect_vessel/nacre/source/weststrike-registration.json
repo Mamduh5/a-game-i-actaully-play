@@ -1,0 +1,46 @@
+[
+  {
+    "index": 0,
+    "facing": 6,
+    "markers": 0,
+    "extent": [
+      184,
+      243
+    ],
+    "left": 56,
+    "top": 8
+  },
+  {
+    "index": 1,
+    "facing": 6,
+    "markers": 21,
+    "extent": [
+      179,
+      244
+    ],
+    "left": 60,
+    "top": 7
+  },
+  {
+    "index": 2,
+    "facing": 6,
+    "markers": 16,
+    "extent": [
+      259,
+      244
+    ],
+    "left": 3,
+    "top": 7
+  },
+  {
+    "index": 3,
+    "facing": 6,
+    "markers": 24,
+    "extent": [
+      174,
+      244
+    ],
+    "left": 62,
+    "top": 7
+  }
+]

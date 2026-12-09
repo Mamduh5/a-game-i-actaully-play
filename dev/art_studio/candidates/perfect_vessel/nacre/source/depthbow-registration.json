@@ -1,0 +1,98 @@
+[
+  {
+    "index": 0,
+    "facing": 0,
+    "markers": 6,
+    "bow_grip": 6,
+    "extent": [
+      70,
+      228
+    ],
+    "left": 130,
+    "top": 23
+  },
+  {
+    "index": 1,
+    "facing": 0,
+    "markers": 8,
+    "bow_grip": 7,
+    "extent": [
+      70,
+      228
+    ],
+    "left": 130,
+    "top": 23
+  },
+  {
+    "index": 2,
+    "facing": 0,
+    "markers": 0,
+    "bow_grip": 7,
+    "extent": [
+      70,
+      228
+    ],
+    "left": 130,
+    "top": 23
+  },
+  {
+    "index": 3,
+    "facing": 0,
+    "markers": 8,
+    "bow_grip": 4,
+    "extent": [
+      70,
+      228
+    ],
+    "left": 130,
+    "top": 23
+  },
+  {
+    "index": 4,
+    "facing": 4,
+    "markers": 8,
+    "bow_grip": 7,
+    "extent": [
+      71,
+      244
+    ],
+    "left": 125,
+    "top": 7
+  },
+  {
+    "index": 5,
+    "facing": 4,
+    "markers": 7,
+    "bow_grip": 7,
+    "extent": [
+      71,
+      244
+    ],
+    "left": 125,
+    "top": 7
+  },
+  {
+    "index": 6,
+    "facing": 4,
+    "markers": 7,
+    "bow_grip": 7,
+    "extent": [
+      75,
+      244
+    ],
+    "left": 125,
+    "top": 7
+  },
+  {
+    "index": 7,
+    "facing": 4,
+    "markers": 8,
+    "bow_grip": 7,
+    "extent": [
+      71,
+      244
+    ],
+    "left": 125,
+    "top": 7
+  }
+]
