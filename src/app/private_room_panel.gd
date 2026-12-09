@@ -49,6 +49,13 @@ var _end_ack_due: int
 var _leaving_play := false
 var _link_recovery: RunRecoveryWindow
 var _next_recovery_attempt: int
+var _parked_clock_pending := false
+var _parked_deadline: Array = []
+var _cold_room: SharedStarterOpening.ParkedRoom
+var _cold_catalog: DefinitionCatalog
+var _cold_ready: NativeSessionHost.Command
+var _cold_failed := false
+var recovery_interrupted := false
 
 
 func _ready() -> void:
@@ -78,13 +85,46 @@ func open_room(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint: 
 	_local_preparation = preparation
 	_fingerprint.text = fingerprint
 	_status.text = ""
+	recovery_interrupted = false
 	_reset_controls()
 	show()
 	_fingerprint.grab_focus()
 	return true
 
 
+func recover_original_room(profile: ProfileStore, local: ProfileLocalIdentity, catalog: DefinitionCatalog,
+		run: StringName) -> bool:
+	if _entry != null or profile == null or local == null or catalog == null:
+		return false
+	var cut := SharedAdmissionSuffix.latest_parked_listener(profile, run)
+	if cut.is_empty():
+		return false
+	var connection := profile.open_connection_id()
+	var clock := await RecoveryElapsedClock.observe(get_tree())
+	if _entry != null or profile.open_connection_id() != connection:
+		return false
+	var room := SharedStarterOpening.prepare_original_room(profile, catalog, local, cut, clock)
+	if room == null or not open_room(profile, local, room.pairing.card_fingerprint, SoloStarterRun.RULES, catalog.revision):
+		return false
+	var entry := PrivateCooperativeEntry.reopen_host(profile, local, room)
+	if entry == null:
+		hide()
+		return false
+	_start_entry(entry, room.pairing, true)
+	_cold_room = room
+	_cold_catalog = catalog
+	_cold_ready = null
+	_cold_failed = false
+	_link_recovery = room._return_window
+	_copy.disabled = true
+	_status.text = "Waiting for %s to return to the original run." % _peer_name
+	return true
+
+
 func close_room() -> void:
+	if _cold_room != null:
+		_cold_failed = true
+		return
 	if _play != null:
 		_begin_play_exit()
 		return
@@ -158,14 +198,43 @@ func game_transport_failed() -> void:
 
 
 func _begin_link_recovery(park_host: bool) -> bool:
+	var declared_at := Time.get_ticks_msec()
 	if _leaving_play or not _play.begin_link_recovery(park_host):
 		return false
 	if park_host:
 		_entry.park_host_link()
 	if _link_recovery == null or _link_recovery.is_guest_link():
-		_link_recovery = RunRecoveryWindow.begin(Time.get_ticks_msec(), _host and not park_host)
+		_link_recovery = RunRecoveryWindow.begin(declared_at, _host and not park_host)
 		_next_recovery_attempt = 0
+		_parked_clock_pending = false
+		_parked_deadline.clear()
+		if _host and park_host and _link_recovery != null:
+			_capture_parked_deadline(_link_recovery, declared_at)
 	return _link_recovery != null
+
+
+func _capture_parked_deadline(window: RunRecoveryWindow, declared_at: int) -> void:
+	_parked_clock_pending = true
+	var clock := await RecoveryElapsedClock.observe(get_tree())
+	if _link_recovery != window:
+		return
+	if clock != null:
+		_parked_deadline = clock.retain_deadline(declared_at)
+	_parked_clock_pending = false
+
+
+func parked_return_deadline() -> Variant:
+	return null if _parked_clock_pending else _parked_deadline
+
+
+func adopt_recovery_generation() -> bool:
+	var window := _link_recovery
+	var entry := _entry
+	if (_host or _leaving_play or window == null or entry == null or entry.generation == Quantity.INT_MAX
+			or not window.check(Time.get_ticks_msec())):
+		return false
+	var changed := await entry.advance_guest_recovery_generation(entry.generation + 1)
+	return changed and _entry == entry and _link_recovery == window and window.check(Time.get_ticks_msec())
 
 
 func _admitted_recovery_link() -> void:
@@ -184,7 +253,7 @@ func _poll_live_recovery(now: int) -> void:
 	elif not _entry.is_open() and now >= _next_recovery_attempt:
 		_next_recovery_attempt = now + RECOVERY_RETRY_MSEC
 		if _host:
-			_entry.retry_host_link(_identity)
+			_entry.retry_host_link(_identity, _play.confirm_parked_recovery_interval)
 		else:
 			_entry.retry_guest_link(_identity)
 
@@ -198,9 +267,15 @@ func _expire_link_recovery() -> void:
 	_begin_close("The original connection could not be restored.")
 
 
+func has_recovery_time() -> bool:
+	return _link_recovery != null and _link_recovery.check(Time.get_ticks_msec())
+
+
 func complete_link_recovery() -> void:
 	_link_recovery = null
 	_next_recovery_attempt = 0
+	_parked_clock_pending = false
+	_parked_deadline.clear()
 
 
 func _open_shared_game() -> void:
@@ -223,11 +298,15 @@ func _open_shared_game() -> void:
 		_play.start_host()
 
 
-func _make_play(binding: PrivateRunBinding, authority: StarterEncounter = null) -> bool:
+func _make_play(binding: PrivateRunBinding, authority: StarterEncounter = null, catalog: DefinitionCatalog = null) -> bool:
 	var play := SharedStarterPlay.new()
-	if _local_preparation == null or not play.configure(self, binding, _local_preparation.catalog, authority):
+	var definitions := catalog
+	if definitions == null and _local_preparation != null:
+		definitions = _local_preparation.catalog
+	if definitions == null or not play.configure(self, binding, definitions, authority):
 		play.free()
-		_begin_close("The shared run could not start.")
+		if _cold_room == null:
+			_begin_close("The shared run could not start.")
 		return false
 	_play = play
 	_play.began.connect(hide)
@@ -338,9 +417,15 @@ func _start(hosting: bool) -> void:
 		_status.text = ("The selected private address could not be opened." if hosting
 			else "The invitation could not be used. Check the paired host or ask for a new invitation.")
 		return
+	_start_entry(_entry, peer, hosting)
+
+
+func _start_entry(entry: PrivateCooperativeEntry, peer: ProfilePeerPairing, hosting: bool) -> void:
+	_entry = entry
+	_host = hosting
 	_invitation.clear()
 	_peer_name = peer.peer_profile
-	_paired_fingerprint = fingerprint
+	_paired_fingerprint = peer.card_fingerprint
 	_ready_link = false
 	_host_button.disabled = true
 	_join_button.disabled = true
@@ -354,6 +439,9 @@ func _start(hosting: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _cold_room != null:
+		_poll_cold_recovery()
+		return
 	var now := Time.get_ticks_msec()
 	if _leaving_play and now >= _retry_exit_at:
 		_finish_play_exit()
@@ -377,6 +465,86 @@ func _process(_delta: float) -> void:
 			_return_to_preparation()
 		else:
 			_reset_controls()
+
+
+func _poll_cold_recovery() -> void:
+	var events := _entry.poll_host()
+	# The admission callback can advance the retained window during the pump.
+	var now := Time.get_ticks_msec()
+	var room := _cold_room
+	if (not _owns_profile() or not _link_recovery.check(now) or not _entry.is_open() or events.failure
+			or events.departures > 0 or (room._offered_generation > 0 and not events.lost_seats.is_empty())):
+		_cold_failed = true
+	if _cold_failed:
+		_finish_cold_interruption(room, now)
+		return
+	var socket := _entry.host_socket()
+	if socket == null:
+		return
+	for command: NativeSessionHost.Command in events.commands:
+		if not socket.controls_command(command) or command.frame.kind != NativeSessionFrame.Kind.RELIABLE:
+			continue
+		var wire := ReplicationMessage.read(command.frame)
+		if wire == null or wire.kind != ReplicationMessage.Kind.RUN_RECOVERY:
+			continue
+		var frame := SharedRecoveryFrame.read(wire.body, room._run)
+		if room.matches_request(frame) and room._offered_generation == 0:
+			var baseline := room.baseline_for(frame)
+			if baseline == null:
+				continue
+			for packet: PackedByteArray in baseline.packets:
+				if _send_host_reliable(command.connection, packet) != OK:
+					return
+		elif room.matches_ready(frame) and room._offered_generation == 0:
+			_cold_ready = command
+		elif room.matches_generation_ack(socket, command):
+			_cold_failed = not _start_restored_game(room, socket, command)
+			return
+	if _cold_ready == null or now < _retry_at or not socket.controls_command(_cold_ready):
+		return
+	_retry_at = now + BINDING_RETRY_MSEC
+	if _reliable_sequence < Quantity.INT_MAX and room.offer_next_generation(socket, _cold_ready, _reliable_sequence + 1):
+		_reliable_sequence += 1
+		_cold_ready = null
+		_cold_failed = not _entry.follow_host_recovery_generation(room._offered_generation)
+
+
+func _start_restored_game(room: SharedStarterOpening.ParkedRoom, socket: NativeSessionHost,
+		command: NativeSessionHost.Command) -> bool:
+	var binding := PrivateRunBinding.reopen_host(_entry, _profile, _identity, _paired_fingerprint, _rules, _catalog)
+	if binding == null:
+		return false
+	var authority := room.activate_authority(socket, command)
+	if authority == null or not binding.attach_restored_opening(room) or not _make_play(binding, authority, _cold_catalog):
+		return false
+	_binding = binding
+	_ready_link = true
+	_offer_sent = true
+	if not _play.start_restored(room):
+		_play.freeze()
+		_play.queue_free()
+		_play = null
+		return false
+	_cold_room = null
+	_cold_catalog = null
+	complete_link_recovery()
+	return true
+
+
+func _finish_cold_interruption(room: SharedStarterOpening.ParkedRoom, now: int) -> void:
+	if now < _retry_at:
+		return
+	_retry_at = now + BINDING_RETRY_MSEC
+	if (_owns_profile() and not SharedRunInterruption.confirm(_profile, String(room._run), _identity.signing_key(),
+			maxi(room._generation, room._offered_generation), room._epoch, room._tick)):
+		_status.text = "Run interrupted. Saving the interruption record."
+		return
+	_cold_room = null
+	_cold_catalog = null
+	_cold_ready = null
+	recovery_interrupted = true
+	_returning = true
+	_begin_close("Run interrupted. The original connection could not be restored.")
 
 
 func _poll_host_session() -> void:

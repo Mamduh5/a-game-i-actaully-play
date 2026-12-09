@@ -15,6 +15,41 @@ class DeadlineClock:
 		return elapsed
 
 
+func test_closed_actor_ledger_distinguishes_equal_hp_with_different_numerical_state() -> void:
+	var actor := _actor(&"archer", 120)
+	actor.barriers.append(_barrier(&"ward", 20, CombatAction.Damage.PHYSICAL))
+	actor.resources = {&"z_charge": Quantity.from_count(2), &"a_cost": Quantity.from_count(1)}
+	var rate := QuantityRateCursor.create(Quantity.from_count(1), Quantity.from_count(3))
+	actor._rates[CombatAction.Damage.PHYSICAL] = rate
+	var original := CombatKernel.new()
+	assert_true(original.add_actor(actor))
+	assert_true(original.add_actor(_actor(&"bear", 80)))
+	assert_true(original.closed_actor_ledger_image(1).is_empty())
+	assert_eq(original.advance_survival(CombatInstant.at_tick(1)).result, CombatKernel.Result.CLOSED)
+	var image := original.closed_actor_ledger_image(1)
+	assert_false(image.is_empty())
+	assert_true(original.closed_actor_ledger_image(2).is_empty())
+
+	var equivalent := CombatKernel.new()
+	var reordered := actor.copy()
+	reordered.resources = {&"a_cost": Quantity.from_count(1), &"z_charge": Quantity.from_count(2)}
+	assert_true(equivalent.add_actor(_actor(&"bear", 80)))
+	assert_true(equivalent.add_actor(reordered))
+	assert_eq(equivalent.advance_survival(CombatInstant.at_tick(1)).result, CombatKernel.Result.CLOSED)
+	assert_eq(equivalent.closed_actor_ledger_image(1), image)
+
+	var residual := actor.copy()
+	residual.hp.error = QuantityErrorBounds.new(QuantityFraction.from_amount(Quantity.from_canonical(false, 6, "1")))
+	assert_eq(QuantityCodec.encode(residual.hp.amount), QuantityCodec.encode(actor.hp.amount))
+	assert_ne(residual.recovery_ledger_image(), actor.recovery_ledger_image())
+	var refreshed := actor.copy()
+	refreshed.barriers[0].generation += 1
+	assert_ne(refreshed.recovery_ledger_image(), actor.recovery_ledger_image())
+	var advanced := actor.copy()
+	advanced._rates[CombatAction.Damage.PHYSICAL].next_debit()
+	assert_ne(advanced.recovery_ledger_image(), actor.recovery_ledger_image())
+
+
 func test_simultaneous_lethal_roots_keep_both_commitments_with_reversed_arrival() -> void:
 	for reversed: bool in [false, true]:
 		var kernel := CombatKernel.new()

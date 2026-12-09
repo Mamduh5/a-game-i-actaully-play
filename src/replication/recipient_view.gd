@@ -144,7 +144,14 @@ static func _trim_optional_cues(rows: Array, size: int, budget: int) -> bool:
 ## The caller supplies a closed view already projected for one seat.
 static func pack_encounter(view: StarterEncounter.View, state: MovementSnapshot, realm: StringName,
 		party: Dictionary[StringName, StringName], exploration: WorldExploration) -> PackedByteArray:
-	if view == null or view.player == null or state == null or state.tick != view.tick:
+	if view == null or state == null or state.tick != view.tick:
+		return PackedByteArray()
+	return pack_encounter_cut(view, state.epoch, state.baseline, realm, party, exploration)
+
+
+static func pack_encounter_cut(view: StarterEncounter.View, epoch: int, baseline: int, realm: StringName,
+		party: Dictionary[StringName, StringName], exploration: WorldExploration) -> PackedByteArray:
+	if view == null or view.player == null:
 		return PackedByteArray()
 	var scope := Scope.new()
 	scope.seat = view.player.id
@@ -172,7 +179,7 @@ static func pack_encounter(view: StarterEncounter.View, state: MovementSnapshot,
 		warning.impact = tell.impact_tick
 		warnings.append(warning)
 		scope.warnings[warning.id] = true
-	return pack(scope, state.epoch, state.baseline, view.tick, 1, "0", party, actors, warnings,
+	return pack(scope, epoch, baseline, view.tick, 1, "0", party, actors, warnings,
 		exploration, ReplicationMessage.MAX_BODY, &"", {}, view)
 
 

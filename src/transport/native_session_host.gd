@@ -24,6 +24,9 @@ var _generation: int
 var _admission_timeout: int
 var _next_connection := 0
 var _closing := false
+var _before_reclaim: Callable
+var _previous_generation: int
+var _transition_connection: int
 var _handles: Dictionary[ENetPacketPeer, int] = {}
 var _peers: Dictionary[int, ENetPacketPeer] = {}
 
@@ -34,7 +37,8 @@ func _init(authority: NativeAdmission, generation: int, admission_timeout_ms: in
 	_admission_timeout = admission_timeout_ms
 
 
-func listen(address: String, port: int, private_key: CryptoKey, certificate: X509Certificate) -> Error:
+func listen(address: String, port: int, private_key: CryptoKey, certificate: X509Certificate,
+		before_reclaim := Callable()) -> Error:
 	if _closing or _admission_timeout <= 0 or _generation <= 0:
 		return ERR_INVALID_PARAMETER
 	if _link.is_open():
@@ -43,6 +47,7 @@ func listen(address: String, port: int, private_key: CryptoKey, certificate: X50
 	var opened := link.listen(address, port, private_key, certificate)
 	if opened == OK:
 		_link = link
+		_before_reclaim = before_reclaim
 	return opened
 
 
@@ -56,10 +61,12 @@ func request_close() -> void:
 
 
 ## Retain the original admission owner and connection counter across socket loss.
-func park_link() -> void:
+func park_link(reclaim_seat := 0) -> PackedByteArray:
 	for connection: int in _peers.keys():
 		_drop(connection)
 	_link.request_close()
+	_before_reclaim = Callable()
+	return _driver._authority.parked_guest_verifier(reclaim_seat) if reclaim_seat > 0 else PackedByteArray()
 
 
 func disconnect_peer(connection: int) -> void:
@@ -127,6 +134,24 @@ func controls_command(command: Command) -> bool:
 		and command.seat > 0 and _driver.controlled_seat(command.connection) == command.seat)
 
 
+func controls_admission_command(authority: NativeAdmission, command: Command) -> bool:
+	return authority != null and _driver._authority == authority and controls_command(command)
+
+
+func advance_recovery_generation(authority: NativeAdmission, command: Command, next: int) -> bool:
+	if (not controls_admission_command(authority, command)
+			or not authority.advance_recovery_generation(command.connection, command.seat, next)):
+		return false
+	_previous_generation = _generation
+	_transition_connection = command.connection
+	_generation = next
+	_driver._generation = next
+	for connection: int in _peers.keys():
+		if connection != _transition_connection:
+			_drop(connection)
+	return true
+
+
 func _attach(peer: ENetPacketPeer, now: int) -> bool:
 	if _closing or _next_connection == MAX_CONNECTION_ID or now > MAX_CONNECTION_ID - _admission_timeout:
 		_link.request_peer_close(peer)
@@ -150,8 +175,10 @@ func _drop(connection: int) -> void:
 
 
 func _dispatch(connection: int, frame: NativeSessionFrame, now: int, batch: Batch) -> void:
+	if connection == _transition_connection and frame != null and frame.generation == _previous_generation:
+		return
 	var active_seat := _driver.controlled_seat(connection)
-	var action := _driver.receive(connection, frame, now)
+	var action := _driver.receive(connection, frame, now, _before_reclaim)
 	if action.replaced_connection > 0:
 		_drop(action.replaced_connection)
 	if action.disconnect:

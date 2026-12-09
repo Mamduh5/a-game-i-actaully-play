@@ -167,13 +167,26 @@ func frontier_keys(operation_prefix: String, before_generation: int, limit: int,
 
 ## Seek retained grant bindings in receipt order for historical recipient checks.
 func grant_binding_keys(before_generation: int, limit: int) -> Array:
-	if not _available() or before_generation < 0 or limit < 1 or limit > 64:
+	return receipt_keys(ProfileGrant.BINDING_PREFIX, before_generation, limit)
+
+
+func receipt_keys(prefix: String, before_generation: int, limit: int) -> Array:
+	if not _available() or not ProfileMutation.valid_id(prefix) or before_generation < 0 or limit < 1 or limit > 64:
 		return []
 	var sql := ("SELECT operation, generation FROM receipts WHERE operation>=? AND operation<? "
 		+ "AND (?=0 OR generation<?) ORDER BY generation DESC LIMIT ?")
-	var prefix := ProfileGrant.BINDING_PREFIX
 	return _db.get(&"query_result") if _query(_db, sql, [prefix, prefix + String.chr(127),
 		before_generation, before_generation, limit]) else []
+
+
+## Find the newest committed projection in a slash-delimited namespace.
+func latest_verified_frontier(prefix: String) -> Dictionary:
+	if not _available() or not ProfileMutation.valid_id(prefix) or not prefix.ends_with("/"):
+		return {}
+	var row: Variant = _select_one(_db, ("SELECT f.run_id FROM frontiers f JOIN receipts r ON r.operation=f.operation "
+		+ "WHERE f.run_id>=? AND f.run_id<? ORDER BY r.generation DESC LIMIT 1"),
+		[prefix, prefix.trim_suffix("/") + "0"])
+	return verified_frontier(row.run_id) if row is Dictionary and not row.is_empty() else {}
 
 
 func grant(key: String) -> Dictionary:

@@ -50,15 +50,25 @@ var _resend := false
 var _network := true
 var _guest_removed := false
 var _ending := false
+var _interruption_pending := false
+var _admission_suffix: SharedAdmissionSuffix
+var _parked_admission_saved := false
+var _recovery_publication_fenced := false
+var _parked_publications: PackedByteArray
+var _parked_reward_publications: PackedByteArray
+var _admission_retry_at: int
 var _host_finished := false
 var _host_recipe_choice_pending := false
 var _suspended := false
 var _recovery_link := false
 var _published_frontiers: SharedRecoveryFrame.History
+var _published_rewards: SharedRewardWire.PublicationHistory
 var _observed_frontier: SharedRecoveryFrame
 var _recovery_request: SharedRecoveryFrame
 var _recovery_baseline: SharedRecoveryFrame
 var _recovery_acknowledged := false
+var _generation_offered := false
+var _generation_acknowledged := false
 var _sent_storage_wait := PackedByteArray()
 var _storage_wait: SharedStorageWait
 
@@ -77,6 +87,7 @@ func configure(room: PrivateRoomPanel, binding: PrivateRunBinding, catalog: Defi
 		_host_scope = StarterRecipientMovement.new(authority, HOST)
 		_guest_scope = StarterRecipientMovement.new(authority, GUEST)
 		_published_frontiers = SharedRecoveryFrame.History.new()
+		_published_rewards = SharedRewardWire.PublicationHistory.new()
 	return _rewards != null
 
 
@@ -91,6 +102,8 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	_status.position = Vector2(38, 30)
+	_status.size.x = 784.0
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_status)
@@ -131,7 +144,34 @@ func _draw() -> void:
 
 
 func start_host() -> void:
+	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
 	_publish_host(true)
+
+
+func start_restored(room: SharedStarterOpening.ParkedRoom) -> bool:
+	var recovered := room._baseline
+	var frontier := recovered.frontier
+	var view := _authority.view_for(HOST)
+	if view == null or not _bridge.bind(PrivateCooperativeEntry.GUEST_SEAT, _room.game_connection(),
+			_room.game_generation(), _binding.run_id, frontier.epoch, _authority.world_scope(GUEST), GUEST, frontier.baseline):
+		return false
+	var cut := _authority.checkpoint()
+	var reliable: Dictionary = cut.get("reliable_sequences", {})
+	_local_sequence = maxi(cut["sequences"].get(HOST, 0), reliable.get(HOST, 0))
+	_serial = 1
+	_guest_scope = recovered.movement
+	_guest_epoch = frontier.epoch
+	for published: SharedRecoveryFrame in room._published:
+		_published_frontiers.remember(published)
+	_published_frontiers.remember(frontier)
+	var local := _host_scope.sample(view, _serial)
+	if (local == null or not _room.has_recovery_time()
+			or not _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.RESUME, _binding.run_id), true)):
+		return false
+	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
+	_present(view, _authority.recipient_terrain_cells(HOST), _host_scope.disclosed_edges, local.snapshot.baseline)
+	_resend = true
+	return true
 
 
 func disconnect_peer() -> void:
@@ -139,7 +179,7 @@ func disconnect_peer() -> void:
 	if _authority == null:
 		freeze()
 		if not _host_finished and not _terminal_visible():
-			_status.text = "Connection to the host ended."
+			_show_run_notice("Connection to the host ended.")
 		_end.text = "Return to preparation"
 		_end.disabled = false
 
@@ -152,31 +192,63 @@ func begin_link_recovery(park_authority: bool) -> bool:
 	_recovery_request = null
 	_recovery_baseline = null
 	_recovery_acknowledged = false
+	_generation_offered = false
+	_generation_acknowledged = false
 	if _authority != null and not park_authority and not _suspended:
 		return true
+	if not _suspended:
+		_parked_admission_saved = false
+		_recovery_publication_fenced = false
+		_admission_retry_at = 0
+		if _authority != null and _view.tick <= SharedAdmissionSuffix.MAX_FRAMES:
+			_parked_publications = _published_frontiers.opening_image(_view.epoch, _view.tick)
+			_parked_reward_publications = _published_rewards.image()
 	_suspended = true
 	_suspend_controls()
 	if _authority == null:
 		_movement.discard_speculation()
 		_replica.discard_partial_view()
-		_status.text = "Waiting for the original host."
+		_show_run_notice("Waiting for the original host.")
 	else:
-		_status.text = "Run suspended. Restoring the private connection."
+		_show_run_notice("Run suspended. Restoring the private connection.")
 	return true
 
 
 func confirm_recovery_link() -> void:
+	if not _room.has_recovery_time():
+		return
 	_recovery_link = true
 	if _authority == null:
-		_status.text = "Synchronizing with the original host."
+		_show_run_notice("Synchronizing with the original host.")
 		_room.send_game(_observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, _binding.run_id), true)
 
 
+## The original listener calls this after proof of identity, before rotating a credential.
+func confirm_parked_recovery_interval() -> bool:
+	if _ending or _authority == null:
+		return false
+	if not _suspended or _recovery_publication_fenced:
+		return true
+	if _authority.has_unpublished_tick() or not _authority.fault().is_empty():
+		return false
+	var recipient := _authority.view_for(GUEST)
+	if recipient == null:
+		return false
+	_recovery_publication_fenced = _binding.confirm_recovery_publication(recipient.epoch, recipient.tick)
+	if not _recovery_publication_fenced:
+		_show_run_notice("Run suspended. Saving recovery state.")
+	return _recovery_publication_fenced
+
+
 func receive_recovery(frame: SharedRecoveryFrame) -> void:
-	if _ending or not _recovery_link or frame == null:
+	# The room can receive this frame before its periodic expiry check.
+	if _ending or not _recovery_link or frame == null or not _room.has_recovery_time():
 		return
 	if _authority == null:
-		if frame.stage == SharedRecoveryFrame.Stage.RESUME and frame.matches(_recovery_baseline):
+		if frame.stage == SharedRecoveryFrame.Stage.GENERATION and frame.matches(_recovery_baseline):
+			_adopt_recovery_generation(frame)
+		elif (frame.stage == SharedRecoveryFrame.Stage.RESUME and frame.matches(_recovery_baseline)
+				and (not _generation_offered or _generation_acknowledged)):
 			_guest_offers.clear()
 			_shown_ordinals.clear()
 			_shown_reward = 0
@@ -193,11 +265,21 @@ func receive_recovery(frame: SharedRecoveryFrame) -> void:
 		_recovery_acknowledged = true
 
 
+func _adopt_recovery_generation(frontier: SharedRecoveryFrame) -> void:
+	if _generation_offered or not _suspended:
+		return
+	_generation_offered = true
+	var changed := await _room.adopt_recovery_generation()
+	if changed and _suspended and _recovery_link and frontier.matches(_recovery_baseline):
+		_generation_acknowledged = _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.GENERATION, _binding.run_id), true)
+
+
 func expire_link_recovery() -> void:
 	if _suspended:
 		freeze()
 		if not _terminal_visible():
-			_status.text = "Run interrupted. The original connection could not be restored."
+			_interruption_pending = _authority != null
+			_show_run_notice("Run interrupted. The original connection could not be restored.")
 		_end.text = "Return to preparation"
 		_end.disabled = false
 	_recovery_link = false
@@ -220,6 +302,8 @@ func _finish_link_recovery() -> void:
 	_recovery_link = false
 	_recovery_request = null
 	_recovery_baseline = null
+	_parked_publications.clear()
+	_parked_reward_publications.clear()
 	_network = true
 	if restore_controls:
 		_router.set_process_input(true)
@@ -233,7 +317,7 @@ func host_ended() -> void:
 	_network = false
 	freeze()
 	if not _terminal_visible():
-		_status.text = "The host ended the run."
+		_show_run_notice("The host ended the run.")
 	_end.text = "Return to preparation"
 	_end.disabled = false
 
@@ -246,9 +330,23 @@ func freeze() -> void:
 
 
 func settle() -> bool:
-	if _authority == null or _authority.settle_orderly_quit():
+	if _authority == null:
 		return true
-	_status.text = "Saving earned currency. Retrying before leaving."
+	if _authority.settle_orderly_quit():
+		if _interruption_pending:
+			match _authority._party.terminal:
+				CombatKernel.Terminal.ACTIVE:
+					if not _binding.confirm_interruption(_view.epoch, _view.tick):
+						_show_run_notice("Run interrupted. Saving the interruption record.")
+						return false
+					_show_run_notice("Run interrupted. The original connection could not be restored.")
+				CombatKernel.Terminal.VICTORY:
+					_show_run_notice("Victory")
+				CombatKernel.Terminal.DEFEAT:
+					_show_run_notice("Defeated")
+			_interruption_pending = false
+		return true
+	_show_run_notice("Saving earned currency. Retrying before leaving.")
 	return false
 
 
@@ -334,7 +432,7 @@ func _ready_recovery_view() -> void:
 			or publication.tick != scope.state.tick or publication.tick < _observed_frontier.tick):
 		return
 	var view := _replica.encounter_view(GUEST, publication.tick)
-	if view == null:
+	if view == null or not _room.has_recovery_time():
 		return
 	_recovery_baseline = publication
 	_room.send_game(publication.packet(SharedRecoveryFrame.Stage.READY, _binding.run_id), true)
@@ -352,6 +450,9 @@ func _request_current_baseline() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _ending:
+		if _interruption_pending and Time.get_ticks_msec() >= _retry_at:
+			_retry_at = Time.get_ticks_msec() + RETRY_MSEC
+			settle()
 		return
 	if _authority != null:
 		_advance_host()
@@ -365,9 +466,22 @@ func _advance_host() -> void:
 		return
 	_authority.service_ordinary_currency()
 	if _suspended:
-		if _authority.has_unpublished_tick() and not _authority.close_tick():
-			_retry_at = now + RETRY_MSEC
-			return
+		if _authority.has_unpublished_tick():
+			if not _authority.close_tick():
+				_retry_at = now + RETRY_MSEC
+				return
+			_capture_closed_admission()
+		var return_deadline: Variant = _room.parked_return_deadline()
+		if (return_deadline is Array and not _parked_admission_saved and not _recovery_publication_fenced
+				and _admission_suffix != null
+				and _authority.fault().is_empty() and now >= _admission_retry_at):
+			_admission_retry_at = now + RETRY_MSEC
+			if _authority.flush_ordinary_currency():
+				_parked_admission_saved = _binding.retain_parked_admission(_admission_suffix,
+					_authority.closed_shared_replay_witness(), _parked_publications, _parked_reward_publications,
+					_authority.closed_shared_combatant_ledgers(), return_deadline)
+			else:
+				_show_run_notice("Run suspended. Saving earned currency.")
 		_advance_host_recovery()
 		return
 	_advance_host_recovery()
@@ -398,6 +512,7 @@ func _advance_host() -> void:
 			if not notice.is_empty() and notice != _sent_storage_wait and _room.send_game(notice, true):
 				_sent_storage_wait = notice
 		return
+	_capture_closed_admission()
 	_sent_storage_wait.clear()
 	if _host_recipe_choice_pending:
 		_host_recipe_choice_pending = false
@@ -406,17 +521,29 @@ func _advance_host() -> void:
 		for packet: PackedByteArray in _rewards.closed_guest_results():
 			if not _room.send_game(packet, true):
 				return
+			_remember_guest_reward(packet, SharedRewardWire.Stage.RESULT, _authority.shared_reward_epoch())
 	_refresh_rewards()
 	_publish_host(false)
 
 
+func _capture_closed_admission() -> void:
+	if _admission_suffix == null or not _admission_suffix.append_closed_frame():
+		_admission_suffix = SharedAdmissionSuffix.begin(_authority)
+
+
 func _advance_host_recovery() -> void:
 	if (not _recovery_link or _recovery_request == null or _authority.has_unpublished_tick()
-			or not _authority.fault().is_empty()):
+			or not _authority.fault().is_empty() or not _room.has_recovery_time()):
 		return
 	if _recovery_baseline == null:
-		_serial += 1
 		var recipient := _authority.view_for(GUEST)
+		if recipient == null:
+			_room.game_transport_failed()
+			return
+		if _suspended and not confirm_parked_recovery_interval():
+			_retry_at = Time.get_ticks_msec() + RETRY_MSEC
+			return
+		_serial += 1
 		var remote := _guest_scope.sample(recipient, _serial, true)
 		if remote == null or remote.baseline == null:
 			_room.game_transport_failed()
@@ -428,7 +555,7 @@ func _advance_host_recovery() -> void:
 
 func _finish_host_recovery() -> void:
 	var recipient := _authority.view_for(GUEST)
-	if recipient == null:
+	if recipient == null or not _room.has_recovery_time():
 		return
 	if _guest_removed and recipient.terminal == CombatKernel.Terminal.ACTIVE:
 		if not _authority.set_shared_guest_connected(true):
@@ -466,9 +593,17 @@ func _publish_host(first: bool) -> void:
 		return
 	for ordinal: int in _rewards.guest_ordinals():
 		if not _sent_offers.has(ordinal):
-			if not _room.send_game(_rewards.packet_for_guest(ordinal), true):
+			var packet := _rewards.packet_for_guest(ordinal)
+			if not _room.send_game(packet, true):
 				return
+			_remember_guest_reward(packet, SharedRewardWire.Stage.OFFER, recipient.epoch)
 			_sent_offers[ordinal] = true
+
+
+func _remember_guest_reward(packet: PackedByteArray, stage: SharedRewardWire.Stage, epoch: int) -> void:
+	var tick := _authority.next_tick() - 1
+	if tick <= SharedAdmissionSuffix.MAX_FRAMES:
+		_published_rewards.remember(packet, stage, _binding.run_id, epoch, tick)
 
 
 func _send_recipient_view(recipient: StarterEncounter.View,
@@ -492,8 +627,7 @@ func _send_recipient_view(recipient: StarterEncounter.View,
 	elif not _send_live_sample(remote.snapshot, packed):
 		return null
 	var frontier := SharedRecoveryFrame.publication(recipient.epoch, recipient.tick, remote.snapshot.baseline, packed)
-	if frontier != null:
-		_published_frontiers.remember(frontier)
+	_published_frontiers.remember(frontier)
 	return frontier
 
 
@@ -586,9 +720,15 @@ func _receive_storage_wait(bytes: PackedByteArray) -> void:
 
 
 func _show_storage_wait(pending: Quantity) -> void:
-	_status.text = "Saving run progress. Play will resume after storage recovers."
+	var notice := "Saving run progress. Play will resume after storage recovers."
 	if pending != null and pending.sign_value > 0:
-		_status.text += "\nCommon currency pending: %s" % SoloStarterRun._amount(pending)
+		notice += "\nCommon currency pending: %s" % SoloStarterRun._amount(pending)
+	_show_run_notice(notice)
+
+
+func _show_run_notice(message: String) -> void:
+	_status.position.y = 84.0
+	_status.text = message
 
 
 func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: Callable,
@@ -603,6 +743,7 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 	var pose := Vector2(view.player.at.x, view.player.at.y)
 	_stage.position = get_viewport_rect().size * 0.5 - pose * _stage.scale
 	_stage.display(view)
+	_status.position.y = 30.0
 	_status.text = "HP %s / %s    Barrier %s" % [SoloStarterRun._amount(view.player.hp),
 		SoloStarterRun._amount(view.player.maximum), SoloStarterRun._amount(view.barrier)]
 	if _authority != null and not _network:

@@ -51,6 +51,7 @@ var _starting: SoloStarterRun
 var _owns_profile: bool
 var _identity_protection: ProfileWindowsProtection
 var _local_identity: ProfileLocalIdentity
+var _unfinished_host_run := ""
 var _selected_peer_fingerprint := ""
 var _identity_pending := false
 var _return_pending: bool
@@ -125,6 +126,7 @@ func _open_local_profile() -> void:
 		_status.text = "Profile data could not be read."
 		return
 	_owns_profile = true
+	_unfinished_host_run = SharedRunInterruption.unfinished_original_run(profile)
 	_progression = progression
 	_shop = shop
 	_catalog = catalog
@@ -171,18 +173,41 @@ func _prepare_local_identity() -> void:
 	_identity_pending = false
 	if _quit_requested:
 		return
-	_local_identity = identity
 	_lock_preparation(false)
 	_start_button.disabled = false
-	if _local_identity == null:
+	if identity == null:
 		_refresh_identity_action()
 		_status.text = "The local identity could not be opened. You can still start a solo run."
 		return
+	var previous := SharedRunInterruption.ColdOutcome.SKIPPED
+	var recovering := false
+	if not _unfinished_host_run.is_empty():
+		_identity_pending = true
+		_lock_preparation(true)
+		recovering = await _private_room.recover_original_room(_profile, identity, _catalog, StringName(_unfinished_host_run))
+		_identity_pending = false
+		if _quit_requested:
+			request_orderly_quit()
+			return
+		_lock_preparation(false)
+		if not recovering:
+			previous = SharedRunInterruption.confirm_unproved_restart(_profile, _unfinished_host_run, identity.signing_key())
+			if previous == SharedRunInterruption.ColdOutcome.WAITING:
+				_refresh_identity_action()
+				_status.text = "The previous private run's interruption could not be saved. Open local identity to retry."
+				return
+		_unfinished_host_run = ""
+	_local_identity = identity
 	_prepare_identity_button.text = "Local identity ready"
 	_peer_setup_button.show()
 	_private_room_button.show()
 	_refresh_preparation_status()
-	_start_button.grab_focus()
+	if previous == SharedRunInterruption.ColdOutcome.INTERRUPTED:
+		_status.text += "\nThe previous private run was interrupted. Settled progress was retained."
+	if recovering:
+		_layout.hide()
+	else:
+		_start_button.grab_focus()
 
 
 func _show_peer_setup() -> void:
@@ -250,6 +275,8 @@ func _return_from_private_room() -> void:
 		return
 	_refresh_equipment_choices()
 	_refresh_preparation_status()
+	if _private_room.recovery_interrupted:
+		_status.text += "\nThe previous private run was interrupted. Settled progress was retained."
 	_layout.show()
 	_private_room_button.grab_focus()
 

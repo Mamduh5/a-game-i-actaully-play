@@ -81,6 +81,36 @@ static func prepare(profile: ProfileStore, run: String, rules: String, catalog: 
 	return session
 
 
+## Restore the owner of an exact confirmed opening without writing a second activity marker.
+static func reopen_confirmed(profile: ProfileStore, opening: ProfileMutation.Frontier,
+		rules: String, catalog: String) -> ProfileOrdinarySession:
+	if opening == null or opening.tick != 0:
+		return null
+	var saved := original_opening(profile, opening.run, rules, catalog, opening.epoch)
+	if saved.is_empty() or saved.get("image") != opening.image:
+		return null
+	var active := profile.latest_ordinary_session()
+	if active.status != Commit.COMMITTED or active.id != saved.get("operation"):
+		return null
+	var start := _marker(active.id, rules, catalog)
+	var finish := _marker(active.id.trim_suffix("/open") + "/settled", rules, catalog)
+	var claim := OPENING_CLAIM_PREFIX + opening.run.sha256_text()
+	start.claims.append(claim)
+	start.frontier = opening
+	if not profile.committed_occurrence(active).is_empty():
+		start.durable_occurrence = opening.image
+	if start.record().sha256_text() != active.digest or profile.lookup(finish.id).status != Commit.MISSING:
+		return null
+	var session := ProfileOrdinarySession.new()
+	session._profile = profile
+	session._identity = profile.identity()
+	session._opening_claim = claim
+	session._start = start
+	session._finish = finish
+	session._open = true
+	return session
+
+
 ## Read the original receipt independently of the latest run projection.
 static func original_opening(profile: ProfileStore, run: String, rules: String,
 		catalog: String, epoch: int) -> Dictionary:

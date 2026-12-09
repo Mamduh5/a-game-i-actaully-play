@@ -44,6 +44,22 @@ static func host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: P
 	return result
 
 
+static func reopen_host(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
+		fingerprint: String, rules: StringName, catalog: StringName) -> PrivateRunBinding:
+	var binding := host(entry, profile, local, fingerprint, rules, catalog)
+	if binding == null:
+		return null
+	var run := String(binding.run_id)
+	var own := profile.grant_binding(run, binding._local.recipient)
+	var guest_binding := profile.grant_binding(run, binding._remote.recipient)
+	if (own == null or guest_binding == null or own.fields() != binding._local.fields()
+			or guest_binding.fields() != binding._remote.fields()):
+		return null
+	binding._retained = true
+	binding._acknowledged = true
+	return binding
+
+
 static func guest(entry: PrivateCooperativeEntry, profile: ProfileStore, local: ProfileLocalIdentity,
 		fingerprint: String, rules: StringName, catalog: StringName) -> PrivateRunBinding:
 	var pair := _peer(entry, profile, local, fingerprint)
@@ -107,6 +123,38 @@ func host_grants() -> ProfileGrantHost:
 
 func guest_grants() -> ProfileGrantGuest:
 	return _guest if _retained and _current() else null
+
+
+func confirm_interruption(epoch: int, tick: int) -> bool:
+	return (_host != null and _acknowledged and _entry.owns_profile(_profile)
+		and SharedRunInterruption.confirm(_profile, String(_run_id), _signer, _entry.generation, epoch, tick))
+
+
+func retain_parked_admission(suffix: SharedAdmissionSuffix, world_digest: String,
+		publications: PackedByteArray, rewards: PackedByteArray, combatants: String, return_deadline: Array) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile) or suffix == null:
+		return false
+	var frontier := suffix.parked_frontier(_run_id, _entry.generation, world_digest, publications, rewards, combatants,
+		_entry.parked_guest_verifier(), _entry.parked_host_endpoint(), return_deadline)
+	if frontier == null:
+		return false
+	var mutation := ProfileMutation.new()
+	mutation.id = frontier.run
+	mutation.rules = _local.rules
+	mutation.catalog = _local.catalog
+	mutation.claims.append(mutation.id)
+	mutation.claims.append(SharedAdmissionSuffix.publication_seal_claim(mutation.id))
+	mutation.frontier = frontier
+	var receipt := _profile.commit_confirmed(mutation)
+	return receipt.status in [ProfileStore.CommitResult.COMMITTED, ProfileStore.CommitResult.DUPLICATE]
+
+
+## Retire a retained cut before the host changes credential custody or publishes a new baseline.
+func confirm_recovery_publication(epoch: int, tick: int) -> bool:
+	if _host == null or not _acknowledged or not _entry.owns_profile(_profile):
+		return false
+	var parked := SharedAdmissionSuffix.parked_operation(_run_id, _entry.generation, epoch, tick)
+	return SharedAdmissionSuffix.confirm_republication(_profile, parked, _local.rules, _local.catalog)
 
 
 func ready_host_preparation(preparation: RunPreparation) -> bool:
@@ -203,6 +251,15 @@ func owns_reward_authority(encounter: StarterEncounter) -> bool:
 	return _opening != null and host_grants() != null and _opening.owns_encounter(encounter)
 
 
+func attach_restored_opening(room: SharedStarterOpening.ParkedRoom) -> bool:
+	if (_opening != null or room == null or room._restored == null or host_grants() == null
+			or room._run != _run_id or room._profile != _profile or room._binding.fields() != _remote.fields()):
+		return false
+	_opening = room._restored
+	_opening._connection_current = _current
+	return true
+
+
 func owns_reward_command(command: NativeSessionHost.Command) -> bool:
 	return (host_grants() != null and command != null and command.connection == _connection
 		and command.seat == PrivateCooperativeEntry.GUEST_SEAT and _entry.host_socket().controls_command(command))
@@ -267,7 +324,7 @@ static func _prepare(entry: PrivateCooperativeEntry, profile: ProfileStore, sign
 	if not ProfileGrant.valid_field(String(rules)) or not ProfileGrant.valid_field(String(catalog)):
 		return null
 	var result := PrivateRunBinding.new()
-	result._run_id = StringName("coop-" + entry.run.hex_encode())
+	result._run_id = StringName(SharedStarterOpening.RUN_PREFIX + entry.run.hex_encode())
 	result._entry = entry
 	result._profile = profile
 	result._signer = signer

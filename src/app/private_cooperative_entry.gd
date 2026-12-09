@@ -27,6 +27,7 @@ var _port: int
 var _invitation: NativeSessionInvitation
 var _invitation_expires: int
 var _guest_connection: int
+var _parked_guest_verifier: PackedByteArray
 var _protection: ProfileWindowsProtection
 var _custody: ProfileGuestReclaim
 var _retaining := false
@@ -58,6 +59,20 @@ static func host(profile: ProfileStore, local: ProfileLocalIdentity, fingerprint
 	entry._host = socket
 	entry._invitation = offer
 	entry._invitation_expires = expiry
+	return entry
+
+
+static func reopen_host(profile: ProfileStore, local: ProfileLocalIdentity,
+		room: SharedStarterOpening.ParkedRoom) -> PrivateCooperativeEntry:
+	if (room == null or room.pairing == null or room._profile != profile or local == null
+			or local.certificate_fingerprint() != room.admission._host or not room._current()):
+		return null
+	var run_value := String(room._run).trim_prefix(SharedStarterOpening.RUN_PREFIX).hex_decode()
+	var socket := NativeSessionHost.new(room.admission, room._generation, ADMISSION_MSEC)
+	if socket.listen(room.address, room.port, local.signing_key(), local.certificate(), room.confirm_reclaim) != OK:
+		return null
+	var entry := _bound_endpoint(profile, local, room.pairing, room.address, room.port, run_value, room._generation)
+	entry._host = socket
 	return entry
 
 
@@ -131,6 +146,24 @@ func ready() -> bool:
 	return (_host.controls(_guest_connection) if _host != null else _guest != null and _guest.ready())
 
 
+func advance_guest_recovery_generation(next: int) -> bool:
+	var socket := _guest
+	if socket == null or not ready() or not await socket.advance_recovery_generation(next, _retain):
+		return false
+	if socket != _guest or not ready():
+		return false
+	_generation = next
+	return true
+
+
+func follow_host_recovery_generation(next: int) -> bool:
+	if (_host == null or not ready() or _generation == Quantity.INT_MAX
+			or next != _generation + 1 or _host._generation != next):
+		return false
+	_generation = next
+	return true
+
+
 func owns_profile(profile: ProfileStore) -> bool:
 	return profile == _profile and _owns_profile()
 
@@ -156,15 +189,23 @@ func drop_guest_link() -> void:
 
 func park_host_link() -> void:
 	if _host != null:
-		_host.park_link()
+		_parked_guest_verifier = _host.park_link(GUEST_SEAT)
 		_guest_connection = 0
 
 
-func retry_host_link(local: ProfileLocalIdentity) -> bool:
+func parked_guest_verifier() -> PackedByteArray:
+	return _parked_guest_verifier.duplicate() if _owns_profile() and not _closing else PackedByteArray()
+
+
+func parked_host_endpoint() -> Array:
+	return [_address, _port] if _owns_profile() and not _closing and not _parked_guest_verifier.is_empty() else []
+
+
+func retry_host_link(local: ProfileLocalIdentity, before_reclaim: Callable) -> bool:
 	if (_closing or _host == null or _host.is_open() or local == null
-			or not owns_pairing(_profile, local, _peer_fingerprint)):
+			or not before_reclaim.is_valid() or not owns_pairing(_profile, local, _peer_fingerprint)):
 		return false
-	return _host.listen(_address, _port, local.signing_key(), local.certificate()) == OK
+	return _host.listen(_address, _port, local.signing_key(), local.certificate(), before_reclaim) == OK
 
 
 func retry_guest_link(local: ProfileLocalIdentity) -> bool:
@@ -234,13 +275,18 @@ func _owns_profile() -> bool:
 
 static func _bound(profile: ProfileStore, local: ProfileLocalIdentity, pair: ProfilePeerPairing,
 		offer: NativeSessionInvitation) -> PrivateCooperativeEntry:
+	return _bound_endpoint(profile, local, pair, offer.address, offer.port, offer.run, offer.generation)
+
+
+static func _bound_endpoint(profile: ProfileStore, local: ProfileLocalIdentity, pair: ProfilePeerPairing,
+		address: String, port: int, run_value: PackedByteArray, generation_value: int) -> PrivateCooperativeEntry:
 	var entry := PrivateCooperativeEntry.new()
 	entry._profile = profile
 	entry._profile_connection = profile.open_connection_id()
 	entry._local_signer = local.signing_fingerprint()
 	entry._peer_fingerprint = pair.card_fingerprint
-	entry._run = offer.run
-	entry._generation = offer.generation
-	entry._address = offer.address
-	entry._port = offer.port
+	entry._run = run_value
+	entry._generation = generation_value
+	entry._address = address
+	entry._port = port
 	return entry

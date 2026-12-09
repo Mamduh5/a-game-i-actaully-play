@@ -381,10 +381,12 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	setup.initial_realms[&"seat-b"] = &"side"
 	var source := ReplayRules.new()
 	assert_true(source.start(setup, &"original"))
+	var opening_suffix := SharedAdmissionSuffix.begin(source)
 	var movement := RunIntent.new(&"run", 2, &"core", &"seat-a", 1, 3, PlayerCommand.MOVE_TO,
 		PlayerCommand.new(PlayerCommand.MOVE_TO, 16, 4))
 	assert_eq(source.submit(movement.seat_id, movement), Admission.QUEUED)
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	var opening := source.checkpoint()
 	var suffix := SharedAdmissionSuffix.begin(source)
 	var missed := SharedAdmissionSuffix.begin(source)
@@ -403,11 +405,13 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_false(suffix.append_closed_frame())
 	source.hold = false
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	assert_true(suffix.append_closed_frame())
 	var first_image := suffix.image()
 	var first_end := source.checkpoint()
 	assert_false(suffix.append_closed_frame())
 	assert_true(source.close_tick())
+	assert_true(opening_suffix.append_closed_frame())
 	assert_true(suffix.append_closed_frame())
 	assert_false(missed.append_closed_frame(), "An idle tick cannot cover a missed frame.")
 	assert_true(missed.image().is_empty())
@@ -418,21 +422,94 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	var profile := ProfileStore.new()
 	var root := scratch.get_current_dir()
 	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
-	var retained := ProfileMutation.Frontier.new()
-	retained.run = "recovery-proof/run"
-	retained.epoch = setup.epoch
-	retained.tick = 3
-	retained.image = bytes
+	assert_null(suffix.parked_frontier(&"another-run", 1))
+	var retained := suffix.parked_frontier(&"run", 1)
+	assert_not_null(retained)
+	if retained == null:
+		profile.close()
+		return
+	assert_eq(retained.tick, 3)
+	assert_eq(retained.image, bytes)
+	assert_eq(SharedAdmissionSuffix.parked_payload({"image": retained.image}), {"inputs": bytes})
+	assert_null(suffix.parked_frontier(&"run", 1, "bad-digest"))
+	var world_digest := "a".repeat(64)
+	var with_world := suffix.parked_frontier(&"run", 1, world_digest)
+	assert_not_null(with_world)
+	if with_world != null:
+		assert_eq(SharedAdmissionSuffix.parked_payload({"image": with_world.image}),
+			{"inputs": bytes, "world": world_digest})
 	var mutation := ProfileMutation.new()
-	mutation.id = "test/shared-admission-suffix"
+	mutation.id = retained.run
 	mutation.rules = String(setup.rules_revision)
 	mutation.catalog = String(setup.catalog_revision)
 	mutation.frontier = retained
+	mutation.claims.append(mutation.id)
+	mutation.claims.append(SharedAdmissionSuffix.publication_seal_claim(mutation.id))
 	assert_eq(profile.commit_confirmed(mutation).status, ProfileStore.CommitResult.COMMITTED)
 	assert_true(profile.close())
 	assert_eq(profile.open("alice", root), ProfileStore.OpenResult.OPENED)
-	var saved := profile.verified_frontier(retained.run)
+	var saved := SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick)
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 2, setup.epoch, retained.tick), {})
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick + 1), {})
 	assert_eq(saved.get("image"), bytes)
+	assert_true(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 1, setup.epoch, retained.tick))
+	var historical := suffix.parked_frontier(&"run", 2)
+	var legacy := ProfileMutation.new()
+	legacy.id = historical.run
+	legacy.rules = mutation.rules
+	legacy.catalog = mutation.catalog
+	legacy.claims.append(legacy.id)
+	legacy.frontier = historical
+	assert_eq(profile.commit_confirmed(legacy).status, ProfileStore.CommitResult.COMMITTED)
+	assert_false(SharedAdmissionSuffix.read_parked(profile, &"run", 2, setup.epoch, retained.tick).is_empty())
+	assert_false(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 2, setup.epoch, retained.tick))
+	assert_eq(SharedAdmissionSuffix.latest_parked_listener(profile, &"run"), {})
+	var history := SharedRecoveryFrame.History.new()
+	history.remember(SharedRecoveryFrame.publication(setup.epoch, 0, 1, "opening".to_utf8_buffer()))
+	var published := history.opening_image(setup.epoch, retained.tick)
+	var rewards := SharedRewardWire.PublicationHistory.new().image()
+	var retain_listener := func(generation: int, endpoint: Array, deadline: Array) -> bool:
+		var verifier := var_to_bytes([NativeAdmission.PARKED_VERIFIER, NativeAdmission.PARKED_VERIFIER_VERSION,
+			"host".sha256_buffer(), "run".sha256_buffer(), generation, 1, "guest".sha256_buffer(),
+			"credential".sha256_buffer(), PackedByteArray()])
+		var parked := opening_suffix.parked_frontier(&"run", generation, world_digest, published, rewards,
+			"b".repeat(64), verifier, endpoint, deadline)
+		if parked == null:
+			return false
+		var payload := SharedAdmissionSuffix.parked_payload({"image": parked.image, "epoch": parked.epoch, "tick": parked.tick})
+		if payload.get("endpoint", []) != endpoint or payload.get("return_deadline", []) != deadline:
+			return false
+		var receipt := ProfileMutation.new()
+		receipt.id = parked.run
+		receipt.rules = mutation.rules
+		receipt.catalog = mutation.catalog
+		receipt.frontier = parked
+		receipt.claims.assign([receipt.id, SharedAdmissionSuffix.publication_seal_claim(receipt.id)])
+		return profile.commit_confirmed(receipt).status == ProfileStore.CommitResult.COMMITTED
+	assert_false(retain_listener.call(3, ["8.8.8.8", 7272], []))
+	assert_true(retain_listener.call(3, ["127.0.0.1", 7272], []))
+	var listener := SharedAdmissionSuffix.latest_parked_listener(profile, &"run")
+	assert_eq(listener, {"run": &"run", "generation": 3, "epoch": setup.epoch, "tick": retained.tick,
+		"address": "127.0.0.1", "port": 7272})
+	var deadline := ["a".repeat(32), 900_000_000]
+	assert_false(retain_listener.call(4, ["127.0.0.1", 7273], [deadline[0], -1]))
+	assert_true(retain_listener.call(4, ["127.0.0.1", 7273], deadline))
+	assert_eq(SharedAdmissionSuffix.latest_parked_listener(profile, &"run").get("port"), 7273)
+	var latest_operation := SharedAdmissionSuffix.parked_operation(&"run", 4, setup.epoch, retained.tick)
+	assert_true(SharedAdmissionSuffix.confirm_republication(profile, latest_operation, mutation.rules, mutation.catalog))
+	assert_true(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 3, setup.epoch, retained.tick))
+	assert_eq(SharedAdmissionSuffix.latest_parked_listener(profile, &"run"), {})
+	var republished := ProfileMutation.new()
+	republished.id = SharedAdmissionSuffix.republication_operation(retained.run)
+	republished.rules = mutation.rules
+	republished.catalog = mutation.catalog
+	republished.claims.append(republished.id)
+	assert_eq(profile.commit_confirmed(republished).status, ProfileStore.CommitResult.COMMITTED)
+	var fenced := profile.checkpoint()
+	assert_eq(profile.commit_confirmed(republished).status, ProfileStore.CommitResult.DUPLICATE)
+	assert_eq(profile.checkpoint(), fenced)
+	assert_false(SharedAdmissionSuffix.parked_publication_interval_closed(profile, &"run", 1, setup.epoch, retained.tick))
+	assert_eq(SharedAdmissionSuffix.read_parked(profile, &"run", 1, setup.epoch, retained.tick), saved)
 	if saved.is_empty():
 		profile.close()
 		return
@@ -450,29 +527,70 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_eq(prefix.checkpoint(), first_end)
 	assert_false(SharedAdmissionSuffix.replay(prefix, bytes, digest, saved["tick"]))
 	assert_eq(prefix.checkpoint(), first_end)
-	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"]))
+	var verified_ticks: Array[int] = []
+	var verify_cut := func(tick: int) -> bool:
+		verified_ticks.append(tick)
+		return recovered.checkpoint().get("tick") == tick
+	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"], verify_cut))
+	assert_eq(verified_ticks, [1, 2, 3])
 	assert_eq(recovered.checkpoint(), source.checkpoint())
 	assert_eq(recovered.closed_input_frame(), source.closed_input_frame())
 	assert_eq(recovered.closed_result(), source.closed_result())
 	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-b"], 9007199254740993)
 	assert_false(recovered.close_tick())
+	assert_true(source.close_tick())
+	assert_null(suffix.parked_frontier(&"run", 1), "An older segment cannot testify to the newer parked cut.")
 	assert_true(profile.close())
 
 
-func test_shared_admission_suffix_keeps_completed_bytes_when_its_segment_fills() -> void:
+func test_shared_admission_suffix_replays_a_longer_compressed_segment() -> void:
 	var setup := _setup()
 	setup.role = RunSetup.Role.HOST
 	var source := ReplayRules.new()
 	assert_true(source.start(setup, &"original"))
+	var opening := source.checkpoint()
 	var suffix := SharedAdmissionSuffix.begin(source)
-	for _step: int in SharedAdmissionSuffix.MAX_FRAMES:
-		assert_true(source.close_tick())
-		assert_true(suffix.append_closed_frame())
+	var through := SharedAdmissionSuffix.LEGACY_MAX_FRAMES + 601
+	for tick: int in range(1, through + 1):
+		if tick in [11, through - 1]:
+			var input := RunIntent.new(&"run", 2, &"core", &"seat-a", tick, 9007199254740992 + tick,
+				PlayerCommand.INTERACT, PlayerCommand.new(PlayerCommand.INTERACT, 3, 9))
+			input.reliable = true
+			assert_eq(source.submit(&"seat-a", input), Admission.QUEUED)
+		if not source.close_tick() or not suffix.append_closed_frame():
+			fail_test("Consecutive closed frame missing at %d" % tick)
+			return
 	var filled := suffix.image()
-	assert_false(filled.is_empty())
+	var fields := SharedAdmissionSuffix.read_image(filled, through)
+	assert_false(fields.is_empty())
+	if fields.is_empty():
+		return
+	assert_eq(fields[1], SharedAdmissionSuffix.COMPRESSED_VERSION)
+	assert_gt(fields[5].size(), 1)
+	assert_lt(filled.size(), 64_000)
+	var recovered := ReplayRules.new()
+	assert_true(recovered.restore(setup, &"original", opening, true))
+	assert_true(SharedAdmissionSuffix.replay(recovered, filled, ProfileMutation.sha256(filled), through))
+	assert_eq(recovered.checkpoint(), source.checkpoint())
+	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-a"], 9007199254740992 + through - 1)
+
+	var missing := fields.duplicate(true)
+	missing[5].pop_back()
+	var truncated := var_to_bytes(missing)
+	var incomplete := ReplayRules.new()
+	assert_true(incomplete.restore(setup, &"original", opening, true))
+	assert_false(SharedAdmissionSuffix.replay(incomplete, truncated, ProfileMutation.sha256(truncated), through))
+	var oversized := fields.duplicate(true)
+	oversized[5][0][0] = SharedAdmissionSuffix.FRAME_BLOCK_BYTES + 1
+	assert_true(SharedAdmissionSuffix.read_image(var_to_bytes(oversized), through).is_empty())
+	assert_true(SharedAdmissionSuffix.read_image(filled, SharedAdmissionSuffix.MAX_FRAMES + 1).is_empty())
+
+	# An unrecorded idle frame is still a gap.
+	assert_true(source.close_tick())
 	assert_true(source.close_tick())
 	assert_false(suffix.append_closed_frame())
 	assert_eq(suffix.image(), filled)
+	assert_null(suffix.parked_frontier(&"run", 1))
 
 
 func test_other_stream_draws_do_not_shift_the_world_sequence() -> void:
