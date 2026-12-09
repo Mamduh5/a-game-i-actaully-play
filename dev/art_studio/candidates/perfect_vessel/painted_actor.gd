@@ -6,6 +6,7 @@ const METRES_PER_PIXEL := 1.80/244.0
 var stand_sheet: Texture2D
 var acting_sheet: Texture2D
 var directions: Array[Texture2D] = []
+var stride_bases: Array[Texture2D] = []
 var walk_sheet: Texture2D
 var stride_cardinal: Texture2D
 var stride_diagonal: Texture2D
@@ -24,7 +25,9 @@ var harvest_armor := false
 var siphon_armor := false
 var _body := Sprite3D.new()
 var _legs := Sprite3D.new()
-var _last_foot := Vector2.ZERO
+var _last_root := Vector2.ZERO
+var _root_known := false
+var support_contact := false
 var _anchor_plane := Vector2.ZERO
 var _contact_half := -1
 var _contact_face := -1
@@ -66,6 +69,8 @@ func reset(figure_kind: int, weapon_kind: int) -> void:
 	super(figure_kind,weapon_kind)
 	_contact_half = -1
 	_contact_face = -1
+	_root_known = false
+	support_contact = false
 	planted_error = 0.0
 	_phase = 0.0
 	_elapsed = 0.0
@@ -163,9 +168,12 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 	var shoulder_shift := Vector2.ZERO
 	var support := Vector2.ZERO
 	if moving and directions.size()==8 and not defeated and not powered:
-		support = _plant(moving_frame,leg_source)
+		support = _plant(moving_frame,leg_source,delta)
 	else:
 		_contact_half = -1
+		_root_known = false
+		support_contact = false
+		planted_error = 0.0
 	# Deliveries use the aimed arm and shoulders over the continuously travelling base.
 	_legs.visible = moving and attack and not powered and not bruised and not defeated and directions.size()==8
 	if _legs.visible:
@@ -174,7 +182,7 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 		var pelvic_line := int(torso_mark[6])
 		var stride_line := int(hip_mark[6])
 		shoulder_shift = Vector2(float(hip_mark[5])-float(torso_mark[5]),float(pelvic_line-stride_line))
-		_set_piece(_legs,directions[travel_facing],moving_frame,stride_line-3,TILE.y,Vector2.ZERO,support,-0.002)
+		_set_piece(_legs,stride_bases[travel_facing],moving_frame,stride_line-3,TILE.y,Vector2.ZERO,support,-0.002)
 		_set_piece(_body,tex,frame_index,0,pelvic_line+3,shoulder_shift,support,0.003)
 	else:
 		_set_piece(_body,tex,frame_index,0,TILE.y,Vector2.ZERO,support,0.0)
@@ -279,20 +287,31 @@ func _set_piece(sprite: Sprite3D, atlas: Texture2D, index: int, first_y: int, en
 	sprite.position = Vector3(pixels.x*0.70710678*METRES_PER_PIXEL+support.x,
 		(TILE.y-5-(first_y+end_y)*0.5+pixels.y)*METRES_PER_PIXEL+support.y,z)
 
-func _plant(index: int, sheet: String) -> Vector2:
+func _plant(index: int, sheet: String, delta: float) -> Vector2:
 	var marks: Array = attachment_data[sheet][index]
 	var foot := _socket(marks,7)
-	# The 45-degree camera projects vertical displacement against ground depth.
-	var world_at := global_position
-	var plane := Vector2(world_at.x,world_at.y-world_at.z)+foot
+	var site := global_position
+	var ground := Vector2(site.x,site.y-site.z)
+	var velocity := (ground-_last_root)/delta if _root_known and delta>0.0 else Vector2.ZERO
+	_last_root = ground
+	_root_known = true
+	var plane := ground+foot
 	var half := floori(index/6.0)
+	var progress := fposmod(_phase*2.0,1.0)
 	if _contact_half!=half or _contact_face!=travel_facing:
-		_anchor_plane = plane
+		# Place the planted sole under the passing pelvis at midstance. Predict
+		# from this actor's actual travel and this drawing's support foot.
+		var end_foot := _socket(attachment_data[sheet][half*6+5],7)
+		var left := (1.0-progress)*cycle_seconds*0.5
+		_anchor_plane = plane+(velocity*left+end_foot-foot)*0.5
 		_contact_face = travel_facing
 		_contact_half = half
-	var shift := (_anchor_plane-plane).limit_length(0.25)
+	# At contact and toe-off the weight passes between feet. Keep the flat
+	# part of the stance locked and ease the body through both transfers.
+	var weight := smoothstep(0.0,0.16,progress)*(1.0-smoothstep(0.80,1.0,progress))
+	var shift := (_anchor_plane-plane).limit_length(0.38)*weight
+	support_contact = progress>=0.16 and progress<=0.80
 	planted_error = (_anchor_plane-(plane+shift)).length()
-	_last_foot = plane+shift
 	return shift
 
 func _socket(values: Array, start: int) -> Vector2:
