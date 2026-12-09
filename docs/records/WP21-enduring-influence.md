@@ -1,5 +1,24 @@
 # WP21 Enduring Influence from starter Bleed
 
+## R275 repeatable authored host approach and Bleed upkeep
+
+**IN PROGRESS.** Codex owns `work/r275-wp21-enduring-influence` in `.qa-evidence/R275/enduring-influence-worktree` from R258 `460c679a0829a9097eb85e06ed6b4f96bc7bac7a`. Address `WP21-R258-F1` in the Dev-only pilot. Reach the authored Dreadstalker pocket through its map approach. Keep the observer clear and maintain owned weapon Bleed through ordinary movement, aiming and defense. Retest both roles and the original cold receipts across fresh rooms. [Independent finding](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
+
+Exact Dev candidate `75b7fe462dd13f9be6e8451e8dc3164a340cf209` exported in job `ca63a986d09340bd9c6e019531d38a7d`. It used a direct route through the pouncer's pocket and kept the learner's aim on the durable target. Native job `cd62c0023cca4eed9302e4dbee87589b` exercised three fresh host-learner rooms and one guest-learner room, one attempt each. All four timed out with zero verified Bleed ticks. Two hosts stopped making movement progress in the pouncer's room. The logs only captured the attempted path, so they do not establish whether the learner or durable target was defeated or covered. The diagnostic follow-up `47be11d16da48a79a4581acd0568db83ec7d68e7` checks the visible enemy earlier from the doorway, steers around visible walls and retains the displayed activity and exact durable enemy vitals as separate evidence.
+
+| Evidence relative to `.qa-evidence/R275/` | SHA-256 |
+|---|---|
+| `build-75b7fe46/dispatch-source.json` | `30361ea2254bf9d71034db61db8903bdcfd27afd0b4a55f14997a8a9080b98c5` |
+| `rooms-75b7fe46/host-1/rooms/host/1/host.log` | `bc19654fd7a8c7845dab72b5dfcdc8f87f45beb296fd7c3aacf7e8aab8c8661f` |
+| `rooms-75b7fe46/host-2/rooms/host/1/host.log` | `530ed8b73fd5d903ae25876e5b24c49a2bdb484c45ec6d0ea9a3d3f52e1fad4b` |
+| `rooms-75b7fe46/host-3/rooms/host/1/host.log` | `9c2478565dbb108ca6475dc1eb775218103d919775a3dcda7fa6d1e890ac690e` |
+| `rooms-75b7fe46/guest-4/rooms/guest/1/guest.log` | `9b1ec8b4cc5dfb148068489add4345299948e7054bf88fce8033cb67dbe12dd9` |
+| `rooms-75b7fe46/repeatable-enduring.json` | `e9141ec3d6d4e36b6f642399c993b510aedf7ad5e829a19fc43e8e338bd185e6` |
+
+The disposable processes exited. Preserve the logs and profiles for comparison.
+
+Storage job closed cd62c0023cca4eed9302e4dbee87589b failed
+
 ## R258 paced authored host-learner engagement
 
 **CHANGES REQUESTED (`WP21-R258-F1`).** Antigravity/Gemini verified zero non-`dev/` diff (`82ee6199..460c679a`) and confirmed `guest` learner passes `1/1` (`elapsed: 210`, cold `ack_generation: 15`, observer locked) and `host` can pass once (`r258-host-repeat` attempt 2, job `85c44a839ede4c1e80afd5fb279903cd`, tick `639`, `began: 428`, `refresh: 550`, `elapsed: 210`, cold `discovered: true`). However, `WP21-R237-F1` remains unresolved: across three independent batches under submitted `verify_enduring_scout.py`, `host` passed only **`1/8`** attempts (`1/3` batches: `0/3` in held job `92c781cda7294ffdb8074ed040acbd12`, `1/2` in `85c44a839ede4c1e80afd5fb279903cd`, `0/3` in held job `4dac519de7414575bd73408204878441`), failing via missed Dreadstalker patrol (`3/7`), `contact`→`refresh` gap/target attrition (`3/7`, including `207` ticks in batch 3 attempt 1), and host defeat during kiting (`1/7`). Make host-learner Dreadstalker acquisition, refresh pacing, and survival reliable across repeated runs and retest. [Independent disposition](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)

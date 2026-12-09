@@ -12,6 +12,7 @@ const RECOVERY_GENERATION_PREFIX := "host-restart-generation/"
 
 class ParkedReplay:
 	var authority: StarterEncounter
+	var admission_suffix: SharedAdmissionSuffix
 	var witness: String
 
 class ColdBaseline:
@@ -32,7 +33,9 @@ class ParkedRoom:
 	var _tick: int
 	var _binding: ProfileGrant.Binding
 	var _authority: StarterEncounter
+	var _admission_suffix: SharedAdmissionSuffix
 	var _published: Array[SharedRecoveryFrame]
+	var _published_rewards: Array[SharedRewardWire.Publication]
 	var _fenced := false
 	var _baseline: ColdBaseline
 	var _return_window: RunRecoveryWindow
@@ -297,7 +300,9 @@ static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCata
 				return false
 		return true
 	var inputs: PackedByteArray = payload["inputs"]
-	if (not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut)
+	var continuation := SharedAdmissionSuffix.begin(detached)
+	if (continuation == null
+			or not SharedAdmissionSuffix.replay(detached, inputs, ProfileMutation.sha256(inputs), tick, verify_cut, continuation)
 			or not publications.is_empty() or not rewards.is_empty()):
 		return null
 	var witness := detached.closed_shared_replay_witness()
@@ -307,6 +312,7 @@ static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCata
 		return null
 	var replayed := ParkedReplay.new()
 	replayed.authority = detached
+	replayed.admission_suffix = continuation
 	replayed.witness = witness
 	return replayed
 
@@ -385,7 +391,9 @@ static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalo
 	room._tick = tick
 	room._binding = binding
 	room._authority = replayed.authority
+	room._admission_suffix = replayed.admission_suffix
 	room._published.assign(payload["publications"])
+	room._published_rewards.assign(payload["rewards"])
 	room._return_window = window
 	return room
 

@@ -531,8 +531,10 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	var verify_cut := func(tick: int) -> bool:
 		verified_ticks.append(tick)
 		return recovered.checkpoint().get("tick") == tick
-	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"], verify_cut))
+	var continuation := SharedAdmissionSuffix.begin(recovered)
+	assert_true(SharedAdmissionSuffix.replay(recovered, saved["image"], digest, saved["tick"], verify_cut, continuation))
 	assert_eq(verified_ticks, [1, 2, 3])
+	assert_eq(continuation.image(), saved["image"])
 	assert_eq(recovered.checkpoint(), source.checkpoint())
 	assert_eq(recovered.closed_input_frame(), source.closed_input_frame())
 	assert_eq(recovered.closed_result(), source.closed_result())
@@ -540,6 +542,11 @@ func test_shared_admission_suffix_replays_the_verified_native_profile_image() ->
 	assert_false(recovered.close_tick())
 	assert_true(source.close_tick())
 	assert_null(suffix.parked_frontier(&"run", 1), "An older segment cannot testify to the newer parked cut.")
+	assert_true(suffix.append_closed_frame())
+	assert_true(recovered.stage_recovered_inputs(source.closed_input_frame()))
+	assert_true(recovered.close_tick())
+	assert_true(continuation.append_closed_frame())
+	assert_eq(continuation.image(), suffix.image(), "The verified legacy segment continues from its original start.")
 	assert_true(profile.close())
 
 
@@ -570,26 +577,40 @@ func test_shared_admission_suffix_replays_a_longer_compressed_segment() -> void:
 	assert_lt(filled.size(), 64_000)
 	var recovered := ReplayRules.new()
 	assert_true(recovered.restore(setup, &"original", opening, true))
-	assert_true(SharedAdmissionSuffix.replay(recovered, filled, ProfileMutation.sha256(filled), through))
+	var continuation := SharedAdmissionSuffix.begin(recovered)
+	assert_true(SharedAdmissionSuffix.replay(recovered, filled, ProfileMutation.sha256(filled), through,
+		Callable(), continuation))
 	assert_eq(recovered.checkpoint(), source.checkpoint())
 	assert_eq(recovered.checkpoint()["reliable_sequences"][&"seat-a"], 9007199254740992 + through - 1)
+	assert_eq(continuation.image(), filled)
 
 	var missing := fields.duplicate(true)
 	missing[5].pop_back()
 	var truncated := var_to_bytes(missing)
 	var incomplete := ReplayRules.new()
 	assert_true(incomplete.restore(setup, &"original", opening, true))
-	assert_false(SharedAdmissionSuffix.replay(incomplete, truncated, ProfileMutation.sha256(truncated), through))
+	var refused := SharedAdmissionSuffix.begin(incomplete)
+	assert_false(SharedAdmissionSuffix.replay(incomplete, truncated, ProfileMutation.sha256(truncated), through,
+		Callable(), refused))
+	assert_true(refused.image().is_empty(), "A partially replayed cut cannot seed another continuation.")
 	var oversized := fields.duplicate(true)
 	oversized[5][0][0] = SharedAdmissionSuffix.FRAME_BLOCK_BYTES + 1
 	assert_true(SharedAdmissionSuffix.read_image(var_to_bytes(oversized), through).is_empty())
 	assert_true(SharedAdmissionSuffix.read_image(filled, SharedAdmissionSuffix.MAX_FRAMES + 1).is_empty())
 
+	assert_true(source.close_tick())
+	assert_true(suffix.append_closed_frame())
+	assert_true(recovered.stage_recovered_inputs(source.closed_input_frame()))
+	assert_true(recovered.close_tick())
+	assert_true(continuation.append_closed_frame())
+	var extended := suffix.image()
+	assert_eq(continuation.image(), extended, "A recovered compressed tail extends the same canonical image.")
+
 	# An unrecorded idle frame is still a gap.
 	assert_true(source.close_tick())
 	assert_true(source.close_tick())
 	assert_false(suffix.append_closed_frame())
-	assert_eq(suffix.image(), filled)
+	assert_eq(suffix.image(), extended)
 	assert_null(suffix.parked_frontier(&"run", 1))
 
 

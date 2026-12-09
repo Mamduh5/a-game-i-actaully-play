@@ -23,6 +23,12 @@ class PublicationHistory:
 	var _entries: Array[Array] = []
 	var _intact := true
 
+	static func from_verified(epoch: int, publications: Array[Publication]) -> PublicationHistory:
+		var history := PublicationHistory.new()
+		for entry: Publication in publications:
+			history._entries.append([epoch, entry.tick, entry.stage, entry.ordinal, entry.digest])
+		return history
+
 	func remember(packet: PackedByteArray, stage: Stage, run: StringName, epoch: int, tick: int) -> void:
 		if not _intact:
 			return

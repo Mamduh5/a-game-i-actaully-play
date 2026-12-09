@@ -2,10 +2,16 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 ## Observe the new maximum in each recipient's ordinary private-room view.
 
 const Primeval := preload("res://dev/fixtures/wp27_primeval_reinforcement_trial.gd")
+const TerminalProbe := preload("res://dev/fixtures/wp23_terminal_victory_probe.gd")
 const WARNING_CAPTURED := "primeval-guest-warning-captured"
 const ARRIVAL_OBSERVED := "primeval-guest-observed"
+const VENT_WARNING_TICK := RunParty.COLLAPSE_TICK
+const VENT_DUE := VENT_WARNING_TICK + WorldActivity.FLAME_VENT_WARNING
+const VENT_GUEST_READY := "foundry-warning-and-move"
+const VENT_GUEST_RESOLVED := "foundry-guest-escaped"
 
 var _guest_arrival_confirmed := false
+var _foundry_vent := OS.get_environment("AGIP_WP27_COOP_VENT") == "1"
 
 func _play_and_choose(label: String) -> bool:
 	var version := 0
@@ -41,11 +47,13 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return false
 	if not await _until(func() -> bool: return FileAccess.file_exists(_folder.path_join(ARRIVAL_OBSERVED)), 5000):
 		return _primeval_failure("confirm the guest arrival capture before departure")
-	return true
+	return not _foundry_vent or await _exercise_vent_as_host(authority)
 
 
 func _before_guest_exit() -> bool:
-	return await _observe_primeval("guest", 0) and _write(ARRIVAL_OBSERVED, "ready")
+	if not await _observe_primeval("guest", 0) or not _write(ARRIVAL_OBSERVED, "ready"):
+		return false
+	return not _foundry_vent or await _exercise_vent_as_guest()
 
 
 func _has_confirmed_guest_movement() -> bool:
@@ -81,6 +89,105 @@ func _capture_warning(role: String) -> bool:
 		return not FileAccess.get_file_as_string(_folder.path_join(WARNING_CAPTURED)).is_empty(), 5000)
 	_play.set_physics_process(true)
 	return confirmed or _primeval_failure("confirm the guest warning capture before arrival")
+
+
+func _exercise_vent_as_host(authority: StarterEncounter) -> bool:
+	if not await _until(func() -> bool: return Primeval.ready(authority), 5000):
+		return _primeval_failure("settle original motion before the Foundry")
+	var center := authority._activity._vent_center
+	if center == null or authority._activity._vent_due != VENT_DUE:
+		return _primeval_failure("find the authored Foundry vent")
+	var offset := -17.0
+	for id: StringName in [SharedStarterOpening.HOST, SharedStarterOpening.GUEST]:
+		authority._party._members[id].controls.release_movement()
+		if not authority._geometry.commit_circle_pose(id, 0, RealmSweep.Point.new(center.x + offset, center.y)):
+			return false
+		offset = -offset
+	var old_ack := authority.movement_acknowledgement(SharedStarterOpening.GUEST)
+	if not TerminalProbe._stage_collapse(authority, VENT_WARNING_TICK - 1):
+		return _primeval_failure("stage the approach to Collapse")
+	if not await _until(func() -> bool: return _vent_warning(_play._view) != null, 6000):
+		return _primeval_failure("observe the Foundry warning")
+	var warning := _vent_warning(_play._view)
+	_play.set_physics_process(false)
+	_play._resend = true
+	_play._publish_host(true)
+	var ready := await _capture("host-foundry-warning.png") and await _until(func() -> bool:
+		return not FileAccess.get_file_as_string(_folder.path_join(VENT_GUEST_READY)).is_empty(), 6500)
+	_play.set_physics_process(true)
+	if not ready:
+		return _primeval_failure("observe the guest's warning and movement input")
+	var host_before: Quantity
+	var guest_before: Quantity
+	for _step: int in 180:
+		await get_tree().physics_frame
+		var local := authority.view_for(SharedStarterOpening.HOST)
+		var remote := authority.view_for(SharedStarterOpening.GUEST)
+		if local == null or remote == null:
+			return false
+		if local.tick == VENT_DUE - 1:
+			host_before = local.player.hp.add(local.barrier)
+			guest_before = remote.player.hp.add(remote.barrier)
+		if local.tick >= VENT_DUE:
+			var host_after := local.player.hp.add(local.barrier)
+			var guest_after := remote.player.hp.add(remote.barrier)
+			var ack := authority.movement_acknowledgement(SharedStarterOpening.GUEST)
+			var distance := _vent_distance(remote.player.at, center)
+			var passed := (local.tick == VENT_DUE and host_before != null and guest_before != null
+				and host_before.subtract(host_after).compare(Quantity.from_count(10)) == 0
+				and guest_after.compare(guest_before) == 0 and ack > old_ack
+				and distance > warning.radius + remote.player.radius)
+			print("WP27_COOP_VENT_HOST ", JSON.stringify({"warning": warning.start_tick, "due": warning.impact_tick,
+				"tick": local.tick, "position": [center.x, center.y], "radius": warning.radius,
+				"host_before": host_before.native_at_scale(6) if host_before != null else null,
+				"host_after": host_after.native_at_scale(6), "guest_before": guest_before.native_at_scale(6) if guest_before != null else null,
+				"guest_after": guest_after.native_at_scale(6), "guest_ack": ack, "distance": distance, "passed": passed}))
+			return passed and await _capture("host-foundry-resolved.png") and await _until(func() -> bool:
+				return not FileAccess.get_file_as_string(_folder.path_join(VENT_GUEST_RESOLVED)).is_empty(), 6500)
+	return _primeval_failure("resolve the Foundry strike")
+
+
+func _exercise_vent_as_guest() -> bool:
+	if not await _until(func() -> bool: return _vent_warning(_play._view) != null, 8000):
+		return _primeval_failure("receive the Foundry warning in the guest view")
+	var warning := _vent_warning(_play._view)
+	var original := _play._movement.confirmed_scope()
+	if original == null or not await _capture("guest-foundry-warning.png"):
+		return false
+	var destination := Vector2(warning.center.x + 17.0, warning.center.y - 55.0)
+	var position_at := _play._stage.to_global(destination)
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = pressed
+		click.position = position_at
+		click.global_position = position_at
+		get_viewport().push_input(click, true)
+	if not _write(VENT_GUEST_READY, "ready") or not await _until(func() -> bool:
+		var scope := _play._movement.confirmed_scope()
+		return _play._view.tick >= VENT_DUE and scope != null and scope.state.acknowledged > original.state.acknowledged,
+		6500):
+		return _primeval_failure("receive the resolved guest position")
+	var view := _play._view
+	var distance := _vent_distance(view.player.at, warning.center)
+	var confirmed := _play._movement.confirmed_scope()
+	var passed := distance > warning.radius + view.player.radius and _vent_warning(view) == null
+	print("WP27_COOP_VENT_GUEST ", JSON.stringify({"warning": warning.start_tick, "due": warning.impact_tick,
+		"tick": view.tick, "position": [warning.center.x, warning.center.y], "radius": warning.radius,
+		"ack": confirmed.state.acknowledged, "distance": distance, "passed": passed}))
+	return passed and await _capture("guest-foundry-resolved.png") and _write(VENT_GUEST_RESOLVED, "ready")
+
+
+static func _vent_warning(view: StarterEncounter.View) -> WorldEnemy.Threat:
+	if view != null:
+		for tell: WorldEnemy.Threat in view.threats:
+			if tell.start_tick == VENT_WARNING_TICK and tell.impact_tick == VENT_DUE and tell.radius == WorldActivity.FLAME_VENT_RADIUS:
+				return tell
+	return null
+
+
+static func _vent_distance(at: RealmSweep.Point, center: RealmSweep.Point) -> float:
+	return Vector2(at.x - center.x, at.y - center.y).length()
 
 
 func _primeval_failure(stage: String) -> bool:

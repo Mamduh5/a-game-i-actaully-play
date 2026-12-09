@@ -164,11 +164,12 @@ func start_restored(room: SharedStarterOpening.ParkedRoom) -> bool:
 	for published: SharedRecoveryFrame in room._published:
 		_published_frontiers.remember(published)
 	_published_frontiers.remember(frontier)
+	_published_rewards = SharedRewardWire.PublicationHistory.from_verified(frontier.epoch, room._published_rewards)
+	_admission_suffix = room._admission_suffix
 	var local := _host_scope.sample(view, _serial)
 	if (local == null or not _room.has_recovery_time()
 			or not _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.RESUME, _binding.run_id), true)):
 		return false
-	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
 	_present(view, _authority.recipient_terrain_cells(HOST), _host_scope.disclosed_edges, local.snapshot.baseline)
 	_resend = true
 	return true
