@@ -15,6 +15,9 @@ func _ready() -> void:
 		return
 	_spec = data
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == "interrupt-original":
+		_interrupt_original.call_deferred(args[1])
+		return
 	if args.size() == 3 and args[0] == "cold":
 		_cold(args[1], args[2] == "reconciled")
 		return
@@ -23,6 +26,35 @@ func _ready() -> void:
 
 func _is_connected() -> bool:
 	return super._is_connected() and not _inspect(_app._profile, true).is_empty()
+
+
+func _interrupt_original(identity: String) -> void:
+	_app = SHELL.instantiate()
+	get_tree().root.add_child(_app)
+	await get_tree().process_frame
+	_app.get_node("%ProfileName").text = identity
+	_press(_app.get_node("%OpenProfile"))
+	var store: ProfileStore = _app._profile
+	if store == null or _app._unfinished_host_run != _spec["run"]:
+		get_tree().quit(2)
+		return
+	var before := _inspect(store, false)
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
+		get_tree().quit(2)
+		return
+	var run: String = _spec["run"]
+	var cut := SharedRunInterruption.confirmed_cut(store, run)
+	var victory := store.lookup_claim(RunVictoryPayout.receipt_id(run)).status
+	var passed: bool = (not before.is_empty() and before == _inspect(store, false)
+		and cut.get("reason") == SharedRunInterruption.UNPROVED_RESTART and cut.get("tick") == 0
+		and victory == MISSING and _app._layout.visible and "interrupted" in _app._status.text)
+	print("WP24_ISSUER_INTERRUPTED_COLD ", JSON.stringify({"profile": identity, "run": run, "cut": cut.get("tick"),
+		"queued": before.get("queued", false), "issue_generation": before.get("issue_generation", 0),
+		"status": _app._status.text, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(0 if passed and store.open_connection_id() == 0 else 2)
 
 
 func _inspect(store: ProfileStore, reconciled: bool) -> Dictionary:
