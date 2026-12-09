@@ -22,6 +22,8 @@ Storage job closed 2163eccfd0674afd9fe5eacb0bf7283f complete
 
 Storage job closed 794671ea4334440998e9a7af0be9c9b9 complete
 
+The reconciled plan retired all four disposable scratch roots and preserved the two original GUT reports. The cleanup receipt is `.qa-evidence/R287/prior-scratch-result.json` with SHA-256 `e724233b18511a98fd79fc01166cede14ef177b81835a84380c24bc4e944bce8`.
+
 | Evidence under `.qa-evidence/R287/` | SHA-256 |
 |---|---|
 | `build_candidate.ps1` | `502f3b6f505cba969bf50a82d5e2a5abc4ce33f066ef8b22184ef63e9d82f29b` |

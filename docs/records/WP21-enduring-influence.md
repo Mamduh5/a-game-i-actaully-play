@@ -4,6 +4,8 @@
 
 **IN PROGRESS.** Codex owns the Dev-only continuation of the approved R275 discovery. Start from `cdd2161112844ea44bac780fd9c809a683f1b0a7` on `work/r288-wp21-p16-career` in `%LOCALAPPDATA%/AGIP-QA/R288/enduring-influence-career-worktree`. Use isolated copies of the two generated QA databases whose original host and guest discoveries passed cold verification. Reopen the copied profiles through the ordinary shell, earn the shortfall through real combat, buy Lingering Essence once, and cold-equip and learn it from an earned choice. Verify the original discovery, normal purchase and a live rank-one Bleed application. Keep the locked observers as controls. Antigravity/Gemini independently reviews the continuation. [R275 discovery](#r275-repeatable-authored-host-approach-and-bleed-upkeep) [P16](../GDS.md#catalog-p16)
 
+The draft candidate is `83fa8eb283b61b8af4a3985716d238c3715258c8`. The first source attempt exposed the equipment list type. The next verified the locked observer and stopped at the discovery receipt lookup. The corrected probe checks the original signed claim before proceeding. Engine and native gameplay verification remain in progress.
+
 ## R275 repeatable authored host approach and Bleed upkeep
 
 **INTEGRATED** on `dev` at `1f6ba8f3` after composed native verification. [R283 integration](DEV-INTEGRATION-R283.md)
