@@ -6,7 +6,7 @@
   "candidates": [
     {
       "id": "H01.graft",
-      "revision": "63d0403f4c0bb76f2ba0f1ffc8d7305d13ad8a92",
+      "revision": "bf75360265194a79c22094d40150a5646d50eb08",
       "label": "Graft Regent",
       "adapter": "figure",
       "kind": 0,
@@ -14,7 +14,7 @@
       "painting": "res://dev/art_studio/candidates/perfect_vessel/graft/design.png",
       "resource": "res://dev/art_studio/candidates/perfect_vessel/graft/sample.gd",
       "inputs": {
-        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "cada57d9a8205741c2b0504db0e0f421b0077003a0d096b43254376851965637",
+        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "f808cd4d1a5564810bb0a2b43b4ac112aecf37dee5afd09464095a8001750261",
         "res://dev/art_studio/candidates/perfect_vessel/graft/sample.gd": "ffecfb18d0cce2643c7ea354a632e6d8bf2e35688c5f6d9c48a6fb858560e9af",
         "res://dev/art_studio/candidates/perfect_vessel/graft/sockets.json": "62cf33760a84caf4c0c5816ab3aa16f0ded685eb50a0c8e2f8c9b6fdb82207a2",
         "res://dev/fixtures/kite_weir/illustrated/player_figure.gd": "9fbfadd493bbfc78f83d6caf01865d496961f1c66271fa4791a2bc8b0d72a9df",
@@ -75,7 +75,7 @@
     },
     {
       "id": "H01.molt",
-      "revision": "63d0403f4c0bb76f2ba0f1ffc8d7305d13ad8a92",
+      "revision": "bf75360265194a79c22094d40150a5646d50eb08",
       "label": "The Second Guest",
       "adapter": "figure",
       "kind": 0,
@@ -83,7 +83,7 @@
       "painting": "res://dev/art_studio/candidates/perfect_vessel/molt/design.png",
       "resource": "res://dev/art_studio/candidates/perfect_vessel/molt/sample.gd",
       "inputs": {
-        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "cada57d9a8205741c2b0504db0e0f421b0077003a0d096b43254376851965637",
+        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "f808cd4d1a5564810bb0a2b43b4ac112aecf37dee5afd09464095a8001750261",
         "res://dev/art_studio/candidates/perfect_vessel/molt/sample.gd": "136e2e9f445f2eec57c4f84d406fabf9d6beabeb8f8b4fd09639558fd916b935",
         "res://dev/art_studio/candidates/perfect_vessel/molt/sockets.json": "3f3ddab7db37f632439a78e77d91ccfa43109015231353c1456b6701ac3145a8",
         "res://dev/fixtures/kite_weir/illustrated/player_figure.gd": "9fbfadd493bbfc78f83d6caf01865d496961f1c66271fa4791a2bc8b0d72a9df",
@@ -144,7 +144,7 @@
     },
     {
       "id": "H01.nacre",
-      "revision": "63d0403f4c0bb76f2ba0f1ffc8d7305d13ad8a92",
+      "revision": "bf75360265194a79c22094d40150a5646d50eb08",
       "label": "Nacre Anchorite",
       "adapter": "figure",
       "kind": 0,
@@ -152,9 +152,9 @@
       "painting": "res://dev/art_studio/candidates/perfect_vessel/nacre/design.png",
       "resource": "res://dev/art_studio/candidates/perfect_vessel/nacre/sample.gd",
       "inputs": {
-        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "cada57d9a8205741c2b0504db0e0f421b0077003a0d096b43254376851965637",
+        "res://dev/art_studio/candidates/perfect_vessel/painted_actor.gd": "f808cd4d1a5564810bb0a2b43b4ac112aecf37dee5afd09464095a8001750261",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/sample.gd": "b7521cc5557ff10e004f04bde25c8ddbee6ba02bace05eaf8b5ac0a3860cbc15",
-        "res://dev/art_studio/candidates/perfect_vessel/nacre/sockets.json": "4fa117d914bd6e4173cdcf53b74b0c63549d5cc68f5821755ff62d3879fa6c05",
+        "res://dev/art_studio/candidates/perfect_vessel/nacre/sockets.json": "df7d4739c7873aea898cba3e7b15ebbaa0a9340ae8f34b8f1b455c99c1d0091c",
         "res://dev/fixtures/kite_weir/illustrated/player_figure.gd": "9fbfadd493bbfc78f83d6caf01865d496961f1c66271fa4791a2bc8b0d72a9df",
         "res://dev/fixtures/kite_weir/illustrated/figure.gd": "686926a08cfacc6c65b1ae8dd98a116f512e78677eb64e053aa0663592a2ab06",
         "res://dev/fixtures/kite_weir/illustrated/poses.gd": "9111e1b57f3a294089021c48189e6efc206f8e3896c4d0d7c67237c16606264d",
@@ -185,7 +185,7 @@
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk2.png.import": "07d7463e1d9ab7a341a24c8ba780317d907ce44b62e50f0ef671f2c9a30c20a3",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk3.png": "56974b4ac8137e649e7be874b696866eb540595cbe8dad0002c1e28624c1cace",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk3.png.import": "0b306c37cbda4721a2e54749734918153d4c407ce689f7772ac0ab33f2a9a5b2",
-        "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4.png": "ffea2fd29613e70e9a51f3c069ffd40d0272b6fd2e86cfc35846a28957869bc0",
+        "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4.png": "2a87816fab55181968fc923910aa7e372ed0b8fcd20f5220fa5fb16de90ede89",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4.png.import": "188cff5ae989f49d261130f863d32887ee2207fac36e9f3a11cd116178cec56b",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk5.png": "9ee50925cd7965f66112097be8a1933e3e0c6701e64aa4e0d99d916f24e282f5",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk5.png.import": "8cbe23688f1a8e4d537bdae2133cd21b6c99c81ecd239dd16a151bef1a9d62b3",
@@ -201,7 +201,7 @@
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk2-legs.png.import": "fdd4932e86a69b92377641bb597297012372f9aa8116d1577eecc9c7678e711e",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk3-legs.png": "69e5b7fdb09d2a3eeacb640126977b149d04e3f6c30d53ec4999a66335bbb61d",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk3-legs.png.import": "e7ceb11ed8c37980875ad2997a0ba335ab6286c5133b9837465c428a66fc68ca",
-        "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4-legs.png": "0a3a83c69545babad391cfb58618dad1f788590a4640759f3ab16d7b34138dd2",
+        "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4-legs.png": "2e889100c2e3143ac4c62eca7ed065d61192409bcb9d8430c4f0f7e792aefc20",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk4-legs.png.import": "b143654566adb508387e665fdd59b8f8e5f230f345cd9e80bd97f2c93eefea4f",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk5-legs.png": "244fc7aabeae4352e7e525996878ba368eda32da2f04c6aa808f5ada6daa632b",
         "res://dev/art_studio/candidates/perfect_vessel/nacre/walk5-legs.png.import": "d19f1ec2d78340ae5dd022cea61b56fec66aa63eba8ac2e6a4d2fbd79109217e",

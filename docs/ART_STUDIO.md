@@ -39,6 +39,8 @@ The launcher selects Godot `4.7.stable.official.5b4e0cb0f` and Compatibility ren
 .\Art-Studio.ps1 -Mode combat-verify
 .\Art-Studio.ps1 -Mode combat-stills
 .\Art-Studio.ps1 -Mode combat-movie
+.\Art-Studio.ps1 -Mode direction-review -Hero H01
+.\Art-Studio.ps1 -Mode performance -Hero H01
 ```
 
 The optional `-Destination` accepts a fresh directory. The default is `.qa-evidence/AWP-00/local/<mode>-<timestamp>` within this checkout. Movie mode uses the installed FFmpeg/FFprobe, encodes H.264, decodes the whole result and records media metadata. Both combat capture modes use the deterministic seed, loadouts and input schedule of the illustrated benchmark. Technical verification directs fixture choices to a fresh local journal under that run's evidence.

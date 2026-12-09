@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie','direction-review')][string]$Mode='play',
+    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie','direction-review','performance')][string]$Mode='play',
     [string]$Godot='', [string]$Destination='', [string]$Configuration='', [ValidateSet('H01','H02','H03')][string]$Hero='H01', [switch]$Managed
 )
 $ErrorActionPreference='Stop'
@@ -49,6 +49,10 @@ $launch=@('--path',$project,'--rendering-method','gl_compatibility','--resolutio
 $receipt=''
 if ($Mode -eq 'play') { $launch+='res://dev/art_studio/studio.tscn' }
 elseif ($Mode -eq 'combat') { $launch+='res://dev/fixtures/kite_weir/kite_weir.tscn' }
+elseif ($Mode -eq 'performance') {
+    $receipt='performance'
+    $launch+=@('--disable-vsync','--script','res://dev/art_studio/candidate_performance.gd','--',$Hero,$Destination)
+}
 else {
     $launch+=@('--disable-vsync','--fixed-fps','30','--quit-after','4500')
     if ($Mode -eq 'combat-verify') { $launch+='--headless' }
