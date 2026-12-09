@@ -307,7 +307,7 @@ static func _valid_endpoint(fields: Variant) -> bool:
 ## Use an independently proved image digest and coverage boundary. Discard
 ## the detached authority on failure, even if some frames already ran.
 static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: String, through: int,
-		verify_cut: Callable = Callable()) -> bool:
+		verify_cut: Callable = Callable(), continuation: SharedAdmissionSuffix = null) -> bool:
 	var start := _shared_checkpoint(authority)
 	if (start.is_empty() or through <= start["tick"] or through > RunAuthority.MAX_TICK
 			or through - start["tick"] > MAX_FRAMES or bytes.is_empty()
@@ -317,14 +317,18 @@ static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: Stri
 	var fields := read_image(bytes, through - start["tick"])
 	if fields.is_empty() or fields[2] != start["tick"] or fields[3] != _checkpoint_digest(start):
 		return false
+	if (continuation != null and (continuation._source != authority or continuation._frame_count != 0
+			or continuation._start_tick != start["tick"] or continuation._start_digest != fields[3])):
+		return false
 	if verify_cut.is_valid() and not verify_cut.call(start["tick"]):
 		return false
 	var tick: int = start["tick"]
 	var run: StringName = start["identity"]["run"]
 	var compressed: bool = fields[1] == COMPRESSED_VERSION
 	var blocks: Array = fields[5] if compressed else [fields[5]]
+	var frames: Array
 	for block: Array in blocks:
-		var frames := read_block(block) if compressed else block
+		frames = read_block(block) if compressed else block
 		if not _valid_frames(frames, run, tick, through):
 			return false
 		for frame: Dictionary in frames:
@@ -332,7 +336,19 @@ static func replay(authority: RunAuthority, bytes: PackedByteArray, digest: Stri
 					or (verify_cut.is_valid() and not verify_cut.call(frame["tick"]))):
 				return false
 		tick += frames.size()
-	return tick == through and _checkpoint_digest(authority.checkpoint()) == fields[4]
+	if tick != through or _checkpoint_digest(authority.checkpoint()) != fields[4]:
+		return false
+	if continuation != null:
+		continuation._frame_count = through - continuation._start_tick
+		continuation._end_digest = fields[4]
+		# Keep the verified tail open so another recovery does not consume a block.
+		continuation._frames.assign(frames)
+		continuation._frame_bytes = var_to_bytes(continuation._frames).size()
+		if compressed:
+			continuation._blocks.assign(blocks.slice(0, blocks.size() - 1))
+			for block: Array in continuation._blocks:
+				continuation._block_bytes += var_to_bytes(block).size()
+	return true
 
 
 static func read_image(bytes: PackedByteArray, frame_count: int) -> Array:
