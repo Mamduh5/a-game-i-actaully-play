@@ -114,7 +114,9 @@ func _exercise_hazard_as_host(authority: StarterEncounter) -> bool:
 	var old_ack := authority.movement_acknowledgement(SharedStarterOpening.GUEST)
 	if not TerminalProbe._stage_collapse(authority, RunParty.COLLAPSE_TICK - 1):
 		return _primeval_failure("stage the approach to Collapse")
-	if not await _until(func() -> bool: return _strike_warning(_play._view) != null, 26000 if _citadel_collapse else 6000):
+	# The Citadel witness steps through the earlier Foundry strike and then
+	# observes the full 12 seconds of logical time before the Citadel warning.
+	if not await _until(func() -> bool: return _strike_warning(_play._view) != null, 42000 if _citadel_collapse else 6000):
 		return _primeval_failure("observe the authored warning")
 	var warning := _strike_warning(_play._view)
 	_play.set_physics_process(false)
@@ -157,7 +159,7 @@ func _exercise_hazard_as_host(authority: StarterEncounter) -> bool:
 
 
 func _exercise_hazard_as_guest() -> bool:
-	if not await _until(func() -> bool: return _strike_warning(_play._view) != null, 28000 if _citadel_collapse else 8000):
+	if not await _until(func() -> bool: return _strike_warning(_play._view) != null, 44000 if _citadel_collapse else 8000):
 		return _primeval_failure("receive the authored warning in the guest view")
 	var warning := _strike_warning(_play._view)
 	var original := _play._movement.confirmed_scope()
@@ -176,7 +178,7 @@ func _exercise_hazard_as_guest() -> bool:
 	if not _write(HAZARD_GUEST_READY, "ready") or not await _until(func() -> bool:
 		var scope := _play._movement.confirmed_scope()
 		return _play._view.tick >= _hazard_due and scope != null and scope.state.acknowledged > original.state.acknowledged,
-		6500):
+		10000 if _citadel_collapse else 6500):
 		return _primeval_failure("receive the resolved guest position")
 	var view := _play._view
 	var distance := _hazard_distance(view.player.at, warning.center)
