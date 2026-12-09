@@ -4,7 +4,7 @@
 
 **IN PROGRESS.** Codex owns the natural-expiry phase for Arcane Tether, the P16 rule and recipe 17 compatibility in the managed R287 writer checkout. Antigravity/Gemini independently reviews the shared combat and replay boundaries. The candidate uses the existing paid Tether origin, current segment and live target states after ordinary hits settle. Challenge the cleared, obstructed, retired and replaced endpoint cuts in both caster roles.
 
-The draft is `6f3ef9c6174d06f1eef383e8a99d5a6c810d56cc..3e1a7d010d214f5e038397adc0ecb753e2fd36b4` on `work/r287-c10-tether-resonance` at `%LOCALAPPDATA%/AGIP-QA/R287/tether-resonance-worktree`. The source, delayed damage controls and native verifier are present. Engine verification is pending. The shared combat, solo and private-room replay, Player export, and separate native caster roles retain their gates.
+The draft is `6f3ef9c6174d06f1eef383e8a99d5a6c810d56cc..9bb7983756c713b928a5215a17ceb16704b5aaec` on `work/r287-c10-tether-resonance` at `%LOCALAPPDATA%/AGIP-QA/R287/tether-resonance-worktree`. The exact candidate passed 872/872 GUT and both Windows pack audits. Native peer qualification is running. The shared combat, solo and private-room replay, Player export, and separate native caster roles retain their gates.
 
 ## R144 Authenticated Arcane Tether lifetime
 
