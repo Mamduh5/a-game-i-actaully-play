@@ -12,9 +12,11 @@ Repeat with `build_career_fixture.ps1` and `verify_career.py` using the stamped 
 
 The first source attempt exposed an equipment list type error. The second passed the locked observer and reached a discovery-claim lookup that omitted the original signed claim key. The corrected source smoke passed the entire host route, including the actual rank-one Bleed. The successful exact export and native jobs closed and cleaned their disposable scratch in `11d0d7ea172441739f152b23f1223dad` and `6584ef91b4434a33833d9fc1955ebb45`.
 
-The first failed smoke kept just the two unmodified database copies in its scratch. Their hashes match the original retained inputs. The source logs and driver failure remain available. The second failed attempt's reopened copies differ and remain held in job `414a53613b4f433aa0ffcb1838ec3479`.
+The first failed smoke kept just the two unmodified database copies in its scratch. Their hashes match the original retained inputs. The original parse diagnostics remain in the game and process logs. The second failed attempt's reopened copies differ and remain held in job `414a53613b4f433aa0ffcb1838ec3479`.
 
 Storage job closed 6b4fcb4f362b4c4190b2727237a0b267 complete
+
+The managed cleanup removed the two redundant copies after rechecking the retained originals and parse log. The receipt `.qa-evidence/R288/failed-scratch-result.json` hashes to `2e1888be8cbaea27d99e42f133398f01f59ab77cfca1022fbe0ff45a3d165c65`.
 
 | Evidence under `.qa-evidence/R288/` | SHA-256 |
 |---|---|
