@@ -11,6 +11,8 @@ const COLD_GUEST_READY := "guest-cold-admission"
 const COLD_REQUEST_MATCHED := "host-cold-request-matched"
 const COLD_ACTIVE_DONE := "guest-cold-movement-applied"
 const SECOND_PARK_READY := "second-host-process-loss-ready"
+const PARTITION_OWNED := "partition-original-owner"
+const PARTITION_OBSERVATION := "partition-guest-observation.json"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
@@ -26,11 +28,20 @@ var _normal_recovery := OS.get_environment("AGIP_WP24_NORMAL_RECOVERY") == "1"
 var _real_expiry := OS.get_environment("AGIP_WP24_REAL_EXPIRY") == "1"
 var _wait_out_sync := OS.get_environment("AGIP_WP24_REAL_SYNC_EXPIRY") == "1"
 var _repeat_recovery := OS.get_environment("AGIP_WP24_REPEAT_RESTART") == "1"
+var _divergent_observation := OS.get_environment("AGIP_WP24_DIVERGENT_OBSERVATION") == "1"
 var _generation_ack: NativeSessionHost.Command
 
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == "try-recovery-writer":
+		var store := ProfileStore.new()
+		var opened := store.open(args[1])
+		var passed := opened == ProfileStore.OpenResult.BUSY and store.open_connection_id() == 0
+		print("WP24_COMPETING_WRITER ", JSON.stringify({"pid": OS.get_process_id(), "profile": args[1],
+			"result": ProfileStore.OpenResult.keys()[opened], "passed": passed}))
+		get_tree().quit(0 if store.close() and passed else 2)
+		return
 	if args.size() in [6, 7, 8, 9] and args[0] == "read-parked":
 		var profile := ProfileStore.new()
 		if profile.open(args[1]) != ProfileStore.OpenResult.OPENED:
@@ -171,6 +182,8 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 		return false
 	if _wait_out_sync:
 		return await _hold_sync_until_expiry(profile, room)
+	if _divergent_observation:
+		return await _verify_competing_observation(profile, room, folder)
 	if not await _until(_visible_play, 22000):
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _panel._status.text)
 		return false
@@ -263,6 +276,48 @@ func _hold_sync_until_expiry(profile: ProfileStore, room: SharedStarterOpening.P
 	print("WP24_SYNC_EXPIRED_HOST ", JSON.stringify({"run": room._run, "pid": OS.get_process_id(),
 		"generation": room._generation, "sealed_tick": room._tick, "held": held, "reserved": reserved,
 		"commands": parked_commands, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+func _verify_competing_observation(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom, folder: String) -> bool:
+	var before := profile.balance(ProfileShop.COMMON)
+	var outbox := profile.pending_grants().size()
+	var marker := FileAccess.open(folder.path_join(PARTITION_OWNED), FileAccess.WRITE)
+	if marker == null or not marker.store_string(str(OS.get_process_id())):
+		return false
+	marker.close()
+	var window := room._return_window
+	if not await _until(func() -> bool: return room._fenced and window._sync_due > 0, 16000):
+		print("WP24_PARTITION_FAILURE authenticate the original guest ", _panel._status.text)
+		return false
+	var observations: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PARTITION_OBSERVATION)))
+	if not observations is Dictionary:
+		return false
+	var matched := false
+	for publication: SharedRecoveryFrame in room._published:
+		if publication.publication_key() == observations.get("altered"):
+			return false
+		matched = matched or publication.publication_key() == observations.get("original")
+	if not matched:
+		return false
+	# The normal room keeps processing the rejected request, then drains on expiry.
+	print("WP24_PARTITION_WAITING_FOR_CUTOFF")
+	if not await _until(func() -> bool: return _panel.recovery_interrupted and _app._layout.visible, 38000):
+		print("WP24_PARTITION_FAILURE settle the original room ", _panel._status.text)
+		return false
+	var cut := SharedRunInterruption.confirmed_cut(profile, String(room._run))
+	var operation := SharedStarterOpening.recovery_generation_operation(room._run, room._generation + 1)
+	var reserved := profile.lookup_claim(operation).status != ProfileStore.CommitResult.MISSING
+	var victory := profile.lookup_claim(RunVictoryPayout.receipt_id(String(room._run))).status
+	var held := room._authority.next_tick() - 1
+	var passed: bool = (not cut.is_empty() and cut.get("tick") == room._tick and held == room._tick
+		and room._baseline == null and not reserved and victory == ProfileStore.CommitResult.MISSING
+		and profile.balance(ProfileShop.COMMON).compare(before) == 0 and profile.pending_grants().size() == outbox)
+	print("WP24_PARTITION_HOST ", JSON.stringify({"run": room._run, "pid": OS.get_process_id(),
+		"generation": room._generation, "sealed_tick": room._tick, "held": held, "reserved": reserved,
+		"baseline_issued": room._baseline != null, "outbox": outbox, "passed": passed}))
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
@@ -912,6 +967,8 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS_AT_PARK:
 		if _real_expiry:
 			return await _observe_real_expiry(run, generation, held)
+		if _divergent_observation:
+			return await _observe_divergent_partition(run, generation, held)
 		if _wait_out_sync:
 			return await _observe_sync_expiry(run, generation, held)
 		if _normal_recovery:
@@ -1030,6 +1087,24 @@ func _observe_sync_expiry(run: StringName, generation: int, held: int) -> bool:
 		"held": held, "after": after, "return_elapsed_msec": return_elapsed, "sync_elapsed_msec": elapsed,
 		"readable_hud": clear_hud, "passed": passed}))
 	return passed
+
+
+func _observe_divergent_partition(run: StringName, generation: int, held: int) -> bool:
+	var original := _play._observed_frontier
+	if original == null or not original.valid() or _play._recovery_link:
+		return false
+	var altered := SharedRecoveryFrame.new()
+	altered.epoch = original.epoch
+	altered.tick = original.tick
+	altered.baseline = original.baseline
+	altered.digest = original.digest.duplicate()
+	altered.digest[0] ^= 1
+	_play._observed_frontier = altered
+	var keys := {"original": original.publication_key(), "altered": altered.publication_key()}
+	if not _write(PARTITION_OBSERVATION, JSON.stringify(keys)):
+		return false
+	print("WP24_PARTITION_OBSERVATION ", JSON.stringify(keys))
+	return await _observe_sync_expiry(run, generation, held)
 
 
 func _observe_resumed_movement(run: StringName, generation: int) -> bool:
