@@ -6,6 +6,8 @@ Applies to Codex and Google Antigravity throughout this repository. The owner de
 
 ## Current authorization
 
+For art candidate production on `art/production`, read the [candidate workflow and latest owner handoff](docs/ART_CANDIDATE_WORKFLOW.md) and the [AWP-01.1 record](docs/records/AWP-01.1.md) before claiming a hero.
+
 **Owner hold lifted (2026-12-02).** Both Storage-01 (`1be5cc60`, closed at `abec00e5`) and the finish-first workflow correction (`b1c9c545`) are independently accepted and closed. Ordinary authorized development resumes on `dev` under the finish-first policy and the Storage-01 lifecycle. [Storage-01 acceptance](docs/records/Storage-01.md#storage-01-final-review) · [Governance acceptance](docs/records/DEV-FINISH-FIRST.md#independent-review-disposition)
 
 **Production implementation authorized.** The owner has authorized production implementation of the V42.6/R1 baseline. The final independent architectural review of the six-document snapshot at `f93725ca4d7ce9d3d1846639b5f613fad3ed5fc1` concluded **APPROVE WITH PACKAGE-SPECIFIC QUALIFICATION GATES**. Development follows the [implementation plan](docs/IMPLEMENTATION_PLAN.md#plan-workflow) under Bounded Autonomous Development. Every package-specific qualification gate remains mandatory, including WP04 numeric adoption, WP05 SQLite adoption, WP06 authenticated native transport and WP18 offscreen equivalence.

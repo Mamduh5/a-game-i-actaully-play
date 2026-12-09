@@ -16,6 +16,8 @@ The owner selected STYLE-01B Expressive Illustrated Fantasy on 2026-12-09. AWP-0
 | AWP-09 · UI, HUD, icons and menus | AWP-00 production browser plus the corresponding live controls and content IDs. Batch preparation, combat HUD, rewards/discovery, post-run and accessibility. | Inspect at window scale, with keyboard/mouse focus, long labels and dense cues. Integrate each selected family via the owning production control. |
 | AWP-10 · Integrated polish | Selected and technically accepted AWP-01–09 batches and accepted gameplay revisions. Sequence solo, co-op, dense encounters, extended progression and complete runs. | Consistent visual language, timing, occlusion, reduced-intensity behavior and performance in normal builds. Record remaining artistic decisions and apply the existing full-content QAS gate. |
 
+The [candidate workflow and current stopping point](ART_CANDIDATE_WORKFLOW.md) provide a worked example with original briefs, native capture commands and independent retests.
+
 ### Batch contract
 
 Claim a bounded list of stable catalog IDs, one writer, consumers, source SHA and explicit exercise for each supported state. Each future asset normally gets **three meaningfully different candidates within STYLE-01B**. Produce only the representative artwork, motion and effects needed to judge each choice. Compare synchronized motion, native gameplay scale, close-up and real use in context. Label missing gameplay consumers and retain the package hold when that behavior is necessary for acceptance.
