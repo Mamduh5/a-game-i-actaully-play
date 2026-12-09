@@ -2,9 +2,35 @@
 
 ## R288 ordinary Lingering Essence purchase and use
 
-**IN PROGRESS.** Codex owns the Dev-only continuation of the approved R275 discovery. Start from `cdd2161112844ea44bac780fd9c809a683f1b0a7` on `work/r288-wp21-p16-career` in `%LOCALAPPDATA%/AGIP-QA/R288/enduring-influence-career-worktree`. Use isolated copies of the two generated QA databases whose original host and guest discoveries passed cold verification. Reopen the copied profiles through the ordinary shell, earn the shortfall through real combat, buy Lingering Essence once, and cold-equip and learn it from an earned choice. Verify the original discovery, normal purchase and a live rank-one Bleed application. Keep the locked observers as controls. Antigravity/Gemini independently reviews the continuation. [R275 discovery](#r275-repeatable-authored-host-approach-and-bleed-upkeep) [P16](../GDS.md#catalog-p16)
+**REVIEW REQUIRED.** Codex releases `cdd2161112844ea44bac780fd9c809a683f1b0a7..e19ae977b20188c048a85be6183b95b66f5c29cf` (tree `1e66862ebdfe81016f40b75d87c69d8f4f3084e2`) on `work/r288-wp21-p16-career` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIP-QA/R288/enduring-influence-career-worktree`. This Dev-only witness continues the two original R275 discoveries from byte-verified copies of their generated QA databases. It preserves the sources and reads the existing original discovery receipt from each copy. [Original discovery qualification](#r275-repeatable-authored-host-approach-and-bleed-upkeep) [P16](../GDS.md#catalog-p16)
 
-The draft candidate is `83fa8eb283b61b8af4a3985716d238c3715258c8`. The first source attempt exposed the equipment list type. The next verified the locked observer and stopped at the discovery receipt lookup. The corrected probe checks the original signed claim before proceeding. Engine and native gameplay verification remain in progress.
+All four native arms passed across the original host and signed guest discoveries in headless and rendered modes. Both observer profiles stayed locked. Both earning profiles began with nine common currency, refused the shortfall without changing the checkpoint, and earned 21 more across seven ordinary starter fights. Each bought Lingering Essence for exactly 30 common once and kept zero on immediate repeat. A fresh process reopened the purchased profile, nominated Lingering Essence, equipped the starter Bleed Rune, and earned a normal rank-one option while playing Sword. Each arm applied a 225-tick Bleed on the living second opponent at tick 61 and returned through ordinary settlement. Fresh draws presented the first qualifying option on attempts 6, 3, 2 and 1 across the four arms. No fixture awarded currency or advanced the reward queue directly. The cold receipt retains the distinct original host issue or guest application digest.
+
+Exact cold import and the Windows Dev pack audit passed. The candidate adds only the Dev fixture, scene and script UID. The source audit verified unchanged production, existing test and Player export inputs against R284 and rehashed its 871/871 GUT and Windows Player evidence. The rendered proof shows the owned entry and the live Sword contact. Bleed duration is recorded from the settled authority and its actual ledger. [R284 evidence](DEV-INTEGRATION-R284.md)
+
+Repeat with `build_career_fixture.ps1` and `verify_career.py` using the stamped Dev executable, an empty output folder and a separate managed reviewer reservation. The origin manifest ties both databases to their original R275 qualification. Reproduce fresh discovery through the R275 handoff when needed, retaining the original profiles separately from further career actions. Challenge the locked control, shortfall, repeated purchase and cold-equipped rank zero before any earned selection. Higher rank play, Enduring Potency and WP21's remaining challenge and authored P13 conditions retain their gates.
+
+The first source attempt exposed an equipment list type error. The second passed the locked observer and reached a discovery-claim lookup that omitted the original signed claim key. The corrected source smoke passed the entire host route, including the actual rank-one Bleed. The successful exact export and native jobs closed and cleaned their disposable scratch in `11d0d7ea172441739f152b23f1223dad` and `6584ef91b4434a33833d9fc1955ebb45`.
+
+The first failed smoke kept just the two unmodified database copies in its scratch. Their hashes match the original retained inputs. The source logs and driver failure remain available. The second failed attempt's reopened copies differ and remain held in job `414a53613b4f433aa0ffcb1838ec3479`.
+
+Storage job closed 6b4fcb4f362b4c4190b2727237a0b267 complete
+
+| Evidence under `.qa-evidence/R288/` | SHA-256 |
+|---|---|
+| `original-profiles.json` | `a88e46901c6368c3c7c64123aab4295595f5f58c9e34e1d86362e951610c72e6` |
+| `source-audit-e19ae977.json` | `a12cb0772897d4b7a21895b051acf885cb8ab48dceaecc793806f2f3294f07a0` |
+| `build_career_fixture.ps1` | `2d115a03c5b5fdbcd89b54b364f61e6b1b5313f7d11a680e51414c8a17569122` |
+| `verify_career.py` | `3ab161293697ec58af6db2edc0f599d2de49cb5057f0873da580f9f3980d3d46` |
+| `build-e19ae977/build-stamp.json` | `1864514151f152e59312329a67958d8dd4679cadb97d04ba56cb3203478b78a6` |
+| `build-e19ae977/audit.log` | `7ea4e10303064fccd6e88a5b944151b4e3447eacbebd307f8508b5033f9a1297` |
+| `native-e19ae977/summary.json` | `dccff428f522e7373f86960f5950f442652f551ae8d3b472c35d3e82be9d166e` |
+| `native-e19ae977/host-rendered/purchase/owned.png` | `3d96f9dfa707235c07b38cc8aafdbe5eaa5aeb221dd702522820fddb8d5f119b` |
+| `native-e19ae977/guest-rendered/purchase/insufficient.png` | `2c06350733b45544bca5d861ffcda9f5483f208c6f6c54de8dd9a620539950d7` |
+| `native-e19ae977/guest-rendered/learn/extended-bleed.png` | `e2f90089771a9642e76b4527161df74f630500273e17566429bf6b176452ba62` |
+| `source-host-83fa8eb2/summary.json` | `fa10414015e609517e1551c6851e1388e2813abf2e85512e5076cb823e13ad07` |
+| `source-host-draft/host-headless/observer/game.log` | `0db662ed94d76109244ee0b01762daaba5ac7724b03243a676ec4937a79e6d2f` |
+| `source-host-item-list/host-headless/purchase/game.log` | `e5c0efb842835a288937a6e14eb0cdaa4098129bce7da40c6a4b36725be144f1` |
 
 ## R275 repeatable authored host approach and Bleed upkeep
 
