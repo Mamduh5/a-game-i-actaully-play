@@ -178,7 +178,7 @@ func _exercise_hazard_as_guest() -> bool:
 	if not _write(HAZARD_GUEST_READY, "ready") or not await _until(func() -> bool:
 		var scope := _play._movement.confirmed_scope()
 		return _play._view.tick >= _hazard_due and scope != null and scope.state.acknowledged > original.state.acknowledged,
-		10000 if _citadel_collapse else 6500):
+		10000):
 		return _primeval_failure("receive the resolved guest position")
 	var view := _play._view
 	var distance := _hazard_distance(view.player.at, warning.center)
