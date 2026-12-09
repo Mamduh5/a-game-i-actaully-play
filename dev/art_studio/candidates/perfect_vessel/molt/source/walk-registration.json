@@ -1,0 +1,134 @@
+[
+  {
+    "index": 0,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      147,
+      237
+    ],
+    "left": 29,
+    "top": 14
+  },
+  {
+    "index": 1,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      149,
+      234
+    ],
+    "left": 43,
+    "top": 17
+  },
+  {
+    "index": 2,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      147,
+      228
+    ],
+    "left": 38,
+    "top": 23
+  },
+  {
+    "index": 3,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      153,
+      225
+    ],
+    "left": 40,
+    "top": 26
+  },
+  {
+    "index": 4,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      150,
+      227
+    ],
+    "left": 40,
+    "top": 24
+  },
+  {
+    "index": 5,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      152,
+      232
+    ],
+    "left": 24,
+    "top": 19
+  },
+  {
+    "index": 6,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      147,
+      234
+    ],
+    "left": 30,
+    "top": 17
+  },
+  {
+    "index": 7,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      131,
+      235
+    ],
+    "left": 42,
+    "top": 16
+  },
+  {
+    "index": 8,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      137,
+      244
+    ],
+    "left": 45,
+    "top": 7
+  },
+  {
+    "index": 9,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      145,
+      241
+    ],
+    "left": 35,
+    "top": 10
+  },
+  {
+    "index": 10,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      151,
+      242
+    ],
+    "left": 19,
+    "top": 9
+  },
+  {
+    "index": 11,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      160,
+      241
+    ],
+    "left": 16,
+    "top": 10
+  }
+]

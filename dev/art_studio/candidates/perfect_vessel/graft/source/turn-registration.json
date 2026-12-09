@@ -1,0 +1,90 @@
+[
+  {
+    "index": 0,
+    "facing": 0,
+    "markers": 0,
+    "extent": [
+      125,
+      238
+    ],
+    "left": 53,
+    "top": 13
+  },
+  {
+    "index": 1,
+    "facing": 1,
+    "markers": 0,
+    "extent": [
+      113,
+      239
+    ],
+    "left": 59,
+    "top": 12
+  },
+  {
+    "index": 2,
+    "facing": 2,
+    "markers": 0,
+    "extent": [
+      66,
+      240
+    ],
+    "left": 84,
+    "top": 11
+  },
+  {
+    "index": 3,
+    "facing": 3,
+    "markers": 0,
+    "extent": [
+      109,
+      235
+    ],
+    "left": 66,
+    "top": 16
+  },
+  {
+    "index": 4,
+    "facing": 4,
+    "markers": 0,
+    "extent": [
+      123,
+      243
+    ],
+    "left": 50,
+    "top": 8
+  },
+  {
+    "index": 5,
+    "facing": 5,
+    "markers": 0,
+    "extent": [
+      105,
+      244
+    ],
+    "left": 50,
+    "top": 7
+  },
+  {
+    "index": 6,
+    "facing": 6,
+    "markers": 0,
+    "extent": [
+      63,
+      243
+    ],
+    "left": 76,
+    "top": 8
+  },
+  {
+    "index": 7,
+    "facing": 7,
+    "markers": 0,
+    "extent": [
+      118,
+      243
+    ],
+    "left": 54,
+    "top": 8
+  }
+]

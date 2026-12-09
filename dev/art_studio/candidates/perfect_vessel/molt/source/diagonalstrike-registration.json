@@ -1,0 +1,178 @@
+[
+  {
+    "index": 0,
+    "facing": 1,
+    "markers": 9,
+    "extent": [
+      152,
+      211
+    ],
+    "left": 36,
+    "top": 40
+  },
+  {
+    "index": 1,
+    "facing": 1,
+    "markers": 8,
+    "extent": [
+      173,
+      210
+    ],
+    "left": 24,
+    "top": 41
+  },
+  {
+    "index": 2,
+    "facing": 1,
+    "markers": 13,
+    "extent": [
+      195,
+      200
+    ],
+    "left": 26,
+    "top": 51
+  },
+  {
+    "index": 3,
+    "facing": 1,
+    "markers": 12,
+    "extent": [
+      162,
+      211
+    ],
+    "left": 17,
+    "top": 40
+  },
+  {
+    "index": 4,
+    "facing": 3,
+    "markers": 7,
+    "extent": [
+      157,
+      201
+    ],
+    "left": 24,
+    "top": 50
+  },
+  {
+    "index": 5,
+    "facing": 3,
+    "markers": 11,
+    "extent": [
+      156,
+      201
+    ],
+    "left": 26,
+    "top": 50
+  },
+  {
+    "index": 6,
+    "facing": 3,
+    "markers": 8,
+    "extent": [
+      199,
+      193
+    ],
+    "left": 22,
+    "top": 58
+  },
+  {
+    "index": 7,
+    "facing": 3,
+    "markers": 16,
+    "extent": [
+      162,
+      200
+    ],
+    "left": 15,
+    "top": 51
+  },
+  {
+    "index": 8,
+    "facing": 5,
+    "markers": 10,
+    "extent": [
+      132,
+      205
+    ],
+    "left": 43,
+    "top": 46
+  },
+  {
+    "index": 9,
+    "facing": 5,
+    "markers": 15,
+    "extent": [
+      156,
+      202
+    ],
+    "left": 30,
+    "top": 49
+  },
+  {
+    "index": 10,
+    "facing": 5,
+    "markers": 10,
+    "extent": [
+      206,
+      193
+    ],
+    "left": 15,
+    "top": 58
+  },
+  {
+    "index": 11,
+    "facing": 5,
+    "markers": 16,
+    "extent": [
+      144,
+      203
+    ],
+    "left": 27,
+    "top": 48
+  },
+  {
+    "index": 12,
+    "facing": 7,
+    "markers": 16,
+    "extent": [
+      146,
+      223
+    ],
+    "left": 52,
+    "top": 28
+  },
+  {
+    "index": 13,
+    "facing": 7,
+    "markers": 18,
+    "extent": [
+      170,
+      225
+    ],
+    "left": 36,
+    "top": 26
+  },
+  {
+    "index": 14,
+    "facing": 7,
+    "markers": 21,
+    "extent": [
+      188,
+      207
+    ],
+    "left": 24,
+    "top": 44
+  },
+  {
+    "index": 15,
+    "facing": 7,
+    "markers": 11,
+    "extent": [
+      168,
+      225
+    ],
+    "left": 34,
+    "top": 26
+  }
+]
