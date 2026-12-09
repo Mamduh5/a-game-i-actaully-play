@@ -1,0 +1,13 @@
+{
+  "asset": "H01.weave.s4",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-a5d1c46c-44eb-4ad3-b09d-1fe417b7b32f.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": "weave/s1/original.png",
+  "reference_sha256": "f63a2dd49131378d606f29a01462b6b2a5d593620d8acb2960d918f563465cae",
+  "original_sha256": "72d7f65f9c1fee7e461f73d5a8774f2b0403edb499f68dee1a90d4e63ebb7792",
+  "prompt_sha256": "fcab3d1a418515aaf9d071532e333676ba98a2fab6fdc01da7bcad62cfeaa059",
+  "note": null
+}

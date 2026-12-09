@@ -1,0 +1,13 @@
+{
+  "asset": "H01.chrysalis.s1",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-7394948f-3082-4dbe-a2df-e8c927824a24.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": null,
+  "reference_sha256": null,
+  "original_sha256": "ade58be9183646ce5fa4572df4ab68da03e4e3d34006a7e4510ca9083861a8e1",
+  "prompt_sha256": "8f97128afaefbe3c9f90e53bf5debf8aaea3edec008a7f055cea23f553849db1",
+  "note": "First design anchor was requested as heroic; retained as stylized realism after visual evaluation."
+}

@@ -1,0 +1,13 @@
+{
+  "asset": "H01.seamless.s1",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-d145fcc6-bc7d-45c7-b55a-55b08018c3d4.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": null,
+  "reference_sha256": null,
+  "original_sha256": "bfb143f1a1dc7e8ed835b3437eefe3ab346c8d2af55e8f56dfca1d9ff88c7e66",
+  "prompt_sha256": "f20dbee9a2e0838312dbce721cf4ef18fe16eaa3769b4e7feea9d39d86182718",
+  "note": "First design anchor was requested as heroic; retained as stylized realism after visual evaluation."
+}

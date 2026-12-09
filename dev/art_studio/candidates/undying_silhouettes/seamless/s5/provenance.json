@@ -1,0 +1,13 @@
+{
+  "asset": "H01.seamless.s5",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-cc291826-b181-4859-a9e2-2fcb64849a52.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": null,
+  "reference_sha256": null,
+  "original_sha256": "dd46fb59459120a679d3db4a3af07b802d47e1db4bf7788bb4f16c016365b4dc",
+  "prompt_sha256": "c9b77dbef371854dfe28bc9a349feb55b39f7c39d274c22a01038cc58d9dd8d9",
+  "note": "Fresh graphic repaint of the elongated tunic. The first S5 image is retained in local evidence."
+}

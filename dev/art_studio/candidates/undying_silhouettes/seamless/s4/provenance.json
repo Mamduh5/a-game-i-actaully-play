@@ -1,0 +1,13 @@
+{
+  "asset": "H01.seamless.s4",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-f458ae1a-50de-4c28-a5b0-bdb7cc474636.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": "seamless/s1/original.png",
+  "reference_sha256": "bfb143f1a1dc7e8ed835b3437eefe3ab346c8d2af55e8f56dfca1d9ff88c7e66",
+  "original_sha256": "ed6f0cc939757a3989cf0ccde752adb9532540b62309be6169ceffdf11042318",
+  "prompt_sha256": "917b7a9cef6050e5c0b20c14e54219832e1128ae5a8173e7e216d89a8cacdb02",
+  "note": null
+}

@@ -1,0 +1,13 @@
+{
+  "asset": "H01.chrysalis.s5",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-bcc43fd7-6db0-4cb9-93ad-eb6be18fe9f2.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": "writer/refinement/chrysalis-s5-before-state-fix.png",
+  "reference_sha256": "cdfed3fcf1a284bf319ef259de40f8f26d2a80fb1ce5d09801c98899819e36cc",
+  "original_sha256": "e5e870ef37b19201a8baad44ce98cf96be22da82b152ef7ce676502a9cb35664",
+  "prompt_sha256": "a3a24fff8fe6f1cd7cf8b52ea5d63dfd717e6917fc1031748b6c7e3578ab49bf",
+  "note": "Reference is in the AWP-01.1H01-S evidence directory. State-only repaint of the new graphic study."
+}

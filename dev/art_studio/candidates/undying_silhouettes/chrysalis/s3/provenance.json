@@ -1,0 +1,13 @@
+{
+  "asset": "H01.chrysalis.s3",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-56f53e10-79ee-4d87-aff7-1c3971a92407.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": "chrysalis/s1/original.png",
+  "reference_sha256": "ade58be9183646ce5fa4572df4ab68da03e4e3d34006a7e4510ca9083861a8e1",
+  "original_sha256": "b0500150cf34333972be5e7775a8e5a89b902a2bd6093ed38aaee76124e02248",
+  "prompt_sha256": "bd94022f5e260ff35c083459b896397494571a5b01b55cbafe9fc05dc0349eaa",
+  "note": null
+}

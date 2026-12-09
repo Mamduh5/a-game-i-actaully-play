@@ -12,6 +12,7 @@
 
 # Small derived binaries stay in ordinary Git until size or churn justifies LFS.
 *.png  binary
+dev/art_studio/candidates/undying_silhouettes/**/prompt.txt text eol=lf
 *.jpg  binary
 *.webp binary
 *.svg  text eol=lf

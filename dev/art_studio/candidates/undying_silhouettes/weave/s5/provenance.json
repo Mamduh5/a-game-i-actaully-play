@@ -1,0 +1,13 @@
+{
+  "asset": "H01.weave.s5",
+  "status": "exploration",
+  "tool": "OpenAI built-in ImageGen",
+  "generated_filename": "exec-134a9f0a-3c17-400b-8341-43a7b42f89d6.png",
+  "model_revision": null,
+  "seed": null,
+  "source_reference": "writer/refinement/weave-s5-before-state-fix.png",
+  "reference_sha256": "f07d610920b93af0aec11531c715a45c96944caf1b25ed31d847d25a04774064",
+  "original_sha256": "2e8dee4bd6f3aaeef45ee1471d4dfa7ce0c1c068b8f3799df2c3587b1aab4998",
+  "prompt_sha256": "d612a38cfbbf8a12afff378765c58760891901c4ce9e88f6a2204f1003df28ae",
+  "note": "The source reference is in the AWP-01.1H01-S evidence directory. This state-only revision has true transparent gutters. An earlier repaint retained a diffuse matte and was excluded."
+}
