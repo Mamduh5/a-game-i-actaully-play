@@ -5,11 +5,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      130,
-      223
+      111,
+      236
     ],
-    "left": 93,
-    "top": 28
+    "left": 104,
+    "top": 15
   },
   {
     "index": 1,
@@ -17,11 +17,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      145,
-      223
+      111,
+      236
     ],
-    "left": 92,
-    "top": 28
+    "left": 110,
+    "top": 15
   },
   {
     "index": 2,
@@ -29,11 +29,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      153,
-      223
+      109,
+      231
     ],
-    "left": 90,
-    "top": 28
+    "left": 110,
+    "top": 20
   },
   {
     "index": 3,
@@ -41,11 +41,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      117,
-      223
+      108,
+      224
     ],
-    "left": 102,
-    "top": 28
+    "left": 110,
+    "top": 27
   },
   {
     "index": 4,
@@ -53,11 +53,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      139,
-      244
+      116,
+      227
     ],
-    "left": 93,
-    "top": 7
+    "left": 105,
+    "top": 24
   },
   {
     "index": 5,
@@ -65,11 +65,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      154,
-      244
+      111,
+      233
     ],
-    "left": 81,
-    "top": 7
+    "left": 105,
+    "top": 18
   },
   {
     "index": 6,
@@ -77,11 +77,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      157,
-      244
+      106,
+      234
     ],
-    "left": 83,
-    "top": 7
+    "left": 106,
+    "top": 17
   },
   {
     "index": 7,
@@ -89,11 +89,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      132,
-      244
+      104,
+      234
     ],
-    "left": 84,
-    "top": 7
+    "left": 107,
+    "top": 17
   },
   {
     "index": 8,
@@ -101,11 +101,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      139,
-      222
+      113,
+      241
     ],
-    "left": 95,
-    "top": 29
+    "left": 101,
+    "top": 10
   },
   {
     "index": 9,
@@ -113,11 +113,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      157,
-      221
+      117,
+      243
     ],
-    "left": 82,
-    "top": 30
+    "left": 98,
+    "top": 8
   },
   {
     "index": 10,
@@ -125,11 +125,11 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      164,
-      220
+      121,
+      243
     ],
-    "left": 77,
-    "top": 31
+    "left": 98,
+    "top": 8
   },
   {
     "index": 11,
@@ -137,10 +137,10 @@
     "markers": 0,
     "bow_grip": 0,
     "extent": [
-      133,
-      220
+      117,
+      244
     ],
-    "left": 92,
-    "top": 31
+    "left": 104,
+    "top": 7
   }
 ]

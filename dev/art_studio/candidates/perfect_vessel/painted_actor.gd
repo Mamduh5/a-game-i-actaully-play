@@ -41,6 +41,7 @@ var _tool_angle := 0.0
 var _tool_scale := 1.0
 var _tool_flip := 1.0
 var _hold_z := 0.0
+var _ground_depth := 0.0
 
 func _ready() -> void:
 	super()
@@ -197,7 +198,11 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 	_poly_order = 0.0
 	_local_x = 1.0
 	var marks: Array = attachment_data[source_sheet][frame_index]
-	var displacement := support+Vector2(shoulder_shift.x*0.70710678,shoulder_shift.y)*METRES_PER_PIXEL
+	# A change in projected support height represents ground depth at this camera
+	# angle. Moving the artwork below the floor would occlude the painted soles.
+	_ground_depth = -support.y
+	var ground_x := Vector2(support.x,0.0)
+	var displacement := ground_x+Vector2(shoulder_shift.x*0.70710678,shoulder_shift.y)*METRES_PER_PIXEL
 	var grip := _socket(marks,0)+displacement
 	var back := _socket(marks,2)+displacement
 	var forward := Vector2(sin(float(face)*PI/4.0),cos(float(face)*PI/4.0))
@@ -207,7 +212,7 @@ func play(tick: int, delta: float, night: float, direction: Vector2, moving: boo
 		# The sword hangs at a frog on the outside hip, the bow and staff are
 		# slung against the back. Neither follows the free gesturing hand.
 		var x_side := -cos(float(face)*PI/4.0)
-		grip = support+Vector2(x_side*0.17,0.77 if weapon==0 else 0.99)
+		grip = ground_x+Vector2(x_side*0.17,0.77 if weapon==0 else 0.99)
 		back = grip
 		blade_axis = Vector2(-0.28*forward.x+x_side*0.22,-1.0) if weapon==0 else Vector2(0.32+0.15*forward.x,1.0)
 	else:
@@ -285,31 +290,32 @@ func _set_piece(sprite: Sprite3D, atlas: Texture2D, index: int, first_y: int, en
 	sprite.texture = atlas
 	sprite.region_rect = Rect2(top+Vector2(0,first_y),Vector2(TILE.x,end_y-first_y))
 	sprite.position = Vector3(pixels.x*0.70710678*METRES_PER_PIXEL+support.x,
-		(TILE.y-5-(first_y+end_y)*0.5+pixels.y)*METRES_PER_PIXEL+support.y,z)
+		(TILE.y-5-(first_y+end_y)*0.5+pixels.y)*METRES_PER_PIXEL,z-support.y)
 
 func _plant(index: int, sheet: String, delta: float) -> Vector2:
 	var marks: Array = attachment_data[sheet][index]
 	var foot := _socket(marks,7)
 	var site := global_position
 	var ground := Vector2(site.x,site.y-site.z)
-	var velocity := (ground-_last_root)/delta if _root_known and delta>0.0 else Vector2.ZERO
+	var fresh := not _root_known or ground.distance_to(_last_root)>2.5
+	var velocity := (ground-_last_root)/delta if not fresh and delta>0.0 else Vector2.ZERO
 	_last_root = ground
 	_root_known = true
 	var plane := ground+foot
 	var half := floori(index/6.0)
 	var progress := fposmod(_phase*2.0,1.0)
-	if _contact_half!=half or _contact_face!=travel_facing:
+	if fresh or _contact_half!=half or _contact_face!=travel_facing:
 		# Place the planted sole under the passing pelvis at midstance. Predict
 		# from this actor's actual travel and this drawing's support foot.
 		var end_foot := _socket(attachment_data[sheet][half*6+5],7)
 		var left := (1.0-progress)*cycle_seconds*0.5
 		_anchor_plane = plane+(velocity*left+end_foot-foot)*0.5
 		_contact_face = travel_facing
-		_contact_half = half
+		_contact_half = -1 if fresh else half
 	# At contact and toe-off the weight passes between feet. Keep the flat
 	# part of the stance locked and ease the body through both transfers.
 	var weight := smoothstep(0.0,0.16,progress)*(1.0-smoothstep(0.80,1.0,progress))
-	var shift := (_anchor_plane-plane).limit_length(0.38)*weight
+	var shift := (_anchor_plane-plane)*weight
 	support_contact = progress>=0.16 and progress<=0.80
 	planted_error = (_anchor_plane-(plane+shift)).length()
 	return shift
@@ -322,7 +328,7 @@ func _push(point: Vector2, pigment: Color) -> void:
 	local = local.rotated(_tool_angle)
 	local.x *= _tool_flip
 	var at := _tool_pivot+local
-	_vertices.append(Vector3(at.x,at.y,_hold_z+_poly_order*0.12))
+	_vertices.append(Vector3(at.x,at.y,_ground_depth+_hold_z+_poly_order*0.12))
 	_pigments.append(Color(pigment*_light,_alpha))
 
 func projected_body_height(camera: Camera3D) -> float:

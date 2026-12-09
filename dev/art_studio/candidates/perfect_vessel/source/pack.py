@@ -8,6 +8,9 @@ im=Image.open(src).convert('RGBA')
 w,h=im.size
 cols=4
 rows=3 if tag.startswith('walk') or tag=='acting' else (2 if tag in ('turn','depthbow') else (1 if tag=='weststrike' else 4))
+if cut=='nacre' and tag=='walk4':
+    from pearl_matte import pearl_silhouette
+    im=pearl_silhouette(im,8)
 a=im.getchannel('A')
 im.putalpha(a.point(lambda a:max(0,min(255,round((a-110)*255/137)))))
 def divisions(alpha,parts,vertical):
