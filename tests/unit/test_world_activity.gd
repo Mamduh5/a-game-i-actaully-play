@@ -686,7 +686,8 @@ func test_foundry_vent_warns_and_posts_one_neutral_strike_per_compatible_body() 
 	assert_eq(kernel.actor_vitals(Enemy).hp.native_at_scale(0), 90)
 	assert_eq(kernel.actor_vitals(evader).hp.native_at_scale(0), 100)
 	assert_true(activity.threats(WorldTopology.OVERWORLD).is_empty())
-	assert_eq(activity._vent_due, due + 1800)
+	var vent := activity._collapse_strikes[WorldActivity.FOUNDRY_FLAME_VENT]
+	assert_eq(vent.due, due + 1800)
 	# Skip quiet intervals. Keep each warning and impact on the fixed-step path.
 	for wave: int in range(1, 5):
 		var next_warning := warning + wave * 1800
@@ -694,7 +695,65 @@ func test_foundry_vent_warns_and_posts_one_neutral_strike_per_compatible_body() 
 		for tick: int in range(next_warning, next_warning + 91):
 			assert_not_null(activity.advance(tick))
 	assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(1), 475, "Tier two posts exactly 12.5 damage.")
-	assert_eq(activity._vent_due, due + 7200 + 1600, "Tier two increases the strike frequency by 12.5 percent.")
+	assert_eq(vent.due, due + 7200 + 1600, "Tier two increases the strike frequency by 12.5 percent.")
+
+
+func test_citadel_debris_is_a_separate_warned_physical_strike() -> void:
+	var exploration := WorldExploration.create(WorldTopology.generate(122), [Hero])
+	var citadel := exploration.module_center(&"fallen_citadel")
+	var center := RealmSweep.Point.new(citadel.x + 56.0, citadel.y)
+	var foundry := exploration.module_center(&"ancient_foundry")
+	var vent_center := RealmSweep.Point.new(foundry.x + 72.0, foundry.y)
+	var kernel := CombatKernel.new()
+	var activity := WorldActivity.new(kernel, 122)
+	assert_true(activity.register_realm(exploration))
+	assert_true(activity.schedule_foundry_vent(vent_center))
+	assert_true(activity.schedule_citadel_collapse(center))
+	assert_false(activity.schedule_citadel_collapse(center))
+
+	var actor := CombatantState.new()
+	actor.id = Hero
+	actor.owner = Hero
+	actor.realm = WorldTopology.OVERWORLD
+	actor.life = 1
+	actor.magical.immune = true
+	actor.max_hp = Quantity.from_count(100)
+	actor.hp = QuantityLayerLedger.Pool.new(actor.max_hp, QuantityErrorBounds.new())
+	assert_true(kernel.add_actor(actor))
+	assert_true(exploration.geometry().add_circle(Hero, 0, center, 4, WorldActivity.ACTORS))
+	assert_true(activity.track_player(Hero))
+	var warning_tick := WorldActivity.CITADEL_COLLAPSE_FIRST_WARNING
+	var due := warning_tick + WorldActivity.CITADEL_COLLAPSE_WARNING
+	activity._tick = RunParty.COLLAPSE_TICK - 1
+	var frame: WorldActivity.Frame
+	for tick: int in range(RunParty.COLLAPSE_TICK, due + 1):
+		frame = activity.advance(tick)
+		if frame == null:
+			fail_test("Environmental schedule stopped at tick %d." % tick)
+			return
+		if tick == warning_tick:
+			var warnings := activity.threats(WorldTopology.OVERWORLD)
+			assert_eq(warnings.size(), 1)
+			if warnings.size() != 1:
+				return
+			assert_eq(warnings[0].impact_tick, due)
+			assert_eq(warnings[0].radius, 30.0)
+			assert_eq(Vector2(warnings[0].center.x, warnings[0].center.y), Vector2(center.x, center.y))
+			assert_true(activity.threats(Realm).is_empty())
+		if tick == due - 1:
+			assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(0), 100)
+	assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(0), 85)
+	var hits: Array[CombatKernel.Hit] = []
+	for wave: CombatKernel.WaveResult in frame.combat:
+		hits.append_array(wave.hits)
+	assert_eq(hits.size(), 1)
+	if hits.size() == 1:
+		assert_eq(hits[0].neutral_cause, WorldActivity.CITADEL_COLLAPSE)
+		assert_eq(hits[0].source, &"")
+	assert_true(activity.threats(WorldTopology.OVERWORLD).is_empty())
+	var saved := activity.snapshot()
+	assert_eq(saved["foundry_flame_vent"][2], RunParty.COLLAPSE_TICK + 90 + 1800)
+	assert_eq(saved["citadel_structural_collapse"][2], due + 2520)
 
 
 func test_live_neutral_kinetic_contact_posts_creature_hp_without_player_credit() -> void:

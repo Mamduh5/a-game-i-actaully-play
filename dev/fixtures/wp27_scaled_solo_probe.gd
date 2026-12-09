@@ -16,7 +16,8 @@ func _has_opening_earnings(run: SoloStarterRun) -> bool:
 
 
 func _expected_return_balance(run: SoloStarterRun) -> int:
-	if "foundry-vent" not in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "foundry-vent" not in args and "citadel-collapse" not in args:
 		return super._expected_return_balance(run)
 	var total := run._profile.balance(StarterEncounter.COMMON_CURRENCY).add(run._earnings.pending_amount())
 	return total.native_at_scale(0) if total != null else -1
@@ -37,7 +38,10 @@ func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
 	if not await _observe_primeval(run, recipe[0]):
 		return false
 	var args := OS.get_cmdline_user_args()
-	return "foundry-vent" not in args or await _observe_foundry_vent(run, "evade-foundry" in args)
+	if "citadel-collapse" in args:
+		return await _observe_strike(run, WorldActivity.CITADEL_COLLAPSE, "citadel", 15, "evade-citadel" in args)
+	return ("foundry-vent" not in args
+		or await _observe_strike(run, WorldActivity.FOUNDRY_FLAME_VENT, "foundry", 10, "evade-foundry" in args))
 
 
 func _observe_primeval(run: SoloStarterRun, recipe: int) -> bool:
@@ -67,27 +71,29 @@ func _observe_primeval(run: SoloStarterRun, recipe: int) -> bool:
 	return false
 
 
-func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
+func _observe_strike(run: SoloStarterRun, cause: StringName, site: String, damage: int, evade: bool) -> bool:
 	var authority := run.authority
 	for _step: int in 120:
 		if Primeval.ready(authority):
 			break
 		await get_tree().physics_frame
-	var center := authority._activity._vent_center
-	var due := RunParty.COLLAPSE_TICK + 90
-	if center == null or authority._activity._vent_due != due or not Primeval.ready(authority):
+	var strike: WorldActivity.CollapseStrike = authority._activity._collapse_strikes.get(cause)
+	if strike == null or not Primeval.ready(authority):
 		return false
+	var center := strike.center
+	var due := strike.due
+	var start := due - strike.warning_ticks
 	authority._party._members[SoloStarterRun.SEAT].controls.release_movement()
 	if (not authority._geometry.commit_circle_pose(SoloStarterRun.SEAT, 0, center)
 			or not TerminalProbe._stage_collapse(authority, RunParty.COLLAPSE_TICK - 1)):
 		return false
 	var warning: WorldEnemy.Threat
 	var view: StarterEncounter.View
-	for _step: int in 8:
+	for _step: int in start - RunParty.COLLAPSE_TICK + 8:
 		await get_tree().physics_frame
 		view = authority.view_for(SoloStarterRun.SEAT)
 		for tell: WorldEnemy.Threat in view.threats:
-			if tell.start_tick == RunParty.COLLAPSE_TICK and tell.impact_tick == due and tell.radius == 32.0:
+			if tell.start_tick == start and tell.impact_tick == due and tell.radius == strike.radius:
 				warning = tell
 				break
 		if warning != null:
@@ -95,12 +101,14 @@ func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
 	if warning == null or view.player.hp.sign_value <= 0 or warning.center.x != center.x or warning.center.y != center.y:
 		return false
 	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
-	await _capture("foundry-warning.png")
+	await _capture(site + "-warning.png")
 	if evade:
-		_click(run._stage.to_global(Vector2(center.x, center.y - 55.0)), MOUSE_BUTTON_RIGHT)
+		var destination := (Vector2(center.x - 55.0, center.y) if site == "citadel"
+			else Vector2(center.x, center.y - 55.0))
+		_click(run._stage.to_global(destination), MOUSE_BUTTON_RIGHT)
 	# Ambient enemies can attack during the warning. Bracket the impact tick.
 	var before: Quantity
-	for _step: int in 120:
+	for _step: int in strike.warning_ticks + 30:
 		await get_tree().physics_frame
 		view = authority.view_for(SoloStarterRun.SEAT)
 		if view.tick == due - 1:
@@ -110,14 +118,15 @@ func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
 			var final := view.player.hp.add(view.barrier)
 			var distance := Vector2(view.player.at.x - center.x, view.player.at.y - center.y).length()
 			var escaped := moved and distance > warning.radius + view.player.radius
-			var expected := before if before == null or evade else before.subtract(Quantity.from_count(10))
-			var passed := (view.tick == due and authority._activity._vent_due == due + 1800
+			var expected := before if before == null or evade else before.subtract(Quantity.from_count(damage))
+			var passed := (view.tick == due and strike.due == due + strike.base_period
 				and expected != null and final.compare(expected) == 0 and (escaped if evade else not moved))
-			print("WP27_FOUNDRY_VENT ", JSON.stringify({"evade": evade, "warning": warning.start_tick,
+			var marker := "WP27_CITADEL_COLLAPSE " if site == "citadel" else "WP27_FOUNDRY_VENT "
+			print(marker, JSON.stringify({"evade": evade, "warning": warning.start_tick,
 				"due": due, "tick": view.tick, "before": before.native_at_scale(6) if before != null else null,
 				"after": final.native_at_scale(6), "moved": moved,
 				"distance": distance, "passed": passed, "position": [center.x, center.y]}))
-			await _capture("foundry-resolved.png")
+			await _capture(site + "-resolved.png")
 			return passed
 	return false
 

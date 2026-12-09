@@ -24,7 +24,8 @@ const WORLD_SCALING_VERSION := 12
 const SCALED_TRANSMUTATION_VERSION := 13
 const PRIMEVAL_REINFORCEMENT_VERSION := 14
 const FOUNDRY_VENT_VERSION := 15
-const OPENING_VERSION := FOUNDRY_VENT_VERSION
+const CITADEL_COLLAPSE_VERSION := 16
+const OPENING_VERSION := CITADEL_COLLAPSE_VERSION
 const PRIMEVAL_REINFORCEMENT := &"primeval_fanglings"
 const PRIMEVAL_FIRST_ARRIVAL := 120 * RunParty.LOGICAL_HZ
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
@@ -367,7 +368,7 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 static func populate_starter_world(encounter: StarterEncounter, floor: WorldExploration, center: RealmSweep.Point,
 		followup_direction: Vector2i, common_reward: int, version: int) -> bool:
 	var scale_world := version in [WORLD_SCALING_VERSION, SCALED_TRANSMUTATION_VERSION,
-		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION]
+		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION, CITADEL_COLLAPSE_VERSION]
 	if scale_world and not encounter.enable_world_scaling():
 		return false
 	if version >= PRIMEVAL_REINFORCEMENT_VERSION and not _schedule_primeval_reinforcement(encounter, center, common_reward):
@@ -375,6 +376,10 @@ static func populate_starter_world(encounter: StarterEncounter, floor: WorldExpl
 	if version >= FOUNDRY_VENT_VERSION:
 		var foundry := floor.module_center(&"ancient_foundry")
 		if foundry == null or not encounter.schedule_foundry_vent(RealmSweep.Point.new(foundry.x + 72.0, foundry.y)):
+			return false
+	if version >= CITADEL_COLLAPSE_VERSION:
+		var citadel := floor.module_center(&"fallen_citadel")
+		if citadel == null or not encounter.schedule_citadel_collapse(RealmSweep.Point.new(citadel.x + 56.0, citadel.y)):
 			return false
 	if (not encounter.place_enemy(OPENING_ENEMIES[0], _enemy(20, 8),
 				RealmSweep.Point.new(center.x - 12.0, center.y), common_reward, FIRST_ENEMY_XP)
@@ -440,7 +445,7 @@ static func _schedule_primeval_reinforcement(encounter: StarterEncounter, center
 ## The separate recipes retain their original combat rules when a run is rebuilt.
 static func opening_has_transmutation_resonance(version: int) -> bool:
 	return version in [TRANSMUTATION_RESONANCE_VERSION, SCALED_TRANSMUTATION_VERSION,
-		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION]
+		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION, CITADEL_COLLAPSE_VERSION]
 
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
