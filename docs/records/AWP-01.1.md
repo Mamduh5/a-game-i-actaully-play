@@ -1,5 +1,7 @@
 # AWP-01.1 · Starter hero candidates
 
+The subsequent static Undying comparison is available in [AWP-01.1H01-S](AWP-01.1H01-S.md). This record describes the earlier runtime candidates.
+
 ## Owner stop after The Undying · 2026-12-09
 
 **Three H01 candidates are ready for owner comparison.** Both independent reviews support this disposition for the demonstrated runtime conditions. The owner has deferred The Acrobat. Production stopped after H01. The Conductor also remains at its existing identity and historical Studio references. The package has three new runtime candidates out of nine. Selection and the subsequent full library remain with the owner. [Future-agent workflow](../ART_CANDIDATE_WORKFLOW.md)

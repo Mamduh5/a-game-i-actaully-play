@@ -1,5 +1,7 @@
 # Producing and reviewing a hero candidate
 
+**Undying silhouette exploration, 2026-12-09.** For the fresh fifteen-version H01 study, use **Explorations → The Undying · Silhouette exploration** in Art Studio. The owner selection checkpoint and the source, comparison and review receipts are in the [AWP-01.1H01-S record](records/AWP-01.1H01-S.md).
+
 **Current handoff, 2026-12-09.** The owner stopped AWP-01.1 after The Undying and deferred The Acrobat. H01 has three unselected replacement candidates available for comparison. The original three are owner-rejected. H02 and H03 have historical Studio references only. Wait for a new owner instruction before beginning either hero. A later agent can launch and reproduce H01 with the steps below. The [package record](records/AWP-01.1.md) contains the exact revisions, original findings, performance results and remaining limitations.
 
 ### Find the reviewed checkout

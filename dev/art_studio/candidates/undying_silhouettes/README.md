@@ -4,7 +4,7 @@ Open the folder for the concept and family you want to inspect. Each contains th
 
 - `original.png` is the original transparent ImageGen sheet, retained byte for byte.
 - `study.ora` opens in Krita or another application that supports OpenRaster. It contains separately movable and paintable full-resolution layers for front, rear, gameplay oblique, combat, Life Harvest, and the two protections together. Each layer is a flattened painting of its view.
-- `prompt.txt` is the exact text sent to ImageGen. `provenance.json` records the original and prompt SHA-256, tool, source image when used, and generation filename. The built-in tool does not report the seed or model revision.
+- `prompt.txt` is the exact text sent to ImageGen. `provenance.json` records the original and prompt SHA-256, tool, source image when used, and generation filename. The seed and model revision are unavailable from the built-in tool.
 
 The Studio uses a region of each original PNG and measures the visible painted region for the size control. `build.py` registers the six alpha bounds and packages the views into OpenRaster without reshaping the drawings. Run the following from the checkout with Python and Pillow.
 
