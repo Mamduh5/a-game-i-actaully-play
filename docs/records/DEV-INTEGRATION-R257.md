@@ -38,3 +38,5 @@ Managed job `595b18e649c247a8812828331c4bd744` retired the verified cache. The e
 The integrated R226 source has independent acceptance and a reachable candidate branch. All nine cited writer artifacts match and reside outside the worktree. The inventory found only the regenerable Godot cache, 498 files and 1,481,019 bytes, without reparse points or an active referencing process or lease.
 
 Storage worktree closed 7eac8d576dde2e23b0ff1ad16044abce3603660e D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R226\recipe13-dev-composition-worktree
+
+Managed job `9d95c77651dc4efba2ab5bb3bf4b9e1e` retired the R226 cache. The final eligibility check passed and normal Git removal retired the worktree. Measured D volume free space increased by 18,739,200 bytes. The R228 worktree remains available alongside its historical failed jobs `0d6bdd4df37341479065f21e59535323` and `b2f248bcc3f1403b8b61531f9125329f`.

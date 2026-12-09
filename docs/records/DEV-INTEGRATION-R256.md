@@ -34,3 +34,5 @@ Managed job `786f34e00e2e4c60be5f01f3109dbe48` retired the verified cache. The e
 The integrated R246 source has independent acceptance and a reachable candidate branch. All seven cited writer artifacts match and reside outside the worktree. The inventory found only the regenerable Godot cache, 496 files and 1,480,120 bytes, without reparse points or an active referencing process or lease.
 
 Storage worktree closed ca60c2c11c90701890c9bf14ab804792b230ebc7 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R246\first-victory-worktree
+
+Managed job `b936890321604c639282e9ba17769bbb` retired the R246 cache. The final eligibility check passed and normal Git removal retired the worktree. Measured D volume free space increased by 18,862,080 bytes. The R222 worktree remains available with its historical failed native job `893f5309976d4e1587efabdb17d71d47` retained.
