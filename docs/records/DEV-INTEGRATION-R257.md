@@ -34,3 +34,7 @@ The R257 candidate is reachable through `dev` and `work/r257-reviewed-content-de
 Storage worktree closed 82ee6199345519f9e1dc947b49056c402ec95631 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R257\reviewed-content-worktree
 
 Managed job `595b18e649c247a8812828331c4bd744` retired the verified cache. The eligibility check passed and normal `git worktree remove` retired the checkout. D volume free space increased by 18,710,528 bytes over the measured interval. The refs and evidence remain retrievable.
+
+The integrated R226 source has independent acceptance and a reachable candidate branch. All nine cited writer artifacts match and reside outside the worktree. The inventory found only the regenerable Godot cache, 498 files and 1,481,019 bytes, without reparse points or an active referencing process or lease.
+
+Storage worktree closed 7eac8d576dde2e23b0ff1ad16044abce3603660e D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R226\recipe13-dev-composition-worktree
