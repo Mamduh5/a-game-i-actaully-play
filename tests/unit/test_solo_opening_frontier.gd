@@ -354,7 +354,7 @@ func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> vo
 	assert_not_null(prep)
 	if prep == null:
 		return
-	var versions := [10, 11, 12, 13, 14, 15]
+	var versions := [10, 11, 12, 13, 14, 15, 16]
 	var images: Dictionary[int, PackedByteArray] = {}
 	for version: int in versions:
 		var id := StringName("transmutation-recipe-%d" % version)
@@ -379,16 +379,20 @@ func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> vo
 		autofree(run)
 		var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
 		assert_eq(run.opening_frontier().image, images[version])
-		assert_eq(seat.combat._transmutation_resonance, version in [11, 13, 14, 15], "Resonance for recipe %d" % version)
+		assert_eq(seat.combat._transmutation_resonance, version in [11, 13, 14, 15, 16], "Resonance for recipe %d" % version)
 		var activity := run.authority._activity
-		assert_eq(activity._party_hp != null, version in [12, 13, 14, 15], "Scaling for recipe %d" % version)
+		assert_eq(activity._party_hp != null, version >= 12, "Scaling for recipe %d" % version)
 		var schedule := activity.snapshot()
 		var expected := {SoloStarterRun.PRIMEVAL_REINFORCEMENT: SoloStarterRun.PRIMEVAL_FIRST_ARRIVAL} if version >= 14 else {}
 		assert_eq(schedule["opportunities"], expected, "Reinforcements for recipe %d" % version)
-		assert_eq(schedule.has("foundry_flame_vent"), version == 15, "Foundry vent for recipe %d" % version)
-		if version == 15:
+		assert_eq(schedule.has("foundry_flame_vent"), version >= 15, "Foundry vent for recipe %d" % version)
+		if version >= 15:
 			var foundry := run._floor.module_center(&"ancient_foundry")
 			assert_eq(schedule["foundry_flame_vent"], [foundry.x + 72.0, foundry.y, RunParty.COLLAPSE_TICK + 90, 0])
+		assert_eq(schedule.has("citadel_structural_collapse"), version >= 16, "Citadel debris for recipe %d" % version)
+		if version >= 16:
+			var citadel := run._floor.module_center(&"fallen_citadel")
+			assert_eq(schedule["citadel_structural_collapse"], [citadel.x + 56.0, citadel.y, RunParty.COLLAPSE_TICK + 840, 0])
 		if version >= 14:
 			var site := activity._sites[SoloStarterRun.PRIMEVAL_REINFORCEMENT].site
 			for point: RealmSweep.Point in site.positions:
