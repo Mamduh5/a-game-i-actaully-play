@@ -102,6 +102,8 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	_status.position = Vector2(38, 30)
+	_status.size.x = 784.0
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_status)
@@ -163,7 +165,8 @@ func start_restored(room: SharedStarterOpening.ParkedRoom) -> bool:
 		_published_frontiers.remember(published)
 	_published_frontiers.remember(frontier)
 	var local := _host_scope.sample(view, _serial)
-	if local == null or not _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.RESUME, _binding.run_id), true):
+	if (local == null or not _room.has_recovery_time()
+			or not _room.send_game(frontier.packet(SharedRecoveryFrame.Stage.RESUME, _binding.run_id), true)):
 		return false
 	_admission_suffix = SharedAdmissionSuffix.begin(_authority)
 	_present(view, _authority.recipient_terrain_cells(HOST), _host_scope.disclosed_edges, local.snapshot.baseline)
@@ -176,7 +179,7 @@ func disconnect_peer() -> void:
 	if _authority == null:
 		freeze()
 		if not _host_finished and not _terminal_visible():
-			_status.text = "Connection to the host ended."
+			_show_run_notice("Connection to the host ended.")
 		_end.text = "Return to preparation"
 		_end.disabled = false
 
@@ -205,16 +208,18 @@ func begin_link_recovery(park_authority: bool) -> bool:
 	if _authority == null:
 		_movement.discard_speculation()
 		_replica.discard_partial_view()
-		_status.text = "Waiting for the original host."
+		_show_run_notice("Waiting for the original host.")
 	else:
-		_status.text = "Run suspended. Restoring the private connection."
+		_show_run_notice("Run suspended. Restoring the private connection.")
 	return true
 
 
 func confirm_recovery_link() -> void:
+	if not _room.has_recovery_time():
+		return
 	_recovery_link = true
 	if _authority == null:
-		_status.text = "Synchronizing with the original host."
+		_show_run_notice("Synchronizing with the original host.")
 		_room.send_game(_observed_frontier.packet(SharedRecoveryFrame.Stage.REQUEST, _binding.run_id), true)
 
 
@@ -231,12 +236,13 @@ func confirm_parked_recovery_interval() -> bool:
 		return false
 	_recovery_publication_fenced = _binding.confirm_recovery_publication(recipient.epoch, recipient.tick)
 	if not _recovery_publication_fenced:
-		_status.text = "Run suspended. Saving recovery state."
+		_show_run_notice("Run suspended. Saving recovery state.")
 	return _recovery_publication_fenced
 
 
 func receive_recovery(frame: SharedRecoveryFrame) -> void:
-	if _ending or not _recovery_link or frame == null:
+	# The room can receive this frame before its periodic expiry check.
+	if _ending or not _recovery_link or frame == null or not _room.has_recovery_time():
 		return
 	if _authority == null:
 		if frame.stage == SharedRecoveryFrame.Stage.GENERATION and frame.matches(_recovery_baseline):
@@ -273,7 +279,7 @@ func expire_link_recovery() -> void:
 		freeze()
 		if not _terminal_visible():
 			_interruption_pending = _authority != null
-			_status.text = "Run interrupted. The original connection could not be restored."
+			_show_run_notice("Run interrupted. The original connection could not be restored.")
 		_end.text = "Return to preparation"
 		_end.disabled = false
 	_recovery_link = false
@@ -311,7 +317,7 @@ func host_ended() -> void:
 	_network = false
 	freeze()
 	if not _terminal_visible():
-		_status.text = "The host ended the run."
+		_show_run_notice("The host ended the run.")
 	_end.text = "Return to preparation"
 	_end.disabled = false
 
@@ -331,16 +337,16 @@ func settle() -> bool:
 			match _authority._party.terminal:
 				CombatKernel.Terminal.ACTIVE:
 					if not _binding.confirm_interruption(_view.epoch, _view.tick):
-						_status.text = "Run interrupted. Saving the interruption record."
+						_show_run_notice("Run interrupted. Saving the interruption record.")
 						return false
-					_status.text = "Run interrupted. The original connection could not be restored."
+					_show_run_notice("Run interrupted. The original connection could not be restored.")
 				CombatKernel.Terminal.VICTORY:
-					_status.text = "Victory"
+					_show_run_notice("Victory")
 				CombatKernel.Terminal.DEFEAT:
-					_status.text = "Defeated"
+					_show_run_notice("Defeated")
 			_interruption_pending = false
 		return true
-	_status.text = "Saving earned currency. Retrying before leaving."
+	_show_run_notice("Saving earned currency. Retrying before leaving.")
 	return false
 
 
@@ -426,7 +432,7 @@ func _ready_recovery_view() -> void:
 			or publication.tick != scope.state.tick or publication.tick < _observed_frontier.tick):
 		return
 	var view := _replica.encounter_view(GUEST, publication.tick)
-	if view == null:
+	if view == null or not _room.has_recovery_time():
 		return
 	_recovery_baseline = publication
 	_room.send_game(publication.packet(SharedRecoveryFrame.Stage.READY, _binding.run_id), true)
@@ -475,7 +481,7 @@ func _advance_host() -> void:
 					_authority.closed_shared_replay_witness(), _parked_publications, _parked_reward_publications,
 					_authority.closed_shared_combatant_ledgers(), return_deadline)
 			else:
-				_status.text = "Run suspended. Saving earned currency."
+				_show_run_notice("Run suspended. Saving earned currency.")
 		_advance_host_recovery()
 		return
 	_advance_host_recovery()
@@ -527,7 +533,7 @@ func _capture_closed_admission() -> void:
 
 func _advance_host_recovery() -> void:
 	if (not _recovery_link or _recovery_request == null or _authority.has_unpublished_tick()
-			or not _authority.fault().is_empty()):
+			or not _authority.fault().is_empty() or not _room.has_recovery_time()):
 		return
 	if _recovery_baseline == null:
 		var recipient := _authority.view_for(GUEST)
@@ -549,7 +555,7 @@ func _advance_host_recovery() -> void:
 
 func _finish_host_recovery() -> void:
 	var recipient := _authority.view_for(GUEST)
-	if recipient == null:
+	if recipient == null or not _room.has_recovery_time():
 		return
 	if _guest_removed and recipient.terminal == CombatKernel.Terminal.ACTIVE:
 		if not _authority.set_shared_guest_connected(true):
@@ -714,9 +720,15 @@ func _receive_storage_wait(bytes: PackedByteArray) -> void:
 
 
 func _show_storage_wait(pending: Quantity) -> void:
-	_status.text = "Saving run progress. Play will resume after storage recovers."
+	var notice := "Saving run progress. Play will resume after storage recovers."
 	if pending != null and pending.sign_value > 0:
-		_status.text += "\nCommon currency pending: %s" % SoloStarterRun._amount(pending)
+		notice += "\nCommon currency pending: %s" % SoloStarterRun._amount(pending)
+	_show_run_notice(notice)
+
+
+func _show_run_notice(message: String) -> void:
+	_status.position.y = 84.0
+	_status.text = message
 
 
 func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: Callable,
@@ -731,6 +743,7 @@ func _present(view: StarterEncounter.View, cells: Array[Vector2i], read_edges: C
 	var pose := Vector2(view.player.at.x, view.player.at.y)
 	_stage.position = get_viewport_rect().size * 0.5 - pose * _stage.scale
 	_stage.display(view)
+	_status.position.y = 30.0
 	_status.text = "HP %s / %s    Barrier %s" % [SoloStarterRun._amount(view.player.hp),
 		SoloStarterRun._amount(view.player.maximum), SoloStarterRun._amount(view.barrier)]
 	if _authority != null and not _network:

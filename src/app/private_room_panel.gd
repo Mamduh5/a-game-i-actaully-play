@@ -267,6 +267,10 @@ func _expire_link_recovery() -> void:
 	_begin_close("The original connection could not be restored.")
 
 
+func has_recovery_time() -> bool:
+	return _link_recovery != null and _link_recovery.check(Time.get_ticks_msec())
+
+
 func complete_link_recovery() -> void:
 	_link_recovery = null
 	_next_recovery_attempt = 0

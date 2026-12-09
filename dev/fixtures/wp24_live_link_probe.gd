@@ -23,6 +23,7 @@ var _cold_handoff := OS.get_environment("AGIP_WP24_COLD_HANDOFF") == "1"
 var _cold_activation := OS.get_environment("AGIP_WP24_COLD_ACTIVATION") == "1"
 var _normal_recovery := OS.get_environment("AGIP_WP24_NORMAL_RECOVERY") == "1"
 var _real_expiry := OS.get_environment("AGIP_WP24_REAL_EXPIRY") == "1"
+var _wait_out_sync := OS.get_environment("AGIP_WP24_REAL_SYNC_EXPIRY") == "1"
 var _generation_ack: NativeSessionHost.Command
 
 
@@ -166,6 +167,8 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	if (_app._layout.visible or not _panel.visible or room._run != run
 			or room._authority.close_tick() or room._authority.next_tick() != room._tick + 1):
 		return false
+	if _wait_out_sync:
+		return await _hold_sync_until_expiry(profile, room)
 	if not await _until(_visible_play, 22000):
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _panel._status.text)
 		return false
@@ -187,6 +190,45 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	print("WP24_PREPARATION_HOST ", JSON.stringify({"pid": OS.get_process_id(), "run": run, "generation": link_generation,
 		"before": room._tick, "tick": clock_tick, "ack": ack, "baseline": room._baseline.frontier.baseline,
 		"opening": opening.id, "settlement": settled.id, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+func _hold_sync_until_expiry(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom) -> bool:
+	var window := room._return_window
+	if not await _until(func() -> bool: return window._sync_due > 0, 12000):
+		print("WP24_SYNC_CUTOFF_FAILURE authenticate before the hold ", _panel._status.text)
+		return false
+	if room._offered_generation != 0 or _panel._cold_room != room:
+		print("WP24_SYNC_CUTOFF_FAILURE recovery advanced before the hold")
+		return false
+	_panel.set_process(false)
+	# Keep the authenticated socket serviced while the application waits to
+	# consume the recovery exchange. The real guest clock keeps running.
+	var parked_commands := 0
+	var stop_after := window.deadline() + 2000
+	while Time.get_ticks_msec() <= stop_after:
+		var batch := _panel._entry.poll_host()
+		for command: NativeSessionHost.Command in batch.commands:
+			var wire := ReplicationMessage.read(command.frame)
+			if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY:
+				parked_commands += 1
+		await get_tree().process_frame
+	print("WP24_SYNC_CUTOFF_DRAINING")
+	_panel.set_process(true)
+	if not await _until(func() -> bool: return _panel.recovery_interrupted and _app._layout.visible, 8500):
+		print("WP24_SYNC_CUTOFF_FAILURE settle the expired synchronization ", _panel._status.text)
+		return false
+	var operation := SharedStarterOpening.recovery_generation_operation(room._run, room._generation + 1)
+	var reserved := profile.lookup_claim(operation).status != ProfileStore.CommitResult.MISSING
+	var interrupted := SharedRunInterruption.confirmed_cut(profile, String(room._run))
+	var held := room._authority.next_tick() - 1
+	var passed: bool = (not reserved and held == room._tick and not interrupted.is_empty()
+		and (parked_commands > 0 or room._baseline != null))
+	print("WP24_SYNC_EXPIRED_HOST ", JSON.stringify({"run": room._run, "pid": OS.get_process_id(),
+		"generation": room._generation, "sealed_tick": room._tick, "held": held, "reserved": reserved,
+		"commands": parked_commands, "passed": passed}))
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
@@ -836,6 +878,8 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS_AT_PARK:
 		if _real_expiry:
 			return await _observe_real_expiry(run, generation, held)
+		if _wait_out_sync:
+			return await _observe_sync_expiry(run, generation, held)
 		if _normal_recovery:
 			return await _observe_preparation_recovery(run, generation, held)
 		var window := _panel._link_recovery
@@ -925,6 +969,27 @@ func _observe_real_expiry(run: StringName, generation: int, held: int) -> bool:
 	print("WP24_REAL_EXPIRY ", JSON.stringify({"run": run, "generation": generation,
 		"held": held, "after": after, "elapsed_msec": elapsed, "passed": passed}))
 	return passed and await _capture("guest-interrupted.png")
+
+
+func _observe_sync_expiry(run: StringName, generation: int, held: int) -> bool:
+	var window := _panel._link_recovery
+	if window == null or not await _until(func() -> bool: return _play._recovery_link and window._sync_due > 0, 18000):
+		return _fail_recovery("observe the authentic original return")
+	var returned := window._sync_due - RunRecoveryWindow.SYNC_MSEC
+	var return_elapsed := returned - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
+	if not await _until(func() -> bool: return _play._ending, 35000):
+		return _fail_recovery("wait for the real synchronization deadline")
+	var elapsed := Time.get_ticks_msec() - returned
+	var after := _play._view.tick
+	var captured := await _capture("guest-interrupted.png")
+	var clear_hud := not _play._status.get_global_rect().intersects(_play._run_clock.get_global_rect())
+	var passed := (return_elapsed <= RunRecoveryWindow.RETURN_MSEC and elapsed > RunRecoveryWindow.SYNC_MSEC
+		and after == held and not _play._network and not _play._router.is_processing_input()
+		and _play._status.text.begins_with("Run interrupted") and captured and clear_hud)
+	print("WP24_SYNC_EXPIRED_GUEST ", JSON.stringify({"run": run, "generation": generation,
+		"held": held, "after": after, "return_elapsed_msec": return_elapsed, "sync_elapsed_msec": elapsed,
+		"readable_hud": clear_hud, "passed": passed}))
+	return passed
 
 
 func _observe_resumed_movement(run: StringName, generation: int) -> bool:
