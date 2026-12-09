@@ -214,7 +214,7 @@ func _park_again(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom, f
 		return _fail_recovery("retain a second parked cut")
 	var saved := _parked_evidence(profile, room._run, generation, epoch, tick)
 	var latest := SharedAdmissionSuffix.latest_parked_listener(profile, room._run)
-	var opening_proof := (not saved.is_empty() and saved["first"] == 0 and latest.get("generation") == generation
+	var opening_proof: bool = (not saved.is_empty() and saved["first"] == 0 and latest.get("generation") == generation
 		and latest.get("tick") == tick and saved.get("combatants") == room._authority.closed_shared_combatant_ledgers())
 	print("WP24_SECOND_PARK ", JSON.stringify({"pid": OS.get_process_id(), "run": room._run,
 		"generation": generation, "epoch": epoch, "tick": tick, "first": saved.get("first", -1),
