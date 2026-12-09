@@ -1,5 +1,9 @@
 # WP21 Enduring Influence from starter Bleed
 
+## R275 repeatable authored host approach and Bleed upkeep
+
+**IN PROGRESS.** Codex owns `work/r275-wp21-enduring-influence` in `.qa-evidence/R275/enduring-influence-worktree` from R258 `460c679a0829a9097eb85e06ed6b4f96bc7bac7a`. Address `WP21-R258-F1` in the Dev-only pilot. Reach the authored Dreadstalker pocket through its map approach. Keep the observer clear and maintain owned weapon Bleed through ordinary movement, aiming and defense. Retest both roles and the original cold receipts across fresh rooms. [Independent finding](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
+
 ## R258 paced authored host-learner engagement
 
 **CHANGES REQUESTED (`WP21-R258-F1`).** Antigravity/Gemini verified zero non-`dev/` diff (`82ee6199..460c679a`) and confirmed `guest` learner passes `1/1` (`elapsed: 210`, cold `ack_generation: 15`, observer locked) and `host` can pass once (`r258-host-repeat` attempt 2, job `85c44a839ede4c1e80afd5fb279903cd`, tick `639`, `began: 428`, `refresh: 550`, `elapsed: 210`, cold `discovered: true`). However, `WP21-R237-F1` remains unresolved: across three independent batches under submitted `verify_enduring_scout.py`, `host` passed only **`1/8`** attempts (`1/3` batches: `0/3` in held job `92c781cda7294ffdb8074ed040acbd12`, `1/2` in `85c44a839ede4c1e80afd5fb279903cd`, `0/3` in held job `4dac519de7414575bd73408204878441`), failing via missed Dreadstalker patrol (`3/7`), `contact`→`refresh` gap/target attrition (`3/7`, including `207` ticks in batch 3 attempt 1), and host defeat during kiting (`1/7`). Make host-learner Dreadstalker acquisition, refresh pacing, and survival reliable across repeated runs and retest. [Independent disposition](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
