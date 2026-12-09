@@ -22,6 +22,16 @@ Claim a bounded list of stable catalog IDs, one writer, consumers, source SHA an
 
 The owner can select an exact candidate revision, reject the set, or request refinement with feedback. Preserve prior submissions and decisions. Continue full production on the selected revision only. Independent artistic review checks the rendered result. Independent technical review checks the contract and regressions. Record resolution of findings and the owner’s final artistic acceptance before moving selected production resources into a player path. [Review protocol](ART_REVIEW.md)
 
+### Directional art and motion
+
+An explicit owner rejection takes effect at any point in production. Stop work on the named cuts, preserve their source revisions and findings, and remove them from active submissions. Ordinary intermediate artistic choices remain delegated. For a replacement direction, compare whole figures first. Use identity references to recover the fantasy and distinctive construction. Judge each complete silhouette, posture and material idea before fitting it to a shared rig.
+
+Heroes, enemies and other assets whose orientation affects play use eight camera-relative views. Review front, rear, left and right profiles and all four diagonals. Preserve asymmetrical anatomy, costume closures, equipment side, grip and occlusion through a turn. Mirroring is permissible only when all relevant features survive. Author front and rear explicitly. Retain independent travel and attack directions wherever gameplay supplies them.
+
+For a complete hand-drawn locomotion cycle, start with approximately 12–16 distinct authored drawings. Other techniques can use an appropriate number of authored poses when the planted stance, swing, transfer of weight, secondary motion and continuity are demonstrable. Count unique drawings or pose keys and report display cadence separately. Inspect starting, stopping, turning at speed, diagonally opposed travel and attack, anticipation, contact, recovery and repeated actions. Give each hero a movement language grounded in its particular construction.
+
+Each unselected design needs a representative native motion and direction proof. Record sampled directions, loadouts, actions and gaps by revision. Full libraries belong to subsequent production of the selected design. [Acceptance evidence](ART_REVIEW.md#direction-and-motion-acceptance)
+
 ### Gameplay synchronization
 
 At package start, before the first real consumer integration, and before closure, compare the art branch merge-base, current accepted dev integration, runtime resource graph and outstanding review queue. Record both SHAs, catalog changes and contracts touched by both sides. Reconcile shared files as focused changes on a managed candidate. Re-run affected Studio views, authority traces, ordinary Player export audit and high-risk regressions. Require a new independent disposition where the seam changes. An unreviewed gameplay branch or experimental presentation does not supply a new baseline. Keep the art production branch local until the owner authorizes promotion or publication.

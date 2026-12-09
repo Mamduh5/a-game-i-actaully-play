@@ -97,7 +97,7 @@ func _claim_position(directory: String) -> String:
 func record(directory: String, asset: Dictionary, choice: String, candidate: Dictionary, feedback: String, preview: Dictionary) -> Error:
 	if not assets.has(asset) or asset.stage != "study" or choice not in ["select", "reject-all", "refine"]:
 		return ERR_INVALID_PARAMETER
-	if choice == "select" and not asset.candidates.has(candidate):
+	if (choice=="select" or (choice=="refine" and not candidate.is_empty())) and not asset.candidates.has(candidate):
 		return ERR_INVALID_PARAMETER
 	if choice == "refine" and feedback.strip_edges().is_empty():
 		return ERR_INVALID_PARAMETER
@@ -111,7 +111,7 @@ func record(directory: String, asset: Dictionary, choice: String, candidate: Dic
 	if handle == null:
 		return FileAccess.get_open_error()
 	var event := {"schema":1, "utc":Time.get_datetime_string_from_system(true),
-		"asset":asset.asset, "choice":choice, "candidate":candidate if choice == "select" else {},
+		"asset":asset.asset, "choice":choice, "candidate":candidate if choice in ["select","refine"] else {},
 		"compared":preview.slots, "feedback":feedback, "preview":preview}
 	var stored := handle.store_string(JSON.stringify(event, "\t") + "\n")
 	handle.close()

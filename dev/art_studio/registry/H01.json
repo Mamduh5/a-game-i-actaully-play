@@ -5,6 +5,42 @@
   "stage": "study",
   "candidates": [
     {
+      "id": "H01.graft",
+      "revision": "3f52736ef73f74c3c47ea0e3c8f2927c7a028ded",
+      "label": "Graft Regent",
+      "adapter": "texture",
+      "presentation": "design",
+      "resource": "res://dev/art_studio/candidates/perfect_vessel/graft/design.png",
+      "inputs": {
+        "res://dev/art_studio/candidates/perfect_vessel/graft/design.png": "a572397eeaa8e2a26ec0d27334c1cb2ad87a437dd7cae9d72f04c46adbc6e19c",
+        "res://dev/art_studio/candidates/perfect_vessel/graft/design.png.import": "af153586f70d787e5c3c95b6ebfe57e7f6fe7b239d3d39e977ac5024637f7983"
+      }
+    },
+    {
+      "id": "H01.molt",
+      "revision": "3f52736ef73f74c3c47ea0e3c8f2927c7a028ded",
+      "label": "The Second Guest",
+      "adapter": "texture",
+      "presentation": "design",
+      "resource": "res://dev/art_studio/candidates/perfect_vessel/molt/design.png",
+      "inputs": {
+        "res://dev/art_studio/candidates/perfect_vessel/molt/design.png": "836e49aabfc1b2477f25a4559e5a7f715f4404e4cd6152eeb5cf2dafe54b7e36",
+        "res://dev/art_studio/candidates/perfect_vessel/molt/design.png.import": "0be6b8aaf7eea149e11496fd300d6a427b17df959101416ca2a283838622e1b8"
+      }
+    },
+    {
+      "id": "H01.nacre",
+      "revision": "3f52736ef73f74c3c47ea0e3c8f2927c7a028ded",
+      "label": "Nacre Anchorite",
+      "adapter": "texture",
+      "presentation": "design",
+      "resource": "res://dev/art_studio/candidates/perfect_vessel/nacre/design.png",
+      "inputs": {
+        "res://dev/art_studio/candidates/perfect_vessel/nacre/design.png": "0dfbcccff8a61ebcae6b9a3a0d124007f4ac6b720bd88a6dddcc79b7739f3dd9",
+        "res://dev/art_studio/candidates/perfect_vessel/nacre/design.png.import": "a0e9646cfe6ea59965bf3f5a99a9d7b64909d3ff365959c8093b5c6ccad6551b"
+      }
+    },
+    {
       "id": "H01.study-1",
       "revision": "d72989d5f3f8c5f98f64e478b0757dfb3d6dc835",
       "label": "First study",
@@ -39,6 +75,32 @@
         "res://dev/fixtures/kite_weir/illustrated/figure.gd": "686926a08cfacc6c65b1ae8dd98a116f512e78677eb64e053aa0663592a2ab06",
         "res://dev/fixtures/kite_weir/illustrated/poses.gd": "9111e1b57f3a294089021c48189e6efc206f8e3896c4d0d7c67237c16606264d"
       }
+    }
+  ],
+  "rejected": [
+    {
+      "id": "H01.brocade",
+      "label": "Suture Brocade",
+      "revisions": [
+        "9b4495719bb6afd33480a504981900bbbb87d25d",
+        "64742d1be06def39b753ef19f9743972427a5635"
+      ]
+    },
+    {
+      "id": "H01.mantle",
+      "label": "Ivory Mantle",
+      "revisions": [
+        "9b4495719bb6afd33480a504981900bbbb87d25d",
+        "64742d1be06def39b753ef19f9743972427a5635"
+      ]
+    },
+    {
+      "id": "H01.vesper",
+      "label": "Vesper Pleat",
+      "revisions": [
+        "9b4495719bb6afd33480a504981900bbbb87d25d",
+        "64742d1be06def39b753ef19f9743972427a5635"
+      ]
     }
   ]
 }

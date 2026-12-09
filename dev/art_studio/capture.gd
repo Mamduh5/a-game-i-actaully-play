@@ -52,6 +52,21 @@ func run() -> void:
 		quit(1 if checks.values().has(false) else 0)
 		return
 	checks["registry"] = app.library.errors.is_empty() and app.library.assets.size() >= 8
+	# A design study has painted plates. Exercise motion with an animated reference.
+	if app.slots[0].is_design():
+		checks["three_whole_figure_studies"] = app.slots.all(func(s: Studio.Slot) -> bool: return s.is_design() and s.subject is TextureRect)
+		await still("whole-figure-studies")
+		for nominal: int in [60,75,90]:
+			app.set_value("pixels",nominal)
+			await still("designs-"+str(nominal))
+			checks["design_height_%d"%nominal] = app.slots.all(func(s: Studio.Slot) -> bool: return absf((s.subject as TextureRect).size.y-nominal)<=1.0)
+		app.set_value("pixels",175)
+		app.show_history()
+		checks["rejections_visible"] = app.history_text.text.contains("Owner rejected") and app.history_text.text.contains("64742d1")
+		app.history_dialog.hide()
+		app.open_court()
+		checks["static_study_kept_out_of_combat"] = not is_instance_valid(app.pilot)
+		show_animated_reference()
 	checks["three_source_revisions"] = app.slots[0].art.revision != app.slots[1].art.revision and app.slots[1].art.revision != app.slots[2].art.revision
 	for action: int in [4,5]:
 		app.set_value("motion",action)
@@ -131,6 +146,8 @@ func run() -> void:
 	await still("production-clock")
 	app.groups.select(0)
 	app.filter_assets()
+	if app.slots[0].is_design():
+		show_animated_reference()
 	app.open_court()
 	await physics_frame
 	await process_frame
@@ -150,6 +167,13 @@ func run() -> void:
 	save("verify",{"passed":passed,"checks":checks,"configuration":app.snapshot()})
 	quit(0 if passed else 1)
 
+
+func show_animated_reference() -> void:
+	for i: int in app.visible_assets.size():
+		if app.visible_assets[i].asset=="H02":
+			app.assets.select(i)
+			app.show_asset(i)
+			return
 
 func restore(state: Dictionary) -> bool:
 	if state.get("mode") != "comparison" or not state.get("slots") is Array:

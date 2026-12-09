@@ -100,6 +100,17 @@ func mount() -> void:
 func frame_camera() -> void:
 	if not setup_done:
 		return
+	if is_design():
+		var plate := subject as TextureRect
+		var margins := 14.0
+		var natural := plate.texture.get_size()
+		var fit := minf(maxf(1.0,view.size.y-2*margins),maxf(1.0,view.size.x-2*margins)*natural.y/natural.x)
+		var body_height := fit if pixels==175 else minf(fit,float(pixels))
+		var extent := natural*(body_height/natural.y)
+		plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		plate.size = extent
+		plate.position = (Vector2(view.size)-extent)*0.5
+		plate.modulate = Color.WHITE.lerp(Color("#aeb7df"),0.55 if lighting==2 else 0.0)
 	var target := Vector3(0, 0.9, 0)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var distance := 25.5
@@ -110,6 +121,10 @@ func frame_camera() -> void:
 	key_light.light_color = [Color.WHITE, Color("#fff0d7"), Color("#aeb7df")][lighting]
 	key_light.light_energy = [1.0,1.1,0.55][lighting]
 	backdrop.background_color = [Color("#45505a"), Color("#c2d5c7"), Color("#3e4c6b")][lighting]
+
+
+func is_design() -> bool:
+	return art.get("presentation","") == "design"
 
 
 func seek(to: int) -> void:
@@ -142,6 +157,9 @@ func advance() -> void:
 
 
 func paint(delta: float) -> void:
+	if is_design():
+		state_label.text = "%s   ·   Design study" % art.id
+		return
 	state_label.text = "%s   ·   frame %03d / %d" % [art.id, tick, TICKS-1]
 	if art.adapter == "scene":
 		if subject is Node3D:
@@ -171,7 +189,7 @@ func paint(delta: float) -> void:
 
 
 func elapse(delta: float) -> void:
-	if not active or not playing:
+	if not active or not playing or is_design():
 		return
 	remainder += delta * rate * 60.0
 	var steps := int(remainder)

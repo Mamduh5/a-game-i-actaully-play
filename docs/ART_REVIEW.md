@@ -18,6 +18,14 @@ Work independently of the writer. Inspect the actual clean gameplay frames, full
 | Retest | Matched setup plus adverse case. Identify the observable improvement and behavior to preserve |
 | Disposition | Return for correction, recommend for owner review, or insufficient visual evidence; link correction and recheck |
 
+### Direction and motion acceptance
+
+Start with the full-figure designs and state how each communicates the character fantasy with its silhouette, anatomy and posture. Compare the paintings to a native gameplay-size view. Specify whether the input brief or a reused rig narrowed the alternatives before the differences were visible. An owner rejection ends further production and review of that revision except for preservation and retrospective investigation.
+
+For motion submissions inspect all eight facings in a matched camera. Track a specific asymmetric feature and the equipped hand through both rear diagonals and both profiles. Compare lateral travel with aim pointed elsewhere, including a diagonal or opposed pair. Inspect planted foot position against a fixed floor mark, the side that bears weight, passing poses, acceleration, deceleration, follow-through, and repeated deliveries. Record the frames where the direction, contact, weapon socket or overlay changes. Compare normal-speed output, slow playback and adjacent authored poses. Record which playback modes the reviewer actually inspected.
+
+Missing views, reversed handedness, incorrect facing, sliding contacts, rigid movement or inadequate authored variation are findings. Give the candidate revision, action, facing pair, equipment, frame or timestamp, specific visual defect, severity, correction and matched retest. State the measured authored counts and the remaining actions that await owner selection. A failing counterexample stays open even if the animation loop plays without an error. Apply these criteria to every applicable hero, enemy and other animated asset.
+
 ### Technical reviewer brief
 
 Review the named base and head independently, identify the actual normal callers and challenge a relevant counterexample. Verify local presentation versus authoritative state, realm/life/sight and tick boundaries, inputs, resource and UID resolution, Player exclusion, journal persistence, determinism, performance and applicable QAS. Separate static review, writer runs, independent runs and hardware observations. Record exact SHA, reviewer, findings, severity, correction, retest and verdict. Owner choice permits full production of the selected candidate. Final art acceptance and technical acceptance each have a separate recorded disposition.

@@ -14,6 +14,8 @@ var stack := VBoxContainer.new()
 var groups := OptionButton.new()
 var assets := OptionButton.new()
 var target := OptionButton.new()
+var court_button: Button
+var timeline_controls: Array[Control] = []
 var motion := OptionButton.new()
 var direction := OptionButton.new()
 var scale_select := OptionButton.new()
@@ -68,7 +70,7 @@ func _ready() -> void:
 	browse.add_child(assets)
 	assets.item_selected.connect(show_asset)
 	spacer(browse)
-	button(browse, "Open combat court", open_court)
+	court_button = button(browse, "Open combat court", open_court)
 	button(browse, "Capture PNG", capture)
 	var display := row()
 	display.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -85,6 +87,9 @@ func _ready() -> void:
 	button(timeline,"+1 frame",func() -> void: transport("step"))
 	options(timeline,speed,["¼ speed","½ speed","1× speed","2× speed"],func(i: int) -> void: set_value("rate",RATES[i]))
 	speed.select(2)
+	for control: Control in timeline.get_children():
+		if control!=target:
+			timeline_controls.append(control)
 	var controls := row()
 	options(controls,motion,MOTION,func(i: int) -> void: set_value("motion",i))
 	options(controls,direction,["South","South-east","East","North-east","North","North-west","West","South-west"],func(i: int) -> void: set_value("heading",i))
@@ -100,7 +105,7 @@ func _ready() -> void:
 	for i: int in 3:
 		button(decisions,"Select " + ["A","B","C"][i],save_choice.bind("select",i))
 	button(decisions,"Reject all",save_choice.bind("reject-all",-1))
-	button(decisions,"Refine",save_choice.bind("refine",-1))
+	button(decisions,"Refine",func() -> void: save_choice("refine",target.selected-1))
 	stack.add_child(status)
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(history_dialog)
@@ -193,9 +198,25 @@ func switch_target(index: int) -> void:
 	weapon.select(first.weapon)
 	light.select(first.lighting)
 	speed.select(RATES.find(first.rate))
+	update_inspection_controls()
+
+func update_inspection_controls() -> void:
+	var group := selected_slots()
+	if group.is_empty():
+		return
+	var static_only := group.all(func(s: Slot) -> bool: return s.is_design())
+	for control: Control in timeline_controls:
+		control.visible = not static_only
+	motion.visible = not static_only
+	direction.visible = not static_only
+	weapon.visible = not static_only
+	court_button.disabled = group[0].is_design()
+	court_button.tooltip_text = "Whole-figure concept study" if court_button.disabled else ""
+
 
 
 func sync_on_mount() -> void:
+	update_inspection_controls()
 	if target.selected == 0:
 		for slot: Slot in selected_slots():
 			slot.seek(0)
@@ -265,6 +286,8 @@ func show_history() -> void:
 	var lines := PackedStringArray()
 	for item: Dictionary in asset.candidates:
 		lines.append("%s  ·  %s\n%s\n%s\n" % [item.id,item.label,item.revision,item.resource])
+	for cut: Dictionary in asset.get("rejected",[]):
+		lines.append("Owner rejected · %s (%s)\n%s\n" % [cut.label,cut.id,"\n".join(cut.revisions)])
 	for event: Dictionary in library.history(journal,asset.asset):
 		lines.append(describe(event))
 	history_text.text = "\n".join(lines)
@@ -297,7 +320,7 @@ func capture() -> void:
 
 
 func open_court() -> void:
-	if is_instance_valid(pilot):
+	if is_instance_valid(pilot) or selected_slots()[0].is_design():
 		return
 	pilot = COURT.instantiate()
 	var sample := selected_slots()[0]
