@@ -55,6 +55,10 @@ func run() -> void:
 	# A design study has painted plates. Exercise motion with an animated reference.
 	if app.slots[0].is_design():
 		checks["three_whole_figure_studies"] = app.slots.all(func(s: Studio.Slot) -> bool: return s.is_design() and s.subject is TextureRect)
+		if app.asset.candidates[0].has("painting"):
+			var swapped := app.asset.duplicate(true)
+			swapped.candidates[0].painting = swapped.candidates[1].painting
+			checks["changed_painting_rejected"] = not app.library._valid(swapped,{})
 		await still("whole-figure-studies")
 		for nominal: int in [60,75,90]:
 			app.set_value("pixels",nominal)
@@ -195,12 +199,14 @@ func restore(state: Dictionary) -> bool:
 			var item: Dictionary = slot.candidates[j]
 			if item.id == saved.get("id") and item.revision == saved.get("revision") and item.resource == saved.get("resource") and item.inputs == saved.get("inputs"):
 				index = j
-		if index < 0 or int(saved.get("direction",-1)) not in range(8) or int(saved.get("motion",-1)) not in range(6) or int(saved.get("weapon",-1)) not in range(3) or int(saved.get("lighting",-1)) not in range(3) or int(saved.get("pixels",0)) not in Studio.PIXELS or float(saved.get("speed",0)) not in Studio.RATES or int(saved.get("tick",-1)) not in range(Studio.Slot.TICKS):
+		if index < 0 or int(saved.get("direction",-1)) not in range(8) or int(saved.get("motion",-1)) not in range(Studio.MOTION.size()) or int(saved.get("aim_direction",-1)) not in range(-1,8) or int(saved.get("weapon",-1)) not in range(3) or int(saved.get("lighting",-1)) not in range(3) or int(saved.get("pixels",0)) not in Studio.PIXELS or float(saved.get("speed",0)) not in Studio.RATES or int(saved.get("tick",-1)) not in range(Studio.Slot.TICKS):
 			return false
 		slot.picker.select(index)
+		slot.motion = int(saved.motion)
 		slot.mount()
 		slot.heading = int(saved.direction)
-		slot.motion = int(saved.motion)
+		slot.aim_heading = int(saved.get("aim_direction",-1))
+		slot.on_court = bool(saved.get("on_court",false))
 		slot.weapon = int(saved.weapon)
 		slot.lighting = int(saved.lighting)
 		slot.pixels = int(saved.pixels)
@@ -239,7 +245,7 @@ func still(name: String) -> void:
 	if is_instance_valid(app.pilot):
 		var p := app.pilot
 		configuration = {"mode":"combat","foundation":configuration.foundation,"engine":configuration.engine,
-			"viewport":configuration.viewport,"hero":p.hero,"weapon":p.weapon,"runes":p.runes,
+			"viewport":configuration.viewport,"candidate":p.candidate_identity,"hero":p.hero,"weapon":p.weapon,"runes":p.runes,
 			"watchers":p.group_size,"seed":p.trial.SEED,"tick":p.view.tick,"night":p.night,
 			"reduced":p.reduced,"framing":p.VIEW_SIZES[p.lens],"diagnostic":p.combat.diagnostics}
 	save(name+"-state",configuration)

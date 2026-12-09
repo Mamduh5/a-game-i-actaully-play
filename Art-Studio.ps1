@@ -1,6 +1,6 @@
 param(
-    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie')][string]$Mode='play',
-    [string]$Godot='', [string]$Destination='', [string]$Configuration='', [switch]$Managed
+    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie','direction-review')][string]$Mode='play',
+    [string]$Godot='', [string]$Destination='', [string]$Configuration='', [ValidateSet('H01','H02','H03')][string]$Hero='H01', [switch]$Managed
 )
 $ErrorActionPreference='Stop'
 $project=$PSScriptRoot
@@ -27,10 +27,10 @@ if (-not $Managed) {
         -not (Test-Path -LiteralPath (Join-Path $project '.godot/extension_list.cfg'))) {
         & (Join-Path $project 'tools/import_project.ps1') -Project $project -Godot $engine
     }
-    $peak=if ($Mode -like '*movie') { 6442450944 } else { 536870912 }
+    $peak=if ($Mode -like '*movie' -or $Mode -eq 'direction-review') { 6442450944 } else { 536870912 }
     $extra=@()
     if ($Configuration) { $extra=@('-Configuration',$Configuration) }
-    python -B (Join-Path $project 'tools/storage.py') run capture --task "AWP-00 $Mode" --role writer --project $project --output $Destination --bytes "$Destination=$peak" --bytes "$env:APPDATA=67108864" -- powershell -NoProfile -File $PSCommandPath -Mode $Mode -Destination $Destination -Godot $engine -Managed @extra
+    python -B (Join-Path $project 'tools/storage.py') run capture --task "AWP-00 $Mode" --role writer --project $project --output $Destination --bytes "$Destination=$peak" --bytes "$env:APPDATA=67108864" -- powershell -NoProfile -File $PSCommandPath -Mode $Mode -Destination $Destination -Godot $engine -Hero $Hero -Managed @extra
     exit $LASTEXITCODE
 }
 if (-not $env:AGIP_JOB_SCRATCH) { throw 'Launch through Art-Studio.ps1 without -Managed.' }
@@ -56,7 +56,10 @@ else {
         $avi=Join-Path $env:AGIP_JOB_SCRATCH 'capture.avi'
         $launch+=@('--write-movie',$avi)
     }
-    if ($Mode -like 'combat-*') {
+    if ($Mode -eq 'direction-review') {
+        $receipt='direction-review'
+        $launch+=@('--script','res://dev/art_studio/direction_capture.gd','--',$Hero,$Destination)
+    } elseif ($Mode -like 'combat-*') {
         $receipt=$Mode.Replace('combat-','benchmark-')
         $launch+=@('--script','res://dev/fixtures/kite_weir/int02_capture.gd','--',$receipt,$Destination)
     } else {
@@ -76,5 +79,13 @@ if ($Mode -like '*movie') {
     if ($LASTEXITCODE -ne 0) { throw 'Video decode check failed.' }
     ffprobe -v error -select_streams v:0 -show_entries 'stream=codec_name,width,height,avg_frame_rate,nb_frames,duration' -of json $clip | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $Destination 'media.json')
     if ($LASTEXITCODE -ne 0) { throw 'Video probe failed.' }
+}
+if ($Mode -eq 'direction-review') {
+    $frames=Join-Path $env:AGIP_JOB_SCRATCH 'motion-frames/%05d.png'
+    $clip=Join-Path $Destination 'native-motion.mp4'
+    ffmpeg -v error -nostdin -n -framerate 30 -i $frames -an -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags '+faststart' $clip
+    if ($LASTEXITCODE -ne 0) { throw 'Motion encoding failed.' }
+    ffmpeg -v error -xerror -nostdin -i $clip -f null -
+    if ($LASTEXITCODE -ne 0) { throw 'Motion decode failed.' }
 }
 Write-Host "Evidence: $Destination"

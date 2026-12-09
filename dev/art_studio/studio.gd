@@ -3,7 +3,7 @@ const Library := preload("library.gd")
 const Slot := preload("slot.gd")
 const COURT := preload("res://dev/fixtures/kite_weir/kite_weir.tscn")
 const Pilot := preload("res://dev/fixtures/kite_weir/pilot.gd")
-const MOTION := ["Idle", "Walk", "Attack", "Ability", "Hit", "Defeat"]
+const MOTION := ["Idle", "Walk", "Attack", "Ability", "Hit", "Defeat", "Painting", "Travel circle", "Transitions", "Repeat attack", "Cross-step attack", "Passive", "Reverse travel circle"]
 const PIXELS := [60,75,90,175]
 const RATES := [0.25,0.5,1.0,2.0]
 var library := Library.new()
@@ -18,6 +18,8 @@ var court_button: Button
 var timeline_controls: Array[Control] = []
 var motion := OptionButton.new()
 var direction := OptionButton.new()
+var aim := OptionButton.new()
+var scenery := OptionButton.new()
 var scale_select := OptionButton.new()
 var weapon := OptionButton.new()
 var light := OptionButton.new()
@@ -93,8 +95,10 @@ func _ready() -> void:
 	var controls := row()
 	options(controls,motion,MOTION,func(i: int) -> void: set_value("motion",i))
 	options(controls,direction,["South","South-east","East","North-east","North","North-west","West","South-west"],func(i: int) -> void: set_value("heading",i))
+	options(controls,aim,["Aim with travel","Aim S","Aim SE","Aim E","Aim NE","Aim N","Aim NW","Aim W","Aim SW"],func(i: int) -> void: set_value("aim_heading",i-1))
 	options(controls,scale_select,["60 px","75 px","90 px","Close-up"],func(i: int) -> void: set_value("pixels",PIXELS[i]))
 	options(controls,weapon,["Sword","Bow","Staff"],func(i: int) -> void: set_value("weapon",i))
+	options(controls,scenery,["Plain","Kite Weir"],func(i: int) -> void: set_value("on_court",i==1))
 	options(controls,light,["Neutral","Daylight","Night"],func(i: int) -> void: set_value("lighting",i))
 	spacer(controls)
 	button(controls,"Revision history",show_history)
@@ -166,6 +170,7 @@ func show_asset(index: int) -> void:
 		target.set_item_disabled(i+1, not slot.visible)
 		decisions.get_child(i+1).visible = slot.visible
 		if slot.visible:
+			slot.motion = 6 if asset.candidates[i].has("painting") else (1 if slot.motion>=6 else slot.motion)
 			slot.configure(asset.candidates,i)
 	decisions.visible = asset.stage == "study"
 	switch_target(0)
@@ -188,8 +193,11 @@ func switch_target(index: int) -> void:
 	var first := slots[maxi(0,index-1)]
 	if index == 0:
 		for slot: Slot in selected_slots():
-			for field: String in ["heading","weapon","pixels","motion","lighting","rate","playing"]:
+			var was_design := slot.is_design()
+			for field: String in ["heading","aim_heading","on_court","weapon","pixels","motion","lighting","rate","playing"]:
 				slot.set(field,first.get(field))
+			if slot.is_design()!=was_design:
+				slot.mount()
 			slot.frame_camera()
 			slot.seek(first.tick)
 	motion.select(first.motion)
@@ -197,6 +205,8 @@ func switch_target(index: int) -> void:
 	scale_select.select(PIXELS.find(first.pixels))
 	weapon.select(first.weapon)
 	light.select(first.lighting)
+	aim.select(first.aim_heading+1)
+	scenery.select(int(first.on_court))
 	speed.select(RATES.find(first.rate))
 	update_inspection_controls()
 
@@ -207,7 +217,10 @@ func update_inspection_controls() -> void:
 	var static_only := group.all(func(s: Slot) -> bool: return s.is_design())
 	for control: Control in timeline_controls:
 		control.visible = not static_only
-	motion.visible = not static_only
+	motion.visible = not static_only or group[0].art.has("painting")
+	aim.visible = not static_only
+	scenery.visible = not static_only
+	motion.set_item_disabled(6,not group[0].art.has("painting"))
 	direction.visible = not static_only
 	weapon.visible = not static_only
 	court_button.disabled = group[0].is_design()
@@ -224,10 +237,14 @@ func sync_on_mount() -> void:
 
 func set_value(field: String, value: Variant) -> void:
 	for slot: Slot in selected_slots():
+		var was_design := slot.is_design()
 		slot.set(field,value)
+		if was_design!=slot.is_design():
+			slot.mount()
 		if field != "rate":
 			slot.frame_camera()
 			slot.seek(0 if field=="motion" else slot.tick)
+	update_inspection_controls()
 
 
 func toggle_play() -> void:
@@ -326,6 +343,10 @@ func open_court() -> void:
 	var sample := selected_slots()[0]
 	if sample.art.adapter == "figure" and int(sample.art.kind)<3:
 		pilot.hero = Pilot.HEROES[int(sample.art.kind)]
+	if sample.art.get("court_candidate",false):
+		pilot.candidate_script = load(sample.art.resource)
+		pilot.candidate_label = sample.art.label
+		pilot.candidate_identity = {"id":sample.art.id,"revision":sample.art.revision,"resource":sample.art.resource}
 	pilot.weapon = Pilot.WEAPONS[sample.weapon]
 	pilot.set_night(sample.lighting==2,true)
 	pilot.lens = maxi(0,[60,75,90].find(sample.pixels))

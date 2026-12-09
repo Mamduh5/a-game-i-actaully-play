@@ -43,7 +43,10 @@ var heading := Vector2.DOWN
 var _world := Node3D.new()
 var _view := TextureRect.new()
 var _foot := Node3D.new()
-var _figure := Figure.new()
+var candidate_script: Script
+var candidate_label := ""
+var candidate_identity: Dictionary = {}
+var _figure: Figure
 var _shade := MeshInstance3D.new()
 var _info := RichTextLabel.new()
 var _badge := Label.new()
@@ -77,6 +80,7 @@ func _ready() -> void:
 	camera.current = true
 	_world.add_child(_foot)
 	_build_character()
+	_figure = candidate_script.new() as Figure if candidate_script != null else Figure.new()
 	_foot.add_child(_figure)
 	_world.add_child(combat)
 	combat.site = site
@@ -173,7 +177,11 @@ func _make_interface() -> void:
 	add_child(panel)
 	panel.add_child(_settings)
 	_settings.add_theme_constant_override("separation", 8)
-	_selector(["The Undying", "The Acrobat", "The Conductor"], _choose_hero).select(HEROES.find(hero))
+	var hero_picker := _selector(["The Undying", "The Acrobat", "The Conductor"], _choose_hero)
+	hero_picker.select(HEROES.find(hero))
+	if candidate_script != null:
+		hero_picker.set_item_text(hero_picker.selected, candidate_label)
+		hero_picker.disabled = true
 	_selector(["Sword", "Bow", "Magic Staff"], _choose_weapon).select(WEAPONS.find(weapon))
 	_selector(["No runes", "Bleed", "Lightning", "Force", "Bleed + Lightning", "Bleed + Force", "Lightning + Force"], _choose_runes).select(RUNES.find(runes))
 	_encounter = _selector(["Single Watcher", "Three Watchers", "Six Watchers"], _choose_encounter)

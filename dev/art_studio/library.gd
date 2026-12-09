@@ -58,6 +58,12 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 		for input: String in item.inputs:
 			if input.simplify_path() != input or not input.begins_with(prefix) or FileAccess.get_sha256(input) != item.inputs[input] or str(item.inputs[input]).length() != 64:
 				return false
+		if item.has("painting"):
+			var plate: Variant = item.painting
+			if not plate is String or not item.inputs.has(plate) or not ResourceLoader.exists(plate,"Texture2D"):
+				return false
+			if not plate.begins_with(path.get_base_dir()+"/") or plate.simplify_path()!=plate:
+				return false
 		if item.adapter not in ["figure", "clock", "texture", "scene"]:
 			return false
 		if item.adapter == "figure" and int(item.get("kind", -1)) not in range(4):

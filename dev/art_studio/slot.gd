@@ -1,6 +1,12 @@
 extends VBoxContainer
 ## A 60 Hz inspection timeline feeds the same editable resource as the runtime.
 signal choice_changed
+const Court := preload("res://dev/fixtures/kite_weir/illustrated/court.gd")
+const Trial := preload("res://dev/fixtures/kite_weir/trial.gd")
+var scenery: Court
+var on_court := false
+var aim_heading := -1
+var travel_at := Vector2.ZERO
 const TICKS := 120
 const HEADINGS := [Vector2.DOWN, Vector2(1,1), Vector2.RIGHT, Vector2(1,-1),
 	Vector2.UP, Vector2(-1,-1), Vector2.LEFT, Vector2(-1,1)]
@@ -68,8 +74,9 @@ func mount() -> void:
 		subject.free()
 	animator = null
 	art = candidates[picker.selected]
-	var resource := load(art.resource)
-	match str(art.adapter):
+	var design := is_design()
+	var resource := load(art.get("painting",art.resource) if design else art.resource)
+	match "texture" if design else str(art.adapter):
 		"figure":
 			subject = (resource as Script).new()
 			world.add_child(subject)
@@ -111,7 +118,18 @@ func frame_camera() -> void:
 		plate.size = extent
 		plate.position = (Vector2(view.size)-extent)*0.5
 		plate.modulate = Color.WHITE.lerp(Color("#aeb7df"),0.55 if lighting==2 else 0.0)
-	var target := Vector3(0, 0.9, 0)
+	var render_site: bool = on_court and not is_design() and art.get("adapter","")=="figure"
+	if render_site and scenery==null:
+		scenery = Court.new()
+		world.add_child(scenery)
+	if scenery!=null:
+		scenery.visible = render_site
+		if render_site:
+			scenery.present(12.0+float(tick)/60.0,float(lighting==2),false)
+	var foot := Court.world(Trial.SPAWN+travel_at) if render_site else Vector3(travel_at.x,0,travel_at.y)
+	if subject is Node3D and art.adapter=="figure":
+		(subject as Node3D).position = foot
+	var target := foot+Vector3(0, 0.9, 0)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var distance := 25.5
 	var projected := 1.8 / sqrt(2.0)
@@ -124,12 +142,17 @@ func frame_camera() -> void:
 
 
 func is_design() -> bool:
-	return art.get("presentation","") == "design"
+	return art.get("presentation","")=="design" or (motion==6 and art.has("painting"))
 
 
 func seek(to: int) -> void:
 	tick = 0
+	travel_at = Vector2.ZERO
+	frame_camera()
 	remainder = 0
+	if is_design():
+		paint(0.0)
+		return
 	if art.adapter == "clock":
 		if is_instance_valid(subject):
 			subject.free()
@@ -171,12 +194,24 @@ func paint(delta: float) -> void:
 	elif art.adapter == "figure":
 		var facing: Vector2 = (HEADINGS[heading] as Vector2).normalized()
 		var kind := int(art.kind)
-		if motion == 2 or motion == 5:
-			subject.set("ready_tick", 20)
-			subject.set("release_tick", 35)
-			subject.set("attack_heading", facing)
+		var moving := motion in [1,5,7,10,12] or (motion==8 and tick>=17 and tick<68)
+		if motion in [7,12]:
+			facing = facing.rotated((-1.0 if motion==7 else 1.0)*TAU*float(tick)/TICKS)
+		var attack_axis := facing if aim_heading<0 else (HEADINGS[aim_heading] as Vector2).normalized()
+		var repeating := motion in [9,10]
+		if motion in [7,8,10,12]:
+			travel_at += facing*delta*1.45 if moving else Vector2.ZERO
+		if on_court or motion in [7,8,10,12]:
+			frame_camera()
+		if motion in [2,5,8] or repeating:
+			var release := 79 if motion==8 or (repeating and tick>=58) else 35
+			subject.set("ready_tick", release-15)
+			subject.set("release_tick", release)
+			subject.set("attack_heading", attack_axis)
+			if "alternate" in subject:
+				subject.set("alternate",repeating and tick>=58)
 			if "guard" in subject:
-				subject.set("guard", facing)
+				subject.set("guard", attack_axis)
 		if motion == 3:
 			subject.set("ability_tick", 28)
 		if motion in [4,5] and tick >= 35:
@@ -184,8 +219,11 @@ func paint(delta: float) -> void:
 		var vault := -1.0
 		if motion == 3 and kind == 1 and tick >= 28 and tick <= 55:
 			vault = float(tick-28)/27.0
-		subject.call("play",tick,delta,float(lighting==2),facing,motion in [1,5],motion==5 and tick>=36,
-			vault,motion==3 and kind==0,0.6 if motion==3 and kind==2 else 0.0,facing)
+		if "harvest_armor" in subject:
+			subject.set("harvest_armor",kind==0 and motion==11 and tick>=28)
+			subject.set("siphon_armor",kind==0 and motion==3 and tick>=31 and tick<85)
+		subject.call("play",tick,delta,float(lighting==2),facing,moving,motion==5 and tick>=36,
+			vault,motion==3 and kind==0,0.6 if motion==3 and kind==2 else 0.0,attack_axis)
 
 
 func elapse(delta: float) -> void:
@@ -200,5 +238,5 @@ func elapse(delta: float) -> void:
 
 func snapshot() -> Dictionary:
 	return {"id":art.id,"revision":art.revision,"resource":art.resource,"inputs":art.inputs,"tick":tick,
-		"direction":heading,"weapon":weapon,"lighting":lighting,"pixels":pixels,"motion":motion,
+		"direction":heading,"aim_direction":aim_heading,"on_court":on_court,"weapon":weapon,"lighting":lighting,"pixels":pixels,"motion":motion,
 		"playing":playing,"speed":rate}
