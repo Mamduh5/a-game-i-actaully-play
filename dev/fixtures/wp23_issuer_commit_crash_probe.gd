@@ -1,6 +1,8 @@
 extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 ## Pause the original issuer at the SQLite commit for an earned guest grant.
 
+var _require_interruption := OS.get_environment("AGIP_WP24_ISSUER_INTERRUPTION") == "1"
+
 class IssuerStore extends ProfileStore:
 	var boundary: String
 	var signal_path: String
@@ -106,7 +108,10 @@ func _guest() -> bool:
 		move.position = point
 		move.global_position = point
 		get_viewport().push_input(move, true)
-	if not await _until(func() -> bool:
+	if _require_interruption:
+		if not await _observe_interrupted_guest():
+			return false
+	elif not await _until(func() -> bool:
 			return is_instance_valid(_play) and _play._status.text == "Connection to the host ended.", 40000):
 		return false
 	if not await _capture("issuer-disconnected.png"):
@@ -114,3 +119,21 @@ func _guest() -> bool:
 	print("WP23_ISSUER_DISCONNECTED ", JSON.stringify({"status": _play._status.text, "host_finished": _play._host_finished}))
 	_press(_play._end)
 	return await _until(_back_at_preparation, 11000)
+
+
+func _observe_interrupted_guest() -> bool:
+	if not await _until(func() -> bool: return _play._suspended and _panel._link_recovery != null, 30000):
+		return false
+	var held := _play._view.tick
+	var run := _play._binding.run_id
+	var deadline := _panel._link_recovery.deadline()
+	if not await _until(func() -> bool: return _play._ending, 185000):
+		return false
+	var elapsed := Time.get_ticks_msec() - deadline + RunRecoveryWindow.RETURN_MSEC
+	var balance: int = _app._profile.balance(ProfileShop.COMMON).native_at_scale(0)
+	var passed := (elapsed >= RunRecoveryWindow.RETURN_MSEC and held == _play._view.tick and held > 0
+		and balance == 0 and not _play._network and not _play._router.is_processing_input()
+		and not _play._host_finished and _play._status.text.begins_with("Run interrupted"))
+	print("WP24_ISSUER_GUEST_INTERRUPTION ", JSON.stringify({"run": run, "elapsed_msec": elapsed,
+		"held": held, "after": _play._view.tick, "balance": balance, "passed": passed}))
+	return passed
