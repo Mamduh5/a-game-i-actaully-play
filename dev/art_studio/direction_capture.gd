@@ -76,7 +76,7 @@ func run() -> void:
 			var states: Array = []
 			for s: Studio.Slot in app.slots:
 				states.append([s.tick,s.subject.source_sheet,s.subject.frame_index,s.subject.travel_facing,
-					s.subject.delivery_facing,s.travel_at.x,s.travel_at.y,s.subject.planted_error])
+					s.subject.delivery_facing,s.travel_at.x,s.travel_at.y,s.subject.planted_error,s.subject.support_contact])
 				distinct[str(s.art.id)+"-"+str(s.subject.frame_index)] = true
 			witness.append(states)
 			if f in [10,17,39]:

@@ -199,9 +199,9 @@ func paint(delta: float) -> void:
 			facing = facing.rotated((-1.0 if motion==7 else 1.0)*TAU*float(tick)/TICKS)
 		var attack_axis := facing if aim_heading<0 else (HEADINGS[aim_heading] as Vector2).normalized()
 		var repeating := motion in [9,10]
-		if motion in [7,8,10,12]:
+		if motion in [1,7,8,10,12]:
 			travel_at += facing*delta*1.45 if moving else Vector2.ZERO
-		if on_court or motion in [7,8,10,12]:
+		if on_court or motion in [1,7,8,10,12]:
 			frame_camera()
 		if motion in [2,5,8] or repeating:
 			var release := 79 if motion==8 or (repeating and tick>=58) else 35
