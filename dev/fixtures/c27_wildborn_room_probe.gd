@@ -51,9 +51,13 @@ func _play_and_choose(label: String) -> bool:
 		return _failed("partner at core")
 	var direction := Vector2(WildbornBites.approach_from(RealmSweep.Point.new(_core.x, _core.y)))
 	_watch_pack = true
-	if direction == Vector2.ZERO or not await _walk(_core + direction * 185.0, 6300):
+	if direction == Vector2.ZERO or not await _walk(_approach_goal(direction), 6300):
 		return _failed("authored exit")
 	return await _fight(label, direction)
+
+
+func _approach_goal(direction: Vector2) -> Vector2:
+	return _core + direction * 185.0
 
 
 func _walk(target: Vector2, deadline_msec: int) -> bool:
