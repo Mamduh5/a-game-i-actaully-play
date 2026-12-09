@@ -31,6 +31,22 @@ The disposable processes exited.
 
 Storage job closed f5d4641410044c74a2a867049a7cb079 failed
 
+`313184c9ebedcdc702e1e3ceb84e4e140b8bc791` exported in `72366351b32d48c4bd7d643b2b4e46e1`. In `3ce8301ade934af19fc9c3fa48edc446` the first two separate host-learner rooms each attained 210 continuous owned Bleed ticks on the authored Dreadstalker and matched the original single discovery after cold reopen. The observers remained locked. Their Dreadstalkers began above 162 maximum HP. The third host room and guest room exposed a different source of variation. Their Dreadstalkers began near 135 maximum HP and Quillstorms near 127.5, below the existing 150 HP rule. The guest learner was defeated and the companion reached the runner's exit timeout. These rooms remain adverse evidence. The approved regional multipliers in `WorldActivity` explain why the opening pack qualifies only in some regions at these early run times. Repeat this exact candidate in fresh rooms and record both actual eligibility and first-attempt results. [Enduring Influence rule](../GDS.md#p16-lingering-essence)
+
+| Evidence relative to `.qa-evidence/R275/` | SHA-256 |
+|---|---|
+| `build-313184c9/dispatch-source.json` | `496ff516c49c7737f992bd0ea32f4ca26ea2068b87f39089b25d1be4da9c221d` |
+| `core-313184c9/host-1/enduring-influence-room.json` | `5376cb71549e7675898e040962519afe6d6d7d0d817dd4e56e76302efd99a454` |
+| `core-313184c9/host-2/enduring-influence-room.json` | `f3ddab90e78e4454e83720e1aa3e5fce5418e6ab9199012bff6330bfde4a6b48` |
+| `core-313184c9/host-3/rooms/host/1/host.log` | `b5b7b1a65131718fb93819e1471798ec3ea7c91ab375f2847d9846f7e53408d0` |
+| `core-313184c9/guest-4/rooms/guest/1/host.log` | `186e473645e44c89cd0749848715a21384b075dfefa32e3ef2d92ec176c7545e` |
+| `core-313184c9/guest-4/rooms/guest/1/guest.log` | `b331e749cca919e706fdb349cd0ed71955d7bbe335b37b43d987c2a738926f7c` |
+| `verify_core_enduring_influence.py` | `9ddfcaa606a3884d463ace97a847ded5ca317aa62073d6a577fcf4d446fcbe60` |
+
+The disposable processes exited. The batch retains both completed room receipts and both adverse logs.
+
+Storage job closed 3ce8301ade934af19fc9c3fa48edc446 failed
+
 ## R258 paced authored host-learner engagement
 
 **CHANGES REQUESTED (`WP21-R258-F1`).** Antigravity/Gemini verified zero non-`dev/` diff (`82ee6199..460c679a`) and confirmed `guest` learner passes `1/1` (`elapsed: 210`, cold `ack_generation: 15`, observer locked) and `host` can pass once (`r258-host-repeat` attempt 2, job `85c44a839ede4c1e80afd5fb279903cd`, tick `639`, `began: 428`, `refresh: 550`, `elapsed: 210`, cold `discovered: true`). However, `WP21-R237-F1` remains unresolved: across three independent batches under submitted `verify_enduring_scout.py`, `host` passed only **`1/8`** attempts (`1/3` batches: `0/3` in held job `92c781cda7294ffdb8074ed040acbd12`, `1/2` in `85c44a839ede4c1e80afd5fb279903cd`, `0/3` in held job `4dac519de7414575bd73408204878441`), failing via missed Dreadstalker patrol (`3/7`), `contact`→`refresh` gap/target attrition (`3/7`, including `207` ticks in batch 3 attempt 1), and host defeat during kiting (`1/7`). Make host-learner Dreadstalker acquisition, refresh pacing, and survival reliable across repeated runs and retest. [Independent disposition](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
