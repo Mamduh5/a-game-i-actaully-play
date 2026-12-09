@@ -87,24 +87,27 @@ func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
 			break
 	if warning == null or view.player.hp.sign_value <= 0 or warning.center.x != center.x or warning.center.y != center.y:
 		return false
-	var before := view.player.hp
-	var expected_hp := before if evade else before.subtract(Quantity.from_count(10))
 	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
 	await _capture("foundry-warning.png")
 	if evade:
 		_click(run._stage.to_global(Vector2(center.x, center.y - 55.0)), MOUSE_BUTTON_RIGHT)
+	# Ambient enemies can attack during the warning. Bracket the impact tick.
+	var before: Quantity
 	for _step: int in 120:
 		await get_tree().physics_frame
 		view = authority.view_for(SoloStarterRun.SEAT)
+		if view.tick == due - 1:
+			before = view.player.hp.add(view.barrier)
 		if view.tick >= due:
 			var moved := authority.movement_acknowledgement(SoloStarterRun.SEAT) > ack
-			var final := view.player.hp
+			var final := view.player.hp.add(view.barrier)
 			var distance := Vector2(view.player.at.x - center.x, view.player.at.y - center.y).length()
 			var escaped := moved and distance > warning.radius + view.player.radius
-			var passed := (view.tick <= due + 2 and authority._activity._vent_due == due + 1800
-				and final.compare(expected_hp) == 0 and (escaped if evade else not moved))
+			var expected := before if before == null or evade else before.subtract(Quantity.from_count(10))
+			var passed := (view.tick == due and authority._activity._vent_due == due + 1800
+				and expected != null and final.compare(expected) == 0 and (escaped if evade else not moved))
 			print("WP27_FOUNDRY_VENT ", JSON.stringify({"evade": evade, "warning": warning.start_tick,
-				"due": due, "tick": view.tick, "before": before.native_at_scale(6),
+				"due": due, "tick": view.tick, "before": before.native_at_scale(6) if before != null else null,
 				"after": final.native_at_scale(6), "moved": moved,
 				"distance": distance, "passed": passed, "position": [center.x, center.y]}))
 			await _capture("foundry-resolved.png")
