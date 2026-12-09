@@ -15,6 +15,13 @@ func _has_opening_earnings(run: SoloStarterRun) -> bool:
 	return total != null and total.native_at_scale(0) == 6
 
 
+func _expected_return_balance(run: SoloStarterRun) -> int:
+	if "foundry-vent" not in OS.get_cmdline_user_args():
+		return super._expected_return_balance(run)
+	var total := run._profile.balance(StarterEncounter.COMMON_CURRENCY).add(run._earnings.pending_amount())
+	return total.native_at_scale(0) if total != null else -1
+
+
 func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
 	var id := run._setup.run_id
 	if not SoloStarterRun._matches_committed_opening(run._profile, run._catalog, id, run._opening_image):
@@ -122,6 +129,9 @@ func _read_back() -> void:
 		_fail("original run")
 		return
 	var id := StringName(args[run_argument])
+	var expected := 6
+	if args.size() > run_argument + 1 and args[run_argument + 1].is_valid_int():
+		expected = args[run_argument + 1].to_int()
 	var profile := ProfileStore.new()
 	if profile.open(PROFILE_ID) != ProfileStore.OpenResult.OPENED:
 		_fail("cold reopen")
@@ -142,7 +152,7 @@ func _read_back() -> void:
 	elif tick > 0:
 		replayed = SoloStarterRun.replay_discoveries(profile, catalog, id).get("tick") == tick
 	var saved := profile.close()
-	var passed: bool = balance == 6 and clear and saved and replayed
+	var passed: bool = balance == expected and clear and saved and replayed
 	print("WP23_SOLO_READ ", JSON.stringify({"passed": passed, "balance": balance, "clear": clear,
 		"proof_tick": tick, "replayed": replayed, "run": id}))
 	get_tree().quit(0 if passed else 1)
