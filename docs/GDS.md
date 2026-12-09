@@ -2456,6 +2456,8 @@ Regional bosses use full catastrophic rules; no free replacement HP or respawn. 
 
 Naturally occurring compatible damaging Collapse hazards use `HazardBaseDamage * 1.25^n`. Occurrence, simultaneous coverage, lifetime, gravity and movement impairment increase only within separate limits. Keep protected telegraphs and actual routes. Neutral hazards can affect enemies as well as players subject to compatibility/resistance, but do not award invented player ownership.
 
+**WP27 provisional Foundry Flame Vent under OWNER-T04.** Opening recipe 15 adds one natural Flame Vent 72 world units east of the Ancient Foundry's module center. The circular ground warning has radius 32 and opens at 25:00 for 90 ticks. Its strike posts 8 base magical damage with the Collapse-only factor committed when the warning opens. Compatible grounded creatures can take the strike once. The vent grants no player credit. The base period between strikes is 30 seconds. Each tier after the first adds 12.5% to frequency, bounded at twice the base frequency. The site leaves room to step out before impact. Tune the placement, warning radius, base damage and period in the starter opening and `WorldActivity` after owner playtesting. [WP27](IMPLEMENTATION_PLAN.md#wp27)
+
 Player-owned attacks and displaced objects keep their own impact/damage calculations; they do not automatically gain the world's exponential hazard multiplier. Exact treatment when a neutral scaled device becomes deliberately activated/player-owned is listed as open. The final arena remains excluded. Overlap cannot multiply one hazard's damage merely because several visual layers intersect.
 
 ### 23.8 Calculated reference table

@@ -20,11 +20,13 @@ class Component:
 	var kind: Damage = Damage.PHYSICAL
 	var base: Quantity
 	var world_damage_tick := -1
+	var collapse_damage_tier: int
 	var penetration := Quantity.from_count(0)
 	var categories: Array[QuantityFormula.BonusCategory] = []
 
 	func is_valid() -> bool:
 		if (kind not in [Damage.PHYSICAL, Damage.MAGICAL] or base == null or base.sign_value < 0 or world_damage_tick < -1
+				or collapse_damage_tier < 0 or (collapse_damage_tier > 0 and world_damage_tick >= 0)
 				or penetration == null or penetration.sign_value < 0):
 			return false
 		for category: QuantityFormula.BonusCategory in categories:
@@ -37,6 +39,7 @@ class Component:
 		result.kind = kind
 		result.base = base
 		result.world_damage_tick = world_damage_tick
+		result.collapse_damage_tier = collapse_damage_tier
 		result.penetration = penetration
 		for category: QuantityFormula.BonusCategory in categories:
 			var captured := QuantityFormula.BonusCategory.new()
@@ -214,7 +217,8 @@ func is_valid() -> bool:
 		if resource.is_empty() or cost == null or cost.sign_value < 0:
 			return false
 	for component: Component in components:
-		if (component == null or not component.is_valid() or (component.world_damage_tick >= 0
+		if (component == null or not component.is_valid() or (component.collapse_damage_tier > 0
+				and origin.provenance != CombatOrigin.Provenance.ENVIRONMENT) or (component.world_damage_tick >= 0
 				and (origin.provenance != CombatOrigin.Provenance.SPAWN or component.world_damage_tick != origin.committed_at.tick))):
 			return false
 	if not ricochet_damage.is_empty():

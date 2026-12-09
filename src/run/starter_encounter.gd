@@ -500,6 +500,11 @@ func enable_world_scaling() -> bool:
 		and _activity.enable_enemy_scaling(_party.initialized_seats().size()))
 
 
+func schedule_foundry_vent(center: RealmSweep.Point) -> bool:
+	return (_party != null and _host_opening == null and _ordinary_session == null and next_tick() == 1
+		and not has_unpublished_tick() and _activity.schedule_foundry_vent(center))
+
+
 func configure_world_population(world: WorldActivity.PopulationLimit,
 		regions: Dictionary[StringName, WorldActivity.PopulationLimit]) -> bool:
 	return (_party != null and _host_opening == null and _ordinary_session == null

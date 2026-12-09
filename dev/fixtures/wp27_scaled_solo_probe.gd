@@ -2,6 +2,7 @@ extends "res://dev/fixtures/wp23_solo_entry_probe.gd"
 ## Sample the scaled actor after the ordinary opening fight, before settling the run.
 
 const Primeval := preload("res://dev/fixtures/wp27_primeval_reinforcement_trial.gd")
+const TerminalProbe := preload("res://dev/fixtures/wp23_terminal_victory_probe.gd")
 
 func _end_second_run(second: SoloStarterRun) -> void:
 	# Verify that a new run opens, then close it before it can earn currency.
@@ -12,6 +13,13 @@ func _has_opening_earnings(run: SoloStarterRun) -> bool:
 	var committed := run._profile.balance(StarterEncounter.COMMON_CURRENCY)
 	var total := committed.add(run._earnings.pending_amount())
 	return total != null and total.native_at_scale(0) == 6
+
+
+func _expected_return_balance(run: SoloStarterRun) -> int:
+	if "foundry-vent" not in OS.get_cmdline_user_args():
+		return super._expected_return_balance(run)
+	var total := run._profile.balance(StarterEncounter.COMMON_CURRENCY).add(run._earnings.pending_amount())
+	return total.native_at_scale(0) if total != null else -1
 
 
 func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
@@ -26,7 +34,10 @@ func _exercise_advanced_owner(run: SoloStarterRun) -> bool:
 		return false
 	print("WP27_SCALED_SOLO ", JSON.stringify({"run": id, "recipe": recipe[0], "tick": run.authority.next_tick() - 1,
 		"maximum": enemy.maximum.native_at_scale(6), "hp": enemy.hp.native_at_scale(6)}))
-	return await _observe_primeval(run, recipe[0])
+	if not await _observe_primeval(run, recipe[0]):
+		return false
+	var args := OS.get_cmdline_user_args()
+	return "foundry-vent" not in args or await _observe_foundry_vent(run, "evade-foundry" in args)
 
 
 func _observe_primeval(run: SoloStarterRun, recipe: int) -> bool:
@@ -56,6 +67,61 @@ func _observe_primeval(run: SoloStarterRun, recipe: int) -> bool:
 	return false
 
 
+func _observe_foundry_vent(run: SoloStarterRun, evade: bool) -> bool:
+	var authority := run.authority
+	for _step: int in 120:
+		if Primeval.ready(authority):
+			break
+		await get_tree().physics_frame
+	var center := authority._activity._vent_center
+	var due := RunParty.COLLAPSE_TICK + 90
+	if center == null or authority._activity._vent_due != due or not Primeval.ready(authority):
+		return false
+	authority._party._members[SoloStarterRun.SEAT].controls.release_movement()
+	if (not authority._geometry.commit_circle_pose(SoloStarterRun.SEAT, 0, center)
+			or not TerminalProbe._stage_collapse(authority, RunParty.COLLAPSE_TICK - 1)):
+		return false
+	var warning: WorldEnemy.Threat
+	var view: StarterEncounter.View
+	for _step: int in 8:
+		await get_tree().physics_frame
+		view = authority.view_for(SoloStarterRun.SEAT)
+		for tell: WorldEnemy.Threat in view.threats:
+			if tell.start_tick == RunParty.COLLAPSE_TICK and tell.impact_tick == due and tell.radius == 32.0:
+				warning = tell
+				break
+		if warning != null:
+			break
+	if warning == null or view.player.hp.sign_value <= 0 or warning.center.x != center.x or warning.center.y != center.y:
+		return false
+	var ack := authority.movement_acknowledgement(SoloStarterRun.SEAT)
+	await _capture("foundry-warning.png")
+	if evade:
+		_click(run._stage.to_global(Vector2(center.x, center.y - 55.0)), MOUSE_BUTTON_RIGHT)
+	# Ambient enemies can attack during the warning. Bracket the impact tick.
+	var before: Quantity
+	for _step: int in 120:
+		await get_tree().physics_frame
+		view = authority.view_for(SoloStarterRun.SEAT)
+		if view.tick == due - 1:
+			before = view.player.hp.add(view.barrier)
+		if view.tick >= due:
+			var moved := authority.movement_acknowledgement(SoloStarterRun.SEAT) > ack
+			var final := view.player.hp.add(view.barrier)
+			var distance := Vector2(view.player.at.x - center.x, view.player.at.y - center.y).length()
+			var escaped := moved and distance > warning.radius + view.player.radius
+			var expected := before if before == null or evade else before.subtract(Quantity.from_count(10))
+			var passed := (view.tick == due and authority._activity._vent_due == due + 1800
+				and expected != null and final.compare(expected) == 0 and (escaped if evade else not moved))
+			print("WP27_FOUNDRY_VENT ", JSON.stringify({"evade": evade, "warning": warning.start_tick,
+				"due": due, "tick": view.tick, "before": before.native_at_scale(6) if before != null else null,
+				"after": final.native_at_scale(6), "moved": moved,
+				"distance": distance, "passed": passed, "position": [center.x, center.y]}))
+			await _capture("foundry-resolved.png")
+			return passed
+	return false
+
+
 func _read_back() -> void:
 	var args := OS.get_cmdline_user_args()
 	var run_argument := args.find("read-solo") + 1
@@ -63,6 +129,9 @@ func _read_back() -> void:
 		_fail("original run")
 		return
 	var id := StringName(args[run_argument])
+	var expected := 6
+	if args.size() > run_argument + 1 and args[run_argument + 1].is_valid_int():
+		expected = args[run_argument + 1].to_int()
 	var profile := ProfileStore.new()
 	if profile.open(PROFILE_ID) != ProfileStore.OpenResult.OPENED:
 		_fail("cold reopen")
@@ -83,7 +152,7 @@ func _read_back() -> void:
 	elif tick > 0:
 		replayed = SoloStarterRun.replay_discoveries(profile, catalog, id).get("tick") == tick
 	var saved := profile.close()
-	var passed: bool = balance == 6 and clear and saved and replayed
+	var passed: bool = balance == expected and clear and saved and replayed
 	print("WP23_SOLO_READ ", JSON.stringify({"passed": passed, "balance": balance, "clear": clear,
 		"proof_tick": tick, "replayed": replayed, "run": id}))
 	get_tree().quit(0 if passed else 1)

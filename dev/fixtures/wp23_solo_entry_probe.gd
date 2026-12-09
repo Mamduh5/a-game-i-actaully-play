@@ -76,10 +76,11 @@ func _exercise() -> void:
 	if "advanced-owner" in OS.get_cmdline_user_args() and not await _exercise_advanced_owner(run):
 		_fail("frontier advancement and original owner")
 		return
+	var expected := _expected_return_balance(run)
 	_click(run._end.get_global_rect().get_center())
 	await get_tree().process_frame
 	var saved: int = shell._profile.balance(StarterEncounter.COMMON_CURRENCY).native_at_scale(0)
-	if shell._solo != null or not start.is_visible_in_tree() or saved != 6:
+	if shell._solo != null or not start.is_visible_in_tree() or saved != expected:
 		_fail("return and flush")
 		return
 	await _capture("saved.png")
@@ -102,6 +103,10 @@ func _exercise() -> void:
 func _end_second_run(second: SoloStarterRun) -> void:
 	await get_tree().process_frame
 	_click(second._end.get_global_rect().get_center())
+
+
+func _expected_return_balance(_run: SoloStarterRun) -> int:
+	return 6
 
 
 func _has_opening_earnings(run: SoloStarterRun) -> bool:
