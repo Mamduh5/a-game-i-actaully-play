@@ -2,9 +2,41 @@
 
 ## R287 Arcane Tether Final Resonance
 
-**IN PROGRESS.** Codex owns the natural-expiry phase for Arcane Tether, the P16 rule and recipe 17 compatibility in the managed R287 writer checkout. Antigravity/Gemini independently reviews the shared combat and replay boundaries. The candidate uses the existing paid Tether origin, current segment and live target states after ordinary hits settle. Challenge the cleared, obstructed, retired and replaced endpoint cuts in both caster roles.
+**REVIEW REQUIRED.** Codex releases `6f3ef9c6174d06f1eef383e8a99d5a6c810d56cc..9bb7983756c713b928a5215a17ceb16704b5aaec` (tree `49a92dee588a8cd83158886dfeea5afba6a5baa9`) on `work/r287-c10-tether-resonance` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIP-QA/R287/tether-resonance-worktree`. The scope adds Arcane Tether's natural-expiry phase to the existing paid activation and records the rule in opening recipe 17. Fresh solo and private-room recipes enable it. Historical recipes retain their original flags. [Lingering Essence](../GDS.md#catalog-p16)
 
-The draft is `6f3ef9c6174d06f1eef383e8a99d5a6c810d56cc..9bb7983756c713b928a5215a17ceb16704b5aaec` on `work/r287-c10-tether-resonance` at `%LOCALAPPDATA%/AGIP-QA/R287/tether-resonance-worktree`. The exact candidate passed 872/872 GUT and both Windows pack audits. Native peer qualification is running. The shared combat, solo and private-room replay, Player export, and separate native caster roles retain their gates.
+The final pulse samples the actual link and cover after ordinary impacts at the expiry instant settle. It requires the original living caster in the original realm visit, uses the captured geometry and hits each eligible hostile once. It keeps the paid source identity and the shared duration coefficient, compares actual Outer Edge coverage and grants no repeated Resonant Current interval or weapon Echo. The earlier authored pulse and single reconnection limits still apply.
+
+The exact cold archive passed **872/872 GUT with 54,547 assertions**. Coverage includes a yielded expiry wave, a moved compound target, cover, rank four, rank gained after commitment, original recipe behavior, caster death and return to the same realm, endpoint loss and replacement, and the ordinary ties-to-even Outer Edge debit. Solo cold openings replayed recipes 10 through 17 and verified the original scaling, reinforcement and hazard rules. The Windows Player audit and isolated stock boot passed with 383 files. The Dev build uses one audited entry-scene overlay.
+
+All 16 authenticated Windows pairs matched in headless and rendered modes. Eight repeat the previous rank-zero, extended, screen and late-rank lifetime arms in each caster role. Eight cover rank five at commitment, cover at expiry, the original rules and late rank five. Both rank-five caster roles delivered the original ten pulses starting at tick 16 and ending at 151, then a single final 6.977778 HP debit on each clear endpoint at tick 158. Each target went from 120 to 113.022222 HP. Cover, the original rules and late learning retained 120 HP at expiry. The guest-caster's two input acknowledgements remained ordered. The rendered guest capture shows both final rings at tick 158, and they have retired by tick 169. The known host drain diagnostic remained in its qualified teardown phase. [WP06 disposition](WP06.md#independent-diagnostic-dispositions)
+
+Repeat with `build_candidate.ps1` and `verify_native.py` under a separate reviewer reservation. The verifier boots the stamped Player and reproduces the Dev cases. Challenge tied ordinary movement and damage, compound contact deduplication, legacy replay and the original life or visit retiring at the expiry cut. Rank and target placement are controlled for this native witness. Enduring Potency, ordinary acquisition and other eligible expiry effects retain their own gates.
+
+The first two GUT runs exposed the fixture's target ordering and offer-sampling assumptions and then the six-place ties-to-even expectation. Their original reports are preserved. Both archived source trees were reproduced from their exact commits. Their scratch held regenerable source and Godot cache or an empty temporary directory. The successful build and native reservations closed and removed disposable scratch in `81c4775d7d9e496391e025229f003265` and `a005e49b2857471da837a67ebec2478c`.
+
+Storage job closed d641efa073754b3cb7acbe18575ac377 complete
+
+Storage job closed 5bc550f48f254980b1cfa57de5946ff0 complete
+
+Storage job closed 2163eccfd0674afd9fe5eacb0bf7283f complete
+
+Storage job closed 794671ea4334440998e9a7af0be9c9b9 complete
+
+| Evidence under `.qa-evidence/R287/` | SHA-256 |
+|---|---|
+| `build_candidate.ps1` | `502f3b6f505cba969bf50a82d5e2a5abc4ce33f066ef8b22184ef63e9d82f29b` |
+| `verify_native.py` | `07be03faff004562a76ef18eb602f541b040cc12bc64609e91da658ffebff01a` |
+| `build-9bb79837/gut.xml` | `d17ef460581962702d8b7312918627484000c467768e5d16fda2a11dc68b3346` |
+| `build-9bb79837/build-stamp.json` | `98205687430b861b416be01701fbf205a8031f2b8c5ffda8d5a2d55fad125636` |
+| `build-9bb79837/player-audit.log` | `461bd6909c191e7bd22afd3bfc47f5ecb2cf5d4cb9e615bd165764d273bc7270` |
+| `build-9bb79837/dev-audit.log` | `b947d444816ad486331d738995a6078592873186cdc0f9af180b3537c02c1f06` |
+| `native-9bb79837/player.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
+| `native-9bb79837/peers/matrix.json` | `962c7656accd7d4617758d3f2f96409d4dc060cb3647ac897587bd3b9313a3aa` |
+| `native-9bb79837/peers/rendered-guest-fifth/tether-lifetime-158.png` | `2f5cb9eadebc8cdcacb1263dcd2c208014ccbf72700a03730928f7cd05ec8b49` |
+| `native-9bb79837/peers/rendered-guest-fifth-screened/tether-lifetime-158.png` | `206a7c28cb7c8117a95ad734e09a216bda950d1d71b49c5317e44e4043178199` |
+| `build-3e1a7d01/gut.xml` | `cc5c5f2b899bfa6fa4c9fb395a28273184a0ddcba55d3eb470a5a09751fcacc6` |
+| `build-1b32169e/gut.xml` | `2c92e9a5d9d4cdd7cb78cc2bf44fc4a5dc910069f65ec012694ea9c969780ee9` |
+| `prior-scratch-audit.json` | `549a015ffe76273d27e494f72e70d903b997b7af1bbf1ce48fc275357b3201ee` |
 
 ## R144 Authenticated Arcane Tether lifetime
 
