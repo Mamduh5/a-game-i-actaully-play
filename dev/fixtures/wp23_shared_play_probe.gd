@@ -187,8 +187,7 @@ func _play_and_choose(label: String) -> bool:
 	var choice := _initial_reward_card()
 	if choice == null or not _play._panel.is_ancestor_of(choice):
 		return false
-	_press(choice)
-	if not await _until(func() -> bool: return not _play._panel.visible and 1 not in _play._ordinals(), 6500):
+	if not await _confirm_initial_reward(label, choice):
 		return false
 	if not await _capture(label + "-play.png"):
 		return false
@@ -218,6 +217,11 @@ func _play_and_choose(label: String) -> bool:
 
 func _initial_reward_card() -> Button:
 	return get_viewport().gui_get_focus_owner() as Button
+
+
+func _confirm_initial_reward(_label: String, choice: Button) -> bool:
+	_press(choice)
+	return await _until(func() -> bool: return not _play._panel.visible and 1 not in _play._ordinals(), 6500)
 
 
 func _opening_manual_complete() -> bool:

@@ -16,6 +16,8 @@ const PARTITION_OBSERVATION := "partition-guest-observation.json"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
+const FROZEN_CHOICE := "original-frozen-choice.json"
+const CUTOFF_RESULT := "guest-resume-cutoff-result"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
@@ -29,6 +31,11 @@ var _real_expiry := OS.get_environment("AGIP_WP24_REAL_EXPIRY") == "1"
 var _wait_out_sync := OS.get_environment("AGIP_WP24_REAL_SYNC_EXPIRY") == "1"
 var _repeat_recovery := OS.get_environment("AGIP_WP24_REPEAT_RESTART") == "1"
 var _divergent_observation := OS.get_environment("AGIP_WP24_DIVERGENT_OBSERVATION") == "1"
+var _hold_generation := OS.get_environment("AGIP_WP24_HOLD_GENERATION_ACK")
+var _observe_abrupt_loss := OS.get_environment("AGIP_WP24_OBSERVE_ABRUPT_LOSS") == "1"
+var _frozen_choice := OS.get_environment("AGIP_WP24_FROZEN_CHOICE")
+var _missing_observation := OS.get_environment("AGIP_WP24_MISSING_OBSERVATION") == "1"
+var _resume_cutoff := OS.get_environment("AGIP_WP24_RESUME_CUTOFF")
 var _generation_ack: NativeSessionHost.Command
 
 
@@ -182,8 +189,13 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 		return false
 	if _wait_out_sync:
 		return await _hold_sync_until_expiry(profile, room)
-	if _divergent_observation:
+	if _divergent_observation or _missing_observation:
 		return await _verify_competing_observation(profile, room, folder)
+	if not _hold_generation.is_empty():
+		if not await _release_generation_ack(room):
+			return false
+		if _hold_generation == "late":
+			return await _read_expired_generation(profile, room)
 	if not await _until(_visible_play, 22000):
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _panel._status.text)
 		return false
@@ -193,7 +205,12 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 		return false
 	var link_generation := _panel.game_generation()
 	var movement_done := folder.path_join(_resumed_movement_marker(link_generation))
-	if not await _until(func() -> bool: return FileAccess.file_exists(movement_done), 6000):
+	if _resume_cutoff.is_empty():
+		if not await _until(func() -> bool: return FileAccess.file_exists(movement_done), 6000):
+			return false
+	elif not await _coordinate_cutoff_host(room, folder):
+		return false
+	if _frozen_choice == "recover" and not await _consume_frozen_choice(room._authority, folder):
 		return false
 	if _repeat_recovery and link_generation == 2:
 		return await _park_again(profile, room, folder)
@@ -211,6 +228,83 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
+
+
+func _release_generation_ack(room: SharedStarterOpening.ParkedRoom) -> bool:
+	if not await _until(func() -> bool: return room._offered_generation > 0, 18000):
+		print("WP24_GENERATION_CUTOFF_FAILURE wait for the original generation offer ", _panel._status.text)
+		return false
+	var socket := _panel._entry.host_socket()
+	var window := room._return_window
+	if socket == null or window == null or window._sync_due <= 0 or _panel._cold_room != room:
+		return false
+	var due := window.deadline()
+	var release := due + (50 if _hold_generation == "late" else -450)
+	var captured := -1
+	var command: NativeSessionHost.Command
+	_panel.set_process(false)
+	# Service the existing native link and hold only the exact generation acknowledgement.
+	while Time.get_ticks_msec() < release:
+		var batch := _panel._entry.poll_host()
+		for entry: NativeSessionHost.Command in batch.commands:
+			if command == null and room.matches_generation_ack(socket, entry):
+				command = entry
+				captured = Time.get_ticks_msec()
+		await get_tree().process_frame
+	if command == null:
+		_panel.set_process(true)
+		print("WP24_GENERATION_CUTOFF_FAILURE did not receive the original generation acknowledgement")
+		return false
+	var elapsed := Time.get_ticks_msec() - (due - RunRecoveryWindow.SYNC_MSEC)
+	var restored := _panel._start_restored_game(room, socket, command)
+	var completed := Time.get_ticks_msec() - (due - RunRecoveryWindow.SYNC_MSEC)
+	_panel.set_process(true)
+	var passed := restored == (_hold_generation == "timely")
+	print("WP24_GENERATION_CUTOFF ", JSON.stringify({"run": room._run, "mode": _hold_generation,
+		"tick": room._tick, "generation": room._offered_generation, "received_msec": captured - (due - RunRecoveryWindow.SYNC_MSEC),
+		"release_msec": elapsed, "completed_msec": completed, "restored": restored, "passed": passed}))
+	return passed
+
+
+func _read_expired_generation(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom) -> bool:
+	print("WP24_GENERATION_EXPIRY_DRAINING")
+	if not await _until(func() -> bool: return _panel.recovery_interrupted and _app._layout.visible, 8500):
+		return false
+	var run := String(room._run)
+	var generation := room._offered_generation
+	var operation := SharedStarterOpening.recovery_generation_operation(room._run, generation)
+	var reserved := profile.lookup_claim(operation).status == ProfileStore.CommitResult.COMMITTED
+	var cut := SharedRunInterruption.confirmed_cut(profile, run)
+	var victory := profile.lookup_claim(RunVictoryPayout.receipt_id(run)).status != ProfileStore.CommitResult.MISSING
+	var held := room._authority.next_tick() - 1
+	var passed: bool = (reserved and held == room._tick and cut.get("tick") == held
+		and cut.get("generation") == generation and _panel._play == null and room._authority._detached_replay and not victory)
+	print("WP24_GENERATION_EXPIRED_HOST ", JSON.stringify({"run": run, "held": held,
+		"generation": generation, "reserved": reserved, "victory": victory, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+func _coordinate_cutoff_host(room: SharedStarterOpening.ParkedRoom, folder: String) -> bool:
+	# Keep the recovery link live while isolating the delayed guest dispatch from combat.
+	_play.set_physics_process(false)
+	var tick := room._authority.next_tick() - 1
+	var marker := folder.path_join(CUTOFF_RESULT)
+	var received := await _until(func() -> bool:
+		return FileAccess.file_exists(marker) and not FileAccess.get_file_as_string(marker).is_empty(), 36000)
+	var result := FileAccess.get_file_as_string(marker) if received else ""
+	var passed := (result == _resume_cutoff and tick == room._authority.next_tick() - 1
+		and room._tick <= tick and _panel.game_generation() == room._generation + 1)
+	print("WP24_RESUME_CUTOFF_HOST ", JSON.stringify({"run": room._run, "mode": _resume_cutoff,
+		"sealed": room._tick, "held": tick, "generation": _panel.game_generation(), "passed": passed}))
+	_play.set_physics_process(true)
+	if not passed:
+		return false
+	if _resume_cutoff == "after":
+		return true
+	var motion := folder.path_join(_resumed_movement_marker(_panel.game_generation()))
+	return await _until(func() -> bool: return FileAccess.file_exists(motion), 6000)
 
 
 func _park_again(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom, folder: String) -> bool:
@@ -293,11 +387,11 @@ func _verify_competing_observation(profile: ProfileStore, room: SharedStarterOpe
 		print("WP24_PARTITION_FAILURE authenticate the original guest ", _panel._status.text)
 		return false
 	var observations: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PARTITION_OBSERVATION)))
-	if not observations is Dictionary:
+	if not observations is Dictionary or observations.get("missing", false) != _missing_observation:
 		return false
 	var matched := false
 	for publication: SharedRecoveryFrame in room._published:
-		if publication.publication_key() == observations.get("altered"):
+		if not _missing_observation and publication.publication_key() == observations.get("altered"):
 			return false
 		matched = matched or publication.publication_key() == observations.get("original")
 	if not matched:
@@ -317,7 +411,7 @@ func _verify_competing_observation(profile: ProfileStore, room: SharedStarterOpe
 		and profile.balance(ProfileShop.COMMON).compare(before) == 0 and profile.pending_grants().size() == outbox)
 	print("WP24_PARTITION_HOST ", JSON.stringify({"run": room._run, "pid": OS.get_process_id(),
 		"generation": room._generation, "sealed_tick": room._tick, "held": held, "reserved": reserved,
-		"baseline_issued": room._baseline != null, "outbox": outbox, "passed": passed}))
+		"baseline_issued": room._baseline != null, "outbox": outbox, "missing_observation": _missing_observation, "passed": passed}))
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
@@ -678,7 +772,72 @@ func _read_process_loss(args: PackedStringArray) -> bool:
 	return profile.open_connection_id() == 0 and cold["refused"] and cold["missing_suffix"] and cold["unchanged"]
 
 
+func _confirm_initial_reward(label: String, choice: Button) -> bool:
+	if _frozen_choice.is_empty() or label != "host":
+		return await super._confirm_initial_reward(label, choice)
+	var offer := _play._authority.reward_offer(SharedStarterOpening.HOST, 1)
+	if offer == null or offer.kind != RunRewardQueue.Kind.POWER or offer.options.is_empty():
+		return false
+	var original := _frozen_offer(offer)
+	original["cards"] = _visible_reward_buttons()
+	if not _write(FROZEN_CHOICE, JSON.stringify(original)):
+		return false
+	print("WP24_FROZEN_CHOICE_BEFORE ", JSON.stringify(original))
+	for child: Node in _play._panel._content.get_children():
+		if child is Button and child.text == "Choose later":
+			_press(child)
+			return not _play._panel.visible and _play._ordinals().has(1)
+	return false
+
+
+func _frozen_offer(offer: RunRewardQueue.Offer) -> Dictionary:
+	var run := _play._binding.run_id
+	var packet := SharedRewardWire.offer(run, _play._view.epoch, offer)
+	return {"run": String(run), "ordinal": offer.ordinal, "earned_at": offer.earned_at,
+		"digest": ProfileMutation.sha256(packet), "first": String(offer.options.keys().front())}
+
+
+func _visible_reward_buttons() -> Array[String]:
+	var cards: Array[String] = []
+	for child: Node in _play._panel._content.get_children():
+		if child is Button:
+			cards.append(child.text)
+	return cards
+
+
+func _consume_frozen_choice(authority: StarterEncounter, folder: String) -> bool:
+	_folder = folder
+	var original: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(FROZEN_CHOICE)))
+	var offer := authority.reward_offer(SharedStarterOpening.HOST, 1)
+	if not original is Dictionary or offer == null or offer.options.is_empty():
+		return _fail_recovery("read the original frozen offer")
+	var restored := _frozen_offer(offer)
+	if restored["digest"] != original["digest"] or restored["run"] != original["run"] or not _play._reward.visible:
+		return _fail_recovery("restore the same earned options on the original profile")
+	var expected_cards: Array[String] = []
+	expected_cards.assign(original["cards"])
+	_press(_play._reward)
+	var choice := _initial_reward_card()
+	if (choice == null or _play._shown_reward != 1 or _visible_reward_buttons() != expected_cards
+			or not await _capture("host-frozen-choice-restored.png")):
+		return _fail_recovery("render the original choice order")
+	var id := StringName(restored["first"])
+	var queue: RunRewardQueue = authority._seats[SharedStarterOpening.HOST].powers
+	var rank_before := queue.rank(id)
+	_press(choice)
+	if not await _until(func() -> bool: return 1 not in _play._ordinals() and not _play._panel.visible, 6200):
+		return _fail_recovery("select the restored option through the normal control")
+	var rank_after := queue.rank(id)
+	var passed := rank_after == rank_before + 1 and rank_after == offer.options[id]
+	restored.merge({"cards": original["cards"], "rank_before": rank_before, "rank_after": rank_after,
+		"generation": _panel.game_generation(), "tick": authority.next_tick() - 1, "passed": passed})
+	print("WP24_FROZEN_CHOICE_AFTER ", JSON.stringify(restored))
+	return passed
+
+
 func _after_host_play(authority: StarterEncounter) -> bool:
+	if _frozen_choice == "ordinary":
+		return await _consume_frozen_choice(authority, _folder)
 	if _lose_guest_before_park and not await _exercise_prior_guest_loss(authority):
 		return _fail_recovery("recover the original guest before parking the original host")
 	var ready := _folder.path_join(BEFORE_LOSS)
@@ -929,6 +1088,8 @@ func _sample_late_guest_wait() -> bool:
 
 
 func _before_guest_exit() -> bool:
+	if _frozen_choice == "ordinary":
+		return true
 	if _lose_guest_before_park and not await _observe_prior_guest_loss():
 		return _fail_recovery("observe both sides of the earlier guest-only loss")
 	if not await _until(_has_confirmed_guest_movement, 4000):
@@ -956,7 +1117,12 @@ func _before_guest_exit() -> bool:
 		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark), 48000)
 				or not FileAccess.file_exists(mark)):
 			return _fail_recovery("guest suspended before the intended later park")
-	if not await _until(func() -> bool: return _play._suspended, wait_msec):
+	var suspended := false
+	if _drop == PROCESS_LOSS and _observe_abrupt_loss:
+		suspended = await _observe_abrupt_suspension()
+	else:
+		suspended = await _until(func() -> bool: return _play._suspended, wait_msec)
+	if not suspended:
 		return _fail_recovery("host loss did not suspend")
 	var held := _play._view.tick
 	if (_play._router.is_processing_input() or _play._movement.pending_count() != 0
@@ -967,6 +1133,15 @@ func _before_guest_exit() -> bool:
 	if _drop == PROCESS_LOSS_AT_PARK:
 		if _real_expiry:
 			return await _observe_real_expiry(run, generation, held)
+		if _hold_generation == "late":
+			if not await _until(func() -> bool:
+				return _play._generation_acknowledged and _panel.game_generation() == generation + 1, 18000):
+				return _fail_recovery("acknowledge the protected new generation before expiry")
+			print("WP24_GENERATION_EXPIRY_GUEST ", JSON.stringify({"run": run, "held": held,
+				"reserved_generation": generation + 1}))
+			return await _observe_sync_expiry(run, generation, held)
+		if _missing_observation:
+			return await _omit_recovery_observation(run, generation, held)
 		if _divergent_observation:
 			return await _observe_divergent_partition(run, generation, held)
 		if _wait_out_sync:
@@ -1043,6 +1218,11 @@ func _observe_preparation_recovery(run: StringName, generation: int, held: int) 
 	var elapsed := window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
 	print("WP24_PREPARATION_GUEST_BASELINE ", JSON.stringify({"run": run, "generation": generation,
 		"held": held, "tick": installed.tick, "baseline": installed.baseline, "elapsed_msec": elapsed}))
+	if not _resume_cutoff.is_empty():
+		if not await _exercise_resume_cutoff(run, generation + 1, held, window, installed):
+			return false
+		if _resume_cutoff == "after":
+			return true
 	if not await _observe_resumed_movement(run, generation + 1):
 		return false
 	if _repeat_recovery and generation == 1:
@@ -1053,6 +1233,66 @@ func _observe_preparation_recovery(run: StringName, generation: int, held: int) 
 		return await _observe_preparation_recovery(run, generation + 1, _play._view.tick)
 	_order = "host-first"
 	return await _until(func() -> bool: return _play._host_finished, 7000)
+
+
+func _exercise_resume_cutoff(run: StringName, generation: int, held: int, window: RunRecoveryWindow,
+		installed: SharedRecoveryFrame) -> bool:
+	var target := window.deadline() + (1 if _resume_cutoff == "after" else 0)
+	var retained: SharedRecoveryFrame
+	var received := -1
+	_panel.set_process(false)
+	# Dispatch the normal admission and generation exchange. Retain only the
+	# original matching RESUME at its ordinary receiving boundary.
+	while Time.get_ticks_msec() + 35 < target and _panel._entry != null:
+		var batch := _panel._entry.poll_guest()
+		if batch == null or batch.ended or batch.failure:
+			break
+		var forward: Array[NativeSessionFrame] = []
+		for frame: NativeSessionFrame in batch.frames:
+			var wire := ReplicationMessage.read(frame)
+			var recovery := SharedRecoveryFrame.read(wire.body, run) \
+				if wire != null and wire.kind == ReplicationMessage.Kind.RUN_RECOVERY else null
+			if recovery != null and recovery.stage == SharedRecoveryFrame.Stage.RESUME:
+				if (retained == null and recovery.matches(installed) and frame.generation == generation
+						and _play._binding.owns_reward_frame(frame)):
+					retained = recovery
+					received = Time.get_ticks_msec()
+			else:
+				forward.append(frame)
+		_panel._advance_guest_binding(forward)
+		await get_tree().process_frame
+	if (retained == null or _panel.game_generation() != generation or not _play._generation_acknowledged
+			or not _play._suspended or _play._view.tick != held or _play._router.is_processing_input()):
+		_panel.set_process(true)
+		return _fail_recovery("retain an authenticated generation RESUME with frozen input")
+	# A single bounded spin avoids skipping the requested millisecond at the render cadence.
+	while Time.get_ticks_msec() < target:
+		pass
+	_play.receive_recovery(retained)
+	var sampled := window._last_sample
+	var resumed := _play._network and not _play._suspended and _panel._link_recovery == null
+	var expected := _resume_cutoff == "at"
+	var passed := sampled == target and resumed == expected and window._expired == (not expected)
+	if resumed:
+		passed = passed and _play._observed_frontier.matches(installed) and _play._view.tick >= installed.tick
+	else:
+		passed = passed and _play._view.tick == held and not _play._router.is_processing_input()
+	_panel.set_process(true)
+	var origin := window.deadline() - RunRecoveryWindow.SYNC_MSEC
+	print("WP24_RESUME_CUTOFF_GUEST ", JSON.stringify({"run": run, "mode": _resume_cutoff,
+		"generation": generation, "held": held, "after": _play._view.tick,
+		"baseline": installed.publication_key(), "received_msec": received - origin,
+		"dispatch_msec": sampled - origin, "resumed": resumed, "passed": passed}))
+	if not passed:
+		return false
+	if not resumed:
+		if not await _until(func() -> bool: return _play._ending, 5000):
+			return false
+		if (not _play._status.text.begins_with("Run interrupted") or _play._view.tick != held
+				or not await _capture("guest-interrupted.png")):
+			return false
+		_report_interruption(_app._profile, String(run), "guest")
+	return _write(CUTOFF_RESULT, _resume_cutoff)
 
 
 func _observe_real_expiry(run: StringName, generation: int, held: int) -> bool:
@@ -1068,9 +1308,10 @@ func _observe_real_expiry(run: StringName, generation: int, held: int) -> bool:
 	return passed and await _capture("guest-interrupted.png")
 
 
-func _observe_sync_expiry(run: StringName, generation: int, held: int) -> bool:
+func _observe_sync_expiry(run: StringName, generation: int, held: int, request_sent := true) -> bool:
 	var window := _panel._link_recovery
-	if window == null or not await _until(func() -> bool: return _play._recovery_link and window._sync_due > 0, 18000):
+	if window == null or not await _until(func() -> bool:
+		return _play._recovery_link == request_sent and window._sync_due > 0, 18000):
 		return _fail_recovery("observe the authentic original return")
 	var returned := window._sync_due - RunRecoveryWindow.SYNC_MSEC
 	var return_elapsed := returned - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
@@ -1087,6 +1328,33 @@ func _observe_sync_expiry(run: StringName, generation: int, held: int) -> bool:
 		"held": held, "after": after, "return_elapsed_msec": return_elapsed, "sync_elapsed_msec": elapsed,
 		"readable_hud": clear_hud, "passed": passed}))
 	return passed
+
+
+func _omit_recovery_observation(run: StringName, generation: int, held: int) -> bool:
+	var observed := _play._observed_frontier
+	var window := _panel._link_recovery
+	if observed == null or not observed.valid() or window == null or _play._recovery_link:
+		return _fail_recovery("prepare the missing observation control")
+	var evidence := {"original": observed.publication_key(), "missing": true}
+	if not _write(PARTITION_OBSERVATION, JSON.stringify(evidence)):
+		return false
+	_panel.set_process(false)
+	# Service the real admission and deliver no application recovery request.
+	var admitted := false
+	var deadline := Time.get_ticks_msec() + 16000
+	while Time.get_ticks_msec() < deadline and _panel._entry != null and not _play._ending:
+		_panel._poll_live_recovery(Time.get_ticks_msec())
+		var batch := _panel._entry.poll_guest()
+		if batch != null and batch.admitted:
+			admitted = _panel._entry.ready() and window.authenticated_return(Time.get_ticks_msec()) \
+				and _play._binding.restore_live_link(_panel._identity, _panel._paired_fingerprint)
+			break
+		await get_tree().process_frame
+	_panel.set_process(true)
+	if not admitted:
+		return _fail_recovery("authenticate the original guest without an application observation")
+	print("WP24_PARTITION_OBSERVATION ", JSON.stringify(evidence))
+	return await _observe_sync_expiry(run, generation, held, false)
 
 
 func _observe_divergent_partition(run: StringName, generation: int, held: int) -> bool:
@@ -1108,7 +1376,8 @@ func _observe_divergent_partition(run: StringName, generation: int, held: int) -
 
 
 func _observe_resumed_movement(run: StringName, generation: int) -> bool:
-	if not await _until(func() -> bool: return _play._network and not _play._suspended, 6000):
+	var wait_msec := 35000 if _hold_generation == "timely" else 6000
+	if not await _until(func() -> bool: return _play._network and not _play._suspended, wait_msec):
 		return _fail_recovery("activate the guest view on the reserved generation")
 	var cut := _play._movement.confirmed_scope()
 	if cut == null or _panel.game_generation() != generation or not _play._router.is_processing_input():
@@ -1196,6 +1465,34 @@ func _observe_prior_guest_loss() -> bool:
 	print("WP24_PRIOR_GUEST_LOSS ", JSON.stringify({"held": held, "resumed": resumed, "role": "guest",
 		"run": _play._binding.run_id, "old_baseline": old, "new_baseline": _play._movement.confirmed_scope().state.baseline}))
 	return await _capture("guest-prior-return.png") and _write(FIRST_GUEST_RETURNED, "ready")
+
+
+func _observe_abrupt_suspension() -> bool:
+	var start := Time.get_ticks_msec()
+	var next_sample := start
+	while not _play._suspended and Time.get_ticks_msec() - start < 80000:
+		var now := Time.get_ticks_msec()
+		if now >= next_sample:
+			_report_abrupt_observation(now - start)
+			next_sample = now + 5000
+		await get_tree().process_frame
+	_report_abrupt_observation(Time.get_ticks_msec() - start)
+	return _play._suspended
+
+
+func _report_abrupt_observation(elapsed_msec: int) -> void:
+	var socket := _panel._entry.guest_socket() if _panel._entry != null else null
+	var peer := socket._peer if socket != null else null
+	var sample := {"elapsed_msec": elapsed_msec, "view_tick": _play._view.tick,
+		"panel_processing": _panel.is_processing(), "suspended": _play._suspended,
+		"network": _play._network, "socket_open": socket != null and socket.is_open(),
+		"socket_ready": socket != null and socket.ready()}
+	if peer != null:
+		sample["peer_state"] = peer.get_state()
+		sample["rtt_msec"] = peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+		sample["rtt_variance"] = peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)
+		sample["packet_loss"] = peer.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS)
+	print("WP24_ABRUPT_LOSS_SAMPLE ", JSON.stringify(sample))
 
 
 func _expire_after_process_loss(run: StringName, before: int, held: int, generation: int) -> bool:
