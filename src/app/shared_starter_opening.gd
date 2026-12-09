@@ -38,6 +38,7 @@ class ParkedRoom:
 	var _return_window: RunRecoveryWindow
 	var _offered_generation: int
 	var _generation_connection: int
+	var _restored: SharedStarterOpening
 
 	func confirm_reclaim() -> bool:
 		if not _current() or (_return_window != null
@@ -150,7 +151,12 @@ class ParkedRoom:
 				or receipt.status != ProfileStore.CommitResult.COMMITTED or receipt.id != operation
 				or not _within_window() or not _authority._activate_detached_shared(_profile)):
 			return null
-		return _authority if _within_window() else null
+		if not _within_window():
+			return null
+		_restored = SharedStarterOpening.new()
+		_restored._encounter = _authority
+		_restored._profile = _profile
+		return _authority
 
 	func _generation_image(next: int, frontier: SharedRecoveryFrame) -> PackedByteArray:
 		var cut := SharedAdmissionSuffix.parked_operation(_run, _generation, _epoch, _tick)

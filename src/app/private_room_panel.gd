@@ -511,7 +511,7 @@ func _start_restored_game(room: SharedStarterOpening.ParkedRoom, socket: NativeS
 	if binding == null:
 		return false
 	var authority := room.activate_authority(socket, command)
-	if authority == null or not _make_play(binding, authority, _cold_catalog):
+	if authority == null or not binding.attach_restored_opening(room) or not _make_play(binding, authority, _cold_catalog):
 		return false
 	_binding = binding
 	_ready_link = true

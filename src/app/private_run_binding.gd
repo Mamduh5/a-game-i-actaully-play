@@ -251,6 +251,15 @@ func owns_reward_authority(encounter: StarterEncounter) -> bool:
 	return _opening != null and host_grants() != null and _opening.owns_encounter(encounter)
 
 
+func attach_restored_opening(room: SharedStarterOpening.ParkedRoom) -> bool:
+	if (_opening != null or room == null or room._restored == null or host_grants() == null
+			or room._run != _run_id or room._profile != _profile or room._binding.fields() != _remote.fields()):
+		return false
+	_opening = room._restored
+	_opening._connection_current = _current
+	return true
+
+
 func owns_reward_command(command: NativeSessionHost.Command) -> bool:
 	return (host_grants() != null and command != null and command.connection == _connection
 		and command.seat == PrivateCooperativeEntry.GUEST_SEAT and _entry.host_socket().controls_command(command))
