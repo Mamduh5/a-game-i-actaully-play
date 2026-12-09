@@ -19,6 +19,18 @@ The disposable processes exited. Preserve the logs and profiles for comparison.
 
 Storage job closed cd62c0023cca4eed9302e4dbee87589b failed
 
+Exact candidate `47be11d16da48a79a4581acd0568db83ec7d68e7` exported in `774778dffac74915bdfa4fe81bb4c460`. In native job `f5d4641410044c74a2a867049a7cb079` the host engaged the living Dreadstalker through the regular map and kept owned Bleed for 202 sampled ticks before being defeated. The guest maintained 210 ticks and received the original signed P16 discovery at tick 412. The host and guest recorded the same live discovery issue and application. The guest did not complete the host-first return, so the run stopped before cold validation. Both complete logs and disposable profiles are retained. Candidate `313184c9ebedcdc702e1e3ceb84e4e140b8bc791` uses the Bow's greater reach within the visible viewport and waits for viable aim before crossing into the pack. The next batch uses the ordinary guest-first return for both assignments.
+
+| Evidence relative to `.qa-evidence/R275/` | SHA-256 |
+|---|---|
+| `observed-47be11d1/host-1/rooms/host/1/host.log` | `884207b6358fe14a2d74851cdeb32953ccff108d48a2416d2a227582797f86f9` |
+| `observed-47be11d1/guest-2/rooms/guest/1/guest.log` | `82c041748934c7956831987696d3af356ed8f9c258e4bbae0ca7fd7f8bc3db98` |
+| `observed-47be11d1/guest-2/rooms/guest/1/host.log` | `1775c820dff38a5f45ddcc1e090b7215af8c843a9df9e5dc4bb8f560fcd11e2a` |
+
+The disposable processes exited.
+
+Storage job closed f5d4641410044c74a2a867049a7cb079 failed
+
 ## R258 paced authored host-learner engagement
 
 **CHANGES REQUESTED (`WP21-R258-F1`).** Antigravity/Gemini verified zero non-`dev/` diff (`82ee6199..460c679a`) and confirmed `guest` learner passes `1/1` (`elapsed: 210`, cold `ack_generation: 15`, observer locked) and `host` can pass once (`r258-host-repeat` attempt 2, job `85c44a839ede4c1e80afd5fb279903cd`, tick `639`, `began: 428`, `refresh: 550`, `elapsed: 210`, cold `discovered: true`). However, `WP21-R237-F1` remains unresolved: across three independent batches under submitted `verify_enduring_scout.py`, `host` passed only **`1/8`** attempts (`1/3` batches: `0/3` in held job `92c781cda7294ffdb8074ed040acbd12`, `1/2` in `85c44a839ede4c1e80afd5fb279903cd`, `0/3` in held job `4dac519de7414575bd73408204878441`), failing via missed Dreadstalker patrol (`3/7`), `contact`→`refresh` gap/target attrition (`3/7`, including `207` ticks in batch 3 attempt 1), and host defeat during kiting (`1/7`). Make host-learner Dreadstalker acquisition, refresh pacing, and survival reliable across repeated runs and retest. [Independent disposition](REVIEW-2026-12-09-antigravity-2.md#wp21-r258-disposition)
