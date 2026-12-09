@@ -2,6 +2,7 @@ extends "../vessel.gd"
 
 func _init() -> void:
 	paint = preload("paint.png")
+	articulation = preload("articulation.png")
 	cut = 2
 	pigments = ["292336","53354d","75506d","cc9c9d","4a3b52","ca9779"]
 	head_size = Vector2(0.37,0.39)
