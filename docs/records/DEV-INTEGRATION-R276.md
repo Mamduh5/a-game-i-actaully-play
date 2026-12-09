@@ -11,3 +11,5 @@ The independent R268 and R269 scopes are integrated and their candidate branches
 Storage worktree closed bbb97b6c6c036923b04a17c33f0b9fceaa38a6c5 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R268\competing-observation-worktree
 
 Storage worktree closed e20926b73efe010e082dea7f1e30cc9de03bc5e5 D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R269\interrupted-grant-worktree
+
+Managed disposable jobs `253432c4d97f4950ab2460fe5861cc3b` and `f110e92a0d534b0e997780c4e6085d28` retired only the verified R268 and R269 import caches. Both final eligibility checks passed and Git removed the two clean linked checkouts. Both candidate refs are reachable from `dev`. The D volume gained 45,486,080 free bytes over the batch.
