@@ -6,6 +6,11 @@ extends RefCounted
 const ACTORS := 2
 const GROUND_DISTANCE_SCALE := 1024
 const TIER_TICKS := 120 * RunParty.LOGICAL_HZ
+const FOUNDRY_FLAME_VENT := &"ancient_foundry/flame_vent"
+const FLAME_VENT_RADIUS := 32.0
+const FLAME_VENT_WARNING := 90
+const FLAME_VENT_PERIOD := 30 * RunParty.LOGICAL_HZ
+const FLAME_VENT_DAMAGE := 8
 
 enum MotionResult { BOUNDARY, CONTACT, FAULT }
 
@@ -104,6 +109,9 @@ var _regional_population: Dictionary[StringName, PopulationLimit] = {}
 var _ordinary_spawn_regions: Dictionary[StringName, StringName] = {}
 var _world_hp: QuantityFraction
 var _world_tier: int
+var _vent_center: RealmSweep.Point
+var _vent_due: int
+var _vent_tier: int
 
 
 func _init(kernel: CombatKernel, seed_value: int) -> void:
@@ -156,6 +164,19 @@ func register_realm(exploration: WorldExploration, objects: WorldObjectField = n
 	return true
 
 
+func schedule_foundry_vent(center: RealmSweep.Point) -> bool:
+	if (_tick != 0 or _frame != null or _vent_center != null or center == null
+			or not is_finite(center.x) or not is_finite(center.y) or not _realms.has(WorldTopology.OVERWORLD)):
+		return false
+	var geometry := _realms[WorldTopology.OVERWORLD].geometry()
+	var proof := geometry.certify_circle_snapshot(WorldTopology.OVERWORLD, center, FLAME_VENT_RADIUS, WorldExploration.BLOCKER)
+	if proof == null or not proof.unresolved.is_empty() or not proof.contacts.is_empty():
+		return false
+	_vent_center = RealmSweep.Point.new(center.x, center.y)
+	_vent_due = RunParty.COLLAPSE_TICK + FLAME_VENT_WARNING
+	return true
+
+
 ## Preserve the fixed-step and storage cursors. The kernel has already
 ## committed the transfer and retired the old realm's deliveries.
 func enter_arena() -> bool:
@@ -168,6 +189,9 @@ func enter_arena() -> bool:
 	_sites.clear()
 	_defeated_lives.clear()
 	_ordinary_spawn_regions.clear()
+	_vent_center = null
+	_vent_due = 0
+	_vent_tier = 0
 	_arena_phase = true
 	return true
 
@@ -322,6 +346,9 @@ func advance(tick: int, authority: RunAuthority = null, play: Callable = Callabl
 		_decisions_opened = true
 		if not _settle_tick_contacts(now) or not _release_formation_pulses(now):
 			_fault = &"world_object_contact"
+			return null
+		if not _advance_foundry_vent(now):
+			_fault = &"foundry_flame_vent"
 			return null
 	if not _drain(now, authority, true, settled):
 		return null
@@ -590,6 +617,38 @@ func _release_formation_pulses(now: CombatInstant) -> bool:
 	return true
 
 
+func _advance_foundry_vent(now: CombatInstant) -> bool:
+	if _vent_center == null or _vent_due == 0:
+		return true
+	if now.tick == _vent_due - FLAME_VENT_WARNING:
+		_vent_tier = RunParty.collapse_tier_at(now.tick)
+	if now.tick != _vent_due:
+		return true
+	var realm := WorldTopology.OVERWORLD
+	var geometry := _realms[realm].geometry()
+	var proof := geometry.certify_circle_snapshot(realm, _vent_center, FLAME_VENT_RADIUS, _actor_mask)
+	if _vent_tier < 1 or proof == null or not proof.unresolved.is_empty():
+		return false
+	var reached: Dictionary[StringName, bool] = {}
+	var contacts: Array[CombatKernel.EnvironmentalContact] = []
+	for contact: RealmGeometry.Contact in proof.contacts:
+		if reached.has(contact.entity) or _environment_target(contact.entity, realm, null, now) == null:
+			continue
+		reached[contact.entity] = true
+		var effect := _environment_contact(FOUNDRY_FLAME_VENT, contact, null, FOUNDRY_FLAME_VENT,
+			CombatAction.Damage.MAGICAL, Quantity.from_count(FLAME_VENT_DAMAGE))
+		effect.collapse_damage_tier = _vent_tier
+		contacts.append(effect)
+	if not contacts.is_empty() and not _kernel.admit_environment(geometry, now, contacts):
+		return false
+	var frequency := 10_000 + 1_250 * mini(_vent_tier - 1, 8)
+	@warning_ignore("integer_division")
+	var period := (FLAME_VENT_PERIOD * 10_000 + frequency - 1) / frequency
+	_vent_due = now.tick + period if now.tick <= RunAuthority.MAX_TICK - period else 0
+	_vent_tier = 0
+	return true
+
+
 func _kinetic_contact(id: StringName) -> bool:
 	var actor := _kernel.actor_snapshot(id)
 	return (actor == null or not actor.is_alive()
@@ -735,6 +794,13 @@ func threats(realm: StringName) -> Array[WorldEnemy.Threat]:
 			threat.impact_tick = warning.due.tick + int(warning.due.proof_snapshot().latest > 0.0)
 			result.append(threat)
 	if _terminal == CombatKernel.Terminal.ACTIVE:
+		if realm == WorldTopology.OVERWORLD and _vent_tier > 0:
+			var threat := WorldEnemy.Threat.new()
+			threat.center = RealmSweep.Point.new(_vent_center.x, _vent_center.y)
+			threat.radius = FLAME_VENT_RADIUS
+			threat.start_tick = _vent_due - FLAME_VENT_WARNING
+			threat.impact_tick = _vent_due
+			result.append(threat)
 		for id: StringName in _sorted(_sites.keys()):
 			var plan := _sites[id]
 			if plan.site.realm != realm or plan.announced == null or _tick < plan.next - plan.site.warning_ticks:
@@ -782,6 +848,8 @@ func snapshot() -> Dictionary:
 		"defeated_lives": _defeated_lives.duplicate()}
 	if not announcements.is_empty():
 		result["spawn_warnings"] = announcements
+	if _vent_center != null:
+		result["foundry_flame_vent"] = [_vent_center.x, _vent_center.y, _vent_due, _vent_tier]
 	if _world_population != null:
 		result["ordinary_spawn_regions"] = _ordinary_spawn_regions.duplicate()
 		result["population_blocked"] = blocked

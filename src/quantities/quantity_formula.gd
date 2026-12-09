@@ -76,13 +76,18 @@ static func source_limited_recovery(eligible_hp_loss: Quantity, rate: QuantityFr
 	return allowed.times(amplification)
 
 
-## Exact time-zero factors at a specific Collapse tier.
-static func collapse_factor(tier: int, for_hp: bool) -> QuantityFraction:
+## Exact compounded change from the Collapse tiers alone.
+static func collapse_tier_factor(tier: int, for_hp: bool) -> QuantityFraction:
 	if tier < 1:
 		return null
 	var base := QuantityFraction.create(Quantity.from_count(7 if for_hp else 5),
 		Quantity.from_count(5 if for_hp else 4))
-	var factor := base.raised(tier)
+	return base.raised(tier)
+
+
+## Exact time-zero factors at a specific Collapse tier.
+static func collapse_factor(tier: int, for_hp: bool) -> QuantityFraction:
+	var factor := collapse_tier_factor(tier, for_hp)
 	if factor == null:
 		return null
 	return factor.times(QuantityFraction.from_amount(Quantity.from_count(3 if for_hp else 2)))

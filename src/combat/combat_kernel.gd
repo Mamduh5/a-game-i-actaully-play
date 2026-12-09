@@ -220,6 +220,7 @@ class EnvironmentalContact:
 	var contact: RealmGeometry.Contact
 	var origin: CombatOrigin
 	var neutral_cause: StringName
+	var collapse_damage_tier: int
 	var kind: CombatAction.Damage
 	var amount: Quantity
 	var displacement: RealmSweep.Point
@@ -1589,6 +1590,7 @@ func _valid_environment_contact(geometry: RealmGeometry, due: CombatInstant, eff
 	if (effect == null or effect.placement.is_empty() or effect.contact == null or effect.contact.proof == null
 			or effect.contact.proof.outcome != RealmCircleTime.Result.HIT
 			or effect.amount == null or effect.amount.sign_value < 0 or effect.kind not in CombatAction.Damage.values()
+			or effect.collapse_damage_tier < 0 or (effect.collapse_damage_tier > 0 and effect.origin != null)
 			or (effect.origin == null) == effect.neutral_cause.is_empty()
 			or (effect.origin != null and (effect.origin.provenance == CombatOrigin.Provenance.ENVIRONMENT
 				or not effect.origin.valid_for(due)))
@@ -1635,6 +1637,7 @@ static func _environment_impact(root: CombatOrigin, target: CombatantState, effe
 		var component := CombatAction.Component.new()
 		component.kind = effect.kind
 		component.base = effect.amount
+		component.collapse_damage_tier = effect.collapse_damage_tier
 		action.components.append(component)
 	impact.action = action
 	return impact
@@ -3995,6 +3998,9 @@ func _draft_hit(impact: Impact, before: CombatantState, after: CombatantState, n
 		if raw != null and raw.numerator.sign_value > 0 and component.world_damage_tick >= 0:
 			var factor := QuantityFormula.world_time_factor(Quantity.from_count(component.world_damage_tick),
 				false, RunParty.LOGICAL_HZ)
+			raw = raw.times(factor) if factor != null else null
+		elif raw != null and raw.numerator.sign_value > 0 and component.collapse_damage_tier > 0:
+			var factor := QuantityFormula.collapse_tier_factor(component.collapse_damage_tier, false)
 			raw = raw.times(factor) if factor != null else null
 		if raw == null or raw.numerator.sign_value < 0:
 			return null

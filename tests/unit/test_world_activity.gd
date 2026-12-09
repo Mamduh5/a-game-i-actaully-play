@@ -623,6 +623,80 @@ func test_world_posts_a_physical_contact_then_resamples_the_remaining_paths() ->
 		assert_true(next.object_results.is_empty())
 
 
+func test_foundry_vent_warns_and_posts_one_neutral_strike_per_compatible_body() -> void:
+	var evader := &"evader"
+	var exploration := WorldExploration.create(WorldTopology.generate(122), [Hero, evader])
+	var geometry := exploration.geometry()
+	var foundry := exploration.module_center(&"ancient_foundry")
+	var center := RealmSweep.Point.new(foundry.x + 72.0, foundry.y)
+	var kernel := CombatKernel.new()
+	var activity := WorldActivity.new(kernel, 122)
+	assert_true(activity.register_realm(exploration))
+	assert_true(activity.schedule_foundry_vent(center))
+	assert_false(activity.schedule_foundry_vent(center), "Only the original vent is scheduled.")
+	for id: StringName in [Hero, evader]:
+		var actor := CombatantState.new()
+		actor.id = id
+		actor.owner = id
+		actor.realm = WorldTopology.OVERWORLD
+		actor.life = 1
+		actor.max_hp = Quantity.from_count(100)
+		actor.hp = QuantityLayerLedger.Pool.new(actor.max_hp, QuantityErrorBounds.new())
+		assert_true(kernel.add_actor(actor))
+		var offset := 12 if id == evader else 0
+		assert_true(geometry.add_circle(id, 0, RealmSweep.Point.new(center.x, center.y + offset), 4, WorldActivity.ACTORS))
+		assert_true(activity.track_player(id))
+	assert_true(geometry.add_circle(Hero, 1, center, 3, WorldActivity.ACTORS))
+	var rules := Room.new().rules_for(Enemy)
+	rules.hp = Quantity.from_count(100)
+	assert_true(activity.introduce_enemy(Enemy, WorldTopology.OVERWORLD, rules, RealmSweep.Point.new(center.x - 12, center.y)))
+	var warning := RunParty.COLLAPSE_TICK
+	activity._tick = warning - 2
+	assert_not_null(activity.advance(warning - 1))
+	assert_true(activity.threats(WorldTopology.OVERWORLD).is_empty())
+	assert_not_null(activity.advance(warning))
+	var threats := activity.threats(WorldTopology.OVERWORLD)
+	assert_eq(threats.size(), 1)
+	if threats.size() != 1:
+		return
+	var due := warning + 90
+	assert_eq(threats[0].start_tick, warning)
+	assert_eq(threats[0].impact_tick, due)
+	assert_eq(threats[0].radius, 32.0)
+	assert_true(activity.threats(Realm).is_empty())
+	assert_true(geometry.commit_circle_pose(evader, 0, RealmSweep.Point.new(center.x - 47, center.y)))
+	for tick: int in range(warning + 1, due):
+		assert_not_null(activity.advance(tick))
+	assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(0), 100, "The warning never deals damage.")
+	var frame := activity.advance(due)
+	assert_not_null(frame)
+	if frame == null:
+		return
+	var targets: Array[StringName] = []
+	for group: CombatKernel.WaveResult in frame.combat:
+		for hit: CombatKernel.Hit in group.hits:
+			targets.append(hit.target)
+			assert_eq(hit.origin.provenance, CombatOrigin.Provenance.ENVIRONMENT)
+			assert_eq(hit.source, &"")
+			assert_eq(hit.neutral_cause, WorldActivity.FOUNDRY_FLAME_VENT)
+	assert_eq(targets.size(), 2)
+	assert_has(targets, Hero)
+	assert_has(targets, Enemy)
+	assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(0), 90)
+	assert_eq(kernel.actor_vitals(Enemy).hp.native_at_scale(0), 90)
+	assert_eq(kernel.actor_vitals(evader).hp.native_at_scale(0), 100)
+	assert_true(activity.threats(WorldTopology.OVERWORLD).is_empty())
+	assert_eq(activity._vent_due, due + 1800)
+	# Skip quiet intervals. Keep each warning and impact on the fixed-step path.
+	for wave: int in range(1, 5):
+		var next_warning := warning + wave * 1800
+		activity._tick = next_warning - 1
+		for tick: int in range(next_warning, next_warning + 91):
+			assert_not_null(activity.advance(tick))
+	assert_eq(kernel.actor_vitals(Hero).hp.native_at_scale(1), 475, "Tier two posts exactly 12.5 damage.")
+	assert_eq(activity._vent_due, due + 7200 + 1600, "Tier two increases the strike frequency by 12.5 percent.")
+
+
 func test_live_neutral_kinetic_contact_posts_creature_hp_without_player_credit() -> void:
 	var room := Room.new()
 	var catalog: WorldObjectCatalog = preload("res://src/world/objects/world_objects.tres")
