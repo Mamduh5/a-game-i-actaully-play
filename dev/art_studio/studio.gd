@@ -6,6 +6,8 @@ const Pilot := preload("res://dev/fixtures/kite_weir/pilot.gd")
 const MOTION := ["Idle", "Walk", "Attack", "Ability", "Hit", "Defeat", "Painting", "Travel circle", "Transitions", "Repeat attack", "Cross-step attack", "Passive", "Reverse travel circle"]
 const PIXELS := [60,75,90,175]
 const RATES := [0.25,0.5,1.0,2.0]
+const MATRIX_AXES := ["family","concept"]
+const SLOT_NAMES := ["A","B","C","D","E"]
 var library := Library.new()
 var asset: Dictionary
 var visible_assets: Array[Dictionary] = []
@@ -14,9 +16,14 @@ var stack := VBoxContainer.new()
 var groups := OptionButton.new()
 var assets := OptionButton.new()
 var target := OptionButton.new()
+var display: HBoxContainer
+var matrix_filters: HBoxContainer
+var matrix_axis := OptionButton.new()
+var matrix_subject := OptionButton.new()
 var court_button: Button
 var timeline_controls: Array[Control] = []
 var motion := OptionButton.new()
+var study_view := OptionButton.new()
 var direction := OptionButton.new()
 var aim := OptionButton.new()
 var scenery := OptionButton.new()
@@ -25,6 +32,7 @@ var weapon := OptionButton.new()
 var light := OptionButton.new()
 var speed := OptionButton.new()
 var feedback := LineEdit.new()
+var reject_button: Button
 var status := Label.new()
 var history_dialog := AcceptDialog.new()
 var history_text := TextEdit.new()
@@ -74,15 +82,14 @@ func _ready() -> void:
 	spacer(browse)
 	court_button = button(browse, "Open combat court", open_court)
 	button(browse, "Capture PNG", capture)
-	var display := row()
+	matrix_filters = row()
+	options(matrix_filters,matrix_axis,["Same proportion","Same concept"],func(i: int) -> void: show_matrix(i,0))
+	matrix_filters.add_child(matrix_subject)
+	matrix_subject.item_selected.connect(func(i: int) -> void: show_matrix(matrix_axis.selected,i))
+	display = row()
 	display.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for index: int in 3:
-		var slot := Slot.new()
-		display.add_child(slot)
-		slots.append(slot)
-		slot.choice_changed.connect(func() -> void: sync_on_mount())
 	var timeline := row()
-	options(timeline,target,["All slots · sync","Slot A","Slot B","Slot C"],switch_target)
+	options(timeline,target,[],switch_target)
 	button(timeline,"Play / pause",toggle_play)
 	button(timeline,"Replay",func() -> void: transport("replay"))
 	button(timeline,"−1 frame",func() -> void: transport("back"))
@@ -94,6 +101,7 @@ func _ready() -> void:
 			timeline_controls.append(control)
 	var controls := row()
 	options(controls,motion,MOTION,func(i: int) -> void: set_value("motion",i))
+	options(controls,study_view,Library.STUDY_VIEWS,func(i: int) -> void: set_value("study_view",i))
 	options(controls,direction,["South","South-east","East","North-east","North","North-west","West","South-west"],func(i: int) -> void: set_value("heading",i))
 	options(controls,aim,["Aim with travel","Aim S","Aim SE","Aim E","Aim NE","Aim N","Aim NW","Aim W","Aim SW"],func(i: int) -> void: set_value("aim_heading",i-1))
 	options(controls,scale_select,["60 px","75 px","90 px","Close-up"],func(i: int) -> void: set_value("pixels",PIXELS[i]))
@@ -106,9 +114,9 @@ func _ready() -> void:
 	feedback.placeholder_text = "Owner feedback"
 	feedback.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	decisions.add_child(feedback)
-	for i: int in 3:
-		button(decisions,"Select " + ["A","B","C"][i],save_choice.bind("select",i))
-	button(decisions,"Reject all",save_choice.bind("reject-all",-1))
+	for i: int in SLOT_NAMES.size():
+		button(decisions,"Select " + SLOT_NAMES[i],save_choice.bind("select",i))
+	reject_button = button(decisions,"Reject all",save_choice.bind("reject-all",-1))
 	button(decisions,"Refine",func() -> void: save_choice("refine",target.selected-1))
 	stack.add_child(status)
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -162,23 +170,56 @@ func filter_assets() -> void:
 func show_asset(index: int) -> void:
 	asset = visible_assets[index]
 	feedback.clear()
-	target.select(0)
-	for i: int in slots.size():
-		var slot := slots[i]
-		slot.visible = i < asset.candidates.size()
-		slot.active = slot.visible
-		target.set_item_disabled(i+1, not slot.visible)
-		decisions.get_child(i+1).visible = slot.visible
-		if slot.visible:
-			slot.motion = 6 if asset.candidates[i].has("painting") else (1 if slot.motion>=6 else slot.motion)
-			slot.configure(asset.candidates,i)
+	matrix_filters.visible = asset.has("matrix")
+	reject_button.text = "Reject shown" if matrix_filters.visible else "Reject all"
+	if matrix_filters.visible:
+		show_matrix(0,0)
+	else:
+		_show_candidates(asset.candidates,3)
 	decisions.visible = asset.stage == "study"
-	switch_target(0)
 	var events := library.history(journal,asset.asset)
 	if events.is_empty():
 		status.text = asset.get("acceptance","%s  ·  %s  ·  %d revisions" % [asset.category,asset.stage,asset.candidates.size()])
 	else:
 		status.text = describe(events.back())
+
+
+func show_matrix(axis: int, index: int) -> void:
+	matrix_axis.select(axis)
+	var field: String = MATRIX_AXES[axis]
+	var sort_field: String = MATRIX_AXES[1-axis]
+	matrix_subject.clear()
+	for label: String in asset.matrix[field]:
+		matrix_subject.add_item(label)
+	matrix_subject.select(index)
+	var slice: Array = asset.candidates.filter(func(item: Dictionary) -> bool: return int(item[field]) == index)
+	slice.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a[sort_field] < b[sort_field])
+	_show_candidates(slice,slice.size(),true)
+
+
+func _show_candidates(values: Array, columns: int, study := false) -> void:
+	while slots.size() > columns:
+		slots.pop_back().free()
+	while slots.size() < columns:
+		var slot := Slot.new()
+		display.add_child(slot)
+		slots.append(slot)
+		slot.choice_changed.connect(sync_on_mount)
+	target.clear()
+	target.add_item("All slots · sync")
+	for i: int in SLOT_NAMES.size():
+		decisions.get_child(i+1).visible = i < mini(values.size(),columns)
+	for i: int in columns:
+		var slot := slots[i]
+		slot.visible = i < values.size()
+		slot.active = slot.visible
+		target.add_item("Slot " + SLOT_NAMES[i])
+		target.set_item_disabled(i+1,not slot.visible)
+		if slot.visible:
+			slot.motion = 6 if values[i].has("painting") else (1 if slot.motion>=6 else slot.motion)
+			slot.configure(values,i,study)
+	target.select(0)
+	switch_target(0)
 
 
 func selected_slots() -> Array[Slot]:
@@ -194,13 +235,14 @@ func switch_target(index: int) -> void:
 	if index == 0:
 		for slot: Slot in selected_slots():
 			var was_design := slot.is_design()
-			for field: String in ["heading","aim_heading","on_court","weapon","pixels","motion","lighting","rate","playing"]:
+			for field: String in ["heading","aim_heading","on_court","weapon","pixels","motion","lighting","rate","playing","study_view"]:
 				slot.set(field,first.get(field))
 			if slot.is_design()!=was_design:
 				slot.mount()
 			slot.frame_camera()
 			slot.seek(first.tick)
 	motion.select(first.motion)
+	study_view.select(first.study_view)
 	direction.select(first.heading)
 	scale_select.select(PIXELS.find(first.pixels))
 	weapon.select(first.weapon)
@@ -215,11 +257,13 @@ func update_inspection_controls() -> void:
 	if group.is_empty():
 		return
 	var static_only := group.all(func(s: Slot) -> bool: return s.is_design())
+	var study := group[0].is_study()
 	for control: Control in timeline_controls:
 		control.visible = not static_only
 	motion.visible = not static_only or group[0].art.has("painting")
+	study_view.visible = study
 	aim.visible = not static_only
-	scenery.visible = not static_only
+	scenery.visible = study or not static_only
 	motion.set_item_disabled(6,not group[0].art.has("painting"))
 	direction.visible = not static_only
 	weapon.visible = not static_only
@@ -278,9 +322,12 @@ func snapshot() -> Dictionary:
 	for slot: Slot in slots:
 		if slot.visible:
 			frames.append(slot.snapshot())
-	return {"asset":asset.asset,"slots":frames,"mode":"comparison","target":target.selected,
+	var state := {"asset":asset.asset,"slots":frames,"mode":"comparison","target":target.selected,
 		"foundation":OS.get_environment("AGIP_ART_SOURCE"),"viewport":str(get_viewport_rect().size),
 		"engine":Engine.get_version_info().string}
+	if asset.has("matrix"):
+		state["matrix"] = {"axis":matrix_axis.selected,"index":matrix_subject.selected}
+	return state
 
 
 func save_choice(choice: String, index: int) -> void:

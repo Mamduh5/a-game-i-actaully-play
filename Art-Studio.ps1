@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie','direction-review','performance')][string]$Mode='play',
+    [ValidateSet('play','verify','still','movie','combat','combat-verify','combat-stills','combat-movie','direction-review','silhouette-review','performance')][string]$Mode='play',
     [string]$Godot='', [string]$Destination='', [string]$Configuration='', [ValidateSet('H01','H02','H03')][string]$Hero='H01', [switch]$Managed
 )
 $ErrorActionPreference='Stop'
@@ -38,7 +38,7 @@ if ((Test-Path -LiteralPath $Destination) -and (Get-ChildItem -Force -LiteralPat
 [IO.Directory]::CreateDirectory($Destination) | Out-Null
 $env:AGIP_ART_EVIDENCE=$Destination
 $env:AGIP_ART_JOURNAL=Join-Path $env:LOCALAPPDATA 'AGIP-ArtStudio/decisions'
-if ($Mode -eq 'verify') { $env:AGIP_ART_JOURNAL=Join-Path $Destination 'fixture-journal' }
+if ($Mode -in @('verify','silhouette-review')) { $env:AGIP_ART_JOURNAL=Join-Path $Destination 'fixture-journal' }
 $env:AGIP_ART_SOURCE=(git -C $project rev-parse HEAD)
 if (git -C $project status --porcelain --untracked-files=normal) { $env:AGIP_ART_SOURCE+='-dirty' }
 $env:APPDATA=[IO.Directory]::CreateDirectory((Join-Path $env:AGIP_JOB_SCRATCH 'roaming')).FullName

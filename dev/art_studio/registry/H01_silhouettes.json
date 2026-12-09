@@ -1,0 +1,787 @@
+{
+  "asset": "H01.silhouettes",
+  "title": "The Undying · Silhouette exploration",
+  "category": "Explorations",
+  "stage": "study",
+  "matrix": {
+    "concept": [
+      "The Seamless",
+      "The Chrysalis",
+      "The Living Weave"
+    ],
+    "family": [
+      "S1 · Stylized realism",
+      "S2 · Heroic stylization",
+      "S3 · Compact stylized",
+      "S4 · Chibi / super-deformed",
+      "S5 · Graphic exaggeration"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "H01.seamless.s1",
+      "label": "The Seamless · S1",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/seamless/s1/original.png",
+      "adapter": "texture",
+      "concept": 0,
+      "family": 0,
+      "views": [
+        [
+          186,
+          6,
+          189,
+          493
+        ],
+        [
+          673,
+          6,
+          192,
+          491
+        ],
+        [
+          1178,
+          4,
+          177,
+          498
+        ],
+        [
+          153,
+          536,
+          282,
+          482
+        ],
+        [
+          677,
+          517,
+          179,
+          503
+        ],
+        [
+          1167,
+          517,
+          201,
+          503
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s1/original.png": "bfb143f1a1dc7e8ed835b3437eefe3ab346c8d2af55e8f56dfca1d9ff88c7e66",
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s1/original.png.import": "6f6894ed09459a8cf69d62f358be17ed9e9787f2d2fd62b44dac0a112bcf5323"
+      }
+    },
+    {
+      "id": "H01.seamless.s2",
+      "label": "The Seamless · S2",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/seamless/s2/original.png",
+      "adapter": "texture",
+      "concept": 0,
+      "family": 1,
+      "views": [
+        [
+          154,
+          14,
+          217,
+          490
+        ],
+        [
+          654,
+          14,
+          221,
+          491
+        ],
+        [
+          1157,
+          14,
+          205,
+          494
+        ],
+        [
+          128,
+          532,
+          344,
+          482
+        ],
+        [
+          658,
+          524,
+          210,
+          485
+        ],
+        [
+          1149,
+          523,
+          241,
+          487
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s2/original.png": "e63f1a81c65239a1c74bf875db2e0b16cc38165d33092562c52f8795f68d65ae",
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s2/original.png.import": "c3687db85c3d7c329e354a1194e230f137e801fb0a6fcb261f8d9bf125878979"
+      }
+    },
+    {
+      "id": "H01.seamless.s3",
+      "label": "The Seamless · S3",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/seamless/s3/original.png",
+      "adapter": "texture",
+      "concept": 0,
+      "family": 2,
+      "views": [
+        [
+          140,
+          9,
+          245,
+          493
+        ],
+        [
+          643,
+          10,
+          250,
+          491
+        ],
+        [
+          1154,
+          10,
+          239,
+          495
+        ],
+        [
+          114,
+          530,
+          356,
+          485
+        ],
+        [
+          652,
+          522,
+          238,
+          493
+        ],
+        [
+          1155,
+          523,
+          285,
+          492
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s3/original.png": "b32b8d053ae07f16adda33bcf8c46658a5491bf27fe92485be7337ad10c9cfa6",
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s3/original.png.import": "83c287dbf7822393c2acae14313e762a9776b2e9175191d7c3ee79a3e65bf3ae"
+      }
+    },
+    {
+      "id": "H01.seamless.s4",
+      "label": "The Seamless · S4",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/seamless/s4/original.png",
+      "adapter": "texture",
+      "concept": 0,
+      "family": 3,
+      "views": [
+        [
+          131,
+          8,
+          261,
+          496
+        ],
+        [
+          635,
+          9,
+          259,
+          496
+        ],
+        [
+          1155,
+          9,
+          242,
+          496
+        ],
+        [
+          99,
+          537,
+          366,
+          479
+        ],
+        [
+          660,
+          524,
+          246,
+          491
+        ],
+        [
+          1141,
+          523,
+          287,
+          493
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s4/original.png": "ed6f0cc939757a3989cf0ccde752adb9532540b62309be6169ceffdf11042318",
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s4/original.png.import": "d2bf4b04489d6c28b17522c4295603488bf0e202d9b7ec1f5c45297f50a14cda"
+      }
+    },
+    {
+      "id": "H01.seamless.s5",
+      "label": "The Seamless · S5",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/seamless/s5/original.png",
+      "adapter": "texture",
+      "concept": 0,
+      "family": 4,
+      "views": [
+        [
+          227,
+          6,
+          151,
+          486
+        ],
+        [
+          692,
+          6,
+          153,
+          483
+        ],
+        [
+          1144,
+          5,
+          143,
+          486
+        ],
+        [
+          66,
+          522,
+          462,
+          488
+        ],
+        [
+          682,
+          512,
+          145,
+          497
+        ],
+        [
+          1143,
+          511,
+          229,
+          497
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s5/original.png": "dd46fb59459120a679d3db4a3af07b802d47e1db4bf7788bb4f16c016365b4dc",
+        "res://dev/art_studio/candidates/undying_silhouettes/seamless/s5/original.png.import": "faa56d1f28ebaf55330801c3740bded3d91d9637cae7e443bcb88ba31dab3c73"
+      }
+    },
+    {
+      "id": "H01.chrysalis.s1",
+      "label": "The Chrysalis · S1",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s1/original.png",
+      "adapter": "texture",
+      "concept": 1,
+      "family": 0,
+      "views": [
+        [
+          151,
+          9,
+          210,
+          487
+        ],
+        [
+          665,
+          9,
+          206,
+          484
+        ],
+        [
+          1176,
+          9,
+          194,
+          485
+        ],
+        [
+          89,
+          535,
+          314,
+          475
+        ],
+        [
+          658,
+          520,
+          213,
+          494
+        ],
+        [
+          1123,
+          521,
+          279,
+          493
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s1/original.png": "ade58be9183646ce5fa4572df4ab68da03e4e3d34006a7e4510ca9083861a8e1",
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s1/original.png.import": "5ebdb49a2422b9febecfa21b1fa476e12171bd2ffdc51fd60fdd09b5a97b24ee"
+      }
+    },
+    {
+      "id": "H01.chrysalis.s2",
+      "label": "The Chrysalis · S2",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s2/original.png",
+      "adapter": "texture",
+      "concept": 1,
+      "family": 1,
+      "views": [
+        [
+          143,
+          10,
+          234,
+          490
+        ],
+        [
+          646,
+          10,
+          242,
+          490
+        ],
+        [
+          1152,
+          10,
+          217,
+          493
+        ],
+        [
+          94,
+          530,
+          320,
+          481
+        ],
+        [
+          648,
+          522,
+          230,
+          488
+        ],
+        [
+          1111,
+          521,
+          304,
+          490
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s2/original.png": "a6e62ca62749fc18e9af7a354ab899a6eb4c31fe5e34c70f0b839c11b5e9dc84",
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s2/original.png.import": "7fd369dc991d44125b1554932fadbf5837e9e8974e6f875306e23585990e95c3"
+      }
+    },
+    {
+      "id": "H01.chrysalis.s3",
+      "label": "The Chrysalis · S3",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s3/original.png",
+      "adapter": "texture",
+      "concept": 1,
+      "family": 2,
+      "views": [
+        [
+          117,
+          11,
+          288,
+          491
+        ],
+        [
+          622,
+          11,
+          292,
+          490
+        ],
+        [
+          1136,
+          11,
+          269,
+          492
+        ],
+        [
+          78,
+          547,
+          359,
+          466
+        ],
+        [
+          625,
+          525,
+          271,
+          488
+        ],
+        [
+          1076,
+          525,
+          368,
+          488
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s3/original.png": "b0500150cf34333972be5e7775a8e5a89b902a2bd6093ed38aaee76124e02248",
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s3/original.png.import": "32bf785040e0b7d73af476c12d199448e903db9662f27ccdab65a7eb4a41d496"
+      }
+    },
+    {
+      "id": "H01.chrysalis.s4",
+      "label": "The Chrysalis · S4",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s4/original.png",
+      "adapter": "texture",
+      "concept": 1,
+      "family": 3,
+      "views": [
+        [
+          116,
+          10,
+          266,
+          491
+        ],
+        [
+          624,
+          12,
+          277,
+          488
+        ],
+        [
+          1144,
+          9,
+          257,
+          495
+        ],
+        [
+          80,
+          524,
+          346,
+          491
+        ],
+        [
+          626,
+          521,
+          269,
+          494
+        ],
+        [
+          1082,
+          521,
+          373,
+          494
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s4/original.png": "87bd282779aeba736b5abf75e3b0f1a885004d7ffdb5b1408fdeb0730f35891a",
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s4/original.png.import": "5bbad26aeb94ca4c10bb5b85ee50ec0c4e48bffcbcd7a40fedd2ef47b7ae5074"
+      }
+    },
+    {
+      "id": "H01.chrysalis.s5",
+      "label": "The Chrysalis · S5",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s5/original.png",
+      "adapter": "texture",
+      "concept": 1,
+      "family": 4,
+      "views": [
+        [
+          170,
+          6,
+          267,
+          473
+        ],
+        [
+          632,
+          6,
+          271,
+          473
+        ],
+        [
+          1104,
+          7,
+          240,
+          472
+        ],
+        [
+          61,
+          565,
+          437,
+          441
+        ],
+        [
+          645,
+          511,
+          242,
+          502
+        ],
+        [
+          1080,
+          511,
+          298,
+          502
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s5/original.png": "e5e870ef37b19201a8baad44ce98cf96be22da82b152ef7ce676502a9cb35664",
+        "res://dev/art_studio/candidates/undying_silhouettes/chrysalis/s5/original.png.import": "0fc8b9d772a8c078a13916c1a2b8408161fe427aafe7bc67ee06b079cb3674de"
+      }
+    },
+    {
+      "id": "H01.weave.s1",
+      "label": "The Living Weave · S1",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/weave/s1/original.png",
+      "adapter": "texture",
+      "concept": 2,
+      "family": 0,
+      "views": [
+        [
+          149,
+          6,
+          211,
+          494
+        ],
+        [
+          665,
+          7,
+          211,
+          493
+        ],
+        [
+          1156,
+          8,
+          204,
+          492
+        ],
+        [
+          113,
+          526,
+          304,
+          490
+        ],
+        [
+          650,
+          517,
+          215,
+          497
+        ],
+        [
+          1146,
+          517,
+          229,
+          497
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s1/original.png": "f63a2dd49131378d606f29a01462b6b2a5d593620d8acb2960d918f563465cae",
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s1/original.png.import": "080527a510c2d1798b656ab2d0b68e9aee7c57347b5cbfca974c2696320f1d46"
+      }
+    },
+    {
+      "id": "H01.weave.s2",
+      "label": "The Living Weave · S2",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/weave/s2/original.png",
+      "adapter": "texture",
+      "concept": 2,
+      "family": 1,
+      "views": [
+        [
+          129,
+          8,
+          253,
+          493
+        ],
+        [
+          648,
+          7,
+          263,
+          493
+        ],
+        [
+          1131,
+          8,
+          243,
+          496
+        ],
+        [
+          94,
+          525,
+          337,
+          490
+        ],
+        [
+          619,
+          519,
+          256,
+          496
+        ],
+        [
+          1111,
+          520,
+          275,
+          495
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s2/original.png": "1da681bf2fbb844aee085b2a54abede53611be5fc68a5271167a0c11c3626cc5",
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s2/original.png.import": "4b2998d3079090f15ea08d40d4cea75b507976b4a3a795a8e307acb5231afd52"
+      }
+    },
+    {
+      "id": "H01.weave.s3",
+      "label": "The Living Weave · S3",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/weave/s3/original.png",
+      "adapter": "texture",
+      "concept": 2,
+      "family": 2,
+      "views": [
+        [
+          105,
+          9,
+          300,
+          493
+        ],
+        [
+          622,
+          13,
+          304,
+          488
+        ],
+        [
+          1118,
+          16,
+          287,
+          487
+        ],
+        [
+          76,
+          529,
+          353,
+          485
+        ],
+        [
+          596,
+          525,
+          304,
+          489
+        ],
+        [
+          1098,
+          525,
+          331,
+          490
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s3/original.png": "c9052de685f1f765d4eb64e181ab2bd61a150404da1a02f8c04a4029a1dd498b",
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s3/original.png.import": "1f95295f20f20c5cd6b6518a5d0622eed4800b41306fdc49f0f97169119c6144"
+      }
+    },
+    {
+      "id": "H01.weave.s4",
+      "label": "The Living Weave · S4",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/weave/s4/original.png",
+      "adapter": "texture",
+      "concept": 2,
+      "family": 3,
+      "views": [
+        [
+          116,
+          9,
+          266,
+          494
+        ],
+        [
+          638,
+          14,
+          274,
+          487
+        ],
+        [
+          1112,
+          13,
+          262,
+          490
+        ],
+        [
+          76,
+          527,
+          348,
+          489
+        ],
+        [
+          606,
+          522,
+          281,
+          494
+        ],
+        [
+          1093,
+          522,
+          322,
+          494
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s4/original.png": "72d7f65f9c1fee7e461f73d5a8774f2b0403edb499f68dee1a90d4e63ebb7792",
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s4/original.png.import": "59cbc58bff51631c733a2fbd59df8a727ac0586d648195081fdcaa058431eca5"
+      }
+    },
+    {
+      "id": "H01.weave.s5",
+      "label": "The Living Weave · S5",
+      "revision": "60d0fd1440938cc47e84e63a985f4478114f2d30",
+      "resource": "res://dev/art_studio/candidates/undying_silhouettes/weave/s5/original.png",
+      "adapter": "texture",
+      "concept": 2,
+      "family": 4,
+      "views": [
+        [
+          107,
+          6,
+          277,
+          489
+        ],
+        [
+          641,
+          5,
+          277,
+          489
+        ],
+        [
+          1107,
+          5,
+          255,
+          496
+        ],
+        [
+          26,
+          560,
+          426,
+          456
+        ],
+        [
+          621,
+          516,
+          264,
+          501
+        ],
+        [
+          1100,
+          517,
+          276,
+          500
+        ]
+      ],
+      "inputs": {
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s5/original.png": "2e8dee4bd6f3aaeef45ee1471d4dfa7ce0c1c068b8f3799df2c3587b1aab4998",
+        "res://dev/art_studio/candidates/undying_silhouettes/weave/s5/original.png.import": "4646eb01084919802bfcb6196b440543a2fb342fb85b95eb251b255813145046"
+      }
+    }
+  ]
+}

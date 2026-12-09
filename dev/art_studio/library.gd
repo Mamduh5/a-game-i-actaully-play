@@ -1,6 +1,8 @@
 extends RefCounted
 ## Manifests belong to the developer checkout. Feedback is a separate append-only local journal.
 const REGISTRY := "res://dev/art_studio/registry"
+const STUDY_VIEWS := ["Front", "Rear", "Gameplay oblique", "Combat pose", "Life Harvest · Passive", "Siphon Pulse + Life Harvest"]
+const MAX_COLUMNS := 5
 var assets: Array[Dictionary] = []
 var errors: PackedStringArray = []
 
@@ -39,6 +41,8 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 				return false
 	if not asset.get("candidates") is Array or asset.candidates.is_empty():
 		return false
+	if asset.has("matrix") and not _valid_matrix(asset):
+		return false
 	for item: Variant in asset.candidates:
 		if not item is Dictionary:
 			return false
@@ -69,6 +73,47 @@ func _valid(asset: Dictionary, identities: Dictionary) -> bool:
 		if item.adapter == "figure" and int(item.get("kind", -1)) not in range(4):
 			return false
 	return true
+
+
+func _valid_matrix(asset: Dictionary) -> bool:
+	if asset.stage != "study" or not asset.matrix is Dictionary:
+		return false
+	for axis: String in ["concept", "family"]:
+		var labels: Variant = asset.matrix.get(axis)
+		if not labels is Array or labels.size() not in range(2,MAX_COLUMNS+1):
+			return false
+		for label: Variant in labels:
+			if not label is String or label.is_empty() or labels.count(label) != 1:
+				return false
+	if asset.candidates.size() != asset.matrix.concept.size()*asset.matrix.family.size():
+		return false
+	var cells := {}
+	for item: Variant in asset.candidates:
+		if not item is Dictionary or item.get("adapter") != "texture" or item.has("court_candidate"):
+			return false
+		for axis: String in ["concept", "family"]:
+			var coordinate: Variant = item.get(axis)
+			if not _whole_number(coordinate) or int(coordinate) not in range(asset.matrix[axis].size()):
+				return false
+		var cell := Vector2i(int(item.concept),int(item.family))
+		if cells.has(cell):
+			return false
+		cells[cell] = true
+		if not item.get("views") is Array or item.views.size() != STUDY_VIEWS.size():
+			return false
+		for region: Variant in item.views:
+			if not region is Array or region.size() != 4:
+				return false
+			for value: Variant in region:
+				if not _whole_number(value) or value < 0:
+					return false
+			if region[2] == 0 or region[3] == 0:
+				return false
+	return true
+
+
+func _whole_number(value: Variant) -> bool:
+	return (value is float or value is int) and floorf(float(value)) == value
 
 
 func _review_record(path: Variant) -> bool:

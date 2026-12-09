@@ -22,6 +22,14 @@ The launcher selects Godot `4.7.stable.official.5b4e0cb0f` and Compatibility ren
 4. Enter feedback and choose **Select A/B/C**, **Reject all**, or **Refine**. Refinement requires feedback. Every event preserves the asset, compared candidates and revisions, preview settings, chosen slot when applicable, UTC time and feedback. Reopen **Revision history** after a restart. Decisions persist under `%LOCALAPPDATA%\AGIP-ArtStudio\decisions`. The app claims an ordered journal position and appends the event with a temporary file and rename. Selection grants no production status.
 5. Under **Environment**, inspect the actual illustrated gate, sail or alder. Under **Production library**, inspect the landed R209 run clock. Its record identifies functional acceptance and the future AWP-09 art gate. Historical character studies and environment references remain development resources.
 
+### Undying silhouette exploration
+
+Open **Explorations → The Undying · Silhouette exploration**. **Same proportion** displays all three concepts for one family. **Same concept** displays S1–S5 for one concept, in order. **Gameplay oblique** is the resting comparison view. The view menu also offers front, rear, a combat pose, Life Harvest, and Siphon Pulse with Life Harvest still visible.
+
+Compare the paintings in **Close-up**, then choose **60 px**, **75 px**, or **90 px** with **Plain** or **Kite Weir**. The Kite Weir preview uses the illustrated court as a backdrop for the still paintings. Choose **All slots · sync** to align the view, height and lighting. Choose a single slot to inspect a different view or record a revision-specific refinement.
+
+**Select A–E**, **Reject shown**, and **Refine** use the existing local review journal. The saved comparison lists the exact visible candidates and revisions. **Revision history** reopens these decisions. The earlier H01 studies and their review history are available under **Heroes → The Undying**. [Exploration record](records/AWP-01.1H01-S.md)
+
 ### Combat and effects
 
 **Open combat court** starts the selected STYLE-01B runtime on the landed gameplay authority. The three historical pose revisions stay available in comparison. For a registered candidate with a combat adapter, the court loads the chosen slot’s exact runtime resource. Select A, B or C in the target control before opening the court. The title identifies the mounted revision. Choose the hero, weapon, runes and Watcher count from the court controls. **WASD** or **right-click** moves, **Q** selects, **left-click** aims/requests the hero ability and the equipped weapon attacks automatically. Approach a real opponent to exercise Sword/Bow/Staff deliveries. Try Undying/Sword with Bleed + Lightning, Acrobat/Bow with Force, or Conductor/Staff with Lightning + Force. Eligibility and contact come from gameplay. Six Watchers provide an overlap case.
@@ -40,6 +48,7 @@ The launcher selects Godot `4.7.stable.official.5b4e0cb0f` and Compatibility ren
 .\Art-Studio.ps1 -Mode combat-stills
 .\Art-Studio.ps1 -Mode combat-movie
 .\Art-Studio.ps1 -Mode direction-review -Hero H01
+.\Art-Studio.ps1 -Mode silhouette-review
 .\Art-Studio.ps1 -Mode performance -Hero H01
 ```
 

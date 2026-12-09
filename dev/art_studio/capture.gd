@@ -25,7 +25,7 @@ func run() -> void:
 	app = SCENE.instantiate()
 	root.add_child(app)
 	await process_frame
-	if app.slots.size() != 3:
+	if app.slots.is_empty():
 		quit(2)
 		return
 	app.set_process(false)
@@ -50,6 +50,9 @@ func run() -> void:
 		await still("comparison")
 		save("still",{"passed":not checks.values().has(false),"configuration":app.snapshot()})
 		quit(1 if checks.values().has(false) else 0)
+		return
+	if mode == "silhouette-review":
+		await silhouette_review()
 		return
 	checks["registry"] = app.library.errors.is_empty() and app.library.assets.size() >= 8
 	# A design study has painted plates. Exercise motion with an animated reference.
@@ -173,23 +176,96 @@ func run() -> void:
 
 
 func show_animated_reference() -> void:
+	select_asset("H02")
+
+
+func silhouette_review() -> void:
+	if not select_asset("H01.silhouettes"):
+		push_error("The Undying silhouette matrix is absent.")
+		quit(2)
+		return
+	var index := {}
+	for family: int in app.asset.matrix.family.size():
+		app.show_matrix(0,family)
+		index["family-%d" % (family+1)] = app.slots.map(func(slot: Studio.Slot) -> String: return slot.art.id)
+		checks["family_%d_three_concepts" % family] = app.slots.size() == 3 and app.slots.all(func(s: Studio.Slot) -> bool: return int(s.art.family)==family)
+		await still("family-%d-oblique" % (family+1))
+	for concept: int in app.asset.matrix.concept.size():
+		app.show_matrix(1,concept)
+		var stem := "concept-%d" % (concept+1)
+		index[stem] = app.slots.map(func(slot: Studio.Slot) -> String: return slot.art.id)
+		checks[stem+"_five_families"] = app.slots.size() == 5 and app.slots.all(func(s: Studio.Slot) -> bool: return int(s.art.concept)==concept)
+		for pose: int in Studio.Library.STUDY_VIEWS.size():
+			app.set_value("study_view",pose)
+			app.switch_target(0)
+			var bounds_ok := app.slots.all(func(slot: Studio.Slot) -> bool:
+				var texture := slot.study_texture
+				return Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region))
+			checks["%s_pose_%d_region" % [stem,pose]] = bounds_ok
+			await still("%s-view-%d" % [stem,pose+1])
+		app.set_value("study_view",2)
+		for court: bool in [false,true]:
+			app.set_value("on_court",court)
+			app.set_value("lighting",int(court))
+			var background := "kite-weir" if court else "neutral"
+			app.set_value("study_view",2)
+			for size: int in [60,75,90]:
+				app.set_value("pixels",size)
+				app.switch_target(0)
+				var witness := "%s-%s-%d" % [stem,background,size]
+				await still(witness)
+				checks[witness+"_height"] = app.slots.all(func(s: Studio.Slot) -> bool:
+					return absf((s.subject as TextureRect).size.y-size)<0.01 and (is_instance_valid(s.scenery) and s.scenery.visible)==court)
+			app.set_value("pixels",60)
+			for pose: int in [4,5]:
+				app.set_value("study_view",pose)
+				app.switch_target(0)
+				await still("%s-%s-60-view-%d" % [stem,background,pose+1])
+		app.set_value("pixels",175)
+		app.set_value("on_court",false)
+		app.set_value("lighting",0)
+	app.set_value("study_view",5)
+	app.set_value("pixels",75)
+	app.set_value("on_court",true)
+	app.target.select(5)
+	app.switch_target(5)
+	app.feedback.text = "Silhouette review fixture"
+	app.save_choice("select",4)
+	var events := Studio.Library.new().history(app.journal,app.asset.asset)
+	var snapshot := app.snapshot()
+	checks["selection_exact_revision"] = events.size()==1 and events[0].compared.size()==5 and events[0].candidate.id==app.slots[4].art.id and events[0].candidate.revision==app.slots[4].art.revision
+	checks["matrix_capture_replay"] = restore(snapshot) and app.snapshot()==snapshot
+	app.open_court()
+	checks["study_kept_out_of_combat"] = not is_instance_valid(app.pilot)
+	checks["legacy_h01_retained"] = select_asset("H01") and app.slots.size()==3 and app.slots[0].art.id=="H01.graft" and app.slots[1].art.id=="H01.molt" and app.slots[2].art.id=="H01.nacre"
+	var passed := not checks.values().has(false)
+	save("silhouette-review",{"passed":passed,"checks":checks,"groups":index})
+	quit(0 if passed else 1)
+
+
+func select_asset(id: String) -> bool:
 	for i: int in app.visible_assets.size():
-		if app.visible_assets[i].asset=="H02":
+		if app.visible_assets[i].asset == id:
 			app.assets.select(i)
 			app.show_asset(i)
-			return
+			return true
+	return false
+
 
 func restore(state: Dictionary) -> bool:
 	if state.get("mode") != "comparison" or not state.get("slots") is Array:
 		return false
-	var found := false
-	for i: int in app.visible_assets.size():
-		if app.visible_assets[i].asset == state.get("asset"):
-			app.assets.select(i)
-			app.show_asset(i)
-			found = true
-			break
-	if not found or state.slots.size() != mini(app.asset.candidates.size(),3):
+	if not select_asset(str(state.get("asset",""))):
+		return false
+	if app.asset.has("matrix"):
+		if not state.get("matrix") is Dictionary:
+			return false
+		var axis := int(state.matrix.get("axis",-1))
+		var selection := int(state.matrix.get("index",-1))
+		if axis not in range(2) or selection not in range(app.asset.matrix[Studio.MATRIX_AXES[axis]].size()):
+			return false
+		app.show_matrix(axis,selection)
+	if state.slots.size() != app.selected_slots().size():
 		return false
 	for i: int in state.slots.size():
 		var saved: Dictionary = state.slots[i]
@@ -203,6 +279,10 @@ func restore(state: Dictionary) -> bool:
 			return false
 		slot.picker.select(index)
 		slot.motion = int(saved.motion)
+		if app.asset.has("matrix"):
+			if int(saved.get("study_view",-1)) not in range(Studio.Library.STUDY_VIEWS.size()):
+				return false
+			slot.study_view = int(saved.study_view)
 		slot.mount()
 		slot.heading = int(saved.direction)
 		slot.aim_heading = int(saved.get("aim_direction",-1))

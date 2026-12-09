@@ -16,6 +16,9 @@ var world := Node3D.new()
 var camera := Camera3D.new()
 var backdrop := Environment.new()
 var state_label := Label.new()
+var study_label := Label.new()
+var study_texture: AtlasTexture
+var study_view := 2
 var candidates: Array = []
 var subject: Node
 var animator: AnimationPlayer
@@ -38,6 +41,9 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(picker)
 	picker.item_selected.connect(func(_index: int) -> void: mount(); choice_changed.emit())
+	study_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	study_label.hide()
+	add_child(study_label)
 	var pane := SubViewportContainer.new()
 	pane.stretch = true
 	pane.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -60,8 +66,10 @@ func _ready() -> void:
 	setup_done = true
 
 
-func configure(values: Array, index: int) -> void:
+func configure(values: Array, index: int, study := false) -> void:
 	candidates = values
+	picker.visible = not study
+	study_label.visible = study
 	picker.clear()
 	for item: Dictionary in values:
 		picker.add_item("%s  ·  %s" % [item.label, item.revision.left(7)])
@@ -72,7 +80,9 @@ func configure(values: Array, index: int) -> void:
 func mount() -> void:
 	if is_instance_valid(subject):
 		subject.free()
+	subject = null
 	animator = null
+	study_texture = null
 	art = candidates[picker.selected]
 	var design := is_design()
 	var resource := load(art.get("painting",art.resource) if design else art.resource)
@@ -83,6 +93,13 @@ func mount() -> void:
 		"texture":
 			var tex := TextureRect.new()
 			tex.texture = resource
+			if is_study():
+				study_texture = AtlasTexture.new()
+				study_texture.atlas = resource
+				study_texture.filter_clip = true
+				tex.texture = study_texture
+				study_label.text = "%s  ·  %s" % ["ABCDE"[get_index()],art.label]
+				study_label.tooltip_text = art.label + "  ·  " + art.revision
 			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			subject = tex
@@ -109,6 +126,9 @@ func frame_camera() -> void:
 		return
 	if is_design():
 		var plate := subject as TextureRect
+		if study_texture != null:
+			var region: Array = art.views[study_view]
+			study_texture.region = Rect2(region[0],region[1],region[2],region[3])
 		var margins := 14.0
 		var natural := plate.texture.get_size()
 		var fit := minf(maxf(1.0,view.size.y-2*margins),maxf(1.0,view.size.x-2*margins)*natural.y/natural.x)
@@ -118,7 +138,7 @@ func frame_camera() -> void:
 		plate.size = extent
 		plate.position = (Vector2(view.size)-extent)*0.5
 		plate.modulate = Color.WHITE.lerp(Color("#aeb7df"),0.55 if lighting==2 else 0.0)
-	var render_site: bool = on_court and not is_design() and art.get("adapter","")=="figure"
+	var render_site: bool = on_court and (is_study() or (not is_design() and art.get("adapter","")=="figure"))
 	if render_site and scenery==null:
 		scenery = Court.new()
 		world.add_child(scenery)
@@ -142,7 +162,11 @@ func frame_camera() -> void:
 
 
 func is_design() -> bool:
-	return art.get("presentation","")=="design" or (motion==6 and art.has("painting"))
+	return is_study() or art.get("presentation","")=="design" or (motion==6 and art.has("painting"))
+
+
+func is_study() -> bool:
+	return art.has("views")
 
 
 func seek(to: int) -> void:
@@ -181,7 +205,7 @@ func advance() -> void:
 
 func paint(delta: float) -> void:
 	if is_design():
-		state_label.text = "%s   ·   Design study" % art.id
+		state_label.text = "" if is_study() else "%s   ·   Design study" % art.id
 		return
 	state_label.text = "%s   ·   frame %03d / %d" % [art.id, tick, TICKS-1]
 	if art.adapter == "scene":
@@ -237,6 +261,9 @@ func elapse(delta: float) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"id":art.id,"revision":art.revision,"resource":art.resource,"inputs":art.inputs,"tick":tick,
+	var state := {"id":art.id,"revision":art.revision,"resource":art.resource,"inputs":art.inputs,"tick":tick,
 		"direction":heading,"aim_direction":aim_heading,"on_court":on_court,"weapon":weapon,"lighting":lighting,"pixels":pixels,"motion":motion,
 		"playing":playing,"speed":rate}
+	if is_study():
+		state["study_view"] = study_view
+	return state
