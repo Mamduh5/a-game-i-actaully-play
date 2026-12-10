@@ -27,6 +27,8 @@ enum Eligibility { UNSET, STARTER, DISCOVERY, OWNERSHIP, RUN_RECIPE }
 @export var base: CatalogReference
 @export var catalyst: CatalogReference
 @export var catalyst_capability: StringName
+## The first opening recipe that can offer this form. Zero applies to all recipes.
+@export var first_opening_recipe: int
 
 ## Fusion components are ordered to scope their retained capabilities.
 @export var components: Array[CatalogReference] = []

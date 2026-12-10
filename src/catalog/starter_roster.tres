@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/catalog/catalog_bundle.gd" id="1_bundle"]
 [ext_resource type="Script" path="res://src/catalog/catalog_entry.gd" id="2_entry"]
+[ext_resource type="Script" path="res://src/catalog/catalog_reference.gd" id="3_ref"]
 
 [sub_resource type="Resource" id="Entry_H01"]
 script = ExtResource("2_entry")
@@ -204,6 +205,7 @@ lifetime = 2
 targeting = 3
 eligibility = 1
 source_family = &"P01"
+capabilities = Array[StringName]([&"spinning_blade"])
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"twin_blades", &"rank_4", &"razor_momentum"])
 
 [sub_resource type="Resource" id="Entry_P02"]
@@ -244,6 +246,7 @@ lifetime = 2
 targeting = 2
 eligibility = 1
 source_family = &"P05"
+capabilities = Array[StringName]([&"battle_tempo"])
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"unbroken_rhythm", &"rank_4", &"peak_performance"])
 
 [sub_resource type="Resource" id="Entry_P06"]
@@ -376,11 +379,33 @@ eligibility = 3
 source_family = &"P18"
 ranks = Array[StringName]([&"rank_1", &"rank_2", &"convergent_shock", &"rank_4", &"third_vector"])
 
+[sub_resource type="Resource" id="Ref_E01A_Base"]
+script = ExtResource("3_ref")
+target_id = &"P01"
+
+[sub_resource type="Resource" id="Ref_E01A_Catalyst"]
+script = ExtResource("3_ref")
+target_id = &"P05"
+
+[sub_resource type="Resource" id="Entry_E01A"]
+script = ExtResource("2_entry")
+id = &"E01A"
+kind = 4
+lifetime = 2
+targeting = 3
+eligibility = 4
+source_family = &"P01"
+capabilities = Array[StringName]([&"spinning_blade"])
+base = SubResource("Ref_E01A_Base")
+catalyst = SubResource("Ref_E01A_Catalyst")
+catalyst_capability = &"battle_tempo"
+first_opening_recipe = 18
+
 [resource]
 resource_name = "Starter roster"
 script = ExtResource("1_bundle")
 revision = &"V42.6-R1-starter-21-architect-expanded"
-entries = Array[ExtResource("2_entry")]([SubResource("Entry_H01"), SubResource("Entry_H02"), SubResource("Entry_H03"), SubResource("Entry_H04"), SubResource("Entry_H05"), SubResource("Entry_H06"), SubResource("Entry_H07"), SubResource("Entry_H08"), SubResource("Entry_H09"), SubResource("Entry_W01"), SubResource("Entry_W02"), SubResource("Entry_W03"), SubResource("Entry_W04"), SubResource("Entry_W05"), SubResource("Entry_W06"), SubResource("Entry_W07"), SubResource("Entry_W08"), SubResource("Entry_W09"), SubResource("Entry_R01"), SubResource("Entry_R02"), SubResource("Entry_R03"), SubResource("Entry_R04"), SubResource("Entry_R05"), SubResource("Entry_P01"), SubResource("Entry_P02"), SubResource("Entry_P03"), SubResource("Entry_P04"), SubResource("Entry_P05"), SubResource("Entry_P06"), SubResource("Entry_P07"), SubResource("Entry_P08"), SubResource("Entry_P09"), SubResource("Entry_P10"), SubResource("Entry_P11"), SubResource("Entry_P12"), SubResource("Entry_P13"), SubResource("Entry_P14"), SubResource("Entry_P15"), SubResource("Entry_P16"), SubResource("Entry_P17"), SubResource("Entry_P18")])
+entries = Array[ExtResource("2_entry")]([SubResource("Entry_H01"), SubResource("Entry_H02"), SubResource("Entry_H03"), SubResource("Entry_H04"), SubResource("Entry_H05"), SubResource("Entry_H06"), SubResource("Entry_H07"), SubResource("Entry_H08"), SubResource("Entry_H09"), SubResource("Entry_W01"), SubResource("Entry_W02"), SubResource("Entry_W03"), SubResource("Entry_W04"), SubResource("Entry_W05"), SubResource("Entry_W06"), SubResource("Entry_W07"), SubResource("Entry_W08"), SubResource("Entry_W09"), SubResource("Entry_R01"), SubResource("Entry_R02"), SubResource("Entry_R03"), SubResource("Entry_R04"), SubResource("Entry_R05"), SubResource("Entry_P01"), SubResource("Entry_P02"), SubResource("Entry_P03"), SubResource("Entry_P04"), SubResource("Entry_P05"), SubResource("Entry_P06"), SubResource("Entry_P07"), SubResource("Entry_P08"), SubResource("Entry_P09"), SubResource("Entry_P10"), SubResource("Entry_P11"), SubResource("Entry_P12"), SubResource("Entry_P13"), SubResource("Entry_P14"), SubResource("Entry_P15"), SubResource("Entry_P16"), SubResource("Entry_P17"), SubResource("Entry_P18"), SubResource("Entry_E01A")])
 display_names = Dictionary[StringName, String]({
 &"H01": "The Undying",
 &"H02": "The Acrobat",
@@ -406,6 +431,7 @@ display_names = Dictionary[StringName, String]({
 &"R04": "Flame",
 &"R05": "Frost",
 &"P01": "Spinning Blade",
+&"E01A": "Blade Tempest",
 &"P02": "Sketch Familiar",
 &"P03": "Runic Mine",
 &"P04": "Spectral Lance",

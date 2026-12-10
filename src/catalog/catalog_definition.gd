@@ -42,6 +42,8 @@ var catalyst: Reference:
 	get: return _fields.catalyst
 var catalyst_capability: StringName:
 	get: return _fields.catalyst_capability
+var first_opening_recipe: int:
+	get: return _fields.first_opening_recipe
 var components: Array[Reference]:
 	get: return _fields.components
 var fusion_runes: Array[Reference]:
@@ -78,6 +80,7 @@ func _init(source: CatalogEntry) -> void:
 		"base": Reference.new(source.base) if source.base != null else null,
 		"catalyst": Reference.new(source.catalyst) if source.catalyst != null else null,
 		"catalyst_capability": source.catalyst_capability,
+		"first_opening_recipe": source.first_opening_recipe,
 		"components": _compile_links(source.components),
 		"fusion_runes": _compile_links(source.fusion_runes),
 		"first_component_capabilities": retained_first,

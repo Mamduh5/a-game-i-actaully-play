@@ -29,9 +29,10 @@ var _random: RunRandom
 var _last_award_tick: int
 
 
-static func begin(setup: RunSetup, preparations: Dictionary[StringName, RunPreparation]) -> PartyProgression:
+static func begin(setup: RunSetup, preparations: Dictionary[StringName, RunPreparation],
+		opening_recipe := 0) -> PartyProgression:
 	if (setup == null or not setup.is_valid_for(setup.authority_id)
-			or preparations.size() != setup.initial_realms.size()):
+			or preparations.size() != setup.initial_realms.size() or opening_recipe < 0):
 		return null
 	var party := PartyProgression.new()
 	party._identity = setup.identity()
@@ -42,7 +43,7 @@ static func begin(setup: RunSetup, preparations: Dictionary[StringName, RunPrepa
 		if preparation == null or preparation.catalog_revision != setup.catalog_revision:
 			return null
 		party._preparation[seat] = preparation.checkpoint()
-		party._queues[seat] = RunRewardQueue.begin(preparation, party._random, seat)
+		party._queues[seat] = RunRewardQueue.begin(preparation, party._random, seat, opening_recipe)
 	return party
 
 
@@ -263,7 +264,8 @@ func _make_frontier(closed_tick: int, blessings: Dictionary[StringName, Array]) 
 	return result
 
 
-static func reopen(setup: RunSetup, catalog: DefinitionCatalog, saved: Dictionary) -> PartyProgression:
+static func reopen(setup: RunSetup, catalog: DefinitionCatalog, saved: Dictionary,
+		opening_recipe := 0) -> PartyProgression:
 	var bytes: Variant = saved.get("image")
 	var epoch: Variant = saved.get("epoch")
 	if (setup == null or catalog == null or catalog.revision != setup.catalog_revision
@@ -291,7 +293,7 @@ static func reopen(setup: RunSetup, catalog: DefinitionCatalog, saved: Dictionar
 		if preparation == null:
 			return null
 		preparations[seat] = preparation
-	var party := begin(setup, preparations)
+	var party := begin(setup, preparations, opening_recipe)
 	if party == null or not party._restore(image, saved["tick"]):
 		return null
 	party._epoch = epoch

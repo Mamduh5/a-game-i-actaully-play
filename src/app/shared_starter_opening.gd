@@ -407,7 +407,7 @@ static func _assemble_encounter(setup: RunSetup, host: RunPreparation, guest: Ru
 		accounts: Dictionary[StringName, OrdinaryCurrency], version: int) -> StarterEncounter:
 	var seats: Array[StringName] = [HOST, GUEST]
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), seats)
-	var progression := PartyProgression.begin(setup, {HOST: host, GUEST: guest})
+	var progression := PartyProgression.begin(setup, {HOST: host, GUEST: guest}, version)
 	if floor == null or progression == null:
 		return null
 	var center := floor.module_center(WorldTopology.ANCHORS[0])

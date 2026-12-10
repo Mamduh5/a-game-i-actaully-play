@@ -2993,6 +2993,105 @@ func _make_orbit(arena: Arena, rank: int, echo_rank: int = 0, bind_combat: bool 
 	return SpinningBlade.new(HERO, arena.kernel, arena.geometry, powers, arena.combat, HOSTILE, BLOCKER)
 
 
+func _blade_tempest_orbit(arena: Arena, recipe: int) -> SpinningBlade:
+	var slots: Array[StringName] = []
+	slots.resize(RunPreparation.CANDIDATE_SLOTS)
+	slots.fill(&"")
+	slots[0] = SpinningBlade.ID
+	slots[1] = BattleTempo.ID
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {})
+	var powers := RunRewardQueue.begin(prep, RunRandom.new(3207), HERO, recipe)
+	for _attempt: int in range(32):
+		if powers.rank(SpinningBlade.ID) == 5:
+			break
+		var offer := powers.read_offer(powers.earn(0))
+		assert_eq(offer.evolution, &"", "Rank alone cannot offer the Evolution.")
+		if offer.options.has(SpinningBlade.ID):
+			assert_eq(powers.select(offer.ordinal, SpinningBlade.ID), RunRewardQueue.Selection.APPLIED)
+	assert_eq(powers.rank(SpinningBlade.ID), 5)
+	arena.combat = StarterCombat.create(arena.rules, arena.catalog, prep, arena.kernel, arena.geometry,
+		HERO, HOSTILE | OBJECT, HOSTILE, BLOCKER, powers)
+	return SpinningBlade.new(HERO, arena.kernel, arena.geometry, powers, arena.combat, HOSTILE, BLOCKER)
+
+
+func _learn_tempest_catalyst(powers: RunRewardQueue, tick: int) -> bool:
+	for _attempt: int in range(32):
+		var offer := powers.read_offer(powers.earn(tick))
+		if offer.evolution != &"":
+			return false
+		if offer.options.has(BattleTempo.ID):
+			return powers.select(offer.ordinal, BattleTempo.ID) == RunRewardQueue.Selection.APPLIED
+	return false
+
+
+func test_blade_tempest_needs_the_owned_catalyst_and_the_new_opening_recipe() -> void:
+	for recipe: int in [17, 18]:
+		var arena := Arena.new(&"W01")
+		var orbit := _blade_tempest_orbit(arena, recipe)
+		var powers := orbit._rewards
+		assert_true(_learn_tempest_catalyst(powers, 1))
+		var offer := powers.read_offer(powers.earn(2))
+		assert_eq(powers.active_form(SpinningBlade.ID), SpinningBlade.ID)
+		assert_eq(offer.evolution, SpinningBlade.BLADE_TEMPEST if recipe == 18 else &"")
+		var snapshot := powers.checkpoint()
+		var copy := RunRewardQueue.begin(powers._preparation, RunRandom.new(3207), HERO, recipe)
+		assert_true(copy.restore(snapshot, offer.ordinal, 2))
+		assert_eq(copy.checkpoint(), snapshot)
+		if recipe == 17:
+			assert_eq(copy.select(offer.ordinal, SpinningBlade.BLADE_TEMPEST), RunRewardQueue.Selection.INVALID_OPTION)
+		else:
+			var legacy := RunRewardQueue.begin(powers._preparation, RunRandom.new(3207), HERO, 17)
+			assert_false(legacy.restore(snapshot, offer.ordinal, 2))
+			assert_eq(copy.select(offer.ordinal, SpinningBlade.BLADE_TEMPEST), RunRewardQueue.Selection.APPLIED)
+			assert_eq(copy.active_form(SpinningBlade.ID), SpinningBlade.BLADE_TEMPEST)
+			assert_eq(copy.active_form(BattleTempo.ID), BattleTempo.ID)
+			assert_eq(copy.ranks(), {SpinningBlade.ID: 5, BattleTempo.ID: 1})
+			assert_eq(copy.read_offer(copy.earn(3)).evolution, &"")
+
+
+func test_blade_tempest_begins_on_the_next_paid_turn_and_shares_contact_timing() -> void:
+	var arena := Arena.new(&"W01")
+	var orbit := _blade_tempest_orbit(arena, 18)
+	assert_true(arena.add(&"both_rings", 0, 0, 1000))
+	assert_true(arena.geometry.add_circle(&"both_rings", 1, RealmSweep.Point.new(0, 0), 66.0, HOSTILE))
+	assert_true(arena.add(&"outer_only", 0, 55, 1000))
+	var price := {MANA: Quantity.from_count(4)}
+	var contacts: Array[Array] = []
+	var outer_hits: Array[int] = []
+	for tick: int in range(1, 122):
+		if tick == 30:
+			assert_true(_learn_tempest_catalyst(orbit._rewards, tick))
+			var offer := orbit._rewards.read_offer(orbit._rewards.earn(tick))
+			assert_eq(orbit._rewards.select(offer.ordinal, SpinningBlade.BLADE_TEMPEST), RunRewardQueue.Selection.APPLIED)
+		if tick == 62:
+			assert_true(arena.move(HERO, 4, 1))
+		assert_true(orbit.advance(tick, price), str(tick))
+		var positions := orbit.positions()
+		assert_eq(positions.size(), 2 if tick < 61 else (4 if tick < 121 else 0), str(tick))
+		if tick in [61, 62] and positions.size() == 4:
+			var center := Vector2.ZERO if tick == 61 else Vector2(4, 1)
+			var angle := TAU * (tick - 60) / 60.0
+			var inner := Vector2(positions[0].x, positions[0].y) - center
+			var outer := Vector2(positions[2].x, positions[2].y) - center
+			assert_almost_eq(inner.x, 42.0 * cos(angle), 0.00001)
+			assert_almost_eq(inner.y, 42.0 * sin(angle), 0.00001)
+			assert_almost_eq(outer.x, 50.0 * sin(angle), 0.00001)
+			assert_almost_eq(outer.y, 50.0 * cos(angle), 0.00001)
+		for hit: CombatKernel.Hit in arena.settle(tick):
+			assert_eq(hit.family, SpinningBlade.ID)
+			assert_eq(hit.origin.source_slot, SpinningBlade.SLOT)
+			if hit.target == &"both_rings":
+				contacts.append([tick, hit.origin.activation])
+			else:
+				assert_eq(hit.target, &"outer_only")
+				outer_hits.append(tick)
+	assert_eq(contacts, [[1, 1], [25, 1], [49, 1], [73, 61], [97, 61]])
+	assert_true(not outer_hits.is_empty())
+	assert_true(outer_hits.all(func(tick: int) -> bool: return tick >= 61))
+	assert_eq(arena.combat._blade_counter, 2, "Both formations contribute one paid activation.")
+	assert_eq(arena.kernel.actor_snapshot(HERO).resources[MANA].native_at_scale(0), 2)
+
+
 func test_blade_bonus_counts_paid_sword_and_orbit_activations_once_each() -> void:
 	var arena := Arena.new(&"W01")
 	var orbit := _make_orbit(arena, 3, 0, true)

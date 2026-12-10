@@ -26,7 +26,8 @@ const PRIMEVAL_REINFORCEMENT_VERSION := 14
 const FOUNDRY_VENT_VERSION := 15
 const CITADEL_COLLAPSE_VERSION := 16
 const TETHER_RESONANCE_VERSION := 17
-const OPENING_VERSION := TETHER_RESONANCE_VERSION
+const BLADE_TEMPEST_VERSION := 18
+const OPENING_VERSION := BLADE_TEMPEST_VERSION
 const PRIMEVAL_REINFORCEMENT := &"primeval_fanglings"
 const PRIMEVAL_FIRST_ARRIVAL := 120 * RunParty.LOGICAL_HZ
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
@@ -314,7 +315,7 @@ static func _opening_setup(run_id: StringName, seed: int, catalog: StringName) -
 static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation, setup: RunSetup,
 		version: int = OPENING_VERSION) -> SoloStarterRun:
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [SEAT])
-	var progression := PartyProgression.begin(setup, {SEAT: preparation})
+	var progression := PartyProgression.begin(setup, {SEAT: preparation}, version)
 	if floor == null or progression == null:
 		return null
 	var center := floor.module_center(WorldTopology.ANCHORS[0])
