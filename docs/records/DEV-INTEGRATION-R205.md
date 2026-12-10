@@ -26,3 +26,16 @@ Initial native job `eb9b5c73c7d94bc492d26316a535d460` received a case name in pl
 The landed commit retains the verified integration candidate. All ten recorded artifacts remain retrievable and match their hashes. The only ignored paths in the checkout are generated Godot import, editor and export caches. The reviewed cache manifest `managed-cache-plan.json` under `.qa-evidence/R205/` covers 476 files and 1,466,663 logical bytes. Its SHA-256 is `02ca6842ce71eb00e86c499d4b523927f8e7842544b0e4f5bbc70a5bf3acee9e`. The workstation command policy blocked the cache deletion and normal worktree removal command before execution. The checkout remains held.
 
 Storage worktree closed 356fe621c9a1f08617488f7a2fc98ab8eeaa364f D:\Mamduh\Personal\a-game-i-actaully-play\.qa-evidence\R205\room-closure-worktree
+
+## R205 checkout retired
+
+On 2026-12-10 the exact preview revalidated 476 generated cache files and all ten retained evidence hashes. The candidate remained on its original branch and in `dev` history. No open storage lease or running process referenced the checkout. The managed job temporarily staged the cache on D, then the committed closure passed the shared worktree check and normal Git retirement. Job `8e9e5f93121f4d1187c8408dcd64ae4e` disposed of its verified scratch. The postcheck confirmed that the checkout and scratch were absent and rehashed all ten evidence files outside the checkout.
+
+D free space rose from 54,356,967,424 to 54,375,374,848 bytes during the retirement, a measured difference of 18,407,424 bytes including concurrent volume activity. The branch retains exact candidate `356fe621c9a1f08617488f7a2fc98ab8eeaa364f`.
+
+| Retirement evidence under `.qa-evidence/R205/` | SHA-256 |
+|---|---|
+| `retirement-preview-2026-12-10.json` | `a23ff68f2d40c45da5ff5de393321e3d794f58803dd8e0e575330dd79130dcde` |
+| `verify_room_checkout_retirement.ps1` | `8ca542b430ca5e7c485711f9092735a88b13d34b197dc63f0c509621e5a7eb5a` |
+| `retirement-2026-12-10/managed-run.log` | `1cc0195d7fcdfe138ae341ece73a902f6c943d37727996ed61e40e330077cab2` |
+| `retirement-2026-12-10/volume.json` | `212e7e46c6b671611fe557d57664913a7547d04f80be689961bb87531b313166` |
