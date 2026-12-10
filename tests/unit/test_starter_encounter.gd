@@ -1239,6 +1239,97 @@ func test_warned_reinforcement_enters_the_encounter_and_awards_the_original_spaw
 	assert_true(store.close())
 
 
+func test_each_fresh_typed_hunter_defeat_credits_full_fixture_earnings_once() -> void:
+	if not OS.has_feature("windows"):
+		return
+	const Clock := preload("res://dev/fixtures/wp23_terminal_victory_probe.gd")
+	const COMMON := 7
+	const XP := 112
+	for kind: WorldActivity.HunterKind in [WorldActivity.HunterKind.UNRAVELLING, WorldActivity.HunterKind.ERASURE]:
+		var encounter := _assemble({SEAT: 62.0}, &"H01", &"W03", true)
+		assert_true(encounter.enable_world_scaling())
+		var rules := _foe()
+		rules.hunter = true
+		rules.sight = 12.0
+		rules.hp = Quantity.from_count(1)
+		var point := RealmSweep.Point.new(110, 128)
+		var site := WorldActivity.hunter_site(kind, rules, [point])
+		var scratch := DirAccess.create_temp("agip-typed-hunter-earnings")
+		var root := scratch.get_current_dir()
+		var store := ProfileStore.new()
+		assert_eq(store.open("issuer", root), ProfileStore.OpenResult.OPENED)
+		var key := Crypto.new().generate_rsa(2048)
+		var binding := _grant_binding(encounter, "issuer", key, key)
+		var ordinary := OrdinaryCurrency.begin(store, binding, key, CURRENCY)
+		assert_true(encounter.bind_enemy_currency({SEAT: ordinary}))
+		assert_true(encounter.schedule_reinforcement(site, COMMON, XP))
+		if not encounter._activity._sites.has(site.id):
+			return
+		assert_true(encounter.begin_ordinary_session(store))
+
+		# Stage the quiet lead-in once, then close every tick between the two defeats.
+		assert_true(Clock._stage_collapse(encounter, site.first_tick - site.warning_ticks - 1))
+		var occurrences: Array[String] = []
+		for defeat: int in range(1, 3):
+			var arrival := encounter._activity._sites[site.id].next
+			var warning := arrival - site.warning_ticks
+			for tick: int in range(encounter.next_tick(), warning + 1):
+				encounter.service_ordinary_currency()
+				if not encounter.close_tick():
+					fail_test("Cannot close Hunter warning at %d (%s)" % [tick, encounter.fault()])
+					return
+			var threats := encounter.view_for(SEAT).threats
+			assert_eq(threats.size(), 1)
+			if not threats.is_empty():
+				assert_eq(threats[0].impact_tick, arrival)
+			assert_eq(store.balance(CURRENCY).add(ordinary.pending_amount()).native_at_scale(0),
+				COMMON * (defeat - 1))
+			for tick: int in range(warning + 1, arrival + 1):
+				encounter.service_ordinary_currency()
+				if not encounter.close_tick():
+					fail_test("Cannot close Hunter arrival at %d (%s)" % [tick, encounter.fault()])
+					return
+			var spawn := StringName("spawn/%d:%s/%d" % [site.id.length(), site.id, arrival])
+			var earning: StarterEncounter.EnemyEarning = encounter._enemy_earnings.get(spawn)
+			assert_not_null(earning)
+			if earning == null:
+				return
+			assert_false(earning.occurrence in occurrences)
+			occurrences.append(earning.occurrence)
+			assert_eq(_submit(encounter, defeat, PlayerCommand.new(PlayerCommand.MANUAL, point.x, point.y)),
+				RunAuthority.Admission.QUEUED)
+			assert_true(encounter.close_tick())
+			assert_eq(_eliminations(encounter), [spawn])
+			var experience: Quantity = encounter._progression._awarded.get(StringName(earning.occurrence))
+			assert_not_null(experience)
+			if experience != null:
+				assert_eq(experience.native_at_scale(0), XP)
+			assert_eq(encounter._progression._awarded.size(), defeat)
+			assert_eq(store.balance(CURRENCY).add(ordinary.pending_amount()).native_at_scale(0), COMMON * defeat)
+			assert_true(encounter.close_tick())
+			assert_eq(encounter._progression._awarded.size(), defeat)
+
+		assert_true(encounter.settle_orderly_quit())
+		assert_true(store.close())
+		var reopened := ProfileStore.new()
+		assert_eq(reopened.open("issuer", root), ProfileStore.OpenResult.OPENED)
+		assert_eq(ProfileOrdinarySession.reopen_status(reopened), ProfileOrdinarySession.ReopenStatus.CLEAR)
+		assert_eq(reopened.balance(CURRENCY).native_at_scale(0), COMMON * 2)
+		var restored := OrdinaryCurrency.begin(reopened, binding, key, CURRENCY)
+		assert_not_null(restored)
+		if restored != null:
+			var generation: int = reopened.checkpoint()["generation"]
+			for occurrence: String in occurrences:
+				assert_true(restored.has_confirmed_earning(occurrence, Quantity.from_count(COMMON)))
+				assert_false(restored.has_confirmed_earning(occurrence, Quantity.from_count(COMMON + 1)))
+				assert_eq(restored.accrue(occurrence, Quantity.from_count(COMMON)), OrdinaryCurrency.Eligibility.QUEUED)
+			assert_true(restored.flush())
+			assert_eq(restored.pending_amount().sign_value, 0)
+			assert_eq(reopened.balance(CURRENCY).native_at_scale(0), COMMON * 2)
+			assert_eq(reopened.checkpoint()["generation"], generation)
+		assert_true(reopened.close())
+
+
 func test_precommitted_staff_sigil_hits_a_reinforcement_on_its_arrival_tick() -> void:
 	if not OS.has_feature("windows"):
 		return
