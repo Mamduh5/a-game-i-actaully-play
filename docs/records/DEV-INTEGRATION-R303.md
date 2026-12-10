@@ -18,3 +18,5 @@ Build job `ae61379fa24b46db908d320a28dcf16e` and native job `29d9bbf08fbd4fb880a
 | `cold_smoke.py` | `87ea2c50e12b430e49d69cf3c52aae20497661102f091adf14b723f3915c863b` |
 
 Storage worktree closed 25f968e5e9dcae5d3cb0a8e3c6cf9c2ff192914a C:\Users\Thirth try\AppData\Local\AGIP-QA\R303\endurance-integration-worktree
+
+Git retired the clean integration checkout after the recorded process, lease, reachability and evidence checks. The postcheck rehashed the retained evidence and verified the branch tip. C free space increased by 24,326,144 bytes. The exact manifest is `retirement-plan.json` (`216f5cecbad82fd3e39b28cc7ea731f292077ee1427d5579dc42d100b7552ae1`) and the result is `retirement-result.json` (`5cdcbcc43224b4cc5b066a2a1184eb2d2a93e677aabc48178e43e0b23c1604d5`) under `.qa-evidence/R303/`.
