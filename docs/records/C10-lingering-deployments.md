@@ -1,5 +1,25 @@
 # C10 Lingering Essence on mines and tethers
 
+## R296 Manifest Guardian lifetime on native peers
+
+**REVIEW REQUIRED.** Codex releases `9fedc299a498811c2c9b2191445d70eb30a266c5..457533a7b7ef22627eafb58f8f089afd45a29733` (tree `64e48686b4956ab39dbe54b78b7d14936afcfe87`) on `work/r296-c10-guardian-lifetime` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIP-QA/R296/guardian-lifetime-worktree`. The scope adds a Dev witness for the existing Lingering Essence lifetime effect on the Summoner's Manifest Guardian. The verified production, GUT and Player export inputs match R295. The shared native harness accepts a longer process allowance for this witness and uses its existing default for prior cases. [Lingering Essence](../GDS.md#catalog-p16) [R295 verification](DEV-INTEGRATION-R295.md)
+
+The host or guest pays the original manual action once at tick 2. The unlearned Guardian stays present through tick 302 and retires at 303. Rank five at placement keeps the Guardian through tick 527 and retires it at 528. The late-rank case learns rank five through the controlled reward queue at tick 30 after placement and retains the original tick 302 deadline. The authoritative body and vitals and both native recipient cues agree at the sampled ticks. The retired Guardian leaves no shield. The rendered guest captures at 522 and 532 show the active Guardian and its departure.
+
+The exact pinned import and Windows Dev export passed in `e225d10bff4947648ffdcecf00864515`. The native job `122bdaac5ea64a6a99194a258a1615c5` passed all twelve rooms. Both display modes produced matching host and guest observations for each of three rank arms in each caster assignment. The guest path used its native manual command and acknowledged independent movement. The existing scoped engine drain diagnostic passed the verifier's session checks. The controlled loadouts exercise lifetime ownership, while ordinary career access remains recorded with R288. [R288 integration](DEV-INTEGRATION-R293.md)
+
+Use the pinned R189 candidate builder in `dispatch-only` mode under a managed qualification reservation. Run `verify_guardian_lifetime.py <exact-checkout> <stamped-build> <fresh-output> <full-sha>` in separate managed reviewer storage. Challenge the paid-rank snapshot with a late learn and verify inclusive expiry at both native peers. Enduring Potency and remaining eligible expiry effects retain their separate consumer qualification.
+
+| Evidence under `.qa-evidence/R296/` | SHA-256 |
+|---|---|
+| `verify_guardian_lifetime.py` | `76bfd27a08a20cfec7223993e8e21102a2e6d0c8c7f44b45dda9058934761c07` |
+| `native-457533a7/dispatch-source.json` | `78b9cc9c65a49325f0de8e03ebc855f79f5be4813c91f6b872ce41284cbbd2b9` |
+| `native-457533a7/matrix.json` | `11c76297d110e64fb527be10af17b735468199a6438f18c5835abbf0db783b76` |
+| `native-457533a7/headless-host-late/receipt.json` | `a926875baef891510b72048a092f173e7e7a895cb70aa05ffd4e6ddd49173133` |
+| `native-457533a7/rendered-guest-ranked/receipt.json` | `cd0003b965a63335d1f3eecc407570dd91ebb2b97b1f11e91fb754525c79ccda` |
+| `native-457533a7/rendered-guest-ranked/guardian-lifetime-522.png` | `608567ef58f913d6c4a380d93b2bf552ee43c0025866c1923ab309426f82d109` |
+| `native-457533a7/rendered-guest-ranked/guardian-lifetime-532.png` | `da4503808d3694983df23e2eba33aece34ce4f6d90e481e41bf54e38ba4f8a31` |
+
 ## R287 Arcane Tether Final Resonance
 
 **INTEGRATED** on `dev` at `c66a60a06f677cb1468b6fff6bbc4b99d02796dc`. [R293 integration](DEV-INTEGRATION-R293.md)
