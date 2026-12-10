@@ -3055,7 +3055,7 @@ func test_blade_tempest_begins_on_the_next_paid_turn_and_shares_contact_timing()
 	assert_true(arena.add(&"both_rings", 0, 0, 1000))
 	assert_true(arena.geometry.add_circle(&"both_rings", 1, RealmSweep.Point.new(0, 0), 66.0, HOSTILE))
 	assert_true(arena.add(&"outer_only", 0, 55, 1000))
-	var price := {MANA: Quantity.from_count(4)}
+	var price: Dictionary[StringName, Quantity] = {MANA: Quantity.from_count(4)}
 	var contacts: Array[Array] = []
 	var outer_hits: Array[int] = []
 	for tick: int in range(1, 122):

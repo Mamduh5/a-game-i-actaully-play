@@ -1,0 +1,195 @@
+extends "res://dev/fixtures/wp23_shared_play_probe.gd"
+## Drive the normal private-room reward and settlement flows with controlled XP.
+
+const FORM := SpinningBlade.BLADE_TEMPEST
+const APPLIED := "tempest-applied"
+const OBSERVED := "tempest-observed"
+const MAX_OFFERS := 20
+
+var _caster: StringName
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == "read":
+		_read_cold(args[1])
+	else:
+		super._ready()
+
+
+func _read_cold(name: String) -> void:
+	var store := ProfileStore.new()
+	if store.open(name, AppPaths.profiles_root()) != ProfileStore.OpenResult.OPENED:
+		get_tree().quit(1)
+		return
+	var roster := preload("res://src/catalog/starter_roster.tres") as CatalogBundle
+	var progression := ProfileProgression.open(store, roster.compile())
+	if progression == null:
+		store.close()
+		get_tree().quit(1)
+		return
+	var stage := _knowledge(progression)
+	print("C11_TEMPEST_NATIVE_COLD ", JSON.stringify({"profile": name,
+		"verified": stage == ProfileProgression.Knowledge.VERIFIED,
+		"unknown": stage == ProfileProgression.Knowledge.UNKNOWN,
+		"clear": ProfileOrdinarySession.reopen_status(store) == ProfileOrdinarySession.ReopenStatus.CLEAR,
+		"pending": store.pending_grants().size()}))
+	get_tree().quit(0 if store.close() else 1)
+
+
+func _choose_shared_preparation() -> bool:
+	_caster = StringName(OS.get_environment("AGIP_C11_TEMPEST_CASTER"))
+	if _caster not in [SharedStarterOpening.HOST, SharedStarterOpening.GUEST]:
+		return false
+	if _role != String(_caster):
+		return await super._choose_shared_preparation()
+	if (not _select(_app.get_node("%HeroChoice"), &"H01")
+			or not _select(_app.get_node("%WeaponChoice"), &"W01")):
+		return false
+	_press(_app.get_node("%ChooseCandidates"))
+	await get_tree().process_frame
+	var editor: RunProgressionPanel = _app.get_node("CandidateEditor")
+	if (not editor.visible or not _select(editor._candidates[0], SpinningBlade.ID)
+			or not _select(editor._candidates[1], BattleTempo.ID)):
+		return false
+	_press(editor.find_child("ApplyCandidates", true, false))
+	await get_tree().process_frame
+	return not editor.visible
+
+
+func _initial_reward_card() -> Button:
+	if _role == String(_caster):
+		return _tempest_card()
+	for child: Node in _play._panel._content.get_children():
+		if child is Button and child.text.contains(" · Rank ") and not child.text.begins_with("Spinning Blade"):
+			return child
+	return null
+
+
+func _tempest_card() -> Button:
+	var blade: Button
+	var tempo: Button
+	var fallback: Button
+	for child: Node in _play._panel._content.get_children():
+		if not child is Button:
+			continue
+		if child.text == "Blade Tempest · Evolution":
+			return child
+		if child.text.begins_with("Spinning Blade · Rank "):
+			blade = child
+		if child.text == "Battle Tempo · Rank 1":
+			tempo = child
+		if child.text.contains(" · Rank ") and fallback == null:
+			fallback = child
+	return tempo if tempo != null else (blade if blade != null else fallback)
+
+
+func _choose_pending() -> bool:
+	if not await _until(func() -> bool: return _play._reward.visible, 8000):
+		return false
+	_press(_play._reward)
+	var ordinal := _play._shown_reward
+	var card := _tempest_card()
+	if ordinal <= 0 or card == null:
+		return false
+	if card.text == "Blade Tempest · Evolution":
+		if not await _capture(String(_caster) + "-tempest-reward.png"):
+			return false
+		print("C11_TEMPEST_NATIVE_CHOICE ", JSON.stringify({"caster": _caster, "ordinal": ordinal, "text": card.text}))
+	_press(card)
+	return await _until(func() -> bool: return ordinal not in _play._ordinals(), 7500)
+
+
+func _after_host_play(authority: StarterEncounter) -> bool:
+	var progression := authority._progression
+	var queue := progression.reward_queue(_caster)
+	var saved := ProfileOrdinarySession.original_opening(_app._profile, String(_play._binding.run_id),
+		String(SoloStarterRun.RULES), String(_app._catalog.revision), 1)
+	if saved.is_empty():
+		return false
+	var envelope: Array = bytes_to_var(saved["image"])
+	var recipe: Array = bytes_to_var(envelope[2])
+	if recipe[2] != SoloStarterRun.BLADE_TEMPEST_VERSION:
+		return false
+	var fixture_grants := 0
+	for attempt: int in range(MAX_OFFERS):
+		if queue.active_form(SpinningBlade.ID) == FORM:
+			break
+		var pending := authority.reward_ordinals(_caster)
+		if pending.is_empty():
+			var tick := authority.next_tick() - 1
+			var amount := PartyProgression.xp_to_next(progression.level())
+			if progression.grant_xp(StringName("fixture/tempest/%d" % attempt), amount, tick) != PartyProgression.Award.APPLIED:
+				return false
+			fixture_grants += 1
+			pending = authority.reward_ordinals(_caster)
+		if pending.is_empty():
+			return false
+		var ordinal: int = pending.front()
+		if _caster == SharedStarterOpening.HOST and not await _choose_pending():
+			return false
+		if not await _until(func() -> bool: return authority.reward_offer(_caster, ordinal) == null, 9000):
+			return false
+	if (queue.active_form(SpinningBlade.ID) != FORM or queue.rank(SpinningBlade.ID) != 5
+			or queue.rank(BattleTempo.ID) <= 0 or queue.active_form(BattleTempo.ID) != BattleTempo.ID
+			or fixture_grants <= 0 or not authority.fault().is_empty()):
+		return false
+	if not _write(APPLIED, "ready"):
+		return false
+	if not await _observe_ring():
+		return false
+	var observed := _folder.path_join(OBSERVED)
+	if not await _until(func() -> bool: return FileAccess.file_exists(observed), 10000):
+		return false
+	print("C11_TEMPEST_NATIVE_ACTIVE ", JSON.stringify({"caster": _caster, "recipe": recipe[2],
+		"run": _play._binding.run_id, "fixture_grants": fixture_grants, "blade": queue.rank(SpinningBlade.ID),
+		"tempo": queue.rank(BattleTempo.ID), "form": queue.active_form(SpinningBlade.ID)}))
+	return true
+
+
+func _before_guest_exit() -> bool:
+	var applied := _folder.path_join(APPLIED)
+	if _caster == SharedStarterOpening.GUEST:
+		for _attempt: int in range(MAX_OFFERS):
+			if FileAccess.file_exists(applied):
+				break
+			if not await _until(func() -> bool: return FileAccess.file_exists(applied) or _play._reward.visible, 9000):
+				return false
+			if FileAccess.file_exists(applied):
+				break
+			if not await _choose_pending():
+				return false
+	if not await _until(func() -> bool: return FileAccess.file_exists(applied), 14000):
+		return false
+	return await _observe_ring() and _write(OBSERVED, "ready")
+
+
+func _observe_ring() -> bool:
+	if not await _until(func() -> bool: return _visible_blades() >= 3, 8500):
+		return false
+	var progression := ProfileProgression.open(_app._profile, _app._catalog)
+	if progression == null:
+		return false
+	var learned := _role == String(_caster)
+	var expected := ProfileProgression.Knowledge.VERIFIED if learned else ProfileProgression.Knowledge.UNKNOWN
+	if learned and not await _until(func() -> bool: return _knowledge(progression) == expected, 6500):
+		return false
+	if _knowledge(progression) != expected:
+		return false
+	print("C11_TEMPEST_NATIVE_VIEW ", JSON.stringify({"caster": _caster, "role": _role,
+		"run": _play._binding.run_id, "visible": _visible_blades(), "verified": learned}))
+	return await _capture(_role + "-tempest-orbits.png")
+
+
+func _visible_blades() -> int:
+	if not is_instance_valid(_play) or _play._view == null:
+		return 0
+	var blades := 0
+	for cue: StarterCombat.Cue in _play._view.cues:
+		if cue.id == SpinningBlade.ID:
+			blades += 1
+	return blades
+
+func _knowledge(progression: ProfileProgression) -> ProfileProgression.Knowledge:
+	var recipe := progression.recipe(FORM)
+	return recipe.stage if recipe != null else ProfileProgression.Knowledge.UNKNOWN
