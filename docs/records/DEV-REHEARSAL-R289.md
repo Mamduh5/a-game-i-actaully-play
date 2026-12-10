@@ -16,9 +16,13 @@ The patch audit includes the exclusive source ranges and excludes package handof
 
 Pinned Godot `4.7.stable.official.5b4e0cb0f` cold import passed. GUT ran **874/874** tests with 54,811 assertions. The stock Windows Player pack passed the 383-file audit and booted with the release exclusions present. The separate Dev dispatcher stamp identifies the exact three exported files. Both exports are under `%LOCALAPPDATA%/AGIP-QA/R289/dispatch-5fd5d072`.
 
-Both native host assignments recovered the original offer on generation 2, selected its first option exactly once and settled the original opening. Alice recovered `P12`, Bob recovered `P04`, and each recipient resumed movement. The first exact return-deadline attempt accepted and fenced Alice's proof at `180,000 ms` on sealed tick 70. A native DTLS handshake error followed and Bob's recovered baseline and movement receipts were absent. This is an adverse native result for the composed candidate. The original R281 outcomes remain available at their own revision. The subsequent late attempt ended during Alice's identity setup when the runner stopped. It yielded no deadline observation.
+Both native host assignments recovered the original offer on generation 2, selected its first option exactly once and settled the original opening. Alice recovered `P12`, Bob recovered `P04`, and each recipient resumed movement. Alice's rendered captures show the same three card labels and order before and after recovery. The first exact return-deadline attempt accepted and fenced Alice's proof at `180,000 ms` on sealed tick 70. A native DTLS handshake error followed and Bob's recovered baseline and movement receipts were absent. This is an adverse native result for the composed candidate. The original R281 outcomes remain available at their own revision. The subsequent late attempt ended during Alice's identity setup when the runner stopped. It yielded no deadline observation.
 
-The generation acknowledgement and guest dispatch controls are running against the same Dev dispatch. Reproduce from the named commit using `.qa-evidence/R189/build_candidate.py` with the expected count of `874`, then `.qa-evidence/R289/verify_composition.ps1` with a fresh output directory. Keep reviewer runs in their own managed storage and retain the original candidate witnesses.
+All four retained recovery controls passed on recipe 17 in both host assignments. Generation acknowledgement restored play when dispatched at `29,555` and `29,553 ms`. Dispatches at `30,056` and `30,052 ms` preserved the sealed interruption. Both guests resumed at their exact `30,000 ms` dispatch and remained interrupted at `30,001 ms`. The original `180,000 ms` proof requires its separate retest, which is running against the same export.
+
+All four ordinary Lingering Essence career cases passed after verifying both original discovery profiles and their receipts. The observer stayed locked. Each learner earned the shortfall normally, paid 30 common once, reopened ownership, acquired the first rank and applied a 225-tick Bleed at tick 61. The managed retest used byte-verified copies of the original R275 profiles and both headless and rendered launches.
+
+Reproduce from the named commit using `.qa-evidence/R189/build_candidate.py` with the expected count of `874`, then `.qa-evidence/R289/verify_composition.ps1` with a fresh output directory. Use `.qa-evidence/R289/verify_composed_lingering.py <checkout> <build> <fresh-output> career` for the ordinary career. Keep reviewer runs in their own managed storage and retain the original candidate witnesses.
 
 ## Storage
 
@@ -43,7 +47,18 @@ Storage job closed ae0f1eca99d54f0881f985b34a9a582d failed
 | `draft-scratch-plan.json` | `9948669c837bd50931902936eb7b2d1fb0a063867729724c08dc55faabbfa54a` |
 | `draft-scratch-result.json` | `ebacacab4f07b77ef4a79619a629fc76c48dccc2fb213b03127e497e6aa5a7c1` |
 | `interrupted-return-audit.json` | `1f661bd66f0e6e41e287aa45981677c1b3d555a2b741001b11e7df7c7692499e` |
+| `interrupted-return-result.json` | `4182949ae115255b92b398039de58df94b27809ac7e22813f71741b810e38285` |
 | `native-5fd5d072/frozen-recovered/frozen-choice.json` | `7a7f476987d5135297862a68a42f98ca47c8d3de32ebf018bf4f882d0677acad` |
+| `native-5fd5d072/frozen-recovered/alice-host-reward.png` | `2c2b4f3471df1475db26c88882c07eef27c78f865962851e463c1615e62d16a6` |
+| `native-5fd5d072/frozen-recovered/alice-host-frozen-choice-restored.png` | `a58d0c9ea9c70dc5d9f8255495457ff94a9196e0d2781564f6d3635c715a14f6` |
 | `native-5fd5d072/return-at/alice-return-cutoff.log` | `bb73e58b4aaa39a8dca8c7e70400c9353d85ef17c19469b88386cdb03bf6ecc9` |
 | `native-5fd5d072/return-at/alice-guest.log` | `1f3c11ea305a85685331e6440e364e017f69fd8d57a952ab226cf425d77f80c4` |
 | `native-5fd5d072/return-after/alice-publish.log` | `4fd4b201ef196dcf29f4dcd62b4d9f4d5410ea557af7d28a2766e2baa7d5ec82` |
+| `native-controls-5fd5d072/generation-timely/generation-cutoff.json` | `758b4038051a1e6d55d5f5991065e185dcd5cbc1003fad8d7a9bafabe084d532` |
+| `native-controls-5fd5d072/generation-late/generation-cutoff.json` | `557af78b274bd4a4b3de1d5695be7d2730a2e76ce681a47fa778b8107e94ddeb` |
+| `native-controls-5fd5d072/resume-at/resume-cutoff.json` | `39a23caa7b0c1a8d74429bdea110eae245d305046caa398098b753afa5f9b0b3` |
+| `native-controls-5fd5d072/resume-after/resume-cutoff.json` | `a3fbbf6f8f3c3a2e57df9711f9266c165511b0d6da27ce02ffc00330c02a2982` |
+| `verify_composed_lingering.py` | `c3d35dd87e0cd24bf8b8e053e4bcca0890638c04f1bab6434d849ac743d37c1b` |
+| `career-5fd5d072/summary.json` | `e9bd468d08dab7ea4d681ccb55eba268155eca1128d050a1fc5cf36ac07bad6b` |
+| `career-5fd5d072/guest-rendered/learn/extended-bleed.png` | `d13a75d25677a3676bc75567a46acadefd68e7b4922988e5a6a98472a45c3e00` |
+| `career-5fd5d072/guest-rendered/purchase/owned.png` | `3d96f9dfa707235c07b38cc8aafdbe5eaa5aeb221dd702522820fddb8d5f119b` |
