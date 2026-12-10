@@ -18,6 +18,9 @@ const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
 const FROZEN_CHOICE := "original-frozen-choice.json"
 const CUTOFF_RESULT := "guest-resume-cutoff-result"
+const GENERATION_PROCESS_LOSS := "process-loss"
+const GENERATION_PROCESS_READY := "host-generation-process-ready"
+const GENERATION_GUEST_READY := "guest-generation-process-ready"
 
 var _drop := OS.get_environment("AGIP_WP24_DROP")
 var _park_after_tick := OS.get_environment("AGIP_WP24_PARK_AFTER_TICK").to_int()
@@ -75,6 +78,11 @@ func _run() -> void:
 		return
 	if args.size() == 4 and args[0] == "read-recovery-generation":
 		get_tree().quit(0 if _read_recovery_generation(args[1], StringName(args[2]), args[3].to_int()) else 2)
+		return
+	if args.size() == 3 and args[0] == "read-generation-process-loss":
+		var generation := args[2].to_int()
+		var passed := generation > 1 and await _recover_from_preparation(args[1], "", generation)
+		get_tree().quit(0 if passed else 2)
 		return
 	if args.size() == 7 and args[0] == "read-process-loss":
 		get_tree().quit(0 if await _read_process_loss(args) else 2)
@@ -165,7 +173,7 @@ func _reopen_parked_listener(args: PackedStringArray) -> bool:
 	return await _serve_parked_listener(profile, cut, args[3], args[8], false)
 
 
-func _recover_from_preparation(identity: String, folder: String) -> bool:
+func _recover_from_preparation(identity: String, folder: String, interrupted_generation := 0) -> bool:
 	_app = SHELL.instantiate()
 	get_tree().root.add_child(_app)
 	await get_tree().process_frame
@@ -178,11 +186,16 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	var run := StringName(SharedRunInterruption.unfinished_original_run(profile))
 	if run.is_empty():
 		return false
+	if interrupted_generation > 0:
+		return await _reopen_generation_process_loss(profile, run, interrupted_generation)
 	if _real_expiry:
 		return await _reopen_expired_preparation(profile, run)
 	_panel = _app.get_node("PrivateRoom")
 	_press(_app.get_node("%PrepareIdentity"))
-	if not await _until(func() -> bool: return _panel._cold_room != null, 12000):
+	# The saved run may need a long replay before the original listener can open.
+	var preparation_done := await _until(func() -> bool:
+		return _panel._cold_room != null or _app._local_identity != null, RunRecoveryWindow.RETURN_MSEC)
+	if not preparation_done or _panel._cold_room == null:
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _app._status.text)
 		return false
 	var room := _panel._cold_room
@@ -199,11 +212,13 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 		if _return_edge == "after":
 			return await _observe_expired_return_proof(profile, room)
 	if not _hold_generation.is_empty():
-		if not await _release_generation_ack(room):
+		if not await _release_generation_ack(room, folder):
 			return false
 		if _hold_generation == "late":
 			return await _read_expired_generation(profile, room)
-	if not await _until(_visible_play, 22000):
+	var recovery_limit := RunRecoveryWindow.RETURN_MSEC + RunRecoveryWindow.SYNC_MSEC
+	var recovery_done := await _until(func() -> bool: return _panel._cold_room == null, recovery_limit)
+	if not recovery_done or not _visible_play():
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _panel._status.text)
 		return false
 	_play = _panel._play
@@ -237,7 +252,7 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 	return passed and profile.open_connection_id() == 0
 
 
-func _release_generation_ack(room: SharedStarterOpening.ParkedRoom) -> bool:
+func _release_generation_ack(room: SharedStarterOpening.ParkedRoom, folder: String) -> bool:
 	if not await _until(func() -> bool: return room._offered_generation > 0, 18000):
 		print("WP24_GENERATION_CUTOFF_FAILURE wait for the original generation offer ", _panel._status.text)
 		return false
@@ -257,6 +272,9 @@ func _release_generation_ack(room: SharedStarterOpening.ParkedRoom) -> bool:
 			if command == null and room.matches_generation_ack(socket, entry):
 				command = entry
 				captured = Time.get_ticks_msec()
+				if _hold_generation == GENERATION_PROCESS_LOSS:
+					return await _arm_generation_process_loss(room, folder,
+						captured - (due - RunRecoveryWindow.SYNC_MSEC))
 		await get_tree().process_frame
 	if command == null:
 		_panel.set_process(true)
@@ -271,6 +289,73 @@ func _release_generation_ack(room: SharedStarterOpening.ParkedRoom) -> bool:
 		"tick": room._tick, "generation": room._offered_generation, "received_msec": captured - (due - RunRecoveryWindow.SYNC_MSEC),
 		"release_msec": elapsed, "completed_msec": completed, "restored": restored, "passed": passed}))
 	return passed
+
+
+func _arm_generation_process_loss(room: SharedStarterOpening.ParkedRoom, folder: String, received_msec: int) -> bool:
+	var generation := room._offered_generation
+	var state := _generation_process_state(room._profile, room._run, generation)
+	if (state.is_empty() or state["tick"] != room._tick or state["common"] <= 0
+			or state["ordinary"].is_empty() or not state["victory_missing"] or not state["next_missing"]
+			or state["listener_available"] or _panel._play != null
+			or not room._authority._detached_replay or room._authority.next_tick() != room._tick + 1):
+		return _fail_recovery("reach a durable generation offer with gameplay still suspended")
+	print("WP24_GENERATION_PROCESS_READY ", JSON.stringify({"pid": OS.get_process_id(), "run": room._run,
+		"generation": generation, "received_msec": received_msec, "state": state}))
+	# The controller stops this process before the verified acknowledgement is dispatched.
+	var marker := FileAccess.open(folder.path_join(GENERATION_PROCESS_READY), FileAccess.WRITE)
+	if marker == null or not marker.store_string("ready"):
+		return false
+	marker.close()
+	await get_tree().create_timer(12.0).timeout
+	return _fail_recovery("wait for the recovery process to stop")
+
+
+func _reopen_generation_process_loss(profile: ProfileStore, run: StringName, generation: int) -> bool:
+	_panel = _app.get_node("PrivateRoom")
+	var before := _generation_process_state(profile, run, generation)
+	var head := profile.checkpoint()
+	var prior := SharedRunInterruption.confirmed_cut(profile, String(run))
+	if before.is_empty() or head.is_empty() or before["listener_available"]:
+		return false
+	_press(_app.get_node("%PrepareIdentity"))
+	if not await _until(func() -> bool: return _app._local_identity != null, 15000):
+		return _fail_recovery("confirm the previous interruption from preparation")
+	var state := _generation_process_state(profile, run, generation)
+	var cut := SharedRunInterruption.confirmed_cut(profile, String(run))
+	var delta: int = profile.checkpoint()["generation"] - head["generation"]
+	var status: String = _app._status.text
+	var passed: bool = (state == before and cut.get("reason") == SharedRunInterruption.UNPROVED_RESTART
+		and cut.get("opening") == state["opening"] and delta == (1 if prior.is_empty() else 0)
+		and (prior.is_empty() or cut == prior) and _app._layout.visible and not _panel.visible
+		and _panel._play == null and "was interrupted. Settled progress was retained." in status)
+	print("WP24_GENERATION_PROCESS_COLD ", JSON.stringify({"pid": OS.get_process_id(), "run": run,
+		"generation": generation, "head_delta": delta, "cut": cut, "state": state, "status": status, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+static func _generation_process_state(profile: ProfileStore, run: StringName, generation: int) -> Dictionary:
+	var operation := SharedStarterOpening.recovery_generation_operation(run, generation)
+	var saved := profile.verified_frontier(operation)
+	var reservation := profile.lookup_claim(operation)
+	var opening := profile.latest_ordinary_session()
+	if (saved.get("operation") != operation or reservation.id != operation
+			or reservation.status != ProfileStore.CommitResult.COMMITTED or opening.status != ProfileStore.CommitResult.COMMITTED):
+		return {}
+	var ordinary := {}
+	for row: Dictionary in profile.receipt_keys("ordinary/", 0, 64):
+		var receipt := profile.lookup(row["operation"])
+		if receipt.status != ProfileStore.CommitResult.COMMITTED:
+			return {}
+		ordinary[receipt.id] = receipt.digest
+	var next := SharedStarterOpening.recovery_generation_operation(run, generation + 1)
+	return {"tick": saved["tick"], "epoch": saved["epoch"], "reservation": reservation.digest,
+		"opening": opening.id, "ordinary": ordinary, "common": profile.balance(ProfileShop.COMMON).native_at_scale(0),
+		"rare": profile.balance(ProfileShop.RARE).native_at_scale(0),
+		"victory_missing": profile.lookup_claim(RunVictoryPayout.receipt_id(String(run))).status == ProfileStore.CommitResult.MISSING,
+		"next_missing": profile.lookup_claim(next).status == ProfileStore.CommitResult.MISSING,
+		"listener_available": not SharedAdmissionSuffix.latest_parked_listener(profile, run).is_empty()}
 
 
 func _read_expired_generation(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom) -> bool:
@@ -1215,6 +1300,8 @@ func _before_guest_exit() -> bool:
 			print("WP24_GENERATION_EXPIRY_GUEST ", JSON.stringify({"run": run, "held": held,
 				"reserved_generation": generation + 1}))
 			return await _observe_sync_expiry(run, generation, held)
+		if _hold_generation == GENERATION_PROCESS_LOSS:
+			return await _observe_generation_process_loss(run, generation + 1, held)
 		if _missing_observation:
 			return await _omit_recovery_observation(run, generation, held)
 		if _divergent_observation:
@@ -1285,8 +1372,10 @@ func _before_guest_exit() -> bool:
 
 func _observe_preparation_recovery(run: StringName, generation: int, held: int) -> bool:
 	var window := _panel._link_recovery
-	var wait_msec := 190000 if _return_edge == "at" else 22000
-	if not await _until(func() -> bool: return _play._recovery_baseline != null, wait_msec):
+	var recovery_limit := RunRecoveryWindow.RETURN_MSEC + RunRecoveryWindow.SYNC_MSEC
+	var recovery_done := await _until(func() -> bool:
+		return _play._recovery_baseline != null or _play._ending, recovery_limit)
+	if not recovery_done or _play._recovery_baseline == null:
 		return _fail_recovery("install the normal application's recovered baseline")
 	var installed := _play._recovery_baseline
 	if not _play._suspended or _play._view.tick != held or installed.tick < held or window._sync_due <= 0:
@@ -1382,6 +1471,29 @@ func _observe_real_expiry(run: StringName, generation: int, held: int) -> bool:
 	print("WP24_REAL_EXPIRY ", JSON.stringify({"run": run, "generation": generation,
 		"held": held, "after": after, "elapsed_msec": elapsed, "passed": passed}))
 	return passed and await _capture("guest-interrupted.png")
+
+
+func _observe_generation_process_loss(run: StringName, generation: int, held: int) -> bool:
+	if not await _until(func() -> bool:
+		return _play._generation_acknowledged and _panel.game_generation() == generation, 18000):
+		return _fail_recovery("acknowledge the generation before the host process stops")
+	var window := _panel._link_recovery
+	var deadline := window.deadline()
+	var observed := _play._observed_frontier.publication_key()
+	var profile: ProfileStore = _app._profile
+	var common: int = profile.balance(ProfileShop.COMMON).native_at_scale(0)
+	var baseline := _play._recovery_baseline
+	if (baseline == null or not _play._suspended or _play._network or _play._router.is_processing_input()
+			or _play._view.tick != held):
+		return false
+	print("WP24_GENERATION_PROCESS_GUEST ", JSON.stringify({"run": run, "generation": generation,
+		"held": held, "baseline_tick": baseline.tick, "observed": observed, "common": common}))
+	if not _write(GENERATION_GUEST_READY, "ready") or not await _observe_sync_expiry(run, generation, held):
+		return false
+	var unchanged: bool = (window.deadline() == deadline and _play._observed_frontier.publication_key() == observed
+		and profile.balance(ProfileShop.COMMON).native_at_scale(0) == common)
+	print("WP24_GENERATION_PROCESS_GUEST_RETAINED ", JSON.stringify({"run": run, "unchanged": unchanged}))
+	return unchanged
 
 
 func _observe_sync_expiry(run: StringName, generation: int, held: int, request_sent := true) -> bool:
