@@ -161,10 +161,20 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var observed := _folder.path_join(OBSERVED)
 	if not await _until(func() -> bool: return FileAccess.file_exists(observed), 10000):
 		return false
+	if not await _until(_ordinary_awards_acknowledged.bind(authority), 6000):
+		return _reward_failed("wait for ordinary reward acknowledgements")
 	print("C11_TEMPEST_NATIVE_ACTIVE ", JSON.stringify({"caster": _caster, "recipe": recipe[2],
 		"run": _play._binding.run_id, "fixture_grants": fixture_grants, "blade": queue.rank(SpinningBlade.ID),
 		"tempo": queue.rank(BattleTempo.ID), "form": queue.active_form(SpinningBlade.ID)}))
 	return true
+
+
+func _ordinary_awards_acknowledged(authority: StarterEncounter) -> bool:
+	for earnings: OrdinaryCurrency in authority._ordinary_currency:
+		var amount := earnings.pending_amount()
+		if amount == null or amount.sign_value > 0:
+			return false
+	return _app._profile.pending_grants().is_empty()
 
 
 func _before_guest_exit() -> bool:
