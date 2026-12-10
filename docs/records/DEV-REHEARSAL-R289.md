@@ -16,13 +16,19 @@ The patch audit includes the exclusive source ranges and excludes package handof
 
 Pinned Godot `4.7.stable.official.5b4e0cb0f` cold import passed. GUT ran **874/874** tests with 54,811 assertions. The stock Windows Player pack passed the 383-file audit and booted with the release exclusions present. The separate Dev dispatcher stamp identifies the exact three exported files. Both exports are under `%LOCALAPPDATA%/AGIP-QA/R289/dispatch-5fd5d072`.
 
-The managed native matrix is running against this exact Dev dispatch. It covers recovery of an earned choice, original proof admission at and after the return deadline, and the existing generation acknowledgement and guest dispatch boundaries in both host assignments. Reproduce from the named commit using `.qa-evidence/R189/build_candidate.py` with the expected count of `874`, then `.qa-evidence/R289/verify_composition.ps1` with a fresh output directory. Keep reviewer runs in their own managed storage and retain the original candidate witnesses.
+Both native host assignments recovered the original offer on generation 2, selected its first option exactly once and settled the original opening. Alice recovered `P12`, Bob recovered `P04`, and each recipient resumed movement. The first exact return-deadline attempt accepted and fenced Alice's proof at `180,000 ms` on sealed tick 70. A native DTLS handshake error followed and Bob's recovered baseline and movement receipts were absent. This is an adverse native result for the composed candidate. The original R281 outcomes remain available at their own revision. The subsequent late attempt ended during Alice's identity setup when the runner stopped. It yielded no deadline observation.
+
+The generation acknowledgement and guest dispatch controls are running against the same Dev dispatch. Reproduce from the named commit using `.qa-evidence/R189/build_candidate.py` with the expected count of `874`, then `.qa-evidence/R289/verify_composition.ps1` with a fresh output directory. Keep reviewer runs in their own managed storage and retain the original candidate witnesses.
 
 ## Storage
 
 The initial worktree allocation exited at the fixture merge conflict. The resolved worktree is clean at the exact composition and the retained source audit and resolver identify the conflict. The failed job's canonical scratch held only its empty `temp` directory. Its owning process and any children from the run have exited. An earlier unrelated process with the same parent PID was identified by its creation time.
 
 Storage job closed 0ae2c41f76514ba5b1ac35b94b08508f complete
+
+The registry revalidated the manifest and retired only that empty scratch. The failed first native attempt retains its required evidence. The interrupted late job's owner and children have exited, and its output and generated profile remain held for diagnosis.
+
+Storage job closed ae0f1eca99d54f0881f985b34a9a582d failed
 
 | Evidence under `.qa-evidence/R289/` | SHA-256 |
 |---|---|
@@ -34,3 +40,10 @@ Storage job closed 0ae2c41f76514ba5b1ac35b94b08508f complete
 | `build-evidence/player-boot.log` | `150bd02025bc1b327f915c5215b6091ba953106ccfadee74008d89162364a3ff` |
 | `build-evidence/dispatch-source.json` | `5efc4c8f40623e0ce1afa16ece6463d68d9fee0c2e8c906f90eb8b32a1a22cc6` |
 | `draft-scratch-audit.json` | `b6ec3f48a2e3faf0d05ba6e611f446b5e37adc95993329d4c444d91651d2fcfb` |
+| `draft-scratch-plan.json` | `9948669c837bd50931902936eb7b2d1fb0a063867729724c08dc55faabbfa54a` |
+| `draft-scratch-result.json` | `ebacacab4f07b77ef4a79619a629fc76c48dccc2fb213b03127e497e6aa5a7c1` |
+| `interrupted-return-audit.json` | `1f661bd66f0e6e41e287aa45981677c1b3d555a2b741001b11e7df7c7692499e` |
+| `native-5fd5d072/frozen-recovered/frozen-choice.json` | `7a7f476987d5135297862a68a42f98ca47c8d3de32ebf018bf4f882d0677acad` |
+| `native-5fd5d072/return-at/alice-return-cutoff.log` | `bb73e58b4aaa39a8dca8c7e70400c9353d85ef17c19469b88386cdb03bf6ecc9` |
+| `native-5fd5d072/return-at/alice-guest.log` | `1f3c11ea305a85685331e6440e364e017f69fd8d57a952ab226cf425d77f80c4` |
+| `native-5fd5d072/return-after/alice-publish.log` | `4fd4b201ef196dcf29f4dcd62b4d9f4d5410ea557af7d28a2766e2baa7d5ec82` |
