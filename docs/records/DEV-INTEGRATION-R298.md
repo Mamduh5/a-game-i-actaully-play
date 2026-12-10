@@ -21,3 +21,6 @@ Storage worktree closed da703204eeb16cd2975a45c8ef2d147e07ac55ff C:\Users\Thirth
 | `.qa-evidence/REVIEW-2026-12-10-antigravity-5/r294-2100/later-park.json` | `3bf512afd175f74f293066d61f56be1701bb958698c41547513139bd300374d6` |
 | `.qa-evidence/REVIEW-2026-12-10-antigravity-5/r294-2100/preparation-recovery.json` | `d85c7b117c1f759094e3115c31fb035b2714dc1efa30cab02ebc948086082d8f` |
 | `.qa-evidence/REVIEW-2026-12-10-antigravity-5/r296-guardian/matrix.json` | `11c76297d110e64fb527be10af17b735468199a6438f18c5835abbf0db783b76` |
+| `.qa-evidence/R298/worktree-retirement.json` | `3b59649995da718aefb131c6ffc4709839b28a063e2da32c7eaf290b8ef83ad5` |
+
+The storage check cleared the isolated composition's holds and Git retired the checkout normally. The verified branch tip remains available. C free space increased by 24,231,936 bytes during removal.
