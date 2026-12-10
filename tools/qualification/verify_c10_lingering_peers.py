@@ -34,7 +34,7 @@ def expected_samples(rank, pulses, status="burn-chill"):
             for tick in BURN_CHILL_TICKS]
 
 
-def run_status_peers(exe, evidence, rendered, marker, **configuration):
+def run_status_peers(exe, evidence, rendered, marker, *, completion_timeout=22, **configuration):
     evidence.mkdir(parents=True)
     host_log, guest_log = evidence / "host.log", evidence / "guest.log"
     with tempfile.TemporaryDirectory(prefix="agip-status-peers-") as directory:
@@ -62,7 +62,7 @@ def run_status_peers(exe, evidence, rendered, marker, **configuration):
             children.append(launch([exe], guest_log, dict(peer_env(guest / "run"), **options),
                                    "guest", port, guest, fingerprint, guest / "guest.key", copied,
                                    "-", "paired", rendered=rendered))
-            exits = [child.wait(timeout=22) for child in children]
+            exits = [child.wait(timeout=completion_timeout) for child in children]
         finally:
             for child in children:
                 stop(child)

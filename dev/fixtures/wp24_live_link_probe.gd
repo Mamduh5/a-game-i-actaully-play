@@ -16,6 +16,7 @@ const PARTITION_OBSERVATION := "partition-guest-observation.json"
 const FIRST_GUEST_READY := "guest-before-prior-loss"
 const FIRST_GUEST_RETURNED := "guest-after-prior-return"
 const LATE_PARK := "host-late-park"
+const LATE_PARK_PLAY_LIMIT_MSEC := 150_000
 const FROZEN_CHOICE := "original-frozen-choice.json"
 const CUTOFF_RESULT := "guest-resume-cutoff-result"
 const GENERATION_PROCESS_LOSS := "process-loss"
@@ -191,6 +192,7 @@ func _recover_from_preparation(identity: String, folder: String, interrupted_gen
 	if _real_expiry:
 		return await _reopen_expired_preparation(profile, run)
 	_panel = _app.get_node("PrivateRoom")
+	var started := Time.get_ticks_msec()
 	_press(_app.get_node("%PrepareIdentity"))
 	# The saved run may need a long replay before the original listener can open.
 	var preparation_done := await _until(func() -> bool:
@@ -198,10 +200,16 @@ func _recover_from_preparation(identity: String, folder: String, interrupted_gen
 	if not preparation_done or _panel._cold_room == null:
 		print("WP24_PREPARATION_RECOVERY_FAILURE ", _app._status.text)
 		return false
+	var ready_msec := Time.get_ticks_msec() - started
 	var room := _panel._cold_room
 	if (_app._layout.visible or not _panel.visible or room._run != run
 			or room._authority.close_tick() or room._authority.next_tick() != room._tick + 1):
 		return false
+	if _park_after_tick > 0:
+		print("WP24_LATE_PREPARATION ", JSON.stringify({"run": run, "tick": room._tick,
+			"generation": room._generation, "ready_msec": ready_msec,
+			"world": room._authority.closed_shared_replay_witness(),
+			"combatants": room._authority.closed_shared_combatant_ledgers()}))
 	if _wait_out_sync:
 		return await _hold_sync_until_expiry(profile, room)
 	if _divergent_observation or _missing_observation:
@@ -998,9 +1006,16 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		return _fail_recovery("guest observation")
 	if _drop == PROCESS_LOSS:
 		return await _arm_process_loss(authority)
-	if _park_after_tick > 0 and not await _until(func() -> bool:
-		return authority.next_tick() > _park_after_tick, 45000):
-		return _fail_recovery("reach the later closed park through the original room")
+	if _park_after_tick > 0:
+		var started := Time.get_ticks_msec()
+		var first_tick := authority.next_tick() - 1
+		var stopped := await _until(func() -> bool:
+			return authority.next_tick() > _park_after_tick or not _visible_play(), LATE_PARK_PLAY_LIMIT_MSEC)
+		if not stopped or authority.next_tick() <= _park_after_tick:
+			return _fail_recovery("reach the later closed park through the original room")
+		print("WP24_LATE_PARK_TIMING ", JSON.stringify({"run": _play._binding.run_id,
+			"first_tick": first_tick, "tick": authority.next_tick() - 1,
+			"elapsed_msec": Time.get_ticks_msec() - started}))
 	var connection := _panel.game_connection()
 	var generation := _panel.game_generation()
 	var run := _play._binding.run_id
@@ -1014,6 +1029,7 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	print("WP24_LINK_LOSS ", JSON.stringify({"drop": _drop, "tick": tick, "connection": connection}))
 	if _park_after_tick > 0 and not _write(LATE_PARK, str(tick)):
 		return _fail_recovery("authorize the planned later park in the fixture")
+	var checkpoint_started := Time.get_ticks_usec()
 	if not _panel._begin_link_recovery(parked):
 		return _fail_recovery("loss declaration")
 	var reopen_at := 0
@@ -1025,7 +1041,13 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		_panel._entry.drop_guest_link()
 		if _drop == "late-guest" and not _sample_late_guest_wait():
 			return _fail_recovery("guest-only elapsed time closed the healthy listener")
-	await get_tree().create_timer(0.2).timeout
+	var checkpoint_usec := 0
+	if _park_after_tick > 0 and _drop == PROCESS_LOSS_AT_PARK:
+		if not await _until(func() -> bool: return _play._parked_admission_saved, 6500):
+			return _fail_recovery("measure the durable later checkpoint")
+		checkpoint_usec = Time.get_ticks_usec() - checkpoint_started
+	else:
+		await get_tree().create_timer(0.2).timeout
 	var sampled := authority.next_tick() - 1
 	if parked and (sampled != tick or not _play._suspended or _play._router.is_processing_input()):
 		return _fail_recovery("parked authority advanced")
@@ -1059,6 +1081,11 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 		if not interval["closed"]:
 			return _fail_recovery("closed interval before the return baseline")
 		print("WP24_PARKED_INTERVAL ", JSON.stringify(interval))
+		if checkpoint_usec > 0:
+			var checkpoint := SharedAdmissionSuffix.read_parked(profile, run, generation, _play._view.epoch, sampled)
+			var image: PackedByteArray = checkpoint["image"]
+			print("WP24_LATE_CHECKPOINT ", JSON.stringify({"run": run, "tick": sampled,
+				"ready_usec": checkpoint_usec, "image_bytes": image.size()}))
 		if _drop == PROCESS_LOSS_AT_PARK:
 			print("WP24_PARKED_PROCESS_READY ", JSON.stringify({"pid": OS.get_process_id(), "run": run,
 				"generation": generation, "epoch": _play._view.epoch, "tick": sampled}))
@@ -1272,7 +1299,8 @@ func _before_guest_exit() -> bool:
 		_panel.set_process(true)
 	if _park_after_tick > 0:
 		var mark := _folder.path_join(LATE_PARK)
-		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark), 48000)
+		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark),
+				LATE_PARK_PLAY_LIMIT_MSEC + 4000)
 				or not FileAccess.file_exists(mark)):
 			return _fail_recovery("guest suspended before the intended later park")
 	var suspended := false
@@ -1380,7 +1408,8 @@ func _observe_preparation_recovery(run: StringName, generation: int, held: int) 
 	var installed := _play._recovery_baseline
 	if not _play._suspended or _play._view.tick != held or installed.tick < held or window._sync_due <= 0:
 		return false
-	var elapsed := window._sync_due - RunRecoveryWindow.SYNC_MSEC - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
+	var returned_at := window._sync_due - RunRecoveryWindow.SYNC_MSEC
+	var elapsed := returned_at - (window._return_due - RunRecoveryWindow.RETURN_MSEC)
 	print("WP24_PREPARATION_GUEST_BASELINE ", JSON.stringify({"run": run, "generation": generation,
 		"held": held, "tick": installed.tick, "baseline": installed.baseline, "elapsed_msec": elapsed}))
 	if not _resume_cutoff.is_empty():
@@ -1388,7 +1417,7 @@ func _observe_preparation_recovery(run: StringName, generation: int, held: int) 
 			return false
 		if _resume_cutoff == "after":
 			return true
-	if not await _observe_resumed_movement(run, generation + 1):
+	if not await _observe_resumed_movement(run, generation + 1, returned_at if _park_after_tick > 0 else -1):
 		return false
 	if _repeat_recovery and generation == 1:
 		if (not await _until(func() -> bool: return _play._suspended, 13000)
@@ -1563,10 +1592,15 @@ func _observe_divergent_partition(run: StringName, generation: int, held: int) -
 	return await _observe_sync_expiry(run, generation, held)
 
 
-func _observe_resumed_movement(run: StringName, generation: int) -> bool:
+func _observe_resumed_movement(run: StringName, generation: int, returned_at := -1) -> bool:
 	var wait_msec := 35000 if _hold_generation == "timely" else 6000
+	if returned_at >= 0:
+		wait_msec = RunRecoveryWindow.SYNC_MSEC
 	if not await _until(func() -> bool: return _play._network and not _play._suspended, wait_msec):
 		return _fail_recovery("activate the guest view on the reserved generation")
+	if returned_at >= 0:
+		print("WP24_LATE_SYNCHRONIZATION ", JSON.stringify({"run": run, "generation": generation,
+			"elapsed_msec": Time.get_ticks_msec() - returned_at}))
 	var cut := _play._movement.confirmed_scope()
 	if cut == null or _panel.game_generation() != generation or not _play._router.is_processing_input():
 		return false
