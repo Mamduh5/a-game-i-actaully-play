@@ -4,6 +4,8 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 const FORM := SpinningBlade.BLADE_TEMPEST
 const APPLIED := "tempest-applied"
 const OBSERVED := "tempest-observed"
+const OBSERVER_READY := "observer-near-caster"
+const OBSERVER_DISTANCE := 38.0
 # The ten-slot rotation can take four offers to return a desired card.
 # Allow one catalyst choice, five base rank choices, and the evolution.
 const MAX_OFFERS := 28
@@ -114,6 +116,8 @@ func _choose_pending() -> bool:
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
+	if not await _position_observer():
+		return _reward_failed("observer movement")
 	var progression := authority._progression
 	var queue := progression.reward_queue(_caster)
 	var saved := ProfileOrdinarySession.original_opening(_app._profile, String(_play._binding.run_id),
@@ -163,6 +167,8 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 
 
 func _before_guest_exit() -> bool:
+	if not await _position_observer():
+		return _reward_failed("observer movement")
 	var applied := _folder.path_join(APPLIED)
 	if _caster == SharedStarterOpening.GUEST:
 		for _attempt: int in range(MAX_OFFERS):
@@ -179,9 +185,49 @@ func _before_guest_exit() -> bool:
 	return await _observe_ring() and _write(OBSERVED, "ready")
 
 
+func _position_observer() -> bool:
+	var ready := _folder.path_join(OBSERVER_READY)
+	if _role == String(_caster):
+		return await _until(func() -> bool: return FileAccess.file_exists(ready), 9000)
+	var pivot := _caster_pose()
+	if pivot == null:
+		_move_to(_start_at)
+		if not await _until(func() -> bool: return _caster_pose() != null, 4000):
+			return false
+		pivot = _caster_pose()
+	if _distance_to(pivot) > OBSERVER_DISTANCE:
+		_move_to(pivot)
+		if not await _until(func() -> bool: return _distance_to(pivot) <= OBSERVER_DISTANCE, 4000):
+			return false
+	return _write(OBSERVER_READY, "ready")
+
+
+func _move_to(at: RealmSweep.Point) -> void:
+	var point := _play._stage.get_global_transform_with_canvas() * Vector2(at.x, at.y)
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = pressed
+		click.position = point
+		click.global_position = point
+		get_viewport().push_input(click, true)
+
+
+func _distance_to(at: RealmSweep.Point) -> float:
+	var observer := _play._view.player.at
+	return Vector2(observer.x - at.x, observer.y - at.y).length()
+
+
+func _caster_pose() -> RealmSweep.Point:
+	if _role == String(_caster):
+		return _play._view.player.at
+	for fighter: StarterEncounter.Fighter in _play._view.others:
+		if fighter.id == _caster:
+			return fighter.at
+	return null
+
+
 func _observe_ring() -> bool:
-	if not await _until(func() -> bool: return _visible_blades() >= 3, 8500):
-		return false
 	var progression := ProfileProgression.open(_app._profile, _app._catalog)
 	if progression == null:
 		return false
@@ -191,19 +237,34 @@ func _observe_ring() -> bool:
 		return false
 	if _knowledge(progression) != expected:
 		return false
+	if not await _until(_sees_outer_blade, 8500):
+		return _reward_failed("outer ring visibility")
+	var rings := _visible_rings()
 	print("C11_TEMPEST_NATIVE_VIEW ", JSON.stringify({"caster": _caster, "role": _role,
-		"run": _play._binding.run_id, "visible": _visible_blades(), "verified": learned}))
+		"run": _play._binding.run_id, "inner": rings.x, "outer": rings.y, "verified": learned}))
 	return await _capture(_role + "-tempest-orbits.png")
 
 
-func _visible_blades() -> int:
-	if not is_instance_valid(_play) or _play._view == null:
-		return 0
-	var blades := 0
+func _sees_outer_blade() -> bool:
+	var rings := _visible_rings()
+	return rings.y > 0 and (_role != String(_caster) or rings.x > 0)
+
+
+func _visible_rings() -> Vector2i:
+	var pivot := _caster_pose()
+	if pivot == null:
+		return Vector2i.ZERO
+	var rings := Vector2i.ZERO
 	for cue: StarterCombat.Cue in _play._view.cues:
-		if cue.id == SpinningBlade.ID:
-			blades += 1
-	return blades
+		if cue.id != SpinningBlade.ID:
+			continue
+		# View positions are quantized on the wire. The two nominal radii differ by eight units.
+		var distance := Vector2(cue.position.x - pivot.x, cue.position.y - pivot.y).length()
+		if absf(distance - SpinningBlade.REACH) < 2.0:
+			rings.x += 1
+		elif absf(distance - SpinningBlade.TEMPEST_OUTER_REACH) < 2.0:
+			rings.y += 1
+	return rings
 
 func _knowledge(progression: ProfileProgression) -> ProfileProgression.Knowledge:
 	var recipe := progression.recipe(FORM)
