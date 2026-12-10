@@ -4,7 +4,9 @@ extends "res://dev/fixtures/wp23_shared_play_probe.gd"
 const FORM := SpinningBlade.BLADE_TEMPEST
 const APPLIED := "tempest-applied"
 const OBSERVED := "tempest-observed"
-const MAX_OFFERS := 20
+# The ten-slot rotation can take four offers to return a desired card.
+# Allow one catalyst choice, five base rank choices, and the evolution.
+const MAX_OFFERS := 28
 
 var _caster: StringName
 
