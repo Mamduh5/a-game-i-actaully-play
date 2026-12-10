@@ -35,6 +35,7 @@ var _preparation: RunPreparation
 var _random: RunRandom
 var _stream: StringName
 var _seat: StringName
+var _opening_recipe: int
 
 var bound_seat: StringName:
 	get: return _seat
@@ -50,14 +51,17 @@ var _evolution_shown: Dictionary[StringName, int] = {}
 var _fusion_shown: Dictionary[StringName, int] = {}
 
 
-static func begin(preparation: RunPreparation, random: RunRandom, bound_seat: StringName) -> RunRewardQueue:
-	if preparation == null or preparation.catalog_revision.is_empty() or random == null or bound_seat.is_empty():
+static func begin(preparation: RunPreparation, random: RunRandom, bound_seat: StringName,
+		opening_recipe := 0) -> RunRewardQueue:
+	if (preparation == null or preparation.catalog_revision.is_empty() or random == null
+			or bound_seat.is_empty() or opening_recipe < 0):
 		return null
 	var queue := RunRewardQueue.new()
 	queue._preparation = preparation
 	queue._random = random
 	queue._stream = StringName("ordinary_rewards/%s" % bound_seat)
 	queue._seat = bound_seat
+	queue._opening_recipe = opening_recipe
 	return queue
 
 
@@ -294,7 +298,7 @@ func _valid_bonus_rotation(saved: Variant, kind: CatalogEntry.Kind, ordinal: int
 		if not id is StringName or not saved[id] is int or saved[id] < 1 or saved[id] > ordinal:
 			return false
 		var definition := _preparation.catalog.lookup(id)
-		if definition == null or definition.kind != kind:
+		if definition == null or definition.kind != kind or definition.first_opening_recipe > _opening_recipe:
 			return false
 	return true
 
@@ -383,7 +387,7 @@ func _next_bonus(kind: CatalogEntry.Kind, rotation: Dictionary[StringName, int])
 
 func _can_transform(form: CatalogDefinition, ranks_by_base: Dictionary,
 		forms_by_base: Dictionary[StringName, StringName]) -> bool:
-	if form == null:
+	if form == null or form.first_opening_recipe > _opening_recipe:
 		return false
 	if form.kind == CatalogEntry.Kind.EVOLUTION:
 		if (ranks_by_base.get(form.base.id, 0) != MAX_RANK or forms_by_base.has(form.base.id)

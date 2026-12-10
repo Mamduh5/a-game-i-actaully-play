@@ -3,9 +3,11 @@ extends RefCounted
 ## P01 samples its authored orbit on fixed simulation steps and sweeps between samples.
 
 const ID := &"P01"
+const BLADE_TEMPEST := &"E01A"
 const SLOT := 9
 const ECHO_CUE := &"P10.orbit"
 const REACH := 42.0
+const TEMPEST_OUTER_REACH := 50.0
 const RADIUS := 5.0
 const TURN := 240
 const STEP := 4
@@ -64,6 +66,7 @@ var _start_cycle := true
 var _previous_center: RealmSweep.Point
 var _previous_count: int
 var _reach := REACH
+var _tempest_outer_reach: float
 var _radius := RADIUS
 var _outer_edge: bool
 var _visible: Array[RealmSweep.Point] = []
@@ -169,6 +172,8 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 		if actor.accepts_new_actions:
 			var spatial_rank := _rewards.rank(StarterCombatRules.SPATIAL_REACH)
 			_reach = StarterCombatRules.expanded_distance(REACH, spatial_rank)
+			_tempest_outer_reach = StarterCombatRules.expanded_distance(TEMPEST_OUTER_REACH, spatial_rank) \
+				if _rewards.active_form(ID) == BLADE_TEMPEST else 0.0
 			_radius = StarterCombatRules.expanded_distance(RADIUS, spatial_rank)
 			_outer_edge = spatial_rank == 5
 			var action := _combat.spinning_blade_action(actor, tick, rank, prices, peak_damage, _outer_edge)
@@ -188,17 +193,19 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 		_decay_at += DECAY_INTERVAL
 	var momentum := _stacks if rank == 5 else 0
 	var next_phase := _phase + (STEP + momentum) * PHASE_SCALE + STEP * tempo_bonus
-	var count := 2 if rank >= 3 else 1
+	var count := 4 if _tempest_outer_reach > 0.0 else (2 if rank >= 3 else 1)
 	var ordered: Array[RealmGeometry.Contact] = []
 	var chords: Dictionary[RealmGeometry.Contact, Chord] = {}
 	_visible.clear()
 	for blade: int in count:
-		var shift := blade * (FULL_TURN >> 1)
 		if _delivery == null:
 			continue
 		var from := _previous_center if blade < _previous_count else center
-		var start := _point(from, _phase + shift, _reach)
-		var finish := _point(center, next_phase + shift, _reach)
+		var reach := _reach if blade < 2 else _tempest_outer_reach
+		var start_phase := _blade_phase(_phase, blade)
+		var finish_phase := _blade_phase(next_phase, blade)
+		var start := _point(from, start_phase, reach)
+		var finish := _point(center, finish_phase, reach)
 		var radial := _geometry.certify_frozen_path(_geometry.realm_id, center, finish, _radius, _blockers, _owner)
 		if radial == null or not radial.unresolved.is_empty():
 			return false
@@ -217,8 +224,9 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 			sampled.orbital_heading = RealmSweep.Point.new((finish.x - center.x) - (start.x - from.x),
 				(finish.y - center.y) - (start.y - from.y))
 			if _open_echo != null:
-				sampled.reference_start = _point(from, _phase + shift, REACH)
-				sampled.reference_finish = _point(center, next_phase + shift, REACH)
+				var authored_reach := REACH if blade < 2 else TEMPEST_OUTER_REACH
+				sampled.reference_start = _point(from, start_phase, authored_reach)
+				sampled.reference_finish = _point(center, finish_phase, authored_reach)
 		for contact: RealmGeometry.Contact in plan.contacts:
 			if not CombatDelivery.insert_ordered_contact(ordered, contact):
 				return false
@@ -226,11 +234,11 @@ func advance(tick: int, prices: Dictionary[StringName, Quantity] = {}, tempo_bon
 	var reference: Array[ReferenceSweep] = []
 	if _outer_edge and not ordered.is_empty():
 		for blade: int in count:
-			var shift := blade * (FULL_TURN >> 1)
 			var from := _previous_center if blade < _previous_count else center
+			var authored_reach := REACH if blade < 2 else TEMPEST_OUTER_REACH
 			var chord := ReferenceSweep.new()
-			chord.start = _point(from, _phase + shift, REACH)
-			chord.finish = _point(center, next_phase + shift, REACH)
+			chord.start = _point(from, _blade_phase(_phase, blade), authored_reach)
+			chord.finish = _point(center, _blade_phase(next_phase, blade), authored_reach)
 			chord.plan = _delivery.plan_sweep(_geometry, chord.start, chord.finish, RADIUS, _hostiles, _blockers)
 			if chord.plan == null:
 				return false
@@ -454,6 +462,11 @@ func _sight(center: RealmSweep.Point, contact: RealmGeometry.Contact) -> RealmCi
 	if clear == null or not clear.unresolved.is_empty():
 		return RealmCircleTime.Result.UNRESOLVED
 	return RealmCircleTime.Result.HIT if clear.contacts.is_empty() else RealmCircleTime.Result.MISS
+
+
+static func _blade_phase(phase: int, blade: int) -> int:
+	var shift := (blade % 2) * (FULL_TURN >> 1)
+	return phase + shift if blade < 2 else (FULL_TURN >> 2) + shift - phase
 
 
 static func _point(center: RealmSweep.Point, phase: int, reach: float) -> RealmSweep.Point:

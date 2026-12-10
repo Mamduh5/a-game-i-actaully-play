@@ -96,8 +96,10 @@ func _load(sources: Array[CatalogEntry]) -> void:
 
 func _validate_fields(definition: CatalogDefinition) -> void:
 	var id: StringName = definition.id
-	if definition.revision < 1:
+	if definition.revision < 1 or definition.first_opening_recipe < 0:
 		_issue(id, IssueCode.INVALID_REVISION)
+	if definition.first_opening_recipe > 0 and definition.kind not in [CatalogEntry.Kind.EVOLUTION, CatalogEntry.Kind.FUSION]:
+		_issue(id, IssueCode.INVALID_FIELDS)
 	if definition.lifetime == CatalogEntry.Lifetime.UNSET or definition.targeting == CatalogEntry.Targeting.UNSET:
 		_issue(id, IssueCode.INCOMPLETE_METADATA)
 	if definition.eligibility == CatalogEntry.Eligibility.UNSET:

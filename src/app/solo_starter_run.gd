@@ -26,7 +26,8 @@ const PRIMEVAL_REINFORCEMENT_VERSION := 14
 const FOUNDRY_VENT_VERSION := 15
 const CITADEL_COLLAPSE_VERSION := 16
 const TETHER_RESONANCE_VERSION := 17
-const OPENING_VERSION := TETHER_RESONANCE_VERSION
+const BLADE_TEMPEST_VERSION := 18
+const OPENING_VERSION := BLADE_TEMPEST_VERSION
 const PRIMEVAL_REINFORCEMENT := &"primeval_fanglings"
 const PRIMEVAL_FIRST_ARRIVAL := 120 * RunParty.LOGICAL_HZ
 const DISPLAY_NAMES := preload("res://src/catalog/starter_roster.tres")
@@ -314,7 +315,7 @@ static func _opening_setup(run_id: StringName, seed: int, catalog: StringName) -
 static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation, setup: RunSetup,
 		version: int = OPENING_VERSION) -> SoloStarterRun:
 	var floor := WorldExploration.create(WorldTopology.generate(setup.seed), [SEAT])
-	var progression := PartyProgression.begin(setup, {SEAT: preparation})
+	var progression := PartyProgression.begin(setup, {SEAT: preparation}, version)
 	if floor == null or progression == null:
 		return null
 	var center := floor.module_center(WorldTopology.ANCHORS[0])
@@ -369,9 +370,7 @@ static func _assemble_opening(profile: ProfileStore, preparation: RunPreparation
 
 static func populate_starter_world(encounter: StarterEncounter, floor: WorldExploration, center: RealmSweep.Point,
 		followup_direction: Vector2i, common_reward: int, version: int) -> bool:
-	var scale_world := version in [WORLD_SCALING_VERSION, SCALED_TRANSMUTATION_VERSION,
-		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION, CITADEL_COLLAPSE_VERSION, TETHER_RESONANCE_VERSION]
-	if scale_world and not encounter.enable_world_scaling():
+	if version >= WORLD_SCALING_VERSION and not encounter.enable_world_scaling():
 		return false
 	if version >= PRIMEVAL_REINFORCEMENT_VERSION and not _schedule_primeval_reinforcement(encounter, center, common_reward):
 		return false
@@ -446,8 +445,7 @@ static func _schedule_primeval_reinforcement(encounter: StarterEncounter, center
 
 ## The separate recipes retain their original combat rules when a run is rebuilt.
 static func opening_has_transmutation_resonance(version: int) -> bool:
-	return version in [TRANSMUTATION_RESONANCE_VERSION, SCALED_TRANSMUTATION_VERSION,
-		PRIMEVAL_REINFORCEMENT_VERSION, FOUNDRY_VENT_VERSION, CITADEL_COLLAPSE_VERSION, TETHER_RESONANCE_VERSION]
+	return version == TRANSMUTATION_RESONANCE_VERSION or version >= SCALED_TRANSMUTATION_VERSION
 
 
 static func _wildborn_members_for(version: int) -> Array[StringName]:
