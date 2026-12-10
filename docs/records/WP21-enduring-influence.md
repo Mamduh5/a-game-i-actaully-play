@@ -2,6 +2,8 @@
 
 ## R288 ordinary Lingering Essence purchase and use
 
+**INTEGRATED** on `dev` at `c66a60a06f677cb1468b6fff6bbc4b99d02796dc`. [R293 integration](DEV-INTEGRATION-R293.md)
+
 **APPROVED FOR INTEGRATION.** Antigravity/Gemini verified zero non-`dev/` diff (`cdd21611..e19ae977`), `14/14` writer SHA-256 hashes, `4/4` Dev export binaries, and independently passed all `4/4` native arms (`host`/`guest` × headless/rendered, job `d9f94e4f`) continuing byte-verified copies of the retained `R275` host (`432866bf...`) and signed-guest (`a0a9cad6...`) discovery databases: observer `bob` stayed `LOCKED`, learner `alice` refused shortfall below `30`, earned `9→30` across 7 ordinary runs, bought `P16` once (`30→0`), reopened cold as `OWNED`, earned Rank 1 on fresh draws, and applied exact 225-tick Bleed (`at: 61`, `through: 286`) with visually verified captures. [Independent disposition](REVIEW-2026-12-10-antigravity-2.md#wp21-r288-disposition)
 
 **Writer handoff.** Codex releases `cdd2161112844ea44bac780fd9c809a683f1b0a7..e19ae977b20188c048a85be6183b95b66f5c29cf` (tree `1e66862ebdfe81016f40b75d87c69d8f4f3084e2`) on `work/r288-wp21-p16-career` to Antigravity/Gemini. The managed checkout is `%LOCALAPPDATA%/AGIP-QA/R288/enduring-influence-career-worktree`. This Dev-only witness continues the two original R275 discoveries from byte-verified copies of their generated QA databases. It preserves the sources and reads the existing original discovery receipt from each copy. [Original discovery qualification](#r275-repeatable-authored-host-approach-and-bleed-upkeep) [P16](../GDS.md#catalog-p16)
