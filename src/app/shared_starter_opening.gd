@@ -267,7 +267,8 @@ static func verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatal
 
 static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCatalog, run: StringName,
 		guest: String, issuer: CryptoKey, generation: int, epoch: int, tick: int,
-		observed: SharedRecoveryFrame, original_host: PackedByteArray) -> ParkedReplay:
+		observed: SharedRecoveryFrame, original_host: PackedByteArray,
+		return_window: RunRecoveryWindow = null) -> ParkedReplay:
 	var saved := SharedAdmissionSuffix.read_parked(profile, run, generation, epoch, tick)
 	var payload := SharedAdmissionSuffix.parked_payload(saved)
 	if not payload.has("world"):
@@ -294,6 +295,8 @@ static func _verify_parked_replay(profile: ProfileStore, catalog: DefinitionCata
 	publications.reverse()
 	rewards.reverse()
 	var verify_cut := func(closed_tick: int) -> bool:
+		if return_window != null and not return_window.check(Time.get_ticks_msec()):
+			return false
 		while not publications.is_empty() and publications.back().tick == closed_tick:
 			if not detached._matches_replayed_guest_view(publications.pop_back()):
 				return false
@@ -375,7 +378,7 @@ static func prepare_parked_room(profile: ProfileStore, catalog: DefinitionCatalo
 		if window == null:
 			return null
 	var replayed := _verify_parked_replay(profile, catalog, run, guest, original.signing_key(), generation, epoch, tick,
-		null, host)
+		null, host, window)
 	if replayed == null or (window != null and not window.check(Time.get_ticks_msec())):
 		return null
 	var native_run := String(run).trim_prefix(RUN_PREFIX).hex_decode()

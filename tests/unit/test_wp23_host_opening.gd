@@ -33,6 +33,14 @@ class InterruptedStore extends ProfileStore:
 		return super.lookup(operation)
 
 
+class ReplayDeadline extends RunRecoveryWindow:
+	var checks := 0
+
+	func check(_now: int) -> bool:
+		checks += 1
+		return super.check(checks)
+
+
 func test_original_room_opens_before_exposing_the_encounter() -> void:
 	if not OS.has_feature("windows"):
 		return
@@ -223,6 +231,13 @@ func test_original_room_opens_before_exposing_the_encounter() -> void:
 	var generation: int = store.checkpoint().generation
 	assert_eq(SharedStarterOpening.verify_parked_replay(store, catalog, RUN, "bob", issuer, 1,
 		setup.epoch, returned_at), returned_world)
+	var replay_deadline := ReplayDeadline.new()
+	replay_deadline._return_due = 2
+	assert_null(SharedStarterOpening._verify_parked_replay(store, catalog, RUN, "bob", issuer, 1,
+		setup.epoch, returned_at, null, PackedByteArray(), replay_deadline))
+	assert_eq(replay_deadline.checks, 3, "Replay checks the deadline at the opening and every closed tick.")
+	assert_true(replay_deadline._expired)
+	assert_eq(store.checkpoint().generation, generation)
 	var after_links := SharedStarterOpening.rebuild_for_replay(store, catalog, RUN, "bob", issuer)
 	assert_not_null(after_links)
 	if after_links != null:
