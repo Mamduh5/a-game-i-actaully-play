@@ -86,18 +86,21 @@ func _tempest_card() -> Button:
 
 func _choose_pending() -> bool:
 	if not await _until(func() -> bool: return _play._reward.visible, 8000):
-		return false
+		return _reward_failed("open reward")
 	_press(_play._reward)
 	var ordinal := _play._shown_reward
 	var card := _tempest_card()
 	if ordinal <= 0 or card == null:
-		return false
+		return _reward_failed("read card")
+	print("C11_TEMPEST_REWARD_CARD ", JSON.stringify({"role": _role, "ordinal": ordinal, "text": card.text}))
 	if card.text == "Blade Tempest · Evolution":
 		if not await _capture(String(_caster) + "-tempest-reward.png"):
 			return false
 		print("C11_TEMPEST_NATIVE_CHOICE ", JSON.stringify({"caster": _caster, "ordinal": ordinal, "text": card.text}))
 	_press(card)
-	return await _until(func() -> bool: return ordinal not in _play._ordinals(), 7500)
+	if not await _until(func() -> bool: return _play._shown_reward != ordinal and ordinal not in _play._ordinals(), 7500):
+		return _reward_failed("select card")
+	return true
 
 
 func _after_host_play(authority: StarterEncounter) -> bool:
@@ -106,34 +109,36 @@ func _after_host_play(authority: StarterEncounter) -> bool:
 	var saved := ProfileOrdinarySession.original_opening(_app._profile, String(_play._binding.run_id),
 		String(SoloStarterRun.RULES), String(_app._catalog.revision), 1)
 	if saved.is_empty():
-		return false
+		return _reward_failed("read opening")
 	var envelope: Array = bytes_to_var(saved["image"])
 	var recipe: Array = bytes_to_var(envelope[2])
 	if recipe[2] != SoloStarterRun.BLADE_TEMPEST_VERSION:
-		return false
+		return _reward_failed("opening version")
 	var fixture_grants := 0
 	for attempt: int in range(MAX_OFFERS):
 		if queue.active_form(SpinningBlade.ID) == FORM:
 			break
-		var pending := authority.reward_ordinals(_caster)
+		var pending := queue.pending_ordinals()
 		if pending.is_empty():
 			var tick := authority.next_tick() - 1
 			var amount := PartyProgression.xp_to_next(progression.level())
 			if progression.grant_xp(StringName("fixture/tempest/%d" % attempt), amount, tick) != PartyProgression.Award.APPLIED:
-				return false
+				return _reward_failed("controlled xp")
 			fixture_grants += 1
-			pending = authority.reward_ordinals(_caster)
+			pending = queue.pending_ordinals()
+			print("C11_TEMPEST_CONTROLLED_XP ", JSON.stringify({"tick": tick, "level": progression.level(),
+				"caster": _caster, "offers": pending}))
 		if pending.is_empty():
-			return false
+			return _reward_failed("award produced no offer")
 		var ordinal: int = pending.front()
 		if _caster == SharedStarterOpening.HOST and not await _choose_pending():
 			return false
-		if not await _until(func() -> bool: return authority.reward_offer(_caster, ordinal) == null, 9000):
-			return false
+		if not await _until(func() -> bool: return ordinal not in queue.pending_ordinals(), 9000):
+			return _reward_failed("authority confirm card")
 	if (queue.active_form(SpinningBlade.ID) != FORM or queue.rank(SpinningBlade.ID) != 5
 			or queue.rank(BattleTempo.ID) <= 0 or queue.active_form(BattleTempo.ID) != BattleTempo.ID
 			or fixture_grants <= 0 or not authority.fault().is_empty()):
-		return false
+		return _reward_failed("active form")
 	if not _write(APPLIED, "ready"):
 		return false
 	if not await _observe_ring():
@@ -193,3 +198,11 @@ func _visible_blades() -> int:
 func _knowledge(progression: ProfileProgression) -> ProfileProgression.Knowledge:
 	var recipe := progression.recipe(FORM)
 	return recipe.stage if recipe != null else ProfileProgression.Knowledge.UNKNOWN
+
+func _reward_failed(stage: String) -> bool:
+	var authority := _play._authority
+	print("C11_TEMPEST_FIXTURE_FAILURE ", JSON.stringify({"phase": stage, "role": _role,
+		"tick": _play._view.tick, "terminal": _play._view.terminal, "shown": _play._shown_reward,
+		"panel": _play._panel.visible, "ordinals": _play._ordinals(),
+		"fault": authority.fault() if authority != null else ""}))
+	return false
