@@ -1,0 +1,3 @@
+# R307 Blade Tempest and Hunter earnings integration
+
+**IN PROGRESS.** Codex owns the composition of the independently approved Blade Tempest source R300 and test-only repeated Hunter earnings R301. The linked checkout is `%LOCALAPPDATA%/AGIP-QA/R307/blade-hunters-composition` on `work/r307-blade-hunters-integration`. The accepted Blade Tempest candidate is `1935e28a770337042d7488fadba47711fa75c944`. The accepted Hunter test is `b4319c6d98e58293d04f8ab51c159ee66aeeda58`. The integration will verify the single-player and shared opening inputs, both native Blade Tempest caster roles and the exact Hunter regression before requesting the independent WP27 package closure. [Batch 8 independent review](REVIEW-2026-12-10-antigravity-8.md) [C11](C11.md) [WP27](WP27.md)
