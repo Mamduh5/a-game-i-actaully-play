@@ -354,7 +354,7 @@ func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> vo
 	assert_not_null(prep)
 	if prep == null:
 		return
-	var versions := [10, 11, 12, 13, 14, 15, 16]
+	var versions := [10, 11, 12, 13, 14, 15, 16, 17]
 	var images: Dictionary[int, PackedByteArray] = {}
 	for version: int in versions:
 		var id := StringName("transmutation-recipe-%d" % version)
@@ -379,7 +379,9 @@ func test_cold_rebuild_preserves_which_rules_each_opening_recipe_enabled() -> vo
 		autofree(run)
 		var seat: StarterEncounter.Seat = run.authority._seats[SoloStarterRun.SEAT]
 		assert_eq(run.opening_frontier().image, images[version])
-		assert_eq(seat.combat._transmutation_resonance, version in [11, 13, 14, 15, 16], "Resonance for recipe %d" % version)
+		assert_eq(seat.combat._transmutation_resonance, version in [11, 13, 14, 15, 16, 17],
+			"Transmutation finale for recipe %d" % version)
+		assert_eq(seat.tether._resonance_enabled, version == 17, "Tether finale for recipe %d" % version)
 		var activity := run.authority._activity
 		assert_eq(activity._party_hp != null, version >= 12, "Scaling for recipe %d" % version)
 		var schedule := activity.snapshot()

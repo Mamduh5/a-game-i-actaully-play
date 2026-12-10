@@ -31,13 +31,14 @@ var _reference_reach: float
 var _reference_width: float
 var _reconnected: bool
 var _combat: StarterCombat
+var _resonance_enabled: bool
 var _possible_echo: PulseEcho
 var _pending_echoes: Array[PulseEcho] = []
 var _echo_cues: Array[StarterCombat.Cue] = []
 
 
 static func create(owner: StringName, rewards: RunRewardQueue, kernel: CombatKernel, geometry: RealmGeometry,
-		targets: int, blockers: int, combat: StarterCombat = null) -> ArcaneTether:
+		targets: int, blockers: int, combat: StarterCombat = null, resonance_enabled: bool = false) -> ArcaneTether:
 	if rewards == null or rewards.bound_seat != owner or kernel == null or geometry == null or targets <= 0 or blockers <= 0:
 		return null
 	var actor := kernel.actor_snapshot(owner)
@@ -52,6 +53,7 @@ static func create(owner: StringName, rewards: RunRewardQueue, kernel: CombatKer
 	result._targets = targets
 	result._blockers = blockers
 	result._combat = combat
+	result._resonance_enabled = resonance_enabled
 	return result
 
 
@@ -307,7 +309,8 @@ func _start(source: CombatantState, now: CombatInstant, candidates: Array[Player
 		return true
 	if spatial_rank >= 3 and not last.actor.is_empty():
 		last = _adaptive_other(first, last, candidates)
-	var duration := StarterCombatRules.lingering_duration(LIFETIME, _rewards.rank(StarterCombatRules.LINGERING_ESSENCE))
+	var lingering := _rewards.rank(StarterCombatRules.LINGERING_ESSENCE)
+	var duration := StarterCombatRules.lingering_duration(LIFETIME, lingering)
 	if now.tick > RunAuthority.MAX_TICK - duration:
 		return false
 	var action := CombatAction.new()
@@ -328,7 +331,8 @@ func _start(source: CombatantState, now: CombatInstant, candidates: Array[Player
 	part.kind = CombatAction.Damage.MAGICAL
 	part.base = _rewards.prepared_base_damage(8 + 4 * int(rank >= 2) + 4 * int(rank >= 4))
 	action.components = [part]
-	_link = CombatTether.activate(_kernel, action, _geometry, first, last, duration, PERIOD, _reach, 1)
+	_link = CombatTether.activate(_kernel, action, _geometry, first, last, duration, PERIOD, _reach, 1,
+		_resonance_enabled and lingering == 5)
 	var echo_rank := _rewards.rank(StarterCombat.ECHO_STRIKE)
 	if _link != null and echo_rank > 0:
 		_possible_echo = PulseEcho.new()

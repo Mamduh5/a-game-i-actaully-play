@@ -1334,6 +1334,163 @@ func test_warned_reinforcement_waits_for_its_exact_clear_opportunity() -> void:
 	assert_eq(room.world.snapshot()["opportunities"][site.id], 22)
 
 
+func test_erasure_registration_requires_a_collapse_warning_and_a_clear_core_location() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	var floor_state := WorldExploration.create(WorldTopology.generate(122), [Hero])
+	assert_true(room.world.register_realm(floor_state))
+	var center := floor_state.module_center(&"ancient_foundry")
+	var rules := room.rules_for(&"erasure", [], true)
+	var site := WorldActivity.hunter_site(WorldActivity.HunterKind.ERASURE, rules, [center])
+	assert_false(room.world.schedule_spawn(site), "The Hunter needs the initialized world factors")
+	assert_true(room.world.enable_enemy_scaling(2))
+	site.hunter_kind = WorldActivity.HunterKind.NONE
+	assert_false(room.world.schedule_spawn(site), "Ordinary sources cannot use a Hunter identity")
+	site.hunter_kind = WorldActivity.HunterKind.ERASURE
+	site.first_tick -= 1
+	assert_false(room.world.schedule_spawn(site), "Even the warning cannot precede Collapse")
+	site.first_tick += 1
+	for unsafe: StringName in [WorldTopology.GATEWAY, &"transition_0"]:
+		site.positions = [floor_state.module_center(unsafe)]
+		assert_false(room.world.schedule_spawn(site), "Do not establish a Hunter arrival in a gateway or seam")
+	site.positions = [center]
+	var floor := floor_state.geometry()
+	assert_true(floor.add_circle(&"blocked_core", 0, center, 4.0, WorldExploration.BLOCKER))
+	assert_false(room.world.schedule_spawn(site), "Static blockers invalidate the scheduled footprint")
+	assert_true(floor.remove_mutable(&"blocked_core", 0))
+	assert_true(room.world.schedule_spawn(site))
+	assert_false(room.world.schedule_spawn(site), "There is one roaming source of each kind")
+	site.positions[0] = floor_state.module_center(&"fallen_citadel")
+	rules.hp = Quantity.from_count(1)
+	var collapse := RunParty.COLLAPSE_TICK
+	room.world._tick = collapse - 2
+	assert_true(room.world.advance(collapse - 1).spawns.is_empty())
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	assert_true(room.world.advance(collapse).spawns.is_empty())
+	var warnings := room.world.threats(WorldTopology.OVERWORLD)
+	assert_eq(warnings.size(), 1)
+	if warnings.size() != 1:
+		return
+	assert_eq(warnings[0].start_tick, collapse)
+	assert_eq(warnings[0].impact_tick, collapse + 180)
+	assert_eq(Vector2(warnings[0].center.x, warnings[0].center.y), Vector2(center.x, center.y))
+	assert_true(room.world.threats(Realm).is_empty(), "Only recipients in the warned realm receive the tell")
+	for tick: int in range(collapse + 1, collapse + 180):
+		assert_true(room.world.advance(tick).spawns.is_empty())
+	var admitted: Array[Array] = []
+	var admit := func(source: StringName, actor: StringName, _radius: float, _at: RealmSweep.Point, tick: int) -> bool:
+		admitted.append([source, actor, tick])
+		return true
+	var arrival := collapse + 180
+	var id := StringName("spawn/14:hunter/erasure/%d" % arrival)
+	var frame := room.world.advance(arrival, null, Callable(), Callable(), admit)
+	assert_eq(frame.spawns, [[&"hunter/erasure", id]])
+	assert_eq(admitted, [[&"hunter/erasure", id, arrival]])
+	var spawned := room.kernel.actor_vitals(id)
+	assert_not_null(spawned)
+	if spawned != null:
+		assert_eq(spawned.maximum.compare(Quantity.from_count(63)), 0,
+			"Base 10 uses 1.5 party HP and 4.2 Collapse HP with no Runic region multiplier")
+		assert_eq(spawned.hp.compare(spawned.maximum), 0)
+
+
+func test_hunter_opportunities_share_the_world_but_keep_independent_capacity_and_cadence() -> void:
+	var room := Room.new()
+	assert_true(room.enter())
+	assert_true(room.world.enable_enemy_scaling(1))
+	var floor_state := WorldExploration.create(WorldTopology.generate(122), [Hero])
+	assert_true(room.world.register_realm(floor_state))
+	var capacity := WorldActivity.PopulationLimit.new()
+	capacity.base_living = 1
+	capacity.maximum_living = 1
+	assert_true(room.world.configure_population_limits(capacity, {}))
+	var tree := floor_state.module_center(&"ancient_worldtree")
+	var foundry := floor_state.module_center(&"ancient_foundry")
+	assert_true(room.world.introduce_enemy(&"resident", WorldTopology.OVERWORLD, room.rules_for(&"resident"),
+		RealmSweep.Point.new(tree.x - 45, tree.y)))
+	var unravel := WorldActivity.hunter_site(WorldActivity.HunterKind.UNRAVELLING,
+		room.rules_for(&"unravelling", [], true), [tree])
+	var erasure := WorldActivity.hunter_site(WorldActivity.HunterKind.ERASURE,
+		room.rules_for(&"erasure", [], true), [foundry])
+	assert_true(room.world.schedule_spawn(unravel))
+	assert_true(room.world.schedule_spawn(erasure))
+	assert_eq(room.world.snapshot()["opportunities"], {unravel.id: 28_800, erasure.id: 90_180})
+	room.world._tick = 28_619
+	assert_not_null(room.world.advance(28_620))
+	assert_eq(room.world.threats(WorldTopology.OVERWORLD)[0].impact_tick, 28_800)
+	room.world._tick = 28_799
+	var first := &"spawn/18:hunter/unravelling/28800"
+	assert_eq(room.world.advance(28_800).spawns, [[unravel.id, first]])
+	assert_eq(room.world.snapshot()["opportunities"][unravel.id], 50_400)
+	var before := room.kernel.actor_vitals(first)
+	assert_not_null(before)
+	if before == null:
+		return
+	room.world._tick = 50_219
+	assert_not_null(room.world.advance(50_220))
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	room.world._tick = 50_399
+	assert_eq(room.world.advance(50_400).spawns, [[unravel.id, &"full"]])
+	assert_eq(room.world.snapshot()["opportunities"][unravel.id], 72_000)
+
+	# At twenty minutes this kind has space for a second actor. Cancel a committed
+	# arrival by obstructing its footprint at the due cut.
+	var floor := floor_state.geometry()
+	assert_true(floor.commit_circle_pose(first, 0, RealmSweep.Point.new(tree.x + 45.0, tree.y)))
+	room.world._tick = 71_819
+	assert_not_null(room.world.advance(71_820))
+	assert_eq(room.world.threats(WorldTopology.OVERWORLD)[0].impact_tick, 72_000)
+	assert_true(floor.add_circle(&"later_blocker", 0, tree, 5.0, WorldExploration.BLOCKER))
+	room.world._tick = 71_999
+	assert_eq(room.world.advance(72_000).spawns, [[unravel.id, &"no_clearance"]])
+	assert_true(floor.remove_mutable(&"later_blocker", 0))
+	assert_true(room.world.advance(72_001).spawns.is_empty())
+	assert_eq(room.world.snapshot()["opportunities"][unravel.id], 86_400)
+
+	room.world._tick = 86_219
+	assert_not_null(room.world.advance(86_220))
+	assert_eq(room.world.threats(WorldTopology.OVERWORLD)[0].impact_tick, 86_400)
+	room.world._tick = 86_399
+	var second := &"spawn/18:hunter/unravelling/86400"
+	assert_eq(room.world.advance(86_400).spawns, [[unravel.id, second]])
+	assert_eq(room.world.snapshot()["opportunities"][unravel.id], 97_200)
+
+	room.world._tick = 89_999
+	assert_not_null(room.world.advance(90_000))
+	assert_eq(room.world.threats(WorldTopology.OVERWORLD)[0].impact_tick, 90_180)
+	room.world._tick = 90_179
+	assert_eq(room.world.advance(90_180).spawns, [[erasure.id, &"spawn/14:hunter/erasure/90180"]])
+	assert_eq(room.kernel.actor_vitals(first).hp.compare(before.hp), 0)
+	assert_true(room.kernel.actor_snapshot(first).is_alive())
+	assert_true(room.kernel.actor_snapshot(second).is_alive())
+	assert_eq(room.world.snapshot()["ordinary_spawn_regions"], {&"resident": &"primeval_wilds"})
+	assert_eq(room.world.snapshot()["opportunities"][erasure.id], 102_780)
+	room.world._tick = 97_019
+	assert_not_null(room.world.advance(97_020))
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	room.world._tick = 97_199
+	assert_eq(room.world.advance(97_200).spawns, [[unravel.id, &"full"]])
+	assert_eq(room.world.snapshot()["opportunities"][unravel.id], 108_000)
+
+	room.world._tick = 102_599
+	assert_not_null(room.world.advance(102_600))
+	assert_true(room.world.threats(WorldTopology.OVERWORLD).is_empty())
+	room.world._tick = 102_779
+	assert_eq(room.world.advance(102_780).spawns, [[erasure.id, &"full"]])
+	assert_eq(room.world.snapshot()["opportunities"][erasure.id], 113_580)
+
+	var sampled_tiers := [90_000, 97_200, 104_400, 111_600, 118_800, 900_000]
+	var periods: Array[int] = []
+	var allowances: Array[int] = []
+	for tick: int in sampled_tiers:
+		periods.append(room.world._site_period(erasure, tick))
+		allowances.append(room.world._site_limit(erasure, tick))
+		assert_eq(room.world._site_period(unravel, tick), 10_800)
+		assert_eq(room.world._site_limit(unravel, tick), 2)
+	assert_eq(periods, [12_600, 10_800, 9_000, 7_200, 5_400, 5_400])
+	assert_eq(allowances, [1, 1, 2, 2, 3, 3])
+
+
 func test_source_pressure_keeps_its_party_factor_warning_and_independent_limits() -> void:
 	var observer := Room.new()
 	var headless := Room.new()

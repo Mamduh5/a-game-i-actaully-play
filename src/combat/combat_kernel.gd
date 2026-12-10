@@ -281,6 +281,7 @@ class Group:
 	var expired_bloodfire: Array[BloodfireField] = []
 	var expired_wakes: Array[Wake] = []
 	var expired_transmutations: Array[CombatTransmutation] = []
+	var expired_tethers: Array[CombatTether.Expiry] = []
 	var convergence_ranks: Dictionary[StringName, int] = {}
 	var convergence_windows: Dictionary[StringName, CombatSourceWindow] = {}
 	var burst_ranks: Dictionary[StringName, int] = {}
@@ -527,6 +528,7 @@ var _hp_activations: Dictionary[String, Commitment] = {}
 var _latest_activation: Dictionary[String, int] = {}
 var _impacts: Dictionary[String, Impact] = {}
 var _mine_entries: Dictionary[String, MineEntry] = {}
+var _tether_expiries: Dictionary[String, CombatTether.Expiry] = {}
 var _queue := CombatRootQueue.new()
 var _closed: CombatInstant
 var _fault: StringName
@@ -1353,6 +1355,33 @@ func finish_delivery(key: String) -> bool:
 	return _accepting() and _actions.erase(key)
 
 
+## The closing delivery supplies the endpoints it owns at natural expiry.
+## Admit the paid origin once and evaluate contact after the ordinary waves.
+func stage_tether_expiry(key: String, now: CombatInstant, expiry: CombatTether.Expiry) -> bool:
+	var held: Commitment = _actions.get(key)
+	if (not _accepting() or held == null or expiry == null or now == null or held.payment_pending
+			or expiry.first == null or expiry.last == null or held.realm != expiry.realm
+			or held.action.family != ArcaneTether.FAMILY or held.action.origin.delivery_part != 0
+			or held.action.origin.provenance != CombatOrigin.Provenance.SEAT
+			or held.action.origin.source_slot != ArcaneTether.SLOT or held.action.components.size() != 1
+			or held.action.components[0].kind != CombatAction.Damage.MAGICAL
+			or held.action.origin.committed_at.order_against(now) != RealmCircleTime.Order.BEFORE
+			or (_closed != null and _closed.order_against(now) != RealmCircleTime.Order.BEFORE)):
+		return false
+	var part := held.action.components[0].copy()
+	part.base = CombatBurn.scaled_resonance(part.base, now.completed_ticks_since(held.action.origin.committed_at))
+	if part.base == null or _queue.admit(held.action.origin, now) != CombatRootQueue.Result.ACCEPTED:
+		return false
+	expiry.action = CombatAction.new()
+	expiry.action.source = held.action.source
+	expiry.action.source_life = held.action.source_life
+	expiry.action.family = CombatBurn.FINAL_RESONANCE
+	expiry.action.origin = held.action.origin.copy()
+	expiry.action.components = [part]
+	_tether_expiries[key] = expiry
+	return true
+
+
 static func _outer_edge_action(action: CombatAction) -> CombatAction:
 	var amplified := action.copy()
 	var multiplier := Quantity.from_count(StarterCombatRules.OUTER_EDGE_PERCENT, 2)
@@ -1762,6 +1791,8 @@ func resolve_next(through: CombatInstant, wave_budget: int = 8, authority: RunAu
 					return _interrupt(&"wake_resonance")
 				if not _group.expired_transmutations.is_empty() and not _resonate_transmutations(_group):
 					return _interrupt(&"transmutation_resonance")
+				if not _group.expired_tethers.is_empty() and not _resonate_tethers(_group):
+					return _interrupt(&"tether_resonance")
 			if _group.pending.is_empty() and not _group.bleed_expiry_settled:
 				if not _group.bleeds.is_empty() and not _advance_bleeds(_group, true):
 					return _interrupt(&"bleed_expiry")
@@ -1858,6 +1889,9 @@ func _open_group(through: CombatInstant) -> WaveResult:
 		_group.receipt.activations.append(paid)
 	for origin: CombatOrigin in wave.origins:
 		var impact: Impact = _impacts.get(origin.occurrence_key())
+		var tether: CombatTether.Expiry = _tether_expiries.get(origin.occurrence_key())
+		if tether != null:
+			_group.expired_tethers.append(tether)
 		var entry: MineEntry = _mine_entries.get(origin.occurrence_key())
 		if entry != null and not _resolve_mine_entry(_group, origin, entry):
 			return _interrupt(&"mine_entry")
@@ -2191,6 +2225,42 @@ func _resonate_transmutations(group: Group) -> bool:
 		if not _pulse_transmutation(group, field, true):
 			return false
 	group.expired_transmutations.clear()
+	return true
+
+
+func _resonate_tethers(group: Group) -> bool:
+	for expiry: CombatTether.Expiry in group.expired_tethers:
+		var action := expiry.action
+		var source: CombatantState = group.actors.get(action.source)
+		if (source == null or not source.is_alive() or source.life != action.source_life
+				or source.realm != expiry.realm or source.realm_visit != expiry.owner_visit):
+			continue
+		var floor: RealmGeometry = group.geometry.get(expiry.realm, _geometry[expiry.realm])
+		var first := expiry.first.position(group.actors.get(expiry.first.actor), floor)
+		var last := expiry.last.position(group.actors.get(expiry.last.actor), floor)
+		var pulse := CombatTether.trace_pulse(floor, first, last, expiry.reach, expiry.width,
+			expiry.targets, expiry.blockers, expiry.reference_reach, expiry.reference_width)
+		if pulse == null:
+			return false
+		var outer := _outer_edge_action(action) if pulse._compares_edge else action
+		var reached: Dictionary[StringName, bool] = {}
+		for contact: RealmGeometry.Contact in pulse.contacts:
+			var target: CombatantState = group.actors.get(contact.entity)
+			if (target == null or not target.is_alive() or target.realm != expiry.realm
+					or reached.has(target.id)):
+				continue
+			reached[target.id] = true
+			var impact := Impact.new()
+			impact.action = action if pulse._interior.has(target.id) else outer
+			impact.origin = action.origin
+			impact.root_occurrence = action.origin.occurrence_key()
+			impact.target = target.id
+			impact.target_life = target.life
+			impact.target_visit = target.realm_visit
+			impact.shape = contact.shape
+			impact.hostile = true
+			group.pending.append(impact)
+	group.expired_tethers.clear()
 	return true
 
 
@@ -2815,6 +2885,7 @@ func _publish_group() -> WaveResult:
 	for origin: CombatOrigin in group.root.origins:
 		_impacts.erase(origin.occurrence_key())
 		_mine_entries.erase(origin.occurrence_key())
+		_tether_expiries.erase(origin.occurrence_key())
 	for charge: CombatMineCharge in group.detonations:
 		charge.detonate(group.receipt.due)
 	for key: String in group.activation_outcomes:
@@ -2846,6 +2917,7 @@ func _retire_combat_work() -> void:
 	_queue = CombatRootQueue.new()
 	_impacts.clear()
 	_mine_entries.clear()
+	_tether_expiries.clear()
 	_actions.clear()
 	_weapon_echo_payments.clear()
 	_claimed_weapon_echo_parents.clear()

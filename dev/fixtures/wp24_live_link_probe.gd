@@ -36,6 +36,8 @@ var _observe_abrupt_loss := OS.get_environment("AGIP_WP24_OBSERVE_ABRUPT_LOSS") 
 var _frozen_choice := OS.get_environment("AGIP_WP24_FROZEN_CHOICE")
 var _missing_observation := OS.get_environment("AGIP_WP24_MISSING_OBSERVATION") == "1"
 var _resume_cutoff := OS.get_environment("AGIP_WP24_RESUME_CUTOFF")
+var _return_edge := OS.get_environment("AGIP_WP24_RETURN_EDGE")
+var _sampled_return_edge := false
 var _generation_ack: NativeSessionHost.Command
 
 
@@ -191,6 +193,11 @@ func _recover_from_preparation(identity: String, folder: String) -> bool:
 		return await _hold_sync_until_expiry(profile, room)
 	if _divergent_observation or _missing_observation:
 		return await _verify_competing_observation(profile, room, folder)
+	if not _return_edge.is_empty():
+		if not _schedule_return_proof(room):
+			return false
+		if _return_edge == "after":
+			return await _observe_expired_return_proof(profile, room)
 	if not _hold_generation.is_empty():
 		if not await _release_generation_ack(room):
 			return false
@@ -281,6 +288,66 @@ func _read_expired_generation(profile: ProfileStore, room: SharedStarterOpening.
 		and cut.get("generation") == generation and _panel._play == null and room._authority._detached_replay and not victory)
 	print("WP24_GENERATION_EXPIRED_HOST ", JSON.stringify({"run": run, "held": held,
 		"generation": generation, "reserved": reserved, "victory": victory, "passed": passed}))
+	_app.queue_free()
+	await get_tree().process_frame
+	return passed and profile.open_connection_id() == 0
+
+
+func _schedule_return_proof(room: SharedStarterOpening.ParkedRoom) -> bool:
+	var socket := _panel._entry._host
+	var window := room._return_window
+	if socket == null or window == null or window._sync_due != 0 or not socket._before_reclaim.is_valid():
+		return false
+	var confirm := socket._before_reclaim
+	var due := window.deadline()
+	var target := due + (1 if _return_edge == "after" else 0)
+	var origin := due - RunRecoveryWindow.RETURN_MSEC
+	print("WP24_RETURN_EDGE_ARMED ", JSON.stringify({"remaining_msec": due - Time.get_ticks_msec(),
+		"run": room._run, "mode": _return_edge}))
+	# Only a real proof reaching the ordinary callback can use this witness.
+	# Early proofs retry with the same retained deadline.
+	socket._before_reclaim = func() -> bool:
+		var remaining := target - Time.get_ticks_msec()
+		if remaining > 2300:
+			print("WP24_RETURN_EDGE_EARLY_RETRY")
+			return false
+		if _sampled_return_edge:
+			return false
+		if remaining > 24:
+			OS.delay_msec(remaining - 24)
+		var launch_usec := target * 1000
+		while Time.get_ticks_usec() < launch_usec:
+			pass
+		var dispatched_usec := Time.get_ticks_usec()
+		var accepted: bool = confirm.call()
+		var checked := window._sync_due - RunRecoveryWindow.SYNC_MSEC if accepted else window._last_sample
+		_sampled_return_edge = true
+		socket._before_reclaim = confirm
+		@warning_ignore("integer_division")
+		var dispatched := dispatched_usec / 1000
+		print("WP24_RETURN_EDGE_HOST ", JSON.stringify({"run": room._run, "tick": room._tick,
+			"mode": _return_edge, "dispatch_msec": dispatched - origin, "checked_msec": checked - origin,
+			"dispatch_offset_usec": dispatched_usec - launch_usec,
+			"accepted": accepted, "fenced": room._fenced, "generation": room._generation}))
+		return accepted
+	return true
+
+
+func _observe_expired_return_proof(profile: ProfileStore, room: SharedStarterOpening.ParkedRoom) -> bool:
+	print("WP24_RETURN_EDGE_DRAINING")
+	if not await _until(func() -> bool: return _panel.recovery_interrupted and _app._layout.visible, 20000):
+		return false
+	var run := String(room._run)
+	var cut := SharedRunInterruption.confirmed_cut(profile, run)
+	var reserved := profile.lookup_claim(SharedStarterOpening.recovery_generation_operation(room._run,
+		room._generation + 1)).status != ProfileStore.CommitResult.MISSING
+	var victory := profile.lookup_claim(RunVictoryPayout.receipt_id(run)).status != ProfileStore.CommitResult.MISSING
+	var passed: bool = (_sampled_return_edge and room._return_window._expired
+		and not room._fenced and not reserved and not victory and room._baseline == null
+		and cut.get("tick") == room._tick and cut.get("generation") == room._generation
+		and room._authority.next_tick() - 1 == room._tick and _panel._play == null)
+	print("WP24_RETURN_EDGE_EXPIRED ", JSON.stringify({"run": run, "generation": room._generation,
+		"held": room._tick, "cut": cut, "reserved": reserved, "victory": victory, "passed": passed}))
 	_app.queue_free()
 	await get_tree().process_frame
 	return passed and profile.open_connection_id() == 0
@@ -1112,6 +1179,12 @@ func _before_guest_exit() -> bool:
 		wait_msec = 35000
 	if not _write(BEFORE_LOSS, ready):
 		return _fail_recovery("signal the guest observation")
+	if not _return_edge.is_empty():
+		# The original host declares loss before this receive delay ends.
+		# Both clocks then run unmodified from their own first declarations.
+		_panel.set_process(false)
+		await get_tree().create_timer(2.8).timeout
+		_panel.set_process(true)
 	if _park_after_tick > 0:
 		var mark := _folder.path_join(LATE_PARK)
 		if (not await _until(func() -> bool: return _play._suspended or FileAccess.file_exists(mark), 48000)
@@ -1132,6 +1205,8 @@ func _before_guest_exit() -> bool:
 		return await _expire_after_process_loss(run, before, held, generation)
 	if _drop == PROCESS_LOSS_AT_PARK:
 		if _real_expiry:
+			return await _observe_real_expiry(run, generation, held)
+		if _return_edge == "after":
 			return await _observe_real_expiry(run, generation, held)
 		if _hold_generation == "late":
 			if not await _until(func() -> bool:
@@ -1210,7 +1285,8 @@ func _before_guest_exit() -> bool:
 
 func _observe_preparation_recovery(run: StringName, generation: int, held: int) -> bool:
 	var window := _panel._link_recovery
-	if not await _until(func() -> bool: return _play._recovery_baseline != null, 22000):
+	var wait_msec := 190000 if _return_edge == "at" else 22000
+	if not await _until(func() -> bool: return _play._recovery_baseline != null, wait_msec):
 		return _fail_recovery("install the normal application's recovered baseline")
 	var installed := _play._recovery_baseline
 	if not _play._suspended or _play._view.tick != held or installed.tick < held or window._sync_due <= 0:
