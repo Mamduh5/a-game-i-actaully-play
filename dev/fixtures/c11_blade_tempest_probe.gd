@@ -6,6 +6,7 @@ const APPLIED := "tempest-applied"
 const OBSERVED := "tempest-observed"
 const OBSERVER_READY := "observer-near-caster"
 const OBSERVER_DISTANCE := 38.0
+const FORM_PUBLICATION_WAIT_MS := 35000
 # The ten-slot rotation can take four offers to return a desired card.
 # Allow one catalyst choice, five base rank choices, and the evolution.
 const MAX_OFFERS := 28
@@ -180,8 +181,8 @@ func _before_guest_exit() -> bool:
 				break
 			if not await _choose_pending():
 				return false
-	if not await _until(func() -> bool: return FileAccess.file_exists(applied), 14000):
-		return false
+	if not await _until(func() -> bool: return FileAccess.file_exists(applied), FORM_PUBLICATION_WAIT_MS):
+		return _reward_failed("wait for the authority to publish the learned form")
 	return await _observe_ring() and _write(OBSERVED, "ready")
 
 
