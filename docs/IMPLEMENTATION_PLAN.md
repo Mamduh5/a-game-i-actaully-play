@@ -369,7 +369,7 @@ The R289 writer rehearsal passed 874 GUT tests, the Windows Player audit and the
 
 ### Active review queue
 
-C11 Blade Tempest (`R300`), WP27 repeated Hunter-source earnings (`R301`) and C11 Margin Hunter (`R302`) await independent review.
+C11 Blade Tempest (`R300`), WP27 repeated Hunter-source earnings (`R301`) and C11 Margin Hunter (`R302`) await independent review. C11 continues with Runic Web's linked mine detonation (`R304`). [R304 claim](records/C11.md#r304-runic-web)
 
 The 2026-12-10 Batch 7 Antigravity/Gemini [independent review](records/REVIEW-2026-12-10-antigravity-7.md) approved Dev/`tools/pilot` **`WP27` `R297`** (`a6148e6c..d638e46c`, tree `58aea758`, `0` non-`dev/`/non-`tools/pilot/` diff vs verified `R295`, `19/19` writer SHA-256 hashes, `4/4` stamped Windows Dev binaries, strict visible-only policy boundary): independently passed clean-archive fractional observation + `24/24` adversarial policy boundary checks (`83730e3a`), native Windows `smoke` (`fdadc52e`, fresh recipe `17` seed `-4961117782119094455`, `4,500` ticks), and full real-time `long` (`4106869d`, fresh recipe `17` seed `993432554598310993`, `105,304` ticks in `1,766.04 s`, `13` cells, `486` inputs, `HP 100 / Barrier 30` across `25:00`/`27:00`/`29:00` Collapse tiers 1–3, late gateway entry `104,704`, `600`-tick preparation complete at `105,304`, matching cold read `clear: true, currency: 60, generation: 16`, and 5 visually verified `1280×720` PNG captures).
 
