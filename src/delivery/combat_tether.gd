@@ -17,6 +17,27 @@ class Endpoint:
 			result.anchor = RealmSweep.Point.new(anchor.x, anchor.y)
 		return result
 
+	func position(state: CombatantState, floor: RealmGeometry) -> RealmSweep.Point:
+		if actor.is_empty():
+			return anchor if anchor != null and is_finite(anchor.x) and is_finite(anchor.y) else null
+		if (anchor != null or state == null or state.id != actor or state.life != life
+				or state.realm != floor.realm_id or not state.is_alive()):
+			return null
+		return floor.circle_center(actor, slot)
+
+class Expiry:
+	var first: Endpoint
+	var last: Endpoint
+	var realm: StringName
+	var owner_visit: int
+	var reach: float
+	var width: float
+	var targets: int
+	var blockers: int
+	var reference_reach: float
+	var reference_width: float
+	var action: CombatAction
+
 class Pulse:
 	var _tether: CombatTether
 	var _geometry: RealmGeometry
@@ -29,6 +50,7 @@ class Pulse:
 	var last: RealmSweep.Point
 	var _compares_edge: bool
 	var _interior: Dictionary[StringName, bool] = {}
+	var _expiry: Expiry
 
 var _realm: StringName
 var _kernel: CombatKernel
@@ -38,6 +60,7 @@ var _ends: Array[Endpoint] = []
 var _remaining_reconnections: int
 var _reach: float
 var _endpoint_revision: int
+var _resonance_visit := -1
 
 
 func endpoint_position(index: int, geometry: RealmGeometry) -> RealmSweep.Point:
@@ -54,7 +77,8 @@ func anchored(index: int) -> bool:
 
 
 static func activate(kernel: CombatKernel, action: CombatAction, geometry: RealmGeometry, first: Endpoint,
-		last: Endpoint, duration: int, period: int, max_reach: float, reconnections: int) -> CombatTether:
+		last: Endpoint, duration: int, period: int, max_reach: float, reconnections: int,
+		resonate: bool = false) -> CombatTether:
 	if (kernel == null or action == null or action.origin == null or geometry == null or reconnections < 0
 			or not is_finite(max_reach) or max_reach <= 0.0
 			or not _valid_link(_position(first, kernel, geometry), _position(last, kernel, geometry), max_reach)):
@@ -73,6 +97,8 @@ static func activate(kernel: CombatKernel, action: CombatAction, geometry: Realm
 	tether._reach = max_reach
 	tether._clock = clock
 	tether._delivery = delivery
+	if resonate:
+		tether._resonance_visit = kernel.actor_snapshot(action.source).realm_visit
 	return tether
 
 
@@ -106,6 +132,19 @@ func due_through(geometry: RealmGeometry, through: CombatInstant, width: float, 
 			return null
 	else:
 		pulse = Pulse.new()
+		if _resonance_visit >= 0:
+			var expiry := Expiry.new()
+			expiry.first = _ends[0].copy()
+			expiry.last = _ends[1].copy()
+			expiry.realm = _realm
+			expiry.owner_visit = _resonance_visit
+			expiry.reach = _reach
+			expiry.width = width
+			expiry.targets = targets
+			expiry.blockers = blockers
+			expiry.reference_reach = reference_reach
+			expiry.reference_width = reference_width
+			pulse._expiry = expiry
 	pulse._tether = self
 	pulse._geometry = geometry
 	pulse._revision = geometry.revision
@@ -156,8 +195,12 @@ static func sample_segment(geometry: RealmGeometry, first: RealmSweep.Point, las
 func settle(pulse: Pulse) -> bool:
 	if not _awaits(pulse):
 		return false
-	if pulse.instant.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY and not _delivery.finish():
-		return false
+	if pulse.instant.kind == CombatDeliverySchedule.Kind.NATURAL_EXPIRY:
+		if (pulse._expiry != null
+				and not _kernel.stage_tether_expiry(_delivery._commitment, pulse.instant.instant, pulse._expiry)):
+			return false
+		if not _delivery.finish():
+			return false
 	return _clock.settle(pulse.instant)
 
 
@@ -191,14 +234,7 @@ func _awaits(pulse: Pulse) -> bool:
 static func _position(end: Endpoint, kernel: CombatKernel, geometry: RealmGeometry) -> RealmSweep.Point:
 	if end == null:
 		return null
-	if end.actor.is_empty():
-		if end.anchor != null and is_finite(end.anchor.x) and is_finite(end.anchor.y):
-			return end.anchor
-		return null
-	var actor := kernel.actor_snapshot(end.actor)
-	if end.anchor != null or actor == null or actor.life != end.life or actor.realm != geometry.realm_id or not actor.is_alive():
-		return null
-	return geometry.circle_center(end.actor, end.slot)
+	return end.position(kernel.actor_snapshot(end.actor) if not end.actor.is_empty() else null, geometry)
 
 
 static func _valid_link(first: RealmSweep.Point, last: RealmSweep.Point, reach: float) -> bool:

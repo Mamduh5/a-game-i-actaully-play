@@ -44,8 +44,10 @@ class ParkedRoom:
 	var _restored: SharedStarterOpening
 
 	func confirm_reclaim() -> bool:
+		# Native admission has verified the original guest's proof before this callback.
+		var proof_arrived_at := Time.get_ticks_msec()
 		if not _current() or (_return_window != null
-				and not _return_window.authenticated_return(Time.get_ticks_msec())):
+				and not _return_window.authenticated_return(proof_arrived_at)):
 			return false
 		if not _fenced and SharedAdmissionSuffix.parked_publication_interval_closed(_profile, _run,
 				_generation, _epoch, _tick):
@@ -447,4 +449,5 @@ static func _build(preparation: RunPreparation, powers: RunRewardQueue, center: 
 	build.start = RealmSweep.Point.new(center.x - 78.0, center.y + vertical_offset)
 	build.maximum_hp = Quantity.from_count(100)
 	build.transmutation_resonance = SoloStarterRun.opening_has_transmutation_resonance(version)
+	build.tether_resonance = version >= SoloStarterRun.TETHER_RESONANCE_VERSION
 	return build

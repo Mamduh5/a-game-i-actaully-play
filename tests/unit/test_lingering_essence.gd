@@ -526,10 +526,15 @@ func test_formation_keeps_the_paid_expiry_through_rank_gain_damage_and_restore()
 	assert_eq(floor_state.formation_span(HERO), [122, 437])
 
 
-func _deployment_rewards(arena: Arena, family: StringName) -> RunRewardQueue:
+func _deployment_rewards(arena: Arena, family: StringName, spatial: bool = false) -> RunRewardQueue:
 	var slots := _candidate_slots()
 	slots[1] = family
-	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, {P16: true, family: true})
+	var unlocked: Dictionary[StringName, bool] = {P16: true, family: true}
+	if spatial:
+		var power := StarterCombatRules.SPATIAL_REACH
+		slots[2] = power
+		unlocked[power] = true
+	var prep := RunPreparation.select(arena.catalog, &"H01", &"W01", [&"", &""], slots, unlocked)
 	var rewards := RunRewardQueue.begin(prep, RunRandom.new(17), HERO)
 	for tick: int in range(20):
 		var offer := rewards.read_offer(rewards.earn(tick))
@@ -682,6 +687,78 @@ func test_extended_link_reconnects_once_and_keeps_each_due_pulse_until_original_
 		assert_eq(ticks, range(16, end + 1, 15))
 
 
+func test_tether_resonates_after_ordinary_same_tick_hits_with_live_clear_endpoints() -> void:
+	var arms := ["fifth", "fourth", "late", "legacy", "covered", "lost-end",
+		"owner-fell", "owner-returned", "retargeted", "outer-edge"]
+	for arm: String in arms:
+		var arena := Arena.new(&"W01")
+		assert_true(arena.add(&"first", 25, 0, 500), arm)
+		assert_true(arena.add(&"last", 85, 0, 500), arm)
+		assert_true(arena.add(&"inside", 50, 25, 500, 1, false), arm)
+		var rewards := _deployment_rewards(arena, ArcaneTether.FAMILY, arm == "outer-edge")
+		_learn(rewards, 4 if arm in ["fourth", "late"] else 5)
+		if arm == "outer-edge":
+			_learn(rewards, 5, StarterCombatRules.SPATIAL_REACH)
+		var tether := ArcaneTether.create(HERO, rewards, arena.kernel, arena.geometry, 1, 2, null, arm != "legacy")
+		var final_targets: Array[StringName] = []
+		var original_ticks: Array[int] = []
+		var other_realm := RealmGeometry.new(&"other_realm")
+		assert_true(arena.kernel.attach_geometry(other_realm, 2))
+		for tick: int in range(1, 161):
+			if tick == 2:
+				if arm == "late":
+					_learn(rewards, 5)
+				assert_true(arena.kernel.set_player_control(HERO, 1, false), arm)
+			if tick == 120 and arm == "retargeted":
+				assert_true(arena.add(&"replacement", 104, 0, 400), arm)
+				assert_true(arena.swing_from(&"first", &"last", 500, tick), arm)
+			if tick == 158:
+				match arm:
+					"covered":
+						assert_true(arena.wall(55, -25, 25), arm)
+					"lost-end":
+						assert_true(arena.swing_from(&"first", &"last", 500, tick), arm)
+					"owner-fell":
+						assert_true(arena.swing_from(&"first", HERO, 200, tick), arm)
+					"owner-returned":
+						assert_true(arena.kernel.transfer_player(HERO, 1, arena.geometry, other_realm, RealmSweep.Point.new(0, 0)), arm)
+						assert_true(arena.kernel.transfer_player(HERO, 1, other_realm, arena.geometry, RealmSweep.Point.new(0, 0)), arm)
+					"fifth":
+						assert_true(arena.move(&"inside", 50, 0), arm)
+						assert_true(arena.geometry.add_circle(&"inside", 1, RealmSweep.Point.new(51, 0), 3.0, 1), arm)
+					"outer-edge":
+						assert_true(arena.move(&"inside", 50, 5.4), arm)
+			assert_true(tether.advance(tick, arena.candidates), "%s tick %d" % [arm, tick])
+			if arm == "fifth" and tick == 158:
+				var prior_hp := arena.hp(&"first")
+				var sliced := arena.kernel.resolve_next(CombatInstant.at_tick(tick), 1)
+				assert_eq(sliced.result, CombatKernel.Result.YIELDED, arm)
+				assert_eq(arena.hp(&"first").compare(prior_hp), 0, arm)
+			for result: CombatKernel.Hit in arena.settle(tick):
+				if result.family == ArcaneTether.FAMILY and result.target == &"first":
+					original_ticks.append(tick)
+				if result.family == CombatBurn.FINAL_RESONANCE:
+					final_targets.append(result.target)
+					assert_eq(tick, 158, arm)
+					assert_eq(result.origin.activation, 1, arm)
+					assert_eq(result.origin.source_slot, ArcaneTether.SLOT, arm)
+					assert_eq(result.origin.owner, HERO, arm)
+					# 125% of 6.977778 rounds to 8.722222 on the ordinary ties-even grid.
+					var expected := 8_722_222 if arm == "outer-edge" and result.target == &"inside" else 6_977_778
+					assert_eq(result.components[0].hp_removed.native_at_scale(6), expected, arm)
+		assert_eq(original_ticks, range(16, 152, 15), arm)
+		final_targets.sort_custom(func(left: StringName, right: StringName) -> bool:
+			return String(left) < String(right))
+		var expected: Array[StringName] = []
+		if arm in ["fifth", "outer-edge"]:
+			expected = [&"first", &"inside", &"last"]
+		elif arm == "retargeted":
+			expected = [&"first", &"replacement"]
+		assert_eq(final_targets, expected, arm)
+		assert_true(tether.endpoints().is_empty(), arm)
+		assert_null(arena.kernel.next_due(), arm)
+
+
 func test_manual_duration_is_snapshotted_before_learning_and_next_cast_uses_new_rank() -> void:
 	for hero: StringName in [&"H04", &"H07"]:
 		var arena := Arena.new(&"W01", hero, false, &"", &"", {hero: true})
@@ -731,14 +808,14 @@ static func _candidate_slots() -> Array[StringName]:
 	return slots
 
 
-func _learn(queue: RunRewardQueue, target: int) -> void:
-	for tick: int in range(1, 20):
-		if queue.rank(P16) == target:
+func _learn(queue: RunRewardQueue, target: int, power: StringName = P16) -> void:
+	for tick: int in range(1, 64):
+		if queue.rank(power) == target:
 			return
 		var offer := queue.read_offer(queue.earn(tick))
-		if offer.options.has(P16):
-			assert_eq(queue.select(offer.ordinal, P16), RunRewardQueue.Selection.APPLIED)
-	assert_eq(queue.rank(P16), target)
+		if offer.options.has(power):
+			assert_eq(queue.select(offer.ordinal, power), RunRewardQueue.Selection.APPLIED)
+	assert_eq(queue.rank(power), target)
 
 
 func _assert_burn_tick(arena: Arena, tick: int) -> void:

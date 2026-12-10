@@ -23,6 +23,7 @@ class Build:
 	var physical_defense := Quantity.from_count(0)
 	var magical_defense := Quantity.from_count(0)
 	var transmutation_resonance := true
+	var tether_resonance := false
 
 class TargetSample:
 	var at: RealmSweep.Point
@@ -280,7 +281,7 @@ func _prepare_seat(id: StringName, build: Build, revision: StringName) -> bool:
 	seat.mines = RunicMines.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.lance = SpectralLance.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
 	seat.shard = RicochetShard.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
-	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat)
+	seat.tether = ArcaneTether.create(id, build.powers, _kernel, _geometry, foes, walls, seat.combat, build.tether_resonance)
 	seat.piercing_mastery = PiercingMastery.new(id)
 	seat.companion_mastery = CompanionMastery.new(id)
 	seat.convergence = ConvergingForce.new(id)
@@ -521,6 +522,7 @@ func schedule_reinforcement(site: WorldActivity.SpawnSite, common_reward: int, e
 	if (_party == null or _host_opening != null or _ordinary_session != null or next_tick() != 1
 			or has_unpublished_tick() or site == null or site.realm != _geometry.realm_id
 			or site.warning_ticks <= 0 or common_reward < 0 or experience_reward < 0
+			or (site.rules != null and site.rules.hunter and site.hunter_kind == WorldActivity.HunterKind.NONE)
 			or (common_reward > 0 and _earning_accounts.is_empty())
 			or (experience_reward > 0 and _progression == null) or not _activity.schedule_spawn(site)):
 		return false

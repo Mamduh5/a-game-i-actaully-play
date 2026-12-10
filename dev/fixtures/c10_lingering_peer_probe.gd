@@ -116,6 +116,7 @@ func _start_run() -> bool:
 			return false
 		build.start = _start_for(seat)
 		build.maximum_hp = Quantity.from_count(100)
+		_configure_build(build)
 		builds[seat] = build
 	_encounter = StarterEncounter.assemble(setup, HOST, floor, builds)
 	if _encounter == null:
@@ -134,6 +135,10 @@ func _start_run() -> bool:
 	enemy.windup_ticks = 1
 	enemy.recovery_ticks = 1
 	return _place_targets(enemy)
+
+
+func _configure_build(_build: StarterEncounter.Build) -> void:
+	pass
 
 
 func _place_targets(enemy: WorldEnemy.Rules) -> bool:

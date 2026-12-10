@@ -18,7 +18,20 @@ const CITADEL_COLLAPSE_WARNING := 2 * RunParty.LOGICAL_HZ
 const CITADEL_COLLAPSE_PERIOD := 42 * RunParty.LOGICAL_HZ
 const CITADEL_COLLAPSE_DAMAGE := 12
 
+const HUNTER_WARNING := 3 * RunParty.LOGICAL_HZ
+const UNRAVELLING_FIRST_ARRIVAL := 8 * 60 * RunParty.LOGICAL_HZ
+const UNRAVELLING_GROWTH := 15 * 60 * RunParty.LOGICAL_HZ
+const UNRAVELLING_LATE_CADENCE := 22 * 60 * RunParty.LOGICAL_HZ
+const UNRAVELLING_PERIOD := 6 * 60 * RunParty.LOGICAL_HZ
+const ERASURE_PERIOD := 210 * RunParty.LOGICAL_HZ
+
 enum MotionResult { BOUNDARY, CONTACT, FAULT }
+enum HunterKind { NONE, UNRAVELLING, ERASURE }
+
+const HUNTER_SOURCES := {
+	HunterKind.UNRAVELLING: &"hunter/unravelling",
+	HunterKind.ERASURE: &"hunter/erasure",
+}
 
 class SourcePressure:
 	var maximum_living: int
@@ -60,6 +73,7 @@ class SpawnSite:
 	## A zero duration preserves the reference fixtures' original schedule.
 	var warning_ticks: int
 	var pressure: SourcePressure
+	var hunter_kind := HunterKind.NONE
 
 class Schedule:
 	var site: SpawnSite
@@ -280,10 +294,35 @@ func reanimate(id: StringName, life: int, fraction: Quantity, recovery_ticks: in
 			or _defeated_lives.get(id, 0) != life or recovery_ticks <= 0
 			or recovery_ticks > RunAuthority.MAX_TICK - _tick):
 		return false
+	for plan: Schedule in _sites.values():
+		if (plan.site.hunter_kind != HunterKind.NONE and id in plan.members
+				and not _site_has_capacity(plan, _tick)):
+			return false
 	if not _kernel.reanimate_spawn(id, life, CombatInstant.at_tick(_tick), fraction):
 		return false
 	_enemies[id].start_reanimated_life(_tick + recovery_ticks)
 	return true
+
+
+static func hunter_site(kind: HunterKind, rules: WorldEnemy.Rules,
+		positions: Array[RealmSweep.Point]) -> SpawnSite:
+	if not HUNTER_SOURCES.has(kind):
+		return null
+	var site := SpawnSite.new()
+	site.id = HUNTER_SOURCES[kind]
+	site.realm = WorldTopology.OVERWORLD
+	site.rules = rules
+	site.positions = positions
+	site.hunter_kind = kind
+	site.warning_ticks = HUNTER_WARNING
+	site.limit = 1
+	if kind == HunterKind.UNRAVELLING:
+		site.first_tick = UNRAVELLING_FIRST_ARRIVAL
+		site.period = UNRAVELLING_PERIOD
+	else:
+		site.first_tick = RunParty.COLLAPSE_TICK + HUNTER_WARNING
+		site.period = ERASURE_PERIOD
+	return site
 
 
 func schedule_spawn(site: SpawnSite) -> bool:
@@ -295,9 +334,17 @@ func schedule_spawn(site: SpawnSite) -> bool:
 			or site.limit <= 0 or site.rules == null or not site.rules.is_valid() or site.positions.is_empty()
 			or _frame != null or not _fault.is_empty()):
 		return false
-	var saved := SpawnSite.new()
+	if site.hunter_kind != HunterKind.NONE:
+		if (_tick != 0 or _world_hp == null or not site.rules.hunter or site.realm != WorldTopology.OVERWORLD
+				or site.id != HUNTER_SOURCES.get(site.hunter_kind, &"") or site.warning_ticks != HUNTER_WARNING
+				or (site.hunter_kind == HunterKind.ERASURE
+					and site.first_tick - site.warning_ticks < RunParty.COLLAPSE_TICK)):
+			return false
+	elif site.id in HUNTER_SOURCES.values():
+		return false
 	if _budgeted_ordinary(site.realm, site.rules) and site.warning_ticks == 0:
 		return false
+	var saved := SpawnSite.new()
 	saved.id = site.id
 	saved.realm = site.realm
 	saved.rules = site.rules.copy()
@@ -305,6 +352,7 @@ func schedule_spawn(site: SpawnSite) -> bool:
 	saved.period = site.period
 	saved.limit = site.limit
 	saved.warning_ticks = site.warning_ticks
+	saved.hunter_kind = site.hunter_kind
 	if site.pressure != null:
 		if (_party_reinforcement == null or site.rules.hunter or site.rules.rank != WorldEnemy.Rank.ORDINARY
 				or site.warning_ticks == 0 or site.pressure.maximum_living < site.limit
@@ -313,9 +361,19 @@ func schedule_spawn(site: SpawnSite) -> bool:
 				or site.pressure.frequency_basis_points_per_tier < 0):
 			return false
 		saved.pressure = site.pressure.copy()
+	var floor_state := _realms[site.realm]
 	for point: RealmSweep.Point in site.positions:
-		if _realms[site.realm].module_at(point).is_empty():
+		var module := floor_state.module_at(point)
+		if module.is_empty():
 			return false
+		if site.hunter_kind != HunterKind.NONE:
+			# Spawn inside core modules so gateway approaches and region seams stay open.
+			if module not in WorldTopology.ANCHORS:
+				return false
+			var clear := floor_state.geometry().certify_circle_snapshot(
+				site.realm, point, site.rules.radius, WorldExploration.BLOCKER)
+			if clear == null or not clear.contacts.is_empty() or not clear.unresolved.is_empty():
+				return false
 		saved.positions.append(RealmSweep.Point.new(point.x, point.y))
 	var schedule := Schedule.new()
 	schedule.site = saved
@@ -933,7 +991,7 @@ func _spawn_due(tick: int, admit_spawn: Callable) -> void:
 		var plan := _sites[id]
 		var site := plan.site
 		if site.warning_ticks > 0 and tick == plan.next - site.warning_ticks:
-			if _site_has_capacity(plan):
+			if _site_has_capacity(plan, tick):
 				var location := _draw_spawn_position(site)
 				plan.population_full = not _population_has_capacity(site, location)
 				if not plan.population_full and _spawn_clearance(site.realm, location, site.rules.radius):
@@ -941,13 +999,13 @@ func _spawn_due(tick: int, admit_spawn: Callable) -> void:
 			continue
 		if plan.next != tick:
 			continue
-		var delay := _site_period(site)
+		var delay := _site_period(site, tick)
 		plan.next = tick + delay if delay <= RunAuthority.MAX_TICK - tick else -1
 		var point := plan.announced
 		plan.announced = null
 		var missed_warning := plan.population_full
 		plan.population_full = false
-		if missed_warning or not _site_has_capacity(plan):
+		if missed_warning or not _site_has_capacity(plan, tick):
 			_frame.spawns.append([id, &"full"])
 			continue
 		if site.warning_ticks == 0:
@@ -968,8 +1026,10 @@ func _spawn_due(tick: int, admit_spawn: Callable) -> void:
 			_frame.spawns.append([id, &"no_clearance"])
 
 
-func _site_has_capacity(plan: Schedule) -> bool:
-	var limit := _site_limit(plan.site)
+func _site_has_capacity(plan: Schedule, tick: int) -> bool:
+	var limit := _site_limit(plan.site, tick)
+	if limit == 0:
+		return false
 	var living := 0
 	for member: StringName in plan.members:
 		var actor := _kernel.actor_snapshot(member)
@@ -980,7 +1040,16 @@ func _site_has_capacity(plan: Schedule) -> bool:
 	return true
 
 
-func _site_limit(site: SpawnSite) -> int:
+func _site_limit(site: SpawnSite, tick: int = 0) -> int:
+	match site.hunter_kind:
+		HunterKind.UNRAVELLING:
+			return 1 if tick < UNRAVELLING_GROWTH else 2
+		HunterKind.ERASURE:
+			var tier := RunParty.collapse_tier_at(tick)
+			if tier == 0:
+				return 0
+			@warning_ignore("integer_division")
+			return 1 + mini(2, (tier - 1) / 2)
 	if site.pressure == null:
 		return site.limit
 	return _population_capacity(site.limit, site.pressure.maximum_living, site.pressure.added_living_per_tier)
@@ -1023,7 +1092,15 @@ func _population_capacity(base: int, ceiling: int, added_per_tier: int) -> int:
 	return int(Quantity.outward_ratio(allowance, Quantity.from_count(1), 0)[0].native_at_scale(0))
 
 
-func _site_period(site: SpawnSite) -> int:
+func _site_period(site: SpawnSite, tick: int = 0) -> int:
+	match site.hunter_kind:
+		HunterKind.UNRAVELLING:
+			if tick < UNRAVELLING_GROWTH:
+				return UNRAVELLING_PERIOD
+			return (240 if tick < UNRAVELLING_LATE_CADENCE else 180) * RunParty.LOGICAL_HZ
+		HunterKind.ERASURE:
+			var increases := clampi(RunParty.collapse_tier_at(tick) - 1, 0, 4)
+			return ERASURE_PERIOD - increases * 30 * RunParty.LOGICAL_HZ
 	if site.pressure == null:
 		return site.period
 	var growth := Quantity.from_count(site.pressure.frequency_basis_points_per_tier, 4).multiply(Quantity.from_count(_world_tier))
