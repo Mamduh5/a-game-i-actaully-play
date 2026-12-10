@@ -88,6 +88,7 @@ func _choose_pending() -> bool:
 	if not await _until(func() -> bool: return _play._reward.visible, 8000):
 		return _reward_failed("open reward")
 	_press(_play._reward)
+	await RenderingServer.frame_post_draw
 	var ordinal := _play._shown_reward
 	var card := _tempest_card()
 	if ordinal <= 0 or card == null:
