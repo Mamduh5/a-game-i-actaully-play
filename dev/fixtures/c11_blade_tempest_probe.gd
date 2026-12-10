@@ -43,8 +43,9 @@ func _choose_shared_preparation() -> bool:
 		return false
 	if _role != String(_caster):
 		return await super._choose_shared_preparation()
-	if (not _select(_app.get_node("%HeroChoice"), &"H01")
-			or not _select(_app.get_node("%WeaponChoice"), &"W01")):
+	var hosting := _role == "host"
+	if (not _select(_app.get_node("%HeroChoice"), &"H01" if hosting else &"H03")
+			or not _select(_app.get_node("%WeaponChoice"), &"W01" if hosting else &"W02")):
 		return false
 	_press(_app.get_node("%ChooseCandidates"))
 	await get_tree().process_frame
@@ -55,6 +56,12 @@ func _choose_shared_preparation() -> bool:
 	_press(editor.find_child("ApplyCandidates", true, false))
 	await get_tree().process_frame
 	return not editor.visible
+
+
+func _play_and_choose(label: String) -> bool:
+	if await super._play_and_choose(label):
+		return true
+	return _reward_failed("ordinary opening")
 
 
 func _initial_reward_card() -> Button:
